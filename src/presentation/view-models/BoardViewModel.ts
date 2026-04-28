@@ -324,7 +324,13 @@ export const toBoardDetailsViewModel = (value: BoardDetails): BoardDetailsViewMo
       name: item.column.name,
       key: item.column.key,
       position: item.column.position,
-      tasks: item.tasks.map(toTaskViewModel),
+      tasks: item.tasks
+        .map(toTaskViewModel)
+        .sort((a, b) => {
+          const timeA = a.updatedAt ? new Date(a.updatedAt).getTime() : 0
+          const timeB = b.updatedAt ? new Date(b.updatedAt).getTime() : 0
+          return timeB - timeA
+        }),
     }))
 
   const totalTasks = columns.reduce((sum, column) => sum + column.tasks.length, 0)
