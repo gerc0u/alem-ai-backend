@@ -139,7 +139,7 @@ function SideTile({
           className={[
             'inline-flex h-9 w-9 items-center justify-center rounded-xl border transition disabled:opacity-50',
             app.isFavorite
-              ? 'border-[#FFD5DF] bg-[#FFF4F6] text-[#E11D48]'
+              ? 'border-[#BBF7D0] bg-[#F0FDF4] text-[#16A34A]'
               : 'border-[#E3EAF5] bg-[#F8FAFF] text-[#8CA0BE]',
           ].join(' ')}
         >
@@ -239,7 +239,12 @@ export default function AlemStoreHero({
                   type="button"
                   disabled={pendingId === primary.id}
                   onClick={() => onToggleFavorite(primary)}
-                  className="inline-flex h-12 items-center justify-center gap-2 rounded-full border-2 border-[#12243D]/15 bg-white/80 px-6 text-[14px] font-bold text-[#12243D] backdrop-blur-sm transition hover:bg-white disabled:opacity-50"
+                  className={[
+                    'inline-flex h-12 items-center justify-center gap-2 rounded-full border-2 px-6 text-[14px] font-bold backdrop-blur-sm transition disabled:opacity-50',
+                    primary.isFavorite
+                      ? 'border-[#BBF7D0] bg-[#F0FDF4] text-[#16A34A]'
+                      : 'border-[#12243D]/15 bg-white/80 text-[#12243D] hover:bg-white',
+                  ].join(' ')}
                 >
                   <MaterialSymbol
                     name={pendingId === primary.id ? 'hourglass_top' : primary.isFavorite ? 'star' : 'star_outline'}

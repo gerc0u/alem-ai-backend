@@ -108,7 +108,7 @@ export default function AlemStoreAppGridCard({
               className={[
                 'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition disabled:opacity-50',
                 app.isFavorite
-                  ? 'bg-[#FFF1F3] text-[#E11D48] ring-1 ring-[#FECDD3]'
+                  ? 'bg-[#F0FDF4] text-[#16A34A] ring-1 ring-[#BBF7D0]'
                   : 'bg-[#F1F5FA] text-[#8B9DB8] hover:bg-[#E8EEF6] hover:text-[#2A5DB0]',
               ].join(' ')}
             >

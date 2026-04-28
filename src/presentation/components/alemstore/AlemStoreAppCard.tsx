@@ -62,7 +62,7 @@ export default function AlemStoreAppCard({
           className={[
             'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition disabled:opacity-50',
             app.isFavorite
-              ? 'border-[#FFD5DF] bg-[#FFF4F6] text-[#E11D48]'
+              ? 'border-[#BBF7D0] bg-[#F0FDF4] text-[#16A34A]'
               : 'border-[#E3EAF5] bg-[#F8FAFF] text-[#8CA0BE] hover:border-[#C9D7EB] hover:text-[#2A5DB0]',
           ].join(' ')}
         >
