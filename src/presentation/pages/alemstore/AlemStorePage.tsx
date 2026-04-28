@@ -30,6 +30,18 @@ export default function AlemStorePage() {
   const [selectedTags, setSelectedTags] = useState<string[]>([])
   const [pendingId, setPendingId] = useState<number | null>(null)
   const [pendingRatingId, setPendingRatingId] = useState<number | null>(null)
+  const [removedIds, setRemovedIds] = useState<number[]>(() => {
+    try {
+      const saved = localStorage.getItem('workspace_removed_ids')
+      return saved ? JSON.parse(saved) : []
+    } catch {
+      return []
+    }
+  })
+
+  useEffect(() => {
+    localStorage.setItem('workspace_removed_ids', JSON.stringify(removedIds))
+  }, [removedIds])
 
   const { alemStoreController } = useMemo(() => createAlemStoreController(), [])
 
@@ -146,6 +158,7 @@ export default function AlemStorePage() {
     try {
       if (nextFavorite) {
         await alemStoreController.addToFavorites(targetApp.id)
+        setRemovedIds((prev) => prev.filter((id) => id !== targetApp.id))
         setToast('Добавлено в избранное')
       } else {
         await alemStoreController.removeFromFavorites(targetApp.id)

@@ -40,6 +40,18 @@ export default function WorkspacePage() {
   const [removingId, setRemovingId] = useState<number | null>(null)
   const [pendingRatingId, setPendingRatingId] = useState<number | null>(null)
   const [hubData, setHubData] = useState<HomeDashboardViewModel>(getDefaultHomeDashboardViewModel())
+  const [removedIds, setRemovedIds] = useState<number[]>(() => {
+    try {
+      const saved = localStorage.getItem('workspace_removed_ids')
+      return saved ? JSON.parse(saved) : []
+    } catch {
+      return []
+    }
+  })
+
+  useEffect(() => {
+    localStorage.setItem('workspace_removed_ids', JSON.stringify(removedIds))
+  }, [removedIds])
 
   const { workspaceFavoritesController } = useMemo(() => createWorkspaceFavoritesController(), [])
   const { homeDashboardController } = useMemo(() => createHomeDashboardController(), [])
@@ -59,7 +71,11 @@ export default function WorkspacePage() {
           workspaceFavoritesController.load(options),
           homeDashboardController.load(options),
         ])
-        setApps(workspaceViewModel.apps)
+
+        // Filter out apps that were explicitly removed by user but might still be returned by server (e.g. global apps)
+        const visibleApps = workspaceViewModel.apps.filter((app) => !removedIds.includes(app.id))
+
+        setApps(visibleApps)
         setHubData(homeViewModel)
       } catch (error) {
         setError(getErrorMessage(error, 'Не удалось загрузить список приложений. Попробуйте еще раз.'))
@@ -67,7 +83,7 @@ export default function WorkspacePage() {
         setIsLoading(false)
       }
     },
-    [workspaceFavoritesController, homeDashboardController],
+    [workspaceFavoritesController, homeDashboardController, removedIds],
   )
 
   useEffect(() => {
@@ -162,6 +178,8 @@ export default function WorkspacePage() {
 
     try {
       await workspaceFavoritesController.remove(appId)
+      setRemovedIds((prev) => [...new Set([...prev, appId])])
+      await loadFavorites({ force: true })
       setToast('Приложение удалено из избранного')
     } catch (error) {
       setApps(previous)

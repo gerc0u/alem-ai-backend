@@ -66,9 +66,17 @@ export default function WorkspaceAppCard({
 }: WorkspaceAppCardProps) {
   const [hoverRating, setHoverRating] = useState<number | null>(null)
   const [isTagsExpanded, setIsTagsExpanded] = useState(false)
+  const [showMenu, setShowMenu] = useState(false)
   const [tagsContentHeight, setTagsContentHeight] = useState(0)
   const [hasTagOverflow, setHasTagOverflow] = useState(false)
   const tagsContentRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (!showMenu) return
+    const close = () => setShowMenu(false)
+    document.addEventListener('click', close)
+    return () => document.removeEventListener('click', close)
+  }, [showMenu])
 
   const hasPhoto = Boolean(app.appPhoto)
   const canOpen = app.id === 36 || app.id === 38 || app.id === 42 || Boolean(app.link)
@@ -181,14 +189,43 @@ export default function WorkspaceAppCard({
           <h3 className="truncate whitespace-nowrap text-[34px] font-bold leading-tight text-white" title="Единое пространство: Alem Workspace">
             Единое пространство: Alem Workspace
           </h3>
-          <button
-            type="button"
-            aria-label="Действия хаба"
-            disabled={!draggable}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-white/85 transition hover:bg-white/15 disabled:opacity-50"
-          >
-            <MaterialSymbol name="more_vert" size={18} color="currentColor" />
-          </button>
+          <div className="relative">
+            <button
+              type="button"
+              aria-label="Действия хаба"
+              onClick={(e) => {
+                e.stopPropagation()
+                setShowMenu((prev) => !prev)
+              }}
+              className={[
+                'inline-flex h-8 w-8 items-center justify-center rounded-lg text-white transition hover:bg-white/20',
+                showMenu ? 'bg-white/20' : 'text-white/85',
+              ].join(' ')}
+            >
+              <MaterialSymbol name="more_vert" size={18} color="currentColor" />
+            </button>
+
+            {showMenu && (
+              <div
+                className="absolute right-0 top-full z-50 mt-1 w-40 overflow-hidden rounded-xl border border-white/20 bg-[#1A2B46] text-white shadow-2xl backdrop-blur-xl animate-in fade-in zoom-in-95 duration-150"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <button
+                  type="button"
+                  disabled={isRemoving}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onRemove(app.id)
+                    setShowMenu(false)
+                  }}
+                  className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-[13px] font-bold text-red-400 transition hover:bg-white/10 disabled:opacity-50"
+                >
+                  <MaterialSymbol name="delete" size={18} color="currentColor" />
+                  {isRemoving ? 'Удаление...' : 'Открепить'}
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       ) : (
         <div className={['relative z-10 flex items-start justify-between gap-3', isRail ? 'mb-4' : 'mb-3'].join(' ')}>
@@ -231,15 +268,44 @@ export default function WorkspaceAppCard({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="relative z-20 flex items-center gap-2">
             <button
               type="button"
               aria-label={`Действия для ${app.appName}`}
-              disabled={!draggable}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#8CA0BE] transition hover:bg-[#F2F6FD] disabled:opacity-50"
+              onClick={(e) => {
+                e.stopPropagation()
+                setShowMenu((prev) => !prev)
+              }}
+              className={[
+                'inline-flex h-8 w-8 items-center justify-center rounded-lg transition',
+                showMenu
+                  ? 'bg-[#EBF4FE] text-[#1E88E5]'
+                  : 'text-[#8CA0BE] hover:bg-[#F2F6FD] hover:text-[#1E88E5]',
+              ].join(' ')}
             >
               <MaterialSymbol name="more_vert" size={18} color="currentColor" />
             </button>
+
+            {showMenu && (
+              <div
+                className="absolute right-0 top-full z-50 mt-1 w-40 overflow-hidden rounded-xl border border-[#E2EAF5] bg-white shadow-[0_10px_30px_rgba(15,31,58,0.12)] animate-in fade-in zoom-in-95 duration-150"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <button
+                  type="button"
+                  disabled={isRemoving}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onRemove(app.id)
+                    setShowMenu(false)
+                  }}
+                  className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-[13px] font-bold text-[#E11D48] transition hover:bg-[#FFF1F3] disabled:opacity-50"
+                >
+                  <MaterialSymbol name="delete" size={18} color="currentColor" />
+                  {isRemoving ? 'Удаление...' : 'Открепить'}
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
