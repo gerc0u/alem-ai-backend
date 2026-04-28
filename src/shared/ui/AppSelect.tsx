@@ -5,6 +5,8 @@ export interface AppSelectOption {
   label: string
   value: string
   disabled?: boolean
+  description?: string
+  image?: string
 }
 
 interface AppSelectProps {
@@ -24,6 +26,29 @@ interface AppSelectProps {
   onSelectedValuesChange?: (values: string[]) => void
   closeOnSelect?: boolean
   selectedSummaryText?: (options: AppSelectOption[]) => string
+  showButtonAvatar?: boolean
+}
+
+function OptionAvatar({ name, image }: { name: string; image?: string }) {
+  if (image) {
+    return <img src={image} alt={name} className="h-6 w-6 rounded-full object-cover" />
+  }
+
+  const initials = name
+    .split(' ')
+    .map((n) => n[0])
+    .filter(Boolean)
+    .join('')
+    .toUpperCase()
+    .slice(0, 2)
+
+  if (!initials) return null
+
+  return (
+    <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EBF4FE] text-[10px] font-bold text-[#1E88E5]">
+      {initials}
+    </div>
+  )
 }
 
 export default function AppSelect({
@@ -43,6 +68,7 @@ export default function AppSelect({
   onSelectedValuesChange,
   closeOnSelect,
   selectedSummaryText,
+  showButtonAvatar = true,
 }: AppSelectProps) {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const [open, setOpen] = useState(false)
@@ -113,30 +139,37 @@ export default function AppSelect({
             return next
           })
         }}
-        className={`flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-[#DDE3EE] bg-[#F9FBFE] px-3 text-left text-sm text-[#0A1628] outline-none transition hover:border-[#C5D2E5] focus:border-[#1E88E5] disabled:cursor-not-allowed disabled:opacity-60 ${buttonClassName}`}
+        className={`flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-[#DDE3EE] bg-[#F9FBFE] px-3 text-left text-sm text-[#0A1628] outline-none transition-all hover:border-[#C5D2E5] focus:ring-2 focus:ring-[#1E88E5]/10 disabled:cursor-not-allowed disabled:opacity-60 ${buttonClassName} ${
+          open ? 'border-[#1E88E5] ring-2 ring-[#1E88E5]/10' : ''
+        }`}
       >
-        <span
-          className={`min-w-0 flex-1 truncate ${
-            isMultiple
-              ? selectedOptions.length ? 'text-[#0A1628]' : 'text-[#A2AEC2]'
-              : selected ? 'text-[#0A1628]' : 'text-[#A2AEC2]'
-          }`}
-        >
-          {isMultiple
-            ? selectedOptions.length
-              ? selectedSummaryText
-                ? selectedSummaryText(selectedOptions)
-                : `Выбрано: ${selectedOptions.length}`
-              : placeholder
-            : selected?.label || placeholder}
-        </span>
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          {!isMultiple && selected && value && showButtonAvatar && (
+            <OptionAvatar name={selected.label} image={selected.image} />
+          )}
+          <span
+            className={`truncate ${
+              isMultiple
+                ? selectedOptions.length ? 'text-[#0A1628]' : 'text-[#8497B4]'
+                : selected ? 'text-[#0A1628]' : 'text-[#8497B4]'
+            }`}
+          >
+            {isMultiple
+              ? selectedOptions.length
+                ? selectedSummaryText
+                  ? selectedSummaryText(selectedOptions)
+                  : `Выбрано: ${selectedOptions.length}`
+                : placeholder
+              : selected?.label || placeholder}
+          </span>
+        </div>
         <MaterialSymbol
           name="expand_more"
           size={18}
           color="#64748B"
           style={{
             transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
-            transition: 'transform 160ms ease',
+            transition: 'transform 160ms cubic-bezier(0.4, 0, 0.2, 1)',
           }}
         />
       </button>
@@ -145,70 +178,90 @@ export default function AppSelect({
         <div
           role="listbox"
           aria-multiselectable={isMultiple || undefined}
-          className={`absolute left-0 top-[calc(100%+6px)] z-[420] max-h-56 w-full overflow-auto rounded-xl border border-[#DDE3EE] bg-white p-1 shadow-[0_12px_30px_rgba(10,22,40,0.16)] ${menuClassName}`}
+          className={`absolute left-0 top-[calc(100%+8px)] z-[1200] max-h-64 w-full flex flex-col overflow-hidden rounded-2xl border border-[#DDE3EE] bg-white shadow-[0_12px_40px_rgba(10,22,40,0.2)] animate-in fade-in zoom-in-95 duration-150 ${menuClassName}`}
         >
           {searchable ? (
-            <div className="px-1.5 pb-1.5">
-              <div className="flex h-9 items-center gap-2 rounded-lg border border-[#DDE3EE] bg-[#F9FBFE] px-2.5 focus-within:border-[#1E88E5]">
-                <MaterialSymbol name="search" size={14} color="#8497B4" />
+            <div className="border-b border-[#F1F4F9] p-2">
+              <div className="flex h-9 items-center gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 focus-within:border-[#1E88E5] focus-within:ring-2 focus-within:ring-[#1E88E5]/10 transition-all">
+                <MaterialSymbol name="search" size={16} color="#64748B" />
                 <input
                   autoFocus
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                   placeholder={searchPlaceholder}
-                  className="h-full w-full border-none bg-transparent text-xs text-[#0A1628] outline-none placeholder:text-[#A2AEC2]"
+                  className="h-full w-full border-none bg-transparent text-xs text-[#0A1628] outline-none placeholder:text-[#94A3B8]"
                 />
               </div>
             </div>
           ) : null}
 
-          {filteredOptions.length ? (
-            filteredOptions.map((option) => {
-              const isActive = isMultiple ? selectedSet.has(option.value) : option.value === value
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  role="option"
-                  aria-selected={isActive}
-                  disabled={option.disabled}
-                  onClick={() => {
-                    if (option.disabled) return
-                    if (isMultiple) {
-                      const nextValues = isActive
-                        ? (selectedValues ?? []).filter((selectedValue) => selectedValue !== option.value)
-                        : [...(selectedValues ?? []), option.value]
-                      onSelectedValuesChange(nextValues)
+          <div className="flex-1 overflow-auto p-1.5 custom-scrollbar">
+            {filteredOptions.length ? (
+              filteredOptions.map((option) => {
+                const isActive = isMultiple ? selectedSet.has(option.value) : option.value === value
+                const isSpecial = option.value === '' // placeholder option
+                
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="option"
+                    aria-selected={isActive}
+                    disabled={option.disabled}
+                    onClick={() => {
+                      if (option.disabled) return
+                      if (isMultiple) {
+                        const nextValues = isActive
+                          ? (selectedValues ?? []).filter((selectedValue) => selectedValue !== option.value)
+                          : [...(selectedValues ?? []), option.value]
+                        onSelectedValuesChange(nextValues)
+                        if (shouldCloseOnSelect) {
+                          closeMenu()
+                        }
+                        return
+                      }
+                      onChange(option.value)
                       if (shouldCloseOnSelect) {
                         closeMenu()
                       }
-                      return
-                    }
-                    onChange(option.value)
-                    if (shouldCloseOnSelect) {
-                      closeMenu()
-                    }
-                  }}
-                  className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-sm transition ${
-                    isActive ? 'bg-[#EBF4FE] text-[#1E88E5]' : 'text-[#0A1628] hover:bg-[#F5F8FC]'
-                  } ${option.disabled ? 'cursor-not-allowed opacity-60' : ''}`}
-                >
-                  <span className="min-w-0 pr-2 leading-5 wrap-break-word">{option.label}</span>
-                  {isMultiple ? (
-                    <span
-                      className={`flex h-4 w-4 items-center justify-center rounded border transition ${
-                        isActive ? 'border-[#1E88E5] bg-[#1E88E5]' : 'border-[#C7D4E7] bg-white'
-                      }`}
-                    >
-                      {isActive ? <MaterialSymbol name="check" size={12} color="#fff" /> : null}
-                    </span>
-                  ) : isActive ? <MaterialSymbol name="check" size={16} color="#1E88E5" /> : null}
-                </button>
-              )
-            })
-          ) : (
-            <p className="px-2.5 py-2 text-xs text-[#8497B4]">Ничего не найдено</p>
-          )}
+                    }}
+                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm transition-colors ${
+                      isActive ? 'bg-[#F0F7FF] text-[#1E88E5]' : 'text-[#334155] hover:bg-[#F8FAFC]'
+                    } ${option.disabled ? 'cursor-not-allowed opacity-50' : ''}`}
+                  >
+                    {!isSpecial && <OptionAvatar name={option.label} image={option.image} />}
+                    <div className="min-w-0 flex-1 py-0.5">
+                      <p 
+                        className={`text-sm leading-tight break-words line-clamp-2 ${isActive ? 'font-bold' : 'font-medium'}`}
+                        title={option.label}
+                      >
+                        {option.label}
+                      </p>
+                      {option.description && (
+                        <p className={`truncate text-[10px] ${isActive ? 'text-[#1E88E5]/70' : 'text-[#64748B]'}`}>
+                          {option.description}
+                        </p>
+                      )}
+                    </div>
+                    {isMultiple ? (
+                      <div
+                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-all ${
+                          isActive ? 'border-[#1E88E5] bg-[#1E88E5]' : 'border-[#CBD5E1] bg-white'
+                        }`}
+                      >
+                        {isActive ? <MaterialSymbol name="check" size={12} color="#fff" /> : null}
+                      </div>
+                    ) : isActive ? <MaterialSymbol name="check" size={16} color="#1E88E5" /> : null}
+                  </button>
+                )
+              })
+            ) : (
+              <div className="flex flex-col items-center justify-center py-8 text-center bg-[#F8FAFC] rounded-xl m-1">
+                 <MaterialSymbol name="search_off" size={20} color="#94A3B8" />
+                 <p className="mt-2 text-xs font-medium text-[#64748B]">Ничего не найдено</p>
+              </div>
+            )}
+          </div>
         </div>
       ) : null}
     </div>
