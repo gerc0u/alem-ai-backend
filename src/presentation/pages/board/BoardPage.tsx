@@ -1169,25 +1169,27 @@ export default function BoardPage() {
 
             {/* Add column button */}
             {currentUserRole !== 'member' && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (!selectedBoardId) return
-                  setColumnPrompt({
-                    mode: 'create',
-                    columnId: '',
-                    initialValue: '',
-                    open: true,
-                  })
-                  setColumnPromptValue('')
-                }}
-                className="flex h-12 w-full items-center justify-center rounded-xl border border-dashed border-[#BFD0E9] bg-[#F8FAFD] text-xs font-semibold text-[#4A617F] transition hover:border-[#1E88E5] hover:bg-[#EBF4FE] hover:text-[#1E88E5] md:h-auto md:w-[200px] md:shrink-0 md:snap-start"
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  <MaterialSymbol name="add" size={14} color="currentColor" />
-                  Добавить колонку
-                </span>
-              </button>
+              <div className="md:w-[280px] md:shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!selectedBoardId) return
+                    setColumnPrompt({
+                      mode: 'create',
+                      columnId: '',
+                      initialValue: '',
+                      open: true,
+                    })
+                    setColumnPromptValue('')
+                  }}
+                  className="flex h-12 w-full items-center justify-center rounded-2xl border-2 border-dashed border-[#DFE7F2] bg-white/50 text-sm font-bold text-[#8497B4] transition-all hover:border-[#1E88E5] hover:bg-white hover:text-[#1E88E5] hover:shadow-md active:scale-[0.98]"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <MaterialSymbol name="add_circle" size={20} color="currentColor" />
+                    Добавить колонку
+                  </span>
+                </button>
+              </div>
             )}
           </section>
         ) : null}
