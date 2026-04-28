@@ -5,7 +5,14 @@ import type { ChatAttachmentViewModel, CryptoState, MentionContext, MessageView,
 
 const FOLDER_CHAT_ASSIGNMENTS_STORAGE_KEY = 'messenger_folder_chat_assignments_v1'
 const voiceMarkers = ['/voice/', 'object_name=voice%2f', 'object_name=voice/']
-const backendFileUrlMarkers = ['/api/v1/files/download', '/api/v1/files/url', '92.38.48.9:18080', 'alem-superapp.qaztech.gov.kz:18080']
+const backendFileUrlMarkers = [
+  '/api/v1/files/download',
+  '/api/v1/files/url',
+  '92.38.48.9',
+  '100.72.193.178',
+  'alem-superapp.qaztech.gov.kz',
+  'alem-workspace.gov.kz'
+]
 
 const normalizeMessageAssetUrl = (value: string | null | undefined): string | undefined => {
   if (!value) {

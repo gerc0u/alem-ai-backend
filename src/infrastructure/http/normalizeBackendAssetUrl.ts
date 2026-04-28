@@ -1,12 +1,10 @@
-const TARGET_ORIGIN = 'https://alem-superapp.qaztech.gov.kz'
-const TARGET_HOSTNAME = 'alem-superapp.qaztech.gov.kz'
-const LEGACY_BACKEND_HOSTNAME = '92.38.48.9'
+const LEGACY_BACKEND_HOSTS = ['92.38.48.9', '100.72.193.178', 'alem-superapp.qaztech.gov.kz']
 const LEGACY_BACKEND_PORT = '18080'
 
 export const normalizeBackendAssetUrl = (
   rawUrl: string | null | undefined,
 ): string | null | undefined => {
-  if (!rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') {
     return rawUrl
   }
 
@@ -14,27 +12,39 @@ export const normalizeBackendAssetUrl = (
     return rawUrl
   }
 
-  try {
-    const parsed = new URL(rawUrl, window.location.origin)
-    const isLegacyBackendUrl =
-      parsed.hostname === LEGACY_BACKEND_HOSTNAME && parsed.port === LEGACY_BACKEND_PORT
-    const isTargetWithLegacyPort =
-      parsed.hostname === TARGET_HOSTNAME && parsed.port === LEGACY_BACKEND_PORT
+  const currentOrigin = window.location.origin
 
-    if (!isLegacyBackendUrl && !isTargetWithLegacyPort) {
-      return rawUrl
+  try {
+    const parsed = new URL(rawUrl)
+    const isLegacyHost = LEGACY_BACKEND_HOSTS.includes(parsed.hostname)
+    const isLegacyPort = parsed.port === LEGACY_BACKEND_PORT
+
+    if (isLegacyHost || isLegacyPort) {
+      return `${currentOrigin}${parsed.pathname}${parsed.search}${parsed.hash}`
     }
 
-    const target = new URL(TARGET_ORIGIN)
-    parsed.protocol = target.protocol
-    parsed.hostname = target.hostname
-    parsed.port = ''
-    return parsed.toString()
-  } catch {
     return rawUrl
-      .replace('http://92.38.48.9:18080', TARGET_ORIGIN)
-      .replace('https://92.38.48.9:18080', TARGET_ORIGIN)
-      .replace('http://alem-superapp.qaztech.gov.kz:18080', TARGET_ORIGIN)
-      .replace('https://alem-superapp.qaztech.gov.kz:18080', TARGET_ORIGIN)
+  } catch {
+    let result = rawUrl
+
+    LEGACY_BACKEND_HOSTS.forEach((host) => {
+      const patterns = [
+        `http://${host}:${LEGACY_BACKEND_PORT}`,
+        `https://${host}:${LEGACY_BACKEND_PORT}`,
+        `http://${host}`,
+        `https://${host}`,
+      ]
+      patterns.forEach((p) => {
+        if (result.includes(p)) {
+          result = result.replace(p, '')
+        }
+      })
+    })
+
+    if (result !== rawUrl && !result.startsWith('/')) {
+      result = `/${result}`
+    }
+
+    return result
   }
 }
