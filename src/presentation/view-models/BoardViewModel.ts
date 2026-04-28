@@ -203,23 +203,60 @@ const toHistoryActionLabel = (action: string): string => {
   return label ?? `Событие: ${action}`
 }
 
-const toHistoryDetails = (item: BoardHistory): string => {
-  const fallback = item.details || [item.fieldName, item.oldValue, item.newValue].filter(Boolean).join(' -> ')
+const fieldLabels: Record<string, string> = {
+  title: 'Название',
+  description: 'Описание',
+  priority: 'Приоритет',
+  due_at: 'Срок',
+  assignee_id: 'Исполнитель',
+  status: 'Статус',
+  column_id: 'Колонка',
+  label_id: 'Метка',
+  sprint_id: 'Спринт',
+}
+
+const toHistoryDetails = (item: BoardHistory, userNamesById?: Map<number, string>): string => {
+  const fieldName = item.fieldName ? (fieldLabels[item.fieldName] || item.fieldName) : ''
+  
+  const mapValue = (val: string | undefined): string => {
+    if (!val) return ''
+    const id = parseInt(String(val).trim(), 10)
+    if (!isNaN(id) && userNamesById) {
+      const name = userNamesById.get(id)
+      if (name) return name
+    }
+    return val
+  }
+
+  const oldV = mapValue(item.oldValue)
+  const newV = mapValue(item.newValue)
+
+  // If item.details is just a number, try to map it too
+  let displayDetails = item.details
+  if (displayDetails && /^\d+$/.test(displayDetails.trim()) && userNamesById) {
+    const id = parseInt(displayDetails.trim(), 10)
+    const name = userNamesById.get(id)
+    if (name) {
+      displayDetails = name
+    }
+  }
+
+  const fallback = displayDetails || [fieldName, oldV, newV].filter(Boolean).join(' -> ')
 
   switch (item.action) {
     case 'created':
       return fallback || 'Задача создана'
     case 'updated':
-      return fallback || 'Поля задачи обновлены'
+      return (displayDetails && fieldName) ? `${fieldName}: ${displayDetails}` : (fallback || 'Поля задачи обновлены')
     case 'moved': {
-      const from = item.oldValue || '—'
-      const to = item.newValue || '—'
+      const from = oldV || '—'
+      const to = newV || '—'
       return fallback || `Колонка: ${from} -> ${to}`
     }
     case 'assigned':
-      return fallback || (item.newValue ? `Назначен: ${item.newValue}` : 'Назначен исполнитель')
+      return displayDetails ? `Назначен: ${displayDetails}` : (newV ? `Назначен: ${newV}` : 'Назначен исполнитель')
     case 'unassigned':
-      return fallback || (item.oldValue ? `Снят исполнитель: ${item.oldValue}` : 'Исполнитель снят')
+      return displayDetails ? `Снят исполнитель: ${displayDetails}` : (oldV ? `Снят исполнитель: ${oldV}` : 'Исполнитель снят')
     case 'deleted':
       return fallback || 'Задача удалена'
     case 'file_attached':
@@ -363,7 +400,11 @@ export const toBoardDetailsViewModel = (value: BoardDetails): BoardDetailsViewMo
   }
 }
 
-export const toBoardActivityViewModel = (worklogs: BoardWorklog[], history: BoardHistory[]): BoardActivityViewModel => ({
+export const toBoardActivityViewModel = (
+  worklogs: BoardWorklog[], 
+  history: BoardHistory[],
+  userNamesById?: Map<number, string>
+): BoardActivityViewModel => ({
   worklogs: worklogs.map((item) => ({
     id: item.id,
     userId: item.userId,
@@ -375,7 +416,7 @@ export const toBoardActivityViewModel = (worklogs: BoardWorklog[], history: Boar
   history: history.map((item) => ({
     id: item.id,
     action: toHistoryActionLabel(item.action),
-    details: toHistoryDetails(item),
+    details: toHistoryDetails(item, userNamesById),
     createdAtLabel: dateTimeFormatter.format(new Date(item.createdAt)),
     userName: item.user?.fullName ?? `User ${item.userId}`,
   })),

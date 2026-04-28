@@ -354,12 +354,17 @@ export class BoardController {
   }
 
   async loadTaskActivity(taskId: string): Promise<BoardActivityViewModel> {
-    const [worklogs, history] = await Promise.all([
+    const [worklogs, history, bootstrap] = await Promise.all([
       this.loadTaskActivityUseCase.listWorklogs(taskId),
       this.loadTaskActivityUseCase.getHistory(taskId),
+      this.bootstrap(),
     ])
 
-    return toBoardActivityViewModel(worklogs, history)
+    // Load all users to be sure we can resolve any ID in history
+    const users = bootstrap.users.length > 0 ? bootstrap.users : await this.loadBoardUsersUseCase.listUsers()
+    const userNamesById = new Map<number, string>(users.map((u) => [u.id, u.fullName]))
+
+    return toBoardActivityViewModel(worklogs, history, userNamesById)
   }
 
   async addWorklog(boardId: string, taskId: string, payload: { timeSpentSec: number; comment?: string; startedAt?: string }): Promise<void> {
