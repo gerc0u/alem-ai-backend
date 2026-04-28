@@ -1,0 +1,111 @@
+import type { CalendarEvent } from '../../domain/entities/CalendarEvent'
+import type { CalendarHostUser } from '../../domain/entities/CalendarHostUser'
+
+export type CalendarMode = 'day' | 'week' | 'month'
+
+export interface CalendarEventViewModel {
+  id: string
+  title: string
+  description: string
+  location: string
+  color: string
+  attendeesCount: number
+  attendeeIds: number[]
+  organizerUserId: number | null
+  organizerName: string
+  isOnline: boolean
+  isAllDay: boolean
+  isOrganizer: boolean
+  reminderMinutes: number | null
+  recurrenceRule: string
+  recurrenceInterval: number | null
+  recurrenceUntil: string
+  startTime: string
+  endTime: string
+  dayKey: string
+  timeLabel: string
+}
+
+export interface CalendarHostUserViewModel {
+  id: number
+  fullName: string
+  email: string
+  avatarUrl: string
+}
+
+export interface CalendarViewModel {
+  host: CalendarHostUserViewModel | null
+  events: CalendarEventViewModel[]
+}
+
+const toDayKey = (date: Date): string => {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+const timeFormatter = new Intl.DateTimeFormat('ru-RU', {
+  hour: '2-digit',
+  minute: '2-digit',
+})
+
+const toTimeLabel = (event: CalendarEvent): string => {
+  if (event.isAllDay) {
+    return 'Весь день'
+  }
+
+  const start = new Date(event.startTime)
+  const end = new Date(event.endTime)
+
+  if (Number.isNaN(start.valueOf()) || Number.isNaN(end.valueOf())) {
+    return 'Время не указано'
+  }
+
+  return `${timeFormatter.format(start)} - ${timeFormatter.format(end)}`
+}
+
+export const toCalendarHostUserViewModel = (host: CalendarHostUser): CalendarHostUserViewModel => ({
+  id: host.id,
+  fullName: host.fullName,
+  email: host.email,
+  avatarUrl: host.avatarUrl,
+})
+
+export const toCalendarEventViewModel = (event: CalendarEvent): CalendarEventViewModel => {
+  const start = new Date(event.startTime)
+  const fallbackStart = Number.isNaN(start.valueOf()) ? new Date() : start
+
+  return {
+    id: event.id,
+    title: event.title,
+    description: event.description,
+    location: event.location,
+    color: event.color,
+    attendeesCount: event.attendeesCount,
+    attendeeIds: event.attendees.map((item) => item.userId).filter((id) => id > 0),
+    organizerUserId: event.userId,
+    organizerName: event.userName,
+    isOnline: event.isOnline,
+    isAllDay: event.isAllDay,
+    isOrganizer: event.isOrganizer,
+    reminderMinutes: event.reminderMinutes,
+    recurrenceRule: event.recurrenceRule,
+    recurrenceInterval: event.recurrenceInterval,
+    recurrenceUntil: event.recurrenceUntil,
+    startTime: event.startTime,
+    endTime: event.endTime,
+    dayKey: toDayKey(fallbackStart),
+    timeLabel: toTimeLabel(event),
+  }
+}
+
+export const toCalendarViewModel = (
+  host: CalendarHostUser | null,
+  events: CalendarEvent[],
+): CalendarViewModel => ({
+  host: host ? toCalendarHostUserViewModel(host) : null,
+  events: events
+    .map(toCalendarEventViewModel)
+    .sort((a, b) => new Date(a.startTime).valueOf() - new Date(b.startTime).valueOf()),
+})

@@ -1,0 +1,927 @@
+import type {
+  Board,
+  BoardAttachment,
+  BoardBackground,
+  BoardColumn,
+  BoardComment,
+  BoardDetails,
+  BoardHistory,
+  BoardLabel,
+  BoardMember,
+  BoardSprint,
+  BoardTask,
+  BoardUser,
+  BoardWorklog,
+  CreateBoardTaskPayload,
+  KanbanFilteredBoardParams,
+  KanbanTaskSearchParams,
+  OrgAccessCheck,
+  OrgAccessUser,
+  OrgKanbanStats,
+  UpdateBoardTaskPayload,
+} from '../../domain/entities/board/BoardModels'
+import type { BoardRepository } from '../../domain/repositories/BoardRepository'
+import type { AuthSessionStore } from '../../domain/services/AuthSessionStore'
+import { authorizedFetch } from '../http/authorizedFetch'
+import { normalizeBackendAssetUrl } from '../http/normalizeBackendAssetUrl'
+
+interface BoardDto {
+  id: string
+  name: string
+  owner_id: number
+  created_at?: string
+}
+
+interface BackgroundDto {
+  image_url?: string
+  mode?: string
+  preset_hex?: string
+  preset_id?: string
+}
+
+interface ColumnDto {
+  id: string
+  board_id: string
+  name: string
+  key: string
+  position: number
+}
+
+interface SprintDto {
+  id: string
+  board_id: string
+  name: string
+  status: string
+  start_date?: string
+  end_date?: string
+}
+
+interface LabelDto {
+  id: string
+  board_id: string
+  name: string
+  color: string
+  created_at?: string
+}
+
+interface UserDto {
+  id: number
+  email?: string
+  first_name?: string
+  last_name?: string
+  full_name?: string
+  username?: string
+  avatar_url?: string
+  role?: string
+  availability_status?: string
+}
+
+interface AttachmentDto {
+  id: string
+  task_id: string
+  file_name: string
+  object_name?: string
+  file_size: number
+  mime_type: string
+  download_url?: string
+  created_at: string
+}
+
+interface TaskDto {
+  id: string
+  board_id: string
+  column_id: string
+  sprint_id?: string
+  title: string
+  description?: string
+  priority?: 'low' | 'medium' | 'high' | 'critical'
+  status?: string
+  assignee_ids?: number[]
+  original_estimate_sec?: number
+  time_spent_sec?: number
+  due_at?: string
+  created_by?: number
+  created_at?: string
+  updated_at?: string
+  attachments?: AttachmentDto[]
+  labels?: LabelDto[]
+}
+
+interface MemberDto {
+  board_id: string
+  user_id: number
+  role?: string
+  user?: UserDto | null
+  full_name?: string
+  joined_at?: string
+}
+
+interface WorklogDto {
+  id: string
+  task_id: string
+  user_id: number
+  time_spent_sec: number
+  comment?: string
+  started_at?: string
+  created_at: string
+}
+
+interface HistoryDto {
+  id: string
+  task_id: string
+  user_id: number
+  action: string
+  field_name?: string
+  old_value?: string
+  new_value?: string
+  details?: string
+  created_at: string
+  user?: UserDto | null
+}
+
+interface CommentDto {
+  id: string
+  task_id: string
+  user_id: number
+  content?: string
+  attachment_url?: string
+  created_at: string
+  updated_at?: string
+  author?: UserDto | null
+}
+
+interface BoardDetailsDto {
+  background?: BackgroundDto | null
+  board?: BoardDto | null
+  columns: Array<{
+    column: ColumnDto
+    tasks: TaskDto[]
+  }>
+  sprints?: SprintDto[]
+  members?: MemberDto[]
+}
+
+interface OrgStatsDto {
+  state_body_id: number
+  summary?: Array<{ status: string; count: number }>
+  projects?: Array<{
+    board_id: string
+    board_name: string
+    total_tasks: number
+    statuses: Array<{ status: string; count: number }>
+  }>
+  closed_by?: Array<{
+    user_id: number
+    full_name: string
+    closed_count: number
+    tasks: Array<{
+      task_id: string
+      title: string
+      board_id: string
+      board_name: string
+      closed_at: string
+    }>
+  }>
+}
+
+interface AccessCheckDto {
+  allowed: boolean
+  reason?: string
+  state_body_id: number
+}
+
+interface AccessUserDto {
+  user_id: number
+  full_name: string
+  granted_by: number
+  created_at: string
+}
+
+interface UploadedFileDto {
+  id: string
+  download_url?: string
+  real_name?: string
+  file_name?: string
+}
+
+const ALLOWED_COMMENT_PHOTO_MIME_TYPES = new Set(['image/jpeg', 'image/png'])
+const ALLOWED_COMMENT_PHOTO_EXTENSIONS = ['.jpg', '.jpeg', '.png']
+
+const isSupportedCommentPhotoFile = (file: File): boolean => {
+  const mime = file.type?.toLowerCase() ?? ''
+  if (mime && ALLOWED_COMMENT_PHOTO_MIME_TYPES.has(mime)) {
+    return true
+  }
+
+  const lowerName = file.name.toLowerCase()
+  return ALLOWED_COMMENT_PHOTO_EXTENSIONS.some((extension) => lowerName.endsWith(extension))
+}
+
+const mapBoard = (value: BoardDto): Board => ({
+  id: value.id,
+  name: value.name,
+  ownerId: value.owner_id,
+  createdAt: value.created_at ?? '',
+})
+
+const mapBackground = (value?: BackgroundDto | null): BoardBackground | null => {
+  if (!value) return null
+  return {
+    imageUrl: normalizeBackendAssetUrl(value.image_url) ?? '',
+    mode: value.mode ?? '',
+    presetHex: value.preset_hex ?? '',
+    presetId: value.preset_id ?? '',
+  }
+}
+
+const mapUser = (value: UserDto): BoardUser => ({
+  id: value.id,
+  email: value.email ?? '',
+  firstName: value.first_name ?? '',
+  lastName: value.last_name ?? '',
+  fullName: value.full_name?.trim() || [value.first_name ?? '', value.last_name ?? ''].join(' ').trim() || 'Пользователь',
+  username: value.username ?? '',
+  avatarUrl: normalizeBackendAssetUrl(value.avatar_url) ?? '',
+  role: value.role ?? '',
+  availabilityStatus: value.availability_status ?? '',
+})
+
+const mapLabel = (value: LabelDto): BoardLabel => ({
+  id: value.id,
+  boardId: value.board_id,
+  name: value.name,
+  color: value.color,
+  createdAt: value.created_at ?? '',
+})
+
+const mapAttachment = (value: AttachmentDto): BoardAttachment => ({
+  id: value.id,
+  taskId: value.task_id,
+  fileName: value.file_name,
+  objectName: value.object_name ?? '',
+  fileSize: Number(value.file_size ?? 0),
+  mimeType: value.mime_type,
+  downloadUrl: normalizeBackendAssetUrl(value.download_url) ?? '',
+  createdAt: value.created_at,
+})
+
+const mapTask = (value: TaskDto): BoardTask => ({
+  id: value.id,
+  boardId: value.board_id,
+  columnId: value.column_id,
+  sprintId: value.sprint_id ?? '',
+  title: value.title,
+  description: value.description ?? '',
+  priority: value.priority ?? 'medium',
+  status: value.status ?? '',
+  assigneeIds: Array.isArray(value.assignee_ids) ? value.assignee_ids : [],
+  originalEstimateSec: Number(value.original_estimate_sec ?? 0),
+  timeSpentSec: Number(value.time_spent_sec ?? 0),
+  dueAt: value.due_at ?? '',
+  createdBy: Number(value.created_by ?? 0),
+  createdAt: value.created_at ?? '',
+  updatedAt: value.updated_at ?? '',
+  attachments: Array.isArray(value.attachments) ? value.attachments.map(mapAttachment) : [],
+  labels: Array.isArray(value.labels) ? value.labels.map(mapLabel) : [],
+})
+
+const mapColumn = (value: ColumnDto): BoardColumn => ({
+  id: value.id,
+  boardId: value.board_id,
+  name: value.name,
+  key: value.key,
+  position: Number(value.position ?? 0),
+})
+
+const mapSprint = (value: SprintDto): BoardSprint => ({
+  id: value.id,
+  boardId: value.board_id,
+  name: value.name,
+  status: value.status,
+  startDate: value.start_date ?? '',
+  endDate: value.end_date ?? '',
+})
+
+const mapMember = (value: MemberDto): BoardMember => ({
+  boardId: value.board_id,
+  userId: value.user_id,
+  role: value.role ?? 'member',
+  user: value.user
+    ? mapUser(value.user)
+    : value.full_name
+      ? {
+          id: value.user_id,
+          email: '',
+          firstName: '',
+          lastName: '',
+          fullName: value.full_name,
+          username: '',
+          avatarUrl: '',
+          role: value.role ?? 'member',
+          availabilityStatus: '',
+        }
+      : null,
+})
+
+const mapBoardDetails = (data: BoardDetailsDto): BoardDetails => ({
+  board: data.board
+    ? mapBoard(data.board)
+    : {
+        id: '',
+        name: 'Фильтрованные задачи',
+        ownerId: 0,
+        createdAt: '',
+      },
+  background: mapBackground(data.background),
+  columns: (data.columns ?? [])
+    .map((value) => ({
+      column: mapColumn(value.column),
+      tasks: (value.tasks ?? []).map(mapTask),
+    }))
+    .sort((a, b) => a.column.position - b.column.position),
+  sprints: (data.sprints ?? []).map(mapSprint),
+  members: (data.members ?? []).map(mapMember),
+})
+
+const appendArrayParam = (params: URLSearchParams, key: string, values: Array<string | number> | undefined) => {
+  if (!values?.length) return
+  values.forEach((value) => params.append(key, String(value)))
+}
+
+const toRequestPath = (url: string): string => {
+  try {
+    const resolved = new URL(url, window.location.origin)
+    if (resolved.origin === window.location.origin) {
+      return `${resolved.pathname}${resolved.search}`
+    }
+  } catch {
+    // ignore and fallback to raw url
+  }
+  return url
+}
+
+export class HttpBoardRepository implements BoardRepository {
+  private readonly sessionStore: AuthSessionStore
+
+  constructor(sessionStore: AuthSessionStore) {
+    this.sessionStore = sessionStore
+  }
+
+  async listBoards(): Promise<Board[]> {
+    const response = await this.fetchAuthorized('/api/v1/kanban/boards')
+    const data = (await response.json()) as BoardDto[]
+    return (data ?? []).map(mapBoard)
+  }
+
+  async getBoard(boardId: string): Promise<BoardDetails> {
+    const response = await this.fetchAuthorized(`/api/v1/kanban/boards/${boardId}`)
+    const data = (await response.json()) as BoardDetailsDto
+    return mapBoardDetails(data)
+  }
+
+  async getFilteredBoard(params: KanbanFilteredBoardParams): Promise<BoardDetails> {
+    const query = new URLSearchParams()
+    if (params.userId) query.set('user_id', String(params.userId))
+    if (params.status) query.set('status', params.status)
+    if (params.date) query.set('date', params.date)
+    if (params.name) query.set('name', params.name)
+    if (params.labelId) query.set('label_id', params.labelId)
+
+    const response = await this.fetchAuthorized(`/api/v1/kanban/board/filtered?${query.toString()}`)
+    const data = (await response.json()) as BoardDetailsDto
+    return mapBoardDetails(data)
+  }
+
+  async createBoard(name: string): Promise<Board> {
+    const response = await this.fetchAuthorized('/api/v1/kanban/boards', {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    })
+    const data = (await response.json()) as BoardDto
+    return mapBoard(data)
+  }
+
+  async updateBoard(boardId: string, name: string): Promise<Board> {
+    const response = await this.fetchAuthorized(`/api/v1/kanban/boards/${boardId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ name }),
+    })
+    const data = (await response.json()) as BoardDto
+    return mapBoard(data)
+  }
+
+  async deleteBoard(boardId: string): Promise<void> {
+    await this.fetchAuthorized(`/api/v1/kanban/boards/${boardId}`, { method: 'DELETE' })
+  }
+
+  async uploadBoardBackgroundImage(boardId: string, file: File): Promise<BoardBackground> {
+    const form = new FormData()
+    form.append('file', file)
+    const response = await this.fetchAuthorized(`/api/v1/kanban/boards/${boardId}/background/image`, {
+      method: 'POST',
+      body: form,
+    })
+    const data = (await response.json()) as BackgroundDto
+    return mapBackground(data) ?? { imageUrl: '', mode: '', presetHex: '', presetId: '' }
+  }
+
+  async deleteBoardBackgroundImage(boardId: string): Promise<BoardBackground> {
+    const response = await this.fetchAuthorized(`/api/v1/kanban/boards/${boardId}/background/image`, {
+      method: 'DELETE',
+    })
+    const data = (await response.json()) as BackgroundDto
+    return mapBackground(data) ?? { imageUrl: '', mode: '', presetHex: '', presetId: '' }
+  }
+
+  async setBoardBackgroundPreset(boardId: string, presetId: string): Promise<BoardBackground> {
+    const response = await this.fetchAuthorized(`/api/v1/kanban/boards/${boardId}/background/preset`, {
+      method: 'PUT',
+      body: JSON.stringify({ preset_id: presetId }),
+    })
+    const data = (await response.json()) as BackgroundDto
+    return mapBackground(data) ?? { imageUrl: '', mode: '', presetHex: '', presetId: '' }
+  }
+
+  getBoardBackgroundImageDownloadUrl(boardId: string): string {
+    return `/api/v1/kanban/boards/${boardId}/background/image/download`
+  }
+
+  async downloadBoardBackgroundImage(boardId: string): Promise<Blob> {
+    const response = await this.fetchAuthorized(this.getBoardBackgroundImageDownloadUrl(boardId), {
+      headers: {
+        Accept: 'image/*',
+      },
+    })
+
+    return response.blob()
+  }
+
+  async listBoardLabels(boardId: string): Promise<BoardLabel[]> {
+    const response = await this.fetchAuthorized(`/api/v1/kanban/boards/${boardId}/labels`)
+    const data = (await response.json()) as LabelDto[]
+    return (data ?? []).map(mapLabel)
+  }
+
+  async createBoardLabel(boardId: string, payload: { name: string; color: string }): Promise<BoardLabel> {
+    const response = await this.fetchAuthorized(`/api/v1/kanban/boards/${boardId}/labels`, {
+      method: 'POST',
+      body: JSON.stringify({ name: payload.name, color: payload.color }),
+    })
+    const data = (await response.json()) as LabelDto
+    return mapLabel(data)
+  }
+
+  async deleteBoardLabel(labelId: string): Promise<void> {
+    await this.fetchAuthorized(`/api/v1/kanban/labels/${labelId}`, {
+      method: 'DELETE',
+    })
+  }
+
+  async createColumn(boardId: string, name: string): Promise<void> {
+    await this.fetchAuthorized('/api/v1/kanban/columns', {
+      method: 'POST',
+      body: JSON.stringify({ board_id: boardId, name }),
+    })
+  }
+
+  async updateColumn(columnId: string, name: string): Promise<void> {
+    await this.fetchAuthorized(`/api/v1/kanban/columns/${columnId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ name }),
+    })
+  }
+
+  async deleteColumn(columnId: string): Promise<void> {
+    await this.fetchAuthorized(`/api/v1/kanban/columns/${columnId}`, {
+      method: 'DELETE',
+    })
+  }
+
+  async moveColumn(columnId: string, newPosition: number): Promise<void> {
+    await this.fetchAuthorized(`/api/v1/kanban/columns/${columnId}/move`, {
+      method: 'PUT',
+      body: JSON.stringify({ new_position: newPosition }),
+    })
+  }
+
+  async createTask(payload: CreateBoardTaskPayload): Promise<BoardTask> {
+    const response = await this.fetchAuthorized('/api/v1/kanban/tasks', {
+      method: 'POST',
+      body: JSON.stringify({
+        board_id: payload.boardId,
+        sprint_id: payload.sprintId || undefined,
+        title: payload.title,
+        description: payload.description || undefined,
+        assignee_ids: payload.assigneeIds,
+        priority: payload.priority,
+        original_estimate_sec: payload.originalEstimateSec,
+        due_at: payload.dueAt || undefined,
+        parent_id: payload.parentId || undefined,
+        attachment_file_ids: payload.attachmentFileIds?.length ? payload.attachmentFileIds : undefined,
+      }),
+    })
+
+    const data = (await response.json()) as TaskDto
+    return mapTask(data)
+  }
+
+  async listMyTodoTasks(): Promise<BoardTask[]> {
+    const response = await this.fetchAuthorized('/api/v1/kanban/tasks/my-todo')
+    const data = (await response.json()) as TaskDto[]
+    return (data ?? []).map(mapTask)
+  }
+
+  async searchTasks(params: KanbanTaskSearchParams): Promise<BoardTask[]> {
+    const query = new URLSearchParams()
+    if (params.q) query.set('q', params.q)
+    if (params.boardId) query.set('board_id', params.boardId)
+    if (params.dateFrom) query.set('date_from', params.dateFrom)
+    if (params.dateTo) query.set('date_to', params.dateTo)
+    appendArrayParam(query, 'priorities', params.priorities)
+    appendArrayParam(query, 'assignee_ids', params.assigneeIds)
+    appendArrayParam(query, 'column_ids', params.columnIds)
+    appendArrayParam(query, 'column_keys', params.columnKeys)
+    appendArrayParam(query, 'label_ids', params.labelIds)
+
+    const response = await this.fetchAuthorized(`/api/v1/kanban/tasks/search?${query.toString()}`)
+    const data = (await response.json()) as TaskDto[]
+    return (data ?? []).map(mapTask)
+  }
+
+  async getTask(taskId: string): Promise<BoardTask> {
+    const response = await this.fetchAuthorized(`/api/v1/kanban/tasks/${taskId}`)
+    const data = (await response.json()) as TaskDto
+    return mapTask(data)
+  }
+
+  async updateTask(taskId: string, payload: UpdateBoardTaskPayload): Promise<void> {
+    const dueAt = payload.dueAt?.trim()
+
+    await this.fetchAuthorized(`/api/v1/kanban/tasks/${taskId}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        title: payload.title,
+        description: payload.description,
+        priority: payload.priority,
+        due_at: dueAt || undefined,
+        sprint_id: payload.sprintId,
+        assignee_ids: payload.assigneeIds,
+        original_estimate_sec: payload.originalEstimateSec,
+        parent_id: payload.parentId,
+        add_attachment_file_ids: payload.addAttachmentFileIds,
+        status: payload.status,
+        label_ids: payload.labelIds,
+      }),
+    })
+  }
+
+  async deleteTask(taskId: string): Promise<void> {
+    await this.fetchAuthorized(`/api/v1/kanban/tasks/${taskId}`, {
+      method: 'DELETE',
+    })
+  }
+
+  async moveTask(taskId: string, toColumnId: string): Promise<void> {
+    await this.fetchAuthorized(`/api/v1/kanban/tasks/${taskId}/move`, {
+      method: 'PUT',
+      body: JSON.stringify({ to_column_id: toColumnId }),
+    })
+  }
+
+  async updateTaskStatus(taskId: string, status: string): Promise<BoardTask> {
+    const response = await this.fetchAuthorized(`/api/v1/kanban/tasks/${taskId}/status`, {
+      method: 'PUT',
+      body: JSON.stringify({ status }),
+    })
+    const data = (await response.json()) as TaskDto
+    return mapTask(data)
+  }
+
+  async uploadKanbanFile(file: File): Promise<{ fileId: string; downloadUrl: string; fileName: string }> {
+    const form = new FormData()
+    form.append('file', file)
+    const response = await this.fetchAuthorized('/api/v1/kanban/tasks/upload', {
+      method: 'POST',
+      body: form,
+    })
+    const data = (await response.json()) as UploadedFileDto
+    return {
+      fileId: data.id,
+      downloadUrl: normalizeBackendAssetUrl(data.download_url) ?? '',
+      fileName: data.real_name ?? data.file_name ?? '',
+    }
+  }
+
+  async attachExistingFile(taskId: string, fileId: string): Promise<void> {
+    await this.fetchAuthorized(`/api/v1/kanban/tasks/${taskId}/attachments`, {
+      method: 'POST',
+      body: JSON.stringify({ file_id: fileId }),
+    })
+  }
+
+  async createSprint(boardId: string, payload: { name: string; startDate?: string; endDate?: string }): Promise<BoardSprint> {
+    const response = await this.fetchAuthorized(`/api/v1/kanban/boards/${boardId}/sprints`, {
+      method: 'POST',
+      body: JSON.stringify({
+        name: payload.name,
+        start_date: payload.startDate || undefined,
+        end_date: payload.endDate || undefined,
+      }),
+    })
+
+    const data = (await response.json()) as SprintDto
+    return mapSprint(data)
+  }
+
+  async listSprints(): Promise<BoardSprint[]> {
+    const response = await this.fetchAuthorized('/api/v1/kanban/sprints')
+    const data = (await response.json()) as SprintDto[]
+    return (data ?? []).map(mapSprint)
+  }
+
+  async listUsers(): Promise<BoardUser[]> {
+    const response = await this.fetchAuthorized('/api/v1/users')
+    const data = (await response.json()) as UserDto[]
+    return (data ?? []).map(mapUser)
+  }
+
+  async getUserDetails(userId: number): Promise<BoardUser> {
+    const response = await this.fetchAuthorized(`/api/v1/users/${userId}/details`)
+    const data = (await response.json()) as UserDto
+    return mapUser(data)
+  }
+
+  async addMembers(boardId: string, members: Array<{ userId: number; role?: string }>): Promise<void> {
+    await this.fetchAuthorized(`/api/v1/kanban/boards/${boardId}/members`, {
+      method: 'POST',
+      body: JSON.stringify({
+        members: members.map((member) => ({
+          user_id: member.userId,
+          role: member.role,
+        })),
+      }),
+    })
+  }
+
+  async removeMember(boardId: string, userId: number): Promise<void> {
+    await this.fetchAuthorized(`/api/v1/kanban/boards/${boardId}/members/${userId}`, {
+      method: 'DELETE',
+    })
+  }
+
+  async updateMemberRole(boardId: string, userId: number, role: string): Promise<void> {
+    await this.fetchAuthorized(`/api/v1/kanban/boards/${boardId}/members/${userId}/role`, {
+      method: 'PUT',
+      body: JSON.stringify({ role }),
+    })
+  }
+
+  async uploadTaskFile(taskId: string, file: File): Promise<void> {
+    const formData = new FormData()
+    formData.append('file', file)
+
+    await this.fetchAuthorized(`/api/v1/kanban/tasks/${taskId}/files`, {
+      method: 'POST',
+      body: formData,
+    })
+  }
+
+  async deleteTaskFile(taskId: string, fileId: string): Promise<void> {
+    await this.fetchAuthorized(`/api/v1/kanban/tasks/${taskId}/files/${fileId}`, {
+      method: 'DELETE',
+    })
+  }
+
+  getTaskFileDownloadUrl(taskId: string, fileId: string): string {
+    return `/api/v1/kanban/tasks/${taskId}/files/${fileId}/download`
+  }
+
+  async listTaskComments(taskId: string): Promise<BoardComment[]> {
+    const response = await this.fetchAuthorized(`/api/v1/kanban/tasks/${taskId}/comments`)
+    const data = (await response.json()) as CommentDto[]
+    return (data ?? []).map((value) => ({
+      id: value.id,
+      taskId: value.task_id,
+      userId: value.user_id,
+      content: value.content ?? '',
+      attachmentUrl: normalizeBackendAssetUrl(value.attachment_url) ?? '',
+      createdAt: value.created_at,
+      updatedAt: value.updated_at ?? value.created_at,
+      author: value.author ? mapUser(value.author) : null,
+    }))
+  }
+
+  async createTaskComment(taskId: string, payload: { content: string; attachmentUrl?: string }): Promise<BoardComment> {
+    const response = await this.fetchAuthorized(`/api/v1/kanban/tasks/${taskId}/comments`, {
+      method: 'POST',
+      body: JSON.stringify({ content: payload.content, attachment_url: payload.attachmentUrl || undefined }),
+    })
+    const data = (await response.json()) as CommentDto
+    return {
+      id: data.id,
+      taskId: data.task_id,
+      userId: data.user_id,
+      content: data.content ?? '',
+      attachmentUrl: normalizeBackendAssetUrl(data.attachment_url) ?? '',
+      createdAt: data.created_at,
+      updatedAt: data.updated_at ?? data.created_at,
+      author: data.author ? mapUser(data.author) : null,
+    }
+  }
+
+  async createTaskCommentPhoto(taskId: string, payload: { file: File; content?: string }): Promise<BoardComment> {
+    if (!isSupportedCommentPhotoFile(payload.file)) {
+      throw new Error('Допустимы только изображения JPG и PNG.')
+    }
+
+    const form = new FormData()
+    form.append('file', payload.file)
+    if (payload.content) form.append('content', payload.content)
+
+    const response = await this.fetchAuthorized(`/api/v1/kanban/tasks/${taskId}/comments/photo`, {
+      method: 'POST',
+      body: form,
+    })
+    const data = (await response.json()) as CommentDto
+    return {
+      id: data.id,
+      taskId: data.task_id,
+      userId: data.user_id,
+      content: data.content ?? '',
+      attachmentUrl: normalizeBackendAssetUrl(data.attachment_url) ?? '',
+      createdAt: data.created_at,
+      updatedAt: data.updated_at ?? data.created_at,
+      author: data.author ? mapUser(data.author) : null,
+    }
+  }
+
+  async downloadAttachmentByUrl(url: string): Promise<Blob> {
+    const requestPath = toRequestPath(url)
+    const response = await this.fetchAuthorized(requestPath, {
+      headers: {
+        Accept: '*/*',
+      },
+    })
+    return response.blob()
+  }
+
+  async updateComment(commentId: string, content: string): Promise<void> {
+    await this.fetchAuthorized(`/api/v1/kanban/comments/${commentId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ content }),
+    })
+  }
+
+  async deleteComment(commentId: string): Promise<void> {
+    await this.fetchAuthorized(`/api/v1/kanban/comments/${commentId}`, {
+      method: 'DELETE',
+    })
+  }
+
+  async addTaskLabel(taskId: string, labelId: string): Promise<void> {
+    await this.fetchAuthorized(`/api/v1/kanban/tasks/${taskId}/labels`, {
+      method: 'POST',
+      body: JSON.stringify({ label_id: labelId }),
+    })
+  }
+
+  async removeTaskLabel(taskId: string, labelId: string): Promise<void> {
+    await this.fetchAuthorized(`/api/v1/kanban/tasks/${taskId}/labels/${labelId}`, {
+      method: 'DELETE',
+    })
+  }
+
+  async addWorklog(taskId: string, payload: { timeSpentSec: number; comment?: string; startedAt?: string }): Promise<void> {
+    await this.fetchAuthorized(`/api/v1/kanban/tasks/${taskId}/worklogs`, {
+      method: 'POST',
+      body: JSON.stringify({
+        time_spent_sec: payload.timeSpentSec,
+        comment: payload.comment,
+        started_at: payload.startedAt ?? new Date().toISOString(),
+      }),
+    })
+  }
+
+  async listWorklogs(taskId: string): Promise<BoardWorklog[]> {
+    const response = await this.fetchAuthorized(`/api/v1/kanban/tasks/${taskId}/worklogs`)
+    const data = (await response.json()) as WorklogDto[]
+
+    return (data ?? []).map((value) => ({
+      id: value.id,
+      taskId: value.task_id,
+      userId: value.user_id,
+      timeSpentSec: Number(value.time_spent_sec ?? 0),
+      comment: value.comment ?? '',
+      startedAt: value.started_at ?? '',
+      createdAt: value.created_at,
+    }))
+  }
+
+  async getTaskHistory(taskId: string): Promise<BoardHistory[]> {
+    const response = await this.fetchAuthorized(`/api/v1/kanban/tasks/${taskId}/history`)
+    const data = (await response.json()) as HistoryDto[]
+
+    return (data ?? []).map((value) => ({
+      id: value.id,
+      taskId: value.task_id,
+      userId: value.user_id,
+      action: value.action,
+      fieldName: value.field_name,
+      oldValue: value.old_value,
+      newValue: value.new_value,
+      details: value.details ?? '',
+      createdAt: value.created_at,
+      user: value.user ? mapUser(value.user) : null,
+    }))
+  }
+
+  async getOrgStats(stateBodyId: number): Promise<OrgKanbanStats> {
+    const response = await this.fetchAuthorized(`/api/v1/kanban/org/stats?state_body_id=${stateBodyId}`)
+    const data = (await response.json()) as OrgStatsDto
+
+    return {
+      stateBodyId: data.state_body_id,
+      summary: (data.summary ?? []).map((item) => ({ status: item.status, count: item.count })),
+      projects: (data.projects ?? []).map((project) => ({
+        boardId: project.board_id,
+        boardName: project.board_name,
+        totalTasks: project.total_tasks,
+        statuses: (project.statuses ?? []).map((status) => ({ status: status.status, count: status.count })),
+      })),
+      closedBy: (data.closed_by ?? []).map((person) => ({
+        userId: person.user_id,
+        fullName: person.full_name,
+        closedCount: person.closed_count,
+        tasks: (person.tasks ?? []).map((task) => ({
+          taskId: task.task_id,
+          title: task.title,
+          boardId: task.board_id,
+          boardName: task.board_name,
+          closedAt: task.closed_at,
+        })),
+      })),
+    }
+  }
+
+  async getOrgStatsAccessCheck(stateBodyId: number): Promise<OrgAccessCheck> {
+    const response = await this.fetchAuthorized(`/api/v1/kanban/org/stats/access-check?state_body_id=${stateBodyId}`)
+    const data = (await response.json()) as AccessCheckDto
+    return {
+      allowed: Boolean(data.allowed),
+      reason: data.reason ?? '',
+      stateBodyId: data.state_body_id,
+    }
+  }
+
+  async listOrgStatsAccessUsers(stateBodyId: number): Promise<OrgAccessUser[]> {
+    const response = await this.fetchAuthorized(`/api/v1/kanban/org/stats/${stateBodyId}/access`)
+    const data = (await response.json()) as AccessUserDto[]
+    return (data ?? []).map((item) => ({
+      userId: item.user_id,
+      fullName: item.full_name,
+      grantedBy: item.granted_by,
+      createdAt: item.created_at,
+    }))
+  }
+
+  async grantOrgStatsAccess(stateBodyId: number, userId: number): Promise<void> {
+    await this.fetchAuthorized(`/api/v1/kanban/org/stats/${stateBodyId}/access`, {
+      method: 'POST',
+      body: JSON.stringify({ user_id: userId }),
+    })
+  }
+
+  async revokeOrgStatsAccess(stateBodyId: number, userId: number): Promise<void> {
+    await this.fetchAuthorized(`/api/v1/kanban/org/stats/${stateBodyId}/access/${userId}`, {
+      method: 'DELETE',
+    })
+  }
+
+  async listOrgKanbanAccessUsers(stateBodyId: number): Promise<OrgAccessUser[]> {
+    const response = await this.fetchAuthorized(`/api/v1/kanban/org/${stateBodyId}/access`)
+    const data = (await response.json()) as AccessUserDto[]
+    return (data ?? []).map((item) => ({
+      userId: item.user_id,
+      fullName: item.full_name,
+      grantedBy: item.granted_by,
+      createdAt: item.created_at,
+    }))
+  }
+
+  async grantOrgKanbanAccess(stateBodyId: number, userId: number): Promise<void> {
+    await this.fetchAuthorized(`/api/v1/kanban/org/${stateBodyId}/access`, {
+      method: 'POST',
+      body: JSON.stringify({ user_id: userId }),
+    })
+  }
+
+  async revokeOrgKanbanAccess(stateBodyId: number, userId: number): Promise<void> {
+    await this.fetchAuthorized(`/api/v1/kanban/org/${stateBodyId}/access/${userId}`, {
+      method: 'DELETE',
+    })
+  }
+
+  private async fetchAuthorized(path: string, init: RequestInit = {}): Promise<Response> {
+    return authorizedFetch(this.sessionStore, path, init)
+  }
+}

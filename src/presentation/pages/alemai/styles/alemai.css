@@ -1,0 +1,132 @@
+@import "@fontsource/manrope/400.css";
+@import "@fontsource/manrope/500.css";
+@import "@fontsource/manrope/600.css";
+@import "@fontsource/manrope/700.css";
+@import "@fontsource/manrope/800.css";
+@import "@fontsource/space-grotesk/500.css";
+@import "@fontsource/space-grotesk/600.css";
+@import "@fontsource/space-grotesk/700.css";
+
+.chat-shell {
+  --color-surface: #ffffff;
+  --color-surface-muted: #f9fafb; /* gray-50 */
+  --color-surface-hover: #f3f4f6; /* gray-100 */
+  --color-border: #e5e7eb; /* gray-200 */
+  --color-border-hover: #d1d5db; /* gray-300 */
+  
+  --color-primary: #0F62FE; /* IBM style classic blue */
+  --color-primary-hover: #0043CE;
+  --color-primary-muted: #EDF5FF;
+  
+  --color-text-main: #111827; /* gray-900 */
+  --color-text-muted: #6b7280; /* gray-500 */
+  
+  --color-error: #ef4444; /* red-500 */
+  
+  --font-sans: "Manrope", sans-serif;
+  --font-head: "Space Grotesk", "Manrope", sans-serif;
+  
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.5rem;
+}
+
+.chat-shell * {
+  font-family: var(--font-sans);
+}
+
+.chat-shell {
+  color: var(--color-text-main);
+  background-color: var(--color-surface);
+}
+
+.chat-shell h1,
+.chat-shell h2,
+.chat-shell h3 {
+  font-family: var(--font-head);
+  letter-spacing: -0.01em;
+}
+
+/* Transitions */
+.chat-shell button, .chat-shell a {
+  transition: all 0.15s ease-in-out;
+}
+
+.chat-shell button:active {
+  transform: scale(0.98);
+}
+
+/* Reset basic stuff since we removed heavy utility classes */
+.chat-shell textarea {
+  resize: none;
+}
+
+/* Scrollbars */
+.chat-shell ::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.chat-shell ::-webkit-scrollbar-track {
+  background: transparent;
+}
+.chat-shell ::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: 99px;
+}
+.chat-shell ::-webkit-scrollbar-thumb:hover {
+  background: var(--color-border-hover);
+}
+
+/* Animations */
+@keyframes slideInUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.chat-shell .msg-enter {
+  animation: slideInUp 0.3s ease-out forwards;
+}
+
+.chat-shell .panel-enter {
+  animation: fadeIn 0.4s ease-out forwards;
+}
+
+/* Pulse / Shimmer Loader for Conversation Skeleton */
+.chat-conversation-loading__dot {
+  animation: pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .5; }
+}
+
+.chat-conversation-loading__line {
+  background: linear-gradient(90deg, var(--color-surface-hover) 25%, var(--color-border) 50%, var(--color-surface-hover) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite linear;
+}
+
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* Minimalist utils */
+.chat-shell .hide-scrollbars::-webkit-scrollbar {
+  display: none;
+}
+.chat-shell .hide-scrollbars {
+  -ms-overflow-style: none;  /* IE and Edge */
+  scrollbar-width: none;  /* Firefox */
+}

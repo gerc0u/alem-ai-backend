@@ -1,0 +1,225 @@
+import type { HomeDashboardData } from '../../domain/entities/HomeDashboard'
+import { C, STATS } from '../pages/dashboard/model/constants'
+
+const monthShort = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']
+
+const toShortDate = (iso: string): string => {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) {
+    return '-'
+  }
+
+  return `${date.getDate()} ${monthShort[date.getMonth()]}`
+}
+
+const toShortTime = (iso: string): string => {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) {
+    return '--:--'
+  }
+
+  return date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+}
+
+const toDeltaLabel = (delta: number): string => (delta >= 0 ? 'vs прошлая неделя' : 'vs вчера')
+
+const resolveServiceIcon = (name: string): string => {
+  const value = name.toLowerCase()
+  if (value.includes('calendar') || value.includes('календар')) return 'calendar_month'
+  if (value.includes('meet') || value.includes('встреч')) return 'videocam'
+  if (value.includes('ai') || value.includes('assistant')) return 'auto_awesome'
+  if (value.includes('board') || value.includes('kanban')) return 'view_kanban'
+  if (value.includes('chat') || value.includes('mess')) return 'forum'
+  return 'apps'
+}
+
+export interface HomeDashboardViewModel {
+  stats: Array<{
+    id: string
+    label: string
+    value: number
+    unit: string
+    delta: number
+    deltaLabel: string
+    icon: string
+    color: string
+    bg: string
+    sparkline: number[]
+    backgroundImage?: string
+  }>
+  tasks: Array<{
+    id: string
+    title: string
+    priority: string
+    due: string
+    status: string
+    assignee: string
+    prog: number
+  }>
+  events: Array<{
+    id: string
+    title: string
+    time: string
+    end: string
+    tag: string
+    color: string
+    attendees: string[]
+  }>
+  notifications: Array<{
+    id: string
+    icon: string
+    title: string
+    sub: string
+    read: boolean
+    color: string
+  }>
+  services: Array<{
+    id: number
+    link: string
+    icon: string
+    label: string
+    count: string
+    color: string
+    appPhoto: string | null
+  }>
+  performance: {
+    periodScore: number
+    totalScore: number
+    level: number
+    progressPercent: number
+  }
+  _extra?: {
+    dynamics?: {
+      average_load: number
+      labels: string[]
+      datasets: Array<{ name: string; data: number[] }>
+    }
+    structure?: {
+      total_count: number
+      stats: Array<{ label: string; count: number }>
+    }
+    progress?: {
+      completed_count: number
+      total_count: number
+      percentage: number
+    }
+  }
+}
+
+export const getDefaultHomeDashboardViewModel = (): HomeDashboardViewModel => ({
+  stats: STATS,
+  tasks: [],
+  events: [],
+  notifications: [],
+  services: [],
+  performance: {
+    periodScore: 0,
+    totalScore: 0,
+    level: 0,
+    progressPercent: 0,
+  },
+})
+
+export const toHomeDashboardViewModel = (data: HomeDashboardData): HomeDashboardViewModel => {
+  const summary = data.summary?.summary
+  const dynamics = data.summary?.efficiency_dynamics
+  const structure = data.summary?.task_structure
+  const progress = data.summary?.completion_progress
+
+  // 1. Stats
+  const stats = [
+    {
+      ...STATS[0],
+      value: summary?.active_tasks.count ?? data.myTodoTasks.length,
+      delta: summary?.active_tasks.trend_percentage ?? 0,
+      deltaLabel: toDeltaLabel(summary?.active_tasks.trend_percentage ?? 0),
+      sparkline: summary?.active_tasks.sparkline ?? [0, 0, 0, 0, 0, 0, 0],
+    },
+    {
+      ...STATS[1],
+      value: summary?.meetings_today.count ?? data.weekEvents.count,
+      delta: summary?.meetings_today.trend_percentage ?? 0,
+      deltaLabel: toDeltaLabel(summary?.meetings_today.trend_percentage ?? 0),
+    },
+    {
+      ...STATS[2],
+      value: summary?.documents.count ?? data.sharedItems.count,
+      delta: summary?.documents.trend_percentage ?? 0,
+      deltaLabel: 'новых за неделю',
+    },
+    {
+      ...STATS[3],
+      value: summary?.weekly_points.count ?? data.gamification.periodScore,
+      delta: summary?.weekly_points.trend_percentage ?? 0,
+      deltaLabel: `+${summary?.weekly_points.today_points ?? 0} сегодня`,
+    },
+  ]
+
+  // 2. Tasks
+  const tasks = data.myTodoTasks.map((task) => {
+    const status = task.status?.toLowerCase() === 'todo' ? 'К выполнению' : task.status
+    return {
+      id: task.id,
+      title: task.title,
+      priority: '—',
+      due: task.dueAt ? toShortDate(task.dueAt) : '—',
+      status,
+      assignee: '',
+      prog: 0,
+    }
+  })
+
+  // 3. Events
+  const events = data.upcomingEvents.slice(0, 3).map((event) => ({
+    id: event.id,
+    title: event.title,
+    time: toShortTime(event.startTime),
+    end: toShortTime(event.endTime),
+    tag: event.isOnline ? 'Онлайн' : event.location || 'Оффлайн',
+    color: event.isOnline ? C.blue : C.green,
+    attendees: [],
+  }))
+
+  // 4. Notifications
+  const notifications = data.notifications.map((notification) => ({
+    id: notification.id,
+    icon: notification.type.includes('calendar') ? 'event' : notification.type.includes('task') ? 'task_alt' : 'description',
+    title: notification.title,
+    sub: `${notification.content} · ${toShortDate(notification.createdAt)}`,
+    read: notification.isRead,
+    color: notification.isRead ? C.inkMuted : C.blue,
+  }))
+
+  // 5. Services — из GET /api/v1/public-apps/favorites (см. HttpHomeRepository.getFavorites)
+  const services = data.favorites.map((app) => ({
+    id: app.id,
+    link: app.link,
+    icon: resolveServiceIcon(app.appName),
+    label: app.appName,
+    count: app.isGlobal ? 'Глобальный' : 'Личный',
+    color: app.isGlobal ? C.blue : C.green,
+    appPhoto: app.appPhoto,
+  }))
+
+  return {
+    stats,
+    tasks,
+    events,
+    notifications,
+    services,
+    performance: {
+      periodScore: summary?.weekly_points.count ?? data.gamification.periodScore,
+      totalScore: data.gamification.totalScore,
+      level: data.gamification.level,
+      progressPercent: progress?.percentage ?? Math.min(100, Math.max(0, data.gamification.totalScore)),
+    },
+    // Adding extra fields for the charts if needed, 
+    // although DashboardPage uses local derived data for some charts, 
+    // we should update DashboardPage to use these if possible.
+    _extra: {
+      dynamics,
+      structure,
+      progress,
+    },
+  }
+}

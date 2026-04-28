@@ -1,0 +1,1832 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import type { BoardTask, BoardUser } from '../../../domain/entities/board/BoardModels'
+import MaterialSymbol from '../../../shared/ui/MaterialSymbol'
+import AppToast from '../../../shared/ui/AppToast'
+import { getErrorMessage } from '../../../shared/utils/getErrorMessage'
+import { createBoardController } from '../../board/createBoardController'
+import { createAuthController } from '../../auth/createAuthController'
+import BoardAdvancedPanel from '../../components/board/BoardAdvancedPanel'
+import BoardColumnCard from '../../components/board/BoardColumnCard'
+import BoardFilters from '../../components/board/BoardFilters'
+import BoardHeader from '../../components/board/BoardHeader'
+import BoardMembersModal from '../../components/board/BoardMembersModal'
+import BoardSkeleton from '../../components/board/BoardSkeleton'
+import CreateBoardModal from '../../components/board/CreateBoardModal'
+import CreateSprintModal from '../../components/board/CreateSprintModal'
+import CreateTaskModal from '../../components/board/CreateTaskModal'
+import TaskDetailModal from '../../components/board/TaskDetailModal'
+import BoardPickerGrid from '../../components/board/BoardPickerGrid'
+import BoardToolsMenu from '../../components/board/BoardToolsMenu'
+import { AlemAIUploadModal } from '../../components/board/AlemAIUploadModal'
+import { AlemAIGeneratedTasks } from '../../components/board/AlemAIGeneratedTasks'
+import AppConfirmDialog from '../../../shared/ui/AppConfirmDialog'
+import AppPromptDialog from '../../../shared/ui/AppPromptDialog'
+import { createAlemAiController } from '../../alem-ai/createAlemAiController'
+import type { TzAiTaskItem } from '../alemai/tzai/types'
+import type {
+  BoardActivityViewModel,
+  BoardCommentViewModel,
+  BoardDetailsViewModel,
+  BoardLabelViewModel,
+  BoardOptionViewModel,
+  BoardUserViewModel,
+} from '../../view-models/BoardViewModel'
+
+const LAST_BOARD_KEY = 'superapp.last_board_id'
+const BOARD_VISIT_IDS_KEY = 'superapp.board_visit_ids'
+
+const pushBoardVisitId = (boardId: string) => {
+  try {
+    const raw = window.localStorage.getItem(BOARD_VISIT_IDS_KEY)
+    const parsed = raw ? (JSON.parse(raw) as unknown) : []
+    const prev = Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : []
+    const next = [boardId, ...prev.filter((id) => id !== boardId)].slice(0, 24)
+    window.localStorage.setItem(BOARD_VISIT_IDS_KEY, JSON.stringify(next))
+  } catch {
+    window.localStorage.setItem(BOARD_VISIT_IDS_KEY, JSON.stringify([boardId]))
+  }
+}
+
+const PRESET_HEX_MAP: Record<string, string> = {
+  preset_default: '#F4F5F7',
+  preset_mint: '#EAF7F2',
+  preset_sand: '#FFF3E8',
+  preset_sky: '#EAF3FF',
+}
+
+interface BoardRouteState {
+  boardId?: string
+  taskId?: string
+}
+
+const defaultTaskForm = {
+  title: '',
+  description: '',
+  priority: 'medium' as BoardTask['priority'],
+  sprintId: '',
+  dueAt: '',
+  assigneeIds: [] as number[],
+  labelIds: [] as string[],
+  attachmentFileIds: [] as string[],
+}
+
+const moveArrayItem = <T,>(array: T[], from: number, to: number): T[] => {
+  const next = array.slice()
+  const [item] = next.splice(from, 1)
+  next.splice(to, 0, item)
+  return next
+}
+
+export default function BoardPage() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const { boardController } = useMemo(() => createBoardController(), [])
+  const { authController } = useMemo(() => createAuthController(), [])
+  const { alemAiRepository } = useMemo(() => createAlemAiController(), [])
+  const routeState = (location.state as BoardRouteState | null) ?? null
+  const requestedBoardId = typeof routeState?.boardId === 'string' ? routeState.boardId.trim() : ''
+  const requestedTaskId = typeof routeState?.taskId === 'string' ? routeState.taskId : ''
+  const skipBoardPicker = Boolean(requestedBoardId)
+  const pendingRequestedTaskIdRef = useRef(requestedTaskId)
+
+  const [boards, setBoards] = useState<BoardOptionViewModel[]>([])
+  const [boardView, setBoardView] = useState<'picker' | 'kanban'>(() => (skipBoardPicker ? 'kanban' : 'picker'))
+  const [users, setUsers] = useState<BoardUserViewModel[]>([])
+  const [boardDetails, setBoardDetails] = useState<BoardDetailsViewModel | null>(null)
+  const [selectedBoardId, setSelectedBoardId] = useState('')
+  const [selectedSprintId, setSelectedSprintId] = useState('')
+  const [search, setSearch] = useState('')
+  const [filterUserId, setFilterUserId] = useState('')
+  const [filterStatus, setFilterStatus] = useState('')
+  const [filterDate, setFilterDate] = useState('')
+  const [filterLabelId, setFilterLabelId] = useState('')
+  const [currentUserId, setCurrentUserId] = useState<number | null>(null)
+
+  const [isBootstrapLoading, setIsBootstrapLoading] = useState(true)
+  const [isBoardLoading, setIsBoardLoading] = useState(false)
+  const [isRefreshing, setIsRefreshing] = useState(false)
+  const [error, setError] = useState('')
+  const [toast, setToast] = useState('')
+
+  const setApiError = useCallback((err: unknown, fallback: string) => {
+    setError(getErrorMessage(err, fallback))
+  }, [])
+
+  const handleLoadAttachment = useCallback((url: string) => {
+    return boardController.downloadAttachmentByUrl(url)
+  }, [boardController])
+
+  // handleAttachmentDelete logic (commented out due to redundancy/mojibake)
+  const [dragColumnId, setDragColumnId] = useState('')
+  const [columnDropTargetId, setColumnDropTargetId] = useState('')
+  const [dragTaskState, setDragTaskState] = useState<{ taskId: string; sourceColumnId: string } | null>(null)
+  const columnRefs = useRef(new Map<string, HTMLDivElement>())
+
+  const [showCreateBoardModal, setShowCreateBoardModal] = useState(false)
+  const [showCreateTaskModal, setShowCreateTaskModal] = useState(false)
+  const [showCreateSprintModal, setShowCreateSprintModal] = useState(false)
+  const [showMembersModal, setShowMembersModal] = useState(false)
+  const [showTaskDetailModal, setShowTaskDetailModal] = useState(false)
+
+  const [createBoardValue, setCreateBoardValue] = useState('')
+  const [createTaskValue, setCreateTaskValue] = useState(defaultTaskForm)
+  const [createSprintValue, setCreateSprintValue] = useState({ name: '', startDate: '', endDate: '' })
+  const [selectedTaskId, setSelectedTaskId] = useState('')
+  const [selectedTaskDetails, setSelectedTaskDetails] = useState<BoardTask | null>(null)
+  const [createTaskColumnId, setCreateTaskColumnId] = useState('')
+  const [membersSelectedUserId, setMembersSelectedUserId] = useState('')
+  const [membersSelectedRole, setMembersSelectedRole] = useState('member')
+
+  const [isMutating, setIsMutating] = useState(false)
+  const [showToolsMenu, setShowToolsMenu] = useState(false)
+  const [showAdvancedPanel, setShowAdvancedPanel] = useState(false)
+  const [advancedPanelSection, setAdvancedPanelSection] = useState<'all' | 'background' | 'labels'>('all')
+  const [showEditBoardModal, setShowEditBoardModal] = useState(false)
+  const [editBoardValue, setEditBoardValue] = useState('')
+  const [showDeleteBoardConfirm, setShowDeleteBoardConfirm] = useState(false)
+  
+  const [uploadedFilesForNewTask, setUploadedFilesForNewTask] = useState<{ id: string; fileName: string }[]>([])
+
+
+  // Alem AI States
+  const [showAlemAiUploadModal, setShowAlemAiUploadModal] = useState(false)
+  const [isAlemAiProcessing, setIsAlemAiProcessing] = useState(false)
+  const [generatedAiTasks, setGeneratedAiTasks] = useState<TzAiTaskItem[]>([])
+  const [aiKanbanContext, setAiKanbanContext] = useState<Record<string, { 
+    board: { id: string; name: string }; 
+    columns: { column: { id: string; name: string } }[]; 
+    sprints: { id: string; name: string }[]; 
+    members: { user_id: number; name: string }[]; 
+  }>>({})
+  const [showAiGeneratedTasks, setShowAiGeneratedTasks] = useState(false)
+  const [activity, setActivity] = useState<BoardActivityViewModel | null>(null)
+  const [activityLoading, setActivityLoading] = useState(false)
+  const [labels, setLabels] = useState<BoardLabelViewModel[]>([])
+  const [comments, setComments] = useState<BoardCommentViewModel[]>([])
+  const [isBackgroundLoading, setIsBackgroundLoading] = useState(false)
+  const [isLabelsLoading, setIsLabelsLoading] = useState(false)
+  const [isCommentsLoading, setIsCommentsLoading] = useState(false)
+  const [resolvedBackgroundImageUrl, setResolvedBackgroundImageUrl] = useState('')
+
+  const resetTaskCreate = useCallback(() => {
+    setCreateTaskValue(defaultTaskForm)
+    setUploadedFilesForNewTask([])
+    setCreateTaskColumnId('')
+  }, [])
+
+  const [columnPrompt, setColumnPrompt] = useState<{
+    mode: 'create' | 'rename'
+    columnId: string
+    initialValue: string
+    open: boolean
+  }>({
+    mode: 'create',
+    columnId: '',
+    initialValue: '',
+    open: false,
+  })
+  const [columnPromptValue, setColumnPromptValue] = useState('')
+  const [deleteColumnId, setDeleteColumnId] = useState('')
+  const [confirmDeleteTaskOpen, setConfirmDeleteTaskOpen] = useState(false)
+
+  const selectedTask = useMemo(() => {
+    if (!boardDetails || !selectedTaskId) return null
+    for (const column of boardDetails.columns) {
+      const task = column.tasks.find((item) => item.id === selectedTaskId)
+      if (task) {
+        return task
+      }
+    }
+    return null
+  }, [boardDetails, selectedTaskId])
+
+  const selectedTaskEntity = useMemo<BoardTask | null>(() => {
+    if (selectedTaskDetails && selectedTaskDetails.id === selectedTaskId) {
+      return selectedTaskDetails
+    }
+    if (!selectedTask || !boardDetails) return null
+
+    const fromBoard = boardDetails.columns.flatMap((column) => column.tasks).find((task) => task.id === selectedTask.id)
+    if (!fromBoard) return null
+
+    return {
+      id: fromBoard.id,
+      boardId: boardDetails.boardId,
+      columnId: boardDetails.columns.find((column) => column.tasks.some((item) => item.id === fromBoard.id))?.id ?? '',
+      sprintId: fromBoard.sprintId,
+      title: fromBoard.title,
+      description: fromBoard.description,
+      priority: fromBoard.priority,
+      assigneeIds: fromBoard.assigneeIds,
+      originalEstimateSec: 0,
+      timeSpentSec: 0,
+      dueAt: fromBoard.dueAt,
+      createdBy: fromBoard.createdBy,
+      createdAt: fromBoard.createdAt,
+      updatedAt: fromBoard.updatedAt,
+      attachments: [],
+      labels: (fromBoard.labels ?? []).map((label) => ({
+        id: label.id,
+        boardId: boardDetails.boardId,
+        name: label.name,
+        color: label.color,
+        createdAt: '',
+      })),
+    }
+  }, [boardDetails, selectedTask, selectedTaskDetails, selectedTaskId])
+
+  const currentUserRole = useMemo(() => {
+    if (!boardDetails || currentUserId === null) return 'member'
+    if (boardDetails.ownerId === currentUserId) return 'owner'
+    const member = boardDetails.members.find((m) => m.userId === currentUserId)
+    return member?.role || 'member'
+  }, [boardDetails, currentUserId])
+
+  const knownUsersById = useMemo(() => {
+    const map = new Map<number, string>()
+
+    for (const user of users) {
+      map.set(user.id, user.fullName)
+    }
+
+    for (const member of boardDetails?.members ?? []) {
+      if (!map.has(member.userId)) {
+        map.set(member.userId, member.name)
+      }
+    }
+
+    return map
+  }, [boardDetails?.members, users])
+
+  const boardMembersAsUsers = useMemo(() => {
+    return boardDetails?.members?.map((m) => {
+      const u = users.find((user) => user.id === m.userId)
+      return {
+        id: m.userId,
+        fullName: m.name,
+        email: u?.email || '',
+        avatarUrl: u?.avatarUrl || '',
+        initials: m.initials || u?.initials || '??',
+      }
+    }) ?? []
+  }, [boardDetails, users])
+
+  const modalUsers = useMemo<BoardUser[]>(() => {
+    if (!boardDetails) return []
+
+    return boardDetails.members.map((member) => {
+      const u = users.find((user) => user.id === member.userId)
+      return {
+        id: member.userId,
+        email: u?.email || '',
+        firstName: '',
+        lastName: '',
+        fullName: member.name,
+        username: '',
+        avatarUrl: u?.avatarUrl || '',
+        role: member.role,
+        availabilityStatus: '',
+      }
+    })
+  }, [boardDetails, users])
+
+  const isBoardOwner = useMemo(() => {
+    if (!boardDetails || currentUserId === null) return false
+    return boardDetails.ownerId === currentUserId
+  }, [boardDetails, currentUserId])
+
+  const mapHistoryDetailsToColumnNames = useCallback((input: BoardActivityViewModel): BoardActivityViewModel => {
+    if (!boardDetails) return input
+
+    const columnsById = new Map(boardDetails.columns.map((column) => [column.id, column.name]))
+
+    return {
+      ...input,
+      history: input.history.map((item) => {
+        let details = item.details
+
+        for (const [columnId, columnName] of columnsById.entries()) {
+          if (details.includes(columnId)) {
+            details = details.split(columnId).join(columnName)
+          }
+        }
+
+        const userIdFromLabel = /^User\s+(\d+)$/.exec(item.userName)?.[1]
+        const parsedUserId = userIdFromLabel ? Number(userIdFromLabel) : null
+        const resolvedUserName = parsedUserId !== null && knownUsersById.has(parsedUserId)
+          ? knownUsersById.get(parsedUserId) ?? item.userName
+          : item.userName
+
+        return {
+          ...item,
+          details,
+          userName: resolvedUserName,
+        }
+      }),
+    }
+  }, [boardDetails, knownUsersById])
+
+  const loadBoard = useCallback(async (boardId: string, options?: { force?: boolean; silent?: boolean }) => {
+    const force = options?.force ?? false
+    const silent = options?.silent ?? false
+
+    if (!silent) {
+      setIsBoardLoading(true)
+    }
+    setError('')
+
+    try {
+      const details = await boardController.loadBoard(boardId, force)
+      setBoardDetails(details)
+      window.localStorage.setItem(LAST_BOARD_KEY, boardId)
+    } catch (error) {
+      setApiError(error, 'Не удалось загрузить kanban-доску. Попробуйте еще раз.')
+    } finally {
+      setIsBoardLoading(false)
+    }
+  }, [boardController, setApiError])
+
+  const loadBootstrap = useCallback(async (force = false) => {
+    setError('')
+    if (!force) setIsBootstrapLoading(true)
+
+    try {
+      const result = await boardController.bootstrap(force)
+      setBoards(result.boards)
+      setUsers(result.users)
+
+      if (!result.boards.length) {
+        setBoardDetails(null)
+        setShowCreateBoardModal(true)
+        return
+      }
+
+      const stored = window.localStorage.getItem(LAST_BOARD_KEY)
+      const routeHit = requestedBoardId && result.boards.some((item) => item.id === requestedBoardId)
+      const storedHit = stored && result.boards.some((item) => item.id === stored)
+
+      let nextSelected = ''
+      if (skipBoardPicker) {
+        if (routeHit) {
+          nextSelected = requestedBoardId
+        } else if (storedHit) {
+          nextSelected = stored
+        } else {
+          nextSelected = result.boards[0].id
+        }
+      }
+
+      setSelectedBoardId((prev) => prev || nextSelected)
+    } catch (error) {
+      setApiError(error, 'Не удалось загрузить данные Alem Board.')
+    } finally {
+      setIsBootstrapLoading(false)
+    }
+  }, [boardController, requestedBoardId, setApiError, skipBoardPicker])
+
+  useEffect(() => {
+    void loadBootstrap()
+  }, [loadBootstrap])
+
+  useEffect(() => {
+    let isCancelled = false
+
+    void authController
+      .refreshIfExpiringSoon()
+      .then((model) => {
+        if (!isCancelled) {
+          setCurrentUserId(model.userId)
+        }
+      })
+      .catch(() => {
+        if (!isCancelled) {
+          setCurrentUserId(null)
+        }
+      })
+
+    return () => {
+      isCancelled = true
+    }
+  }, [authController])
+
+  useEffect(() => {
+    if (!selectedBoardId) return
+    void loadBoard(selectedBoardId)
+  }, [loadBoard, selectedBoardId])
+
+  useEffect(() => {
+    pendingRequestedTaskIdRef.current = requestedTaskId
+  }, [requestedTaskId])
+
+  useEffect(() => {
+    if (!requestedBoardId || !boards.some((item) => item.id === requestedBoardId)) {
+      return
+    }
+
+    setBoardView('kanban')
+    setSelectedBoardId(requestedBoardId)
+  }, [boards, requestedBoardId])
+
+  useEffect(() => {
+    if (!selectedBoardId) return
+
+    void (async () => {
+      setIsLabelsLoading(true)
+      try {
+        const nextLabels = await boardController.loadBoardLabels(selectedBoardId)
+        setLabels(nextLabels)
+      } catch {
+        setLabels([])
+      } finally {
+        setIsLabelsLoading(false)
+      }
+    })()
+  }, [boardController, selectedBoardId])
+
+  useEffect(() => {
+    const background = boardDetails?.background
+    const shouldLoadImage = Boolean(isBoardOwner && background?.imageUrl && selectedBoardId && (background.mode || '').toLowerCase().includes('image'))
+
+    if (!shouldLoadImage) {
+      setResolvedBackgroundImageUrl('')
+      return
+    }
+
+    let isCancelled = false
+    let nextObjectUrl = ''
+
+    void (async () => {
+      try {
+        const blob = await boardController.downloadBoardBackgroundImage(selectedBoardId)
+        if (isCancelled) return
+
+        nextObjectUrl = URL.createObjectURL(blob)
+        setResolvedBackgroundImageUrl(nextObjectUrl)
+      } catch {
+        if (!isCancelled) {
+          setResolvedBackgroundImageUrl('')
+        }
+      }
+    })()
+
+    return () => {
+      isCancelled = true
+      if (nextObjectUrl) {
+        URL.revokeObjectURL(nextObjectUrl)
+      }
+    }
+  }, [boardController, boardDetails?.background, isBoardOwner, selectedBoardId])
+
+  useEffect(() => {
+    if (!toast) return
+    const timeout = window.setTimeout(() => setToast(''), 2400)
+    return () => window.clearTimeout(timeout)
+  }, [toast])
+
+  useEffect(() => {
+    if (boardView !== 'kanban' || !selectedBoardId) {
+      return
+    }
+    pushBoardVisitId(selectedBoardId)
+  }, [boardView, selectedBoardId])
+
+  const filteredColumns = useMemo(() => {
+    if (!boardDetails) return []
+
+    const normalizedSearch = search.trim().toLowerCase()
+    const normalizedFilterDate = filterDate.trim()
+
+    return boardDetails.columns.map((column) => ({
+      ...column,
+      tasks: column.tasks.filter((task) => {
+        const bySprint = !selectedSprintId || task.sprintId === selectedSprintId
+        if (!bySprint) return false
+
+        const byLabel = !filterLabelId || task.labels?.some((label) => label.id === filterLabelId)
+        if (!byLabel) return false
+
+        const byAssignee = !filterUserId || task.assigneeIds.includes(Number(filterUserId))
+        if (!byAssignee) return false
+
+        const byStatus = !filterStatus || (task.status ?? '').toUpperCase() === filterStatus.toUpperCase()
+        if (!byStatus) return false
+
+        const byDate =
+          !normalizedFilterDate ||
+          (task.dueAt ? new Date(task.dueAt).toISOString().slice(0, 10) === normalizedFilterDate : false)
+        if (!byDate) return false
+
+        if (!normalizedSearch) return true
+        return (
+          task.title.toLowerCase().includes(normalizedSearch) ||
+          task.description.toLowerCase().includes(normalizedSearch)
+        )
+      }),
+    }))
+  }, [boardDetails, search, selectedSprintId, filterLabelId, filterUserId, filterStatus, filterDate])
+
+  const quickActionTasks = useMemo(() => {
+    if (!boardDetails) return [] as Array<{ id: string; title: string; columnName: string }>
+
+    return boardDetails.columns.flatMap((column) =>
+      column.tasks.map((task) => ({
+        id: task.id,
+        title: task.title,
+        columnName: column.name,
+      })),
+    )
+  }, [boardDetails])
+
+  const handleAlemAiUpload = async (file: File) => {
+    setIsAlemAiProcessing(true)
+    setError('')
+    try {
+      const response = await alemAiRepository.analyzeTzViaLocalApi(file)
+      setGeneratedAiTasks(response.tasks)
+      setAiKanbanContext(response.kanban_context)
+      setShowAlemAiUploadModal(false)
+      setShowAiGeneratedTasks(true)
+    } catch (err) {
+      setApiError(err, 'Не удалось проанализировать ТЗ')
+    } finally {
+      setIsAlemAiProcessing(false)
+    }
+  }
+
+  const handleAlemAiConfirm = async (tasks: TzAiTaskItem[]) => {
+    setIsMutating(true)
+    try {
+      await alemAiRepository.createTzTasks(tasks)
+      setShowAiGeneratedTasks(false)
+      setToast(`Успешно создано задач: ${tasks.length}`)
+      
+      const firstBoardId = tasks[0]?.board_id
+      if (firstBoardId && firstBoardId !== selectedBoardId) {
+        setSelectedBoardId(firstBoardId)
+      } else {
+        void handleRefresh()
+      }
+    } catch (err) {
+      setApiError(err, 'Не удалось создать задачи')
+    } finally {
+      setIsMutating(false)
+    }
+  }
+
+  const handleRefresh = async () => {
+    if (!selectedBoardId) return
+    setIsRefreshing(true)
+    boardController.invalidateAll()
+    await loadBootstrap(true)
+    await loadBoard(selectedBoardId, { force: true, silent: true })
+    setIsRefreshing(false)
+  }
+
+  const setColumnCardRef = useCallback((columnId: string, node: HTMLDivElement | null) => {
+    if (!node) {
+      columnRefs.current.delete(columnId)
+      return
+    }
+    columnRefs.current.set(columnId, node)
+  }, [])
+
+  const animateColumnReorder = useCallback(
+    (previousRects: Map<string, DOMRect>, orderedColumnIds: string[]) => {
+      window.requestAnimationFrame(() => {
+        for (const columnId of orderedColumnIds) {
+          const element = columnRefs.current.get(columnId)
+          const previousRect = previousRects.get(columnId)
+          if (!element || !previousRect) continue
+
+          const nextRect = element.getBoundingClientRect()
+          const deltaX = previousRect.left - nextRect.left
+          if (!deltaX) continue
+
+          element.style.transition = 'none'
+          element.style.transform = `translateX(${deltaX}px)`
+
+          window.requestAnimationFrame(() => {
+            element.style.transition = 'transform 240ms cubic-bezier(0.2, 0, 0, 1)'
+            element.style.transform = 'translateX(0)'
+
+            const cleanup = () => {
+              element.style.transition = ''
+              element.style.transform = ''
+              element.removeEventListener('transitionend', cleanup)
+            }
+
+            element.addEventListener('transitionend', cleanup)
+          })
+        }
+      })
+    },
+    [],
+  )
+
+  const handleColumnDrop = async (targetColumnId: string) => {
+    if (dragTaskState || !dragColumnId || !boardDetails || !selectedBoardId || dragColumnId === targetColumnId) return
+
+    const fromIndex = boardDetails.columns.findIndex((item) => item.id === dragColumnId)
+    const toIndex = boardDetails.columns.findIndex((item) => item.id === targetColumnId)
+    if (fromIndex < 0 || toIndex < 0) return
+
+    const previous = boardDetails
+    const previousRects = new Map<string, DOMRect>()
+    for (const column of boardDetails.columns) {
+      const element = columnRefs.current.get(column.id)
+      if (element) {
+        previousRects.set(column.id, element.getBoundingClientRect())
+      }
+    }
+    const reordered = moveArrayItem(boardDetails.columns, fromIndex, toIndex)
+      .map((column, index) => ({ ...column, position: index }))
+
+    setBoardDetails({ ...boardDetails, columns: reordered })
+    setDragColumnId('')
+    setColumnDropTargetId('')
+    animateColumnReorder(previousRects, reordered.map((column) => column.id))
+
+    try {
+      await boardController.moveColumn(selectedBoardId, dragColumnId, toIndex)
+    } catch (error) {
+      setBoardDetails(previous)
+      setApiError(error, 'Не удалось сохранить порядок колонок. Выполнен откат.')
+      await loadBoard(selectedBoardId, { force: true, silent: true })
+    }
+  }
+
+  const handleTaskDrop = async (targetColumnId: string) => {
+    if (dragColumnId || !dragTaskState || !boardDetails || !selectedBoardId) return
+    if (dragTaskState.sourceColumnId === targetColumnId) {
+      setDragTaskState(null)
+      return
+    }
+
+    const previous = boardDetails
+    const sourceColumn = boardDetails.columns.find((item) => item.id === dragTaskState.sourceColumnId)
+    const targetColumn = boardDetails.columns.find((item) => item.id === targetColumnId)
+    if (!sourceColumn || !targetColumn) return
+
+    const task = sourceColumn.tasks.find((item) => item.id === dragTaskState.taskId)
+    if (!task) return
+
+    const nextColumns = boardDetails.columns.map((column) => {
+      if (column.id === sourceColumn.id) {
+        return { ...column, tasks: column.tasks.filter((item) => item.id !== dragTaskState.taskId) }
+      }
+      if (column.id === targetColumn.id) {
+        return { ...column, tasks: [{ ...task }, ...column.tasks] }
+      }
+      return column
+    })
+
+    setBoardDetails({ ...boardDetails, columns: nextColumns })
+    setDragTaskState(null)
+
+    try {
+      await boardController.moveTask(task.boardId, task.id, targetColumnId)
+    } catch (error) {
+      setBoardDetails(previous)
+      setApiError(error, 'Не удалось переместить задачу. Выполнен откат.')
+      await loadBoard(selectedBoardId, { force: true, silent: true })
+    }
+  }
+
+  const refreshSelectedTaskDetails = useCallback(async (taskId: string) => {
+    const loadedTask = await boardController.loadTask(taskId)
+    setSelectedTaskDetails(loadedTask)
+    return loadedTask
+  }, [boardController])
+
+  const openTaskDetail = useCallback(async (taskId: string) => {
+    setSelectedTaskId(taskId)
+    setSelectedTaskDetails(null)
+    setShowTaskDetailModal(true)
+    setActivityLoading(true)
+    setIsCommentsLoading(true)
+    try {
+      const [loadedActivity, loadedComments, loadedTask] = await Promise.all([
+        boardController.loadTaskActivity(taskId),
+        boardController.loadTaskComments(taskId),
+        refreshSelectedTaskDetails(taskId),
+      ])
+      setActivity(mapHistoryDetailsToColumnNames(loadedActivity))
+      setComments(loadedComments)
+      setSelectedTaskDetails(loadedTask)
+    } catch {
+      setActivity(null)
+      setComments([])
+      setSelectedTaskDetails(null)
+    } finally {
+      setActivityLoading(false)
+      setIsCommentsLoading(false)
+    }
+  }, [boardController, mapHistoryDetailsToColumnNames, refreshSelectedTaskDetails])
+
+  useEffect(() => {
+    const pendingTaskId = pendingRequestedTaskIdRef.current
+
+    if (!boardDetails || !pendingTaskId) {
+      return
+    }
+
+    const hasPendingTask = boardDetails.columns.some((column) => column.tasks.some((task) => task.id === pendingTaskId))
+    if (!hasPendingTask) {
+      return
+    }
+
+    pendingRequestedTaskIdRef.current = ''
+    void openTaskDetail(pendingTaskId)
+    navigate('/board', { replace: true })
+  }, [boardDetails, navigate, openTaskDetail])
+
+  const handleSubmitColumnPrompt = async () => {
+    if (!selectedBoardId) return
+
+    const value = columnPromptValue.trim()
+    if (!value) return
+
+    if (columnPrompt.mode === 'rename') {
+      if (!columnPrompt.columnId || value === columnPrompt.initialValue.trim()) {
+        setColumnPrompt({ mode: 'create', columnId: '', initialValue: '', open: false })
+        setColumnPromptValue('')
+        return
+      }
+
+      try {
+        await boardController.updateColumn(selectedBoardId, columnPrompt.columnId, value)
+        await loadBoard(selectedBoardId, { force: true, silent: true })
+        setToast('Колонка обновлена')
+      } catch (error) {
+        setApiError(error, 'Не удалось обновить колонку')
+      } finally {
+        setColumnPrompt({ mode: 'create', columnId: '', initialValue: '', open: false })
+        setColumnPromptValue('')
+      }
+      return
+    }
+
+    try {
+      await boardController.createColumn(selectedBoardId, value)
+      await loadBoard(selectedBoardId, { force: true, silent: true })
+      setToast('Колонка создана')
+    } catch (error) {
+      setApiError(error, 'Не удалось создать колонку')
+    } finally {
+      setColumnPrompt({ mode: 'create', columnId: '', initialValue: '', open: false })
+      setColumnPromptValue('')
+    }
+  }
+
+  const handleConfirmDeleteColumn = async () => {
+    if (!selectedBoardId || !deleteColumnId) return
+
+    try {
+      await boardController.deleteColumn(selectedBoardId, deleteColumnId)
+      await loadBoard(selectedBoardId, { force: true, silent: true })
+      setToast('Колонка удалена')
+    } catch (error) {
+      setApiError(error, 'Не удалось удалить колонку')
+    } finally {
+      setDeleteColumnId('')
+    }
+  }
+
+  const handleConfirmDeleteTask = async () => {
+    if (!selectedBoardId || !selectedTaskId) return
+
+    try {
+      await boardController.deleteTask(selectedBoardId, selectedTaskId)
+      await loadBoard(selectedBoardId, { force: true, silent: true })
+      setShowTaskDetailModal(false)
+      setSelectedTaskId('')
+      setSelectedTaskDetails(null)
+      setActivity(null)
+      setToast('Задача удалена')
+    } catch (error) {
+      setApiError(error, 'Не удалось удалить задачу')
+    } finally {
+      setConfirmDeleteTaskOpen(false)
+      setIsMutating(false)
+    }
+  }
+  const boardSurfaceStyle = useMemo<CSSProperties | undefined>(() => {
+    if (!boardDetails?.background || !isBoardOwner) return undefined
+
+    const mode = (boardDetails.background.mode || '').toLowerCase()
+    const isPresetMode = mode.includes('preset') || mode.includes('color')
+    const isImageMode = mode.includes('image')
+
+    const hex = boardDetails.background.presetHex || PRESET_HEX_MAP[boardDetails.background.presetId] || ''
+
+    if (isPresetMode && hex) {
+      return {
+        backgroundColor: hex,
+        backgroundImage: `linear-gradient(180deg, ${hex} 0%, #F3F6FB 48%)`,
+      }
+    }
+
+    if ((isImageMode || (!isPresetMode && !isImageMode)) && resolvedBackgroundImageUrl) {
+      return {
+        backgroundImage: `url(${resolvedBackgroundImageUrl})`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+      }
+    }
+
+    if (hex) {
+      return {
+        backgroundColor: hex,
+        backgroundImage: `linear-gradient(180deg, ${hex} 0%, #F3F6FB 48%)`,
+      }
+    }
+
+    return undefined
+  }, [boardDetails, isBoardOwner, resolvedBackgroundImageUrl])
+
+
+  const handleUpdateBoard = async () => {
+    if (!selectedBoardId || !editBoardValue.trim()) return
+    setIsMutating(true)
+    try {
+      await boardController.updateBoard(selectedBoardId, editBoardValue.trim())
+      setToast('Доска обновлена')
+      setShowEditBoardModal(false)
+      await handleRefresh()
+    } catch (error) {
+      setApiError(error, 'Не удалось обновить доску')
+    } finally {
+      setIsMutating(false)
+    }
+  }
+
+  const openBoardPicker = useCallback(() => {
+    setBoardView('picker')
+    setSelectedBoardId('')
+    setBoardDetails(null)
+    navigate('/board', { replace: true })
+  }, [navigate])
+
+  const handleDeleteBoard = async () => {
+    if (!selectedBoardId) return
+    setIsMutating(true)
+    try {
+      await boardController.deleteBoard(selectedBoardId)
+      setToast('Доска удалена')
+      setShowDeleteBoardConfirm(false)
+      setSelectedBoardId('')
+      setBoardDetails(null)
+      setBoardView('picker')
+      await loadBootstrap(true)
+    } catch (error) {
+      setApiError(error, 'Не удалось удалить доску')
+    } finally {
+      setIsMutating(false)
+    }
+  }
+
+  const runAdvanced = useCallback(async (
+    action: () => Promise<void>,
+    onError: string,
+    setLoading?: (value: boolean) => void,
+  ) => {
+    if (setLoading) setLoading(true)
+    try {
+      await action()
+    } catch (err) {
+      setApiError(err, onError)
+    } finally {
+      if (setLoading) setLoading(false)
+    }
+  }, [setApiError])
+
+  const handleDeleteAttachment = async (attachmentId: string) => {
+    if (!selectedBoardId || !selectedTaskId || !selectedTaskEntity) return
+
+    await runAdvanced(async () => {
+      await boardController.deleteTaskFile(selectedTaskEntity.boardId, selectedTaskId, attachmentId)
+
+      const [loadedActivity] = await Promise.all([
+        boardController.loadTaskActivity(selectedTaskId),
+        loadBoard(selectedBoardId, { force: true, silent: true }),
+        refreshSelectedTaskDetails(selectedTaskId),
+      ])
+
+      setActivity(mapHistoryDetailsToColumnNames(loadedActivity))
+      setToast('Файл удален')
+    }, 'Не удалось удалить файл.', setIsMutating)
+  }
+
+  useEffect(() => {
+    if (!showAdvancedPanel) return
+
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setShowAdvancedPanel(false)
+      }
+    }
+
+    window.addEventListener('keydown', handleEscape)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener('keydown', handleEscape)
+    }
+  }, [showAdvancedPanel])
+
+  const pickBoardLoading = isBootstrapLoading
+  const kanbanBoardLoading = boardView === 'kanban' && Boolean(selectedBoardId) && isBoardLoading && !boardDetails
+  const contentIsLoading = pickBoardLoading || kanbanBoardLoading
+
+  return (
+    <main
+      className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-[#F3F6FB]"
+      style={boardSurfaceStyle}
+    >
+      <div className="flex min-h-full w-full flex-col px-4 py-6 md:px-6 lg:px-8 lg:py-8">
+      {/* Sticky Toolbar */}
+      {(boardView === 'kanban' || boards.length === 0) && (
+        <div className="relative z-[460] isolate flex shrink-0 items-center gap-2 rounded-2xl border border-[#DDE3EE] bg-white/95 px-4 py-2.5 shadow-[0_2px_8px_rgba(10,22,40,0.10)] backdrop-blur-md md:px-5">
+          {boards.length > 0 ? (
+            <>
+              {boardView === 'kanban' ? (
+                <button
+                  type="button"
+                  onClick={openBoardPicker}
+                  aria-label="К списку AlemBoard"
+                  className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-[#DDE3EE] bg-white px-2.5 text-[12px] font-semibold text-[#374C6B] transition hover:border-[#1E88E5] hover:text-[#1E88E5] md:px-3"
+                >
+                  <MaterialSymbol name="arrow_back" size={18} color="currentColor" />
+                  <span className="hidden sm:inline">AlemBoard</span>
+                </button>
+              ) : null}
+              <BoardFilters
+                boards={boards}
+                users={boardMembersAsUsers}
+                selectedBoardId={selectedBoardId}
+                sprintOptions={boardDetails?.sprints ?? []}
+                selectedSprintId={selectedSprintId}
+                search={search}
+                filterUserId={filterUserId}
+                filterStatus={filterStatus}
+                filterDate={filterDate}
+                onBoardChange={setSelectedBoardId}
+                onSprintChange={setSelectedSprintId}
+                onSearchChange={setSearch}
+                onFilterUserChange={setFilterUserId}
+                onFilterStatusChange={setFilterStatus}
+                onFilterDateChange={setFilterDate}
+                filterLabelId={filterLabelId}
+                labels={labels}
+                onFilterLabelChange={setFilterLabelId}
+                onApplyFilters={() => {
+                  setToast('Фильтры применены')
+                }}
+                onResetFilters={() => {
+                  setFilterUserId('')
+                  setFilterStatus('')
+                  setFilterDate('')
+                  setSearch('')
+                  setFilterLabelId('')
+                  if (selectedBoardId) {
+                    void loadBoard(selectedBoardId, { force: true, silent: true })
+                  }
+                }}
+                boardName={boardDetails?.boardName ?? 'Alem Board'}
+                totalTasks={boardDetails?.totalTasks ?? 0}
+                isRefreshing={isRefreshing}
+                onRefresh={() => { void handleRefresh() }}
+              />
+            </>
+          ) : (
+            <BoardHeader
+              boardName={boardDetails?.boardName ?? 'Alem Board'}
+              totalTasks={boardDetails?.totalTasks ?? 0}
+              boardsCount={boards.length}
+              isRefreshing={isRefreshing}
+              onRefresh={() => { void handleRefresh() }}
+            />
+          )}
+
+          {/* Board Tools Menu Trigger */}
+          {boardDetails ? (
+            <div className={`relative group ${showToolsMenu ? 'z-[460]' : 'z-20'}`}>
+              <button
+                type="button"
+                onClick={() => setShowToolsMenu((prev) => !prev)}
+                className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition ${
+                  showToolsMenu
+                    ? 'border-[#1E88E5] bg-[#EBF4FE] text-[#1E88E5]'
+                    : 'border-[#DDE3EE] bg-white text-[#374C6B] hover:border-[#1E88E5] hover:text-[#1E88E5]'
+                }`}
+              >
+                <MaterialSymbol name="more_vert" size={20} color="currentColor" />
+              </button>
+
+              {/* Custom Tooltip */}
+              {!showToolsMenu && (
+                <div className="absolute top-[calc(100%+8px)] left-1/2 z-50 -translate-x-1/2 scale-95 opacity-0 transition-all duration-200 group-hover:scale-100 group-hover:opacity-100 pointer-events-none">
+                  <div className="rounded-lg bg-[#0A1628] px-2 py-1.5 text-[10px] font-bold text-white shadow-xl whitespace-nowrap">
+                    Инструменты
+                    <div className="absolute bottom-full left-1/2 -mb-px -translate-x-1/2 border-[5px] border-transparent border-bottom-[#0A1628]" />
+                  </div>
+                </div>
+              )}
+
+              <BoardToolsMenu
+                open={showToolsMenu}
+                onClose={() => setShowToolsMenu(false)}
+                onOpenMembers={() => setShowMembersModal(true)}
+                onOpenCreateBoard={() => setShowCreateBoardModal(true)}
+                onOpenCreateColumn={() => {
+                  setColumnPrompt({
+                    mode: 'create',
+                    columnId: '',
+                    initialValue: '',
+                    open: true,
+                  })
+                }}
+                onOpenCreateSprint={() => setShowCreateSprintModal(true)}
+                onOpenBackground={() => {
+                  setAdvancedPanelSection('background')
+                  setShowAdvancedPanel(true)
+                }}
+                onOpenAlemAI={() => {
+                  setShowAlemAiUploadModal(true)
+                  setShowToolsMenu(false)
+                }}
+                onOpenLabels={() => {
+                  setAdvancedPanelSection('labels')
+                  setShowAdvancedPanel(true)
+                }}
+                onOpenEditBoard={() => {
+                  setEditBoardValue(boardDetails?.boardName || '')
+                  setShowEditBoardModal(true)
+                }}
+                onOpenDeleteBoard={() => setShowDeleteBoardConfirm(true)}
+                isOwner={isBoardOwner}
+                canModifyBoard={currentUserRole !== 'member'}
+              />
+            </div>
+          ) : null}
+        </div>
+      )}
+
+
+
+      {/* в”Ђв”Ђ Board area в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ */}
+      <div className="relative mt-4 flex min-h-0 flex-1 flex-col">
+        {/* Loading skeleton */}
+        {contentIsLoading ? (
+          <div className="overflow-x-auto">
+            <BoardSkeleton />
+          </div>
+        ) : null}
+
+        {!contentIsLoading && boardView === 'picker' && boards.length > 0 ? (
+          <div>
+            <BoardPickerGrid
+              boards={boards}
+              highlightedBoardId={window.localStorage.getItem(LAST_BOARD_KEY) ?? undefined}
+              onSelectBoard={(boardId: string) => {
+                window.localStorage.setItem(LAST_BOARD_KEY, boardId)
+                setSelectedBoardId(boardId)
+                setBoardView('kanban')
+                navigate('/board', { replace: true })
+              }}
+              onCreateBoard={() => setShowCreateBoardModal(true)}
+            />
+          </div>
+        ) : null}
+
+        {/* Kanban columns */}
+        {!contentIsLoading && boardView === 'kanban' && boardDetails && filteredColumns.length > 0 ? (
+          <section className="flex min-h-0 flex-1 flex-col gap-4 overflow-x-auto pb-5 [scrollbar-color:#C8D5E8_transparent] [scrollbar-width:thin] md:flex-row md:items-stretch md:pb-6 md:snap-x md:snap-mandatory">
+            {filteredColumns.map((column) => (
+              <div
+                key={column.id}
+                ref={(node) => {
+                  setColumnCardRef(column.id, node)
+                }}
+                className="h-full w-full transition-transform duration-200 ease-out md:w-auto md:snap-start"
+              >
+                <BoardColumnCard
+                  column={column}
+                  assigneeNamesById={knownUsersById}
+                  activeDragColumnId={dragColumnId}
+                  columnDropTargetId={columnDropTargetId}
+                  onColumnDragHover={(columnId) => setColumnDropTargetId(columnId)}
+                  onColumnDragHoverLeave={() => setColumnDropTargetId('')}
+                  onColumnDrop={(targetColumnId) => {
+                    void handleColumnDrop(targetColumnId)
+                  }}
+                  onTaskDrop={(targetColumnId) => {
+                    void handleTaskDrop(targetColumnId)
+                  }}
+                  onTaskDragStart={(taskId, sourceColumnId) => {
+                    setDragColumnId('')
+                    setColumnDropTargetId('')
+                    setDragTaskState({ taskId, sourceColumnId })
+                  }}
+                  onTaskDragEnd={() => setDragTaskState(null)}
+                  onColumnDragStart={(columnId) => {
+                    setDragTaskState(null)
+                    setDragColumnId(columnId)
+                  }}
+                  onColumnDragEnd={() => {
+                    setDragColumnId('')
+                    setColumnDropTargetId('')
+                  }}
+                  onTaskOpen={(taskId) => {
+                    void openTaskDetail(taskId)
+                  }}
+                  onCreateTask={(columnId) => {
+                    setCreateTaskColumnId(columnId)
+                    setShowCreateTaskModal(true)
+                  }}
+                  onRenameColumn={(columnId, currentName) => {
+                    setColumnPrompt({
+                      mode: 'rename',
+                      columnId,
+                      initialValue: currentName,
+                      open: true,
+                    })
+                    setColumnPromptValue(currentName)
+                  }}
+                  onDeleteColumn={(columnId) => {
+                    if (!selectedBoardId) return
+                    setDeleteColumnId(columnId)
+                  }}
+                  canManageTasks={currentUserRole !== 'member'}
+                  canManageColumn={currentUserRole !== 'member'}
+                />
+              </div>
+            ))}
+
+            {/* Add column button */}
+            {currentUserRole !== 'member' && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (!selectedBoardId) return
+                  setColumnPrompt({
+                    mode: 'create',
+                    columnId: '',
+                    initialValue: '',
+                    open: true,
+                  })
+                  setColumnPromptValue('')
+                }}
+                className="flex h-12 w-full items-center justify-center rounded-xl border border-dashed border-[#BFD0E9] bg-[#F8FAFD] text-xs font-semibold text-[#4A617F] transition hover:border-[#1E88E5] hover:bg-[#EBF4FE] hover:text-[#1E88E5] md:h-auto md:w-[200px] md:shrink-0 md:snap-start"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <MaterialSymbol name="add" size={14} color="currentColor" />
+                  Добавить колонку
+                </span>
+              </button>
+            )}
+          </section>
+        ) : null}
+
+        {/* Empty state */}
+        {!contentIsLoading && boardView === 'kanban' && boardDetails && filteredColumns.length === 0 ? (
+          <div className="flex flex-1 items-center justify-center p-8">
+            <div className="w-full max-w-sm rounded-2xl border border-dashed border-[#DDE3EE] bg-white px-8 py-12 text-center shadow-sm">
+              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EBF4FE]">
+                <MaterialSymbol name="view_kanban" size={24} color="#1E88E5" />
+              </div>
+              <p className="text-sm font-bold text-[#0A1628]">Нет задач для отображения</p>
+              <p className="mt-1.5 text-sm text-[#8497B4]">Попробуйте изменить поиск или фильтры, либо создайте новую колонку.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!selectedBoardId) return
+                  setColumnPrompt({ mode: 'create', columnId: '', initialValue: '', open: true })
+                  setColumnPromptValue('')
+                }}
+                className="mt-5 inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1E88E5] px-4 text-xs font-semibold text-white transition hover:bg-[#1878CA]"
+              >
+                <MaterialSymbol name="add" size={14} color="#fff" />
+                Добавить колонку
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {/* No board state */}
+        {!contentIsLoading && boardView === 'kanban' && !boardDetails && !isBootstrapLoading && boards.length === 0 ? (
+          <div className="flex flex-1 items-center justify-center p-8">
+            <div className="w-full max-w-sm rounded-2xl border border-dashed border-[#DDE3EE] bg-white px-8 py-12 text-center shadow-sm">
+              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EBF4FE]">
+                <MaterialSymbol name="dashboard_customize" size={24} color="#1E88E5" />
+              </div>
+              <p className="text-sm font-bold text-[#0A1628]">Создайте первую доску</p>
+              <p className="mt-1.5 text-sm text-[#8497B4]">Нажмите кнопку ниже, чтобы начать работу с Kanban.</p>
+              <button
+                type="button"
+                onClick={() => setShowCreateBoardModal(true)}
+                className="mt-5 inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1E88E5] px-4 text-xs font-semibold text-white transition hover:bg-[#1878CA]"
+              >
+                <MaterialSymbol name="add" size={14} color="#fff" />
+                Новая доска
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </div>
+      </div>
+
+      {showAdvancedPanel && boardDetails ? (
+        <div className="fixed inset-0 z-[320] bg-[#081528]/45 px-3 py-3 sm:px-6 sm:py-6">
+          <div
+            className="absolute inset-0"
+            onClick={() => setShowAdvancedPanel(false)}
+            aria-hidden="true"
+          />
+          <div className="relative mx-auto my-2 flex h-[calc(100vh-2.5rem)] w-full max-w-[1240px] flex-col overflow-hidden rounded-2xl border border-[#D7E2F0] bg-[#F7FAFF] shadow-[0_24px_70px_rgba(10,22,40,0.35)] sm:my-4 sm:h-[calc(100vh-4rem)]">
+            <header className="flex items-center justify-between border-b border-[#E1EAF6] bg-white px-4 py-3 sm:px-6">
+              <div className="min-w-0">
+                <p className="text-[17px] font-bold text-[#10233F]">Инструменты доски</p>
+                <p className="text-xs text-[#6F86A8]">Быстрые действия, фон и метки</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAdvancedPanel(false)}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#DDE5F2] bg-white text-[#4D6486] transition hover:bg-[#F3F7FE]"
+                aria-label="Закрыть инструменты"
+              >
+                <MaterialSymbol name="close" size={18} color="currentColor" />
+              </button>
+            </header>
+
+            <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
+              <BoardAdvancedPanel
+                selectedTask={selectedTaskEntity}
+                quickActionTasks={quickActionTasks}
+                labels={labels}
+                backgroundMode={boardDetails.background?.mode ?? ''}
+                backgroundPresetId={boardDetails.background?.presetId ?? 'preset_default'}
+                backgroundPresetHex={boardDetails.background?.presetHex ?? ''}
+                backgroundImageUrl={boardDetails.background?.imageUrl ?? ''}
+                canManageBackground={isBoardOwner}
+                isBackgroundLoading={isBackgroundLoading}
+                isLabelsLoading={isLabelsLoading}
+                isCommentsLoading={isCommentsLoading}
+                activeSection={advancedPanelSection}
+                onBackgroundPreset={async (presetId) => {
+                  if (!selectedBoardId || !boardDetails || !presetId) return
+
+                  const previous = boardDetails
+                  setIsBackgroundLoading(true)
+                  setBoardDetails({
+                    ...boardDetails,
+                    background: {
+                      imageUrl: '',
+                      mode: 'preset_color',
+                      presetHex: PRESET_HEX_MAP[presetId] ?? boardDetails.background?.presetHex ?? '',
+                      presetId,
+                    },
+                  })
+
+                  try {
+                    await boardController.setBoardBackgroundPreset(selectedBoardId, presetId)
+                    await loadBoard(selectedBoardId, { force: true, silent: true })
+                    setToast('Фон доски обновлен')
+                  } catch (err) {
+                    setBoardDetails(previous)
+                    setApiError(err, 'Не удалось применить пресет фона.')
+                  } finally {
+                    setIsBackgroundLoading(false)
+                  }
+                }}
+                onBackgroundUpload={async (file) => {
+                  if (!selectedBoardId) return
+                  await runAdvanced(async () => {
+                    await boardController.uploadBoardBackgroundImage(selectedBoardId, file)
+                    await loadBoard(selectedBoardId, { force: true, silent: true })
+                    setToast('Изображение фона загружено')
+                  }, 'Не удалось загрузить изображение фона.', setIsBackgroundLoading)
+                }}
+                onBackgroundDelete={async () => {
+                  if (!selectedBoardId) return
+                  await runAdvanced(async () => {
+                    await boardController.deleteBoardBackgroundImage(selectedBoardId)
+                    await loadBoard(selectedBoardId, { force: true, silent: true })
+                    setToast('Фон доски удален')
+                  }, 'Не удалось удалить фон доски.', setIsBackgroundLoading)
+                }}
+                onRestoreBackgroundPreset={async () => {
+                  if (!selectedBoardId) return
+                  await runAdvanced(async () => {
+                    await boardController.setBoardBackgroundPreset(selectedBoardId, boardDetails.background?.presetId || 'preset_default')
+                    await loadBoard(selectedBoardId, { force: true, silent: true })
+                    setToast('Цветовой пресет восстановлен')
+                  }, 'Не удалось вернуть цветовой пресет.', setIsBackgroundLoading)
+                }}
+                onCreateLabel={async (payload) => {
+                  if (!selectedBoardId) return
+                  await runAdvanced(async () => {
+                    await boardController.createBoardLabel(selectedBoardId, payload)
+                    setLabels(await boardController.loadBoardLabels(selectedBoardId))
+                    setToast('Метка создана')
+                  }, 'Не удалось создать метку.', setIsLabelsLoading)
+                }}
+                onDeleteLabel={async (labelId) => {
+                  if (!selectedBoardId) return
+                  await runAdvanced(async () => {
+                    await boardController.deleteBoardLabel(selectedBoardId, labelId)
+                    setLabels(await boardController.loadBoardLabels(selectedBoardId))
+                    await loadBoard(selectedBoardId, { force: true, silent: true })
+                    setToast('Метка удалена')
+                  }, 'Не удалось удалить метку.', setIsLabelsLoading)
+                }}
+                onAddTaskLabel={async (labelId) => {
+                  if (!selectedBoardId || !selectedTaskId) return
+                  await runAdvanced(async () => {
+                    await boardController.addTaskLabel(selectedBoardId, selectedTaskId, labelId)
+                    await loadBoard(selectedBoardId, { force: true, silent: true })
+                    setToast('Метка добавлена к задаче')
+                  }, 'Не удалось добавить метку к задаче.', setIsLabelsLoading)
+                }}
+                onRemoveTaskLabel={async (labelId) => {
+                  if (!selectedBoardId || !selectedTaskId) return
+                  await runAdvanced(async () => {
+                    await boardController.removeTaskLabel(selectedBoardId, selectedTaskId, labelId)
+                    await loadBoard(selectedBoardId, { force: true, silent: true })
+                    setToast('Метка убрана из задачи')
+                  }, 'Не удалось убрать метку из задачи.', setIsLabelsLoading)
+                }}
+                onUpdateTaskStatus={async (taskId, status) => {
+                  if (!selectedBoardId || !taskId) return
+                  await runAdvanced(async () => {
+                    await boardController.updateTaskStatus(selectedBoardId, taskId, status)
+                    await loadBoard(selectedBoardId, { force: true, silent: true })
+                    setToast('Статус задачи обновлен')
+                  }, 'Не удалось обновить статус задачи.', setIsCommentsLoading)
+                }}
+                onUploadAndAttachFile={async (taskId, file) => {
+                  if (!selectedBoardId || !taskId) return
+                  await runAdvanced(async () => {
+                    const uploaded = await boardController.uploadKanbanFile(file)
+                    await boardController.attachExistingFile(selectedBoardId, taskId, uploaded.fileId)
+                    await loadBoard(selectedBoardId, { force: true, silent: true })
+                    setToast('Файл загружен и прикреплен')
+                  }, 'Не удалось прикрепить файл к задаче.', setIsCommentsLoading)
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      <CreateBoardModal
+        open={showCreateBoardModal}
+        value={createBoardValue}
+        isSubmitting={isMutating}
+        onClose={() => setShowCreateBoardModal(false)}
+        onChange={setCreateBoardValue}
+        onSubmit={() => {
+          if (!createBoardValue.trim()) return
+          void (async () => {
+            setIsMutating(true)
+            try {
+              await boardController.createBoard(createBoardValue.trim())
+              setCreateBoardValue('')
+              setShowCreateBoardModal(false)
+              await loadBootstrap(true)
+              setToast('Доска создана')
+            } catch (error) {
+              setApiError(error, 'Не удалось создать доску')
+            } finally {
+              setIsMutating(false)
+            }
+          })()
+        }}
+      />
+
+      <CreateTaskModal
+        open={showCreateTaskModal}
+        users={boardMembersAsUsers}
+        sprints={boardDetails?.sprints ?? []}
+        allLabels={labels}
+        isSubmitting={isMutating}
+        value={createTaskValue}
+        uploadedAttachments={uploadedFilesForNewTask}
+        onClose={() => {
+          setShowCreateTaskModal(false)
+          resetTaskCreate()
+        }}
+        onChange={setCreateTaskValue}
+        onUpload={async (file) => {
+          const { fileId } = await boardController.uploadKanbanFile(file)
+          setUploadedFilesForNewTask((prev) => [...prev, { id: fileId, fileName: file.name }])
+          setCreateTaskValue((prev) => ({
+            ...prev,
+            attachmentFileIds: [...prev.attachmentFileIds, fileId],
+          }))
+        }}
+        onRemoveAttachment={(id) => {
+          setUploadedFilesForNewTask((prev) => prev.filter((f) => f.id !== id))
+          setCreateTaskValue((prev) => ({
+            ...prev,
+            attachmentFileIds: prev.attachmentFileIds.filter((fid) => fid !== id),
+          }))
+        }}
+        onSubmit={() => {
+          if (!selectedBoardId || !createTaskValue.title.trim()) return
+          void (async () => {
+            setIsMutating(true)
+            try {
+              const newTask = await boardController.createTask(selectedBoardId, {
+                title: createTaskValue.title,
+                description: createTaskValue.description,
+                priority: createTaskValue.priority,
+                sprintId: createTaskValue.sprintId || undefined,
+                assigneeIds: createTaskValue.assigneeIds.length > 0 ? createTaskValue.assigneeIds : undefined,
+                dueAt: createTaskValue.dueAt ? `${createTaskValue.dueAt}T00:00:00Z` : undefined,
+                attachmentFileIds: createTaskValue.attachmentFileIds.length > 0 ? createTaskValue.attachmentFileIds : undefined,
+                columnId: createTaskColumnId || undefined,
+              })
+
+              // Handle labels after task creation
+              if (createTaskValue.labelIds.length > 0) {
+                await Promise.all(
+                  createTaskValue.labelIds.map((lid) => boardController.addTaskLabel(selectedBoardId, newTask.id, lid))
+                )
+              }
+
+              await loadBoard(selectedBoardId, { force: true, silent: true })
+              setToast('Задача создана')
+              setShowCreateTaskModal(false)
+              resetTaskCreate()
+            } catch (error) {
+              setApiError(error, 'Не удалось создать задачу')
+            } finally {
+              setIsMutating(false)
+            }
+          })()
+        }}
+      />
+
+      <CreateSprintModal
+        open={showCreateSprintModal}
+        value={createSprintValue}
+        isSubmitting={isMutating}
+        onClose={() => setShowCreateSprintModal(false)}
+        onChange={setCreateSprintValue}
+        onSubmit={() => {
+          if (!selectedBoardId || !createSprintValue.name.trim()) return
+          void (async () => {
+            setIsMutating(true)
+            try {
+              await boardController.createSprint(selectedBoardId, {
+                name: createSprintValue.name.trim(),
+                startDate: createSprintValue.startDate ? new Date(createSprintValue.startDate).toISOString() : undefined,
+                endDate: createSprintValue.endDate ? new Date(createSprintValue.endDate).toISOString() : undefined,
+              })
+              await loadBoard(selectedBoardId, { force: true, silent: true })
+              setCreateSprintValue({ name: '', startDate: '', endDate: '' })
+              setShowCreateSprintModal(false)
+              setToast('Спринт создан')
+            } catch (error) {
+              setApiError(error, 'Не удалось создать спринт')
+            } finally {
+              setIsMutating(false)
+            }
+          })()
+        }}
+      />
+
+      <BoardMembersModal
+        open={showMembersModal}
+        members={boardDetails?.members ?? []}
+        users={users}
+        selectedUserId={membersSelectedUserId}
+        selectedRole={membersSelectedRole}
+        isSubmitting={isMutating}
+        onClose={() => {
+          setShowMembersModal(false)
+          setMembersSelectedUserId('')
+          setMembersSelectedRole('member')
+        }}
+        onSelectedUserIdChange={setMembersSelectedUserId}
+        onSelectedRoleChange={setMembersSelectedRole}
+        onAdd={() => {
+          if (!selectedBoardId || !membersSelectedUserId) return
+          void (async () => {
+            setIsMutating(true)
+            try {
+              await boardController.addMembers(selectedBoardId, [{ userId: Number(membersSelectedUserId), role: membersSelectedRole }])
+              await loadBoard(selectedBoardId, { force: true, silent: true })
+              setMembersSelectedUserId('')
+              setMembersSelectedRole('member')
+              setToast('Участник добавлен')
+            } catch (error) {
+              setApiError(error, 'Не удалось добавить участника')
+            } finally {
+              setIsMutating(false)
+            }
+          })()
+        }}
+        onRemove={(userId) => {
+          if (!selectedBoardId) return
+          void (async () => {
+            setIsMutating(true)
+            try {
+              await boardController.removeMember(selectedBoardId, userId)
+              await loadBoard(selectedBoardId, { force: true, silent: true })
+              setToast('Участник удален')
+            } catch (error) {
+              setApiError(error, 'Не удалось удалить участника')
+            } finally {
+              setIsMutating(false)
+            }
+          })()
+        }}
+        onUpdateRole={(userId, role) => {
+          if (!selectedBoardId) return
+          void (async () => {
+            setIsMutating(true)
+            try {
+              await boardController.updateMemberRole(selectedBoardId, userId, role)
+              await loadBoard(selectedBoardId, { force: true, silent: true })
+              setToast('Роль обновлена')
+            } catch (error) {
+              setApiError(error, 'Не удалось обновить роль')
+            } finally {
+              setIsMutating(false)
+            }
+          })()
+        }}
+        boardOwnerId={boardDetails?.ownerId ?? 0}
+        currentUserId={currentUserId}
+      />
+
+      <TaskDetailModal
+        key={selectedTaskId || "task"}
+        open={showTaskDetailModal}
+        task={selectedTaskEntity}
+        users={modalUsers}
+        activity={activity}
+        activityLoading={activityLoading}
+        labels={labels}
+        labelsLoading={isLabelsLoading}
+        comments={comments}
+        commentsLoading={isCommentsLoading}
+        saving={isMutating}
+        userRole={currentUserRole}
+        onClose={() => {
+          setShowTaskDetailModal(false)
+          setSelectedTaskId('')
+          setSelectedTaskDetails(null)
+          setActivity(null)
+        }}
+        onSave={(payload) => {
+          if (!selectedBoardId || !selectedTaskId || !selectedTaskEntity) return
+          void (async () => {
+            setIsMutating(true)
+            try {
+              await boardController.updateTask(selectedTaskEntity.boardId, selectedTaskId, payload)
+              await loadBoard(selectedBoardId, { force: true, silent: true })
+              const loadedActivity = await boardController.loadTaskActivity(selectedTaskId)
+              setActivity(mapHistoryDetailsToColumnNames(loadedActivity))
+              setToast('Задача обновлена')
+            } catch (error) {
+              setApiError(error, 'Не удалось обновить задачу')
+            } finally {
+              setIsMutating(false)
+            }
+          })()
+        }}
+        onUpdateStatus={async (status) => {
+          if (!selectedBoardId || !selectedTaskId) return
+          setIsMutating(true)
+          try {
+            await boardController.updateTaskStatus(selectedBoardId, selectedTaskId, status)
+            await loadBoard(selectedBoardId, { force: true, silent: true })
+            setToast('Статус обновлен')
+          } catch (error) {
+            setApiError(error, 'Не удалось обновить статус')
+          } finally {
+            setIsMutating(false)
+          }
+        }}
+        onDelete={() => {
+          if (!selectedBoardId || !selectedTaskId) return
+          setConfirmDeleteTaskOpen(true)
+        }}
+        onUpload={async (file) => {
+          if (!selectedBoardId || !selectedTaskId || !selectedTaskEntity) return
+          setIsMutating(true)
+          try {
+            await boardController.uploadTaskFile(selectedTaskEntity.boardId, selectedTaskId, file)
+            await Promise.all([
+              loadBoard(selectedBoardId, { force: true, silent: true }),
+              refreshSelectedTaskDetails(selectedTaskId),
+            ])
+            setToast('Файл прикреплен')
+          } catch (error) {
+            setApiError(error, 'Не удалось загрузить файл')
+            throw error
+          } finally {
+            setIsMutating(false)
+          }
+        }}
+        onAddWorklog={(payload) => {
+          if (!selectedBoardId || !selectedTaskId || !selectedTaskEntity) return
+          void (async () => {
+            setIsMutating(true)
+            try {
+              await boardController.addWorklog(selectedTaskEntity.boardId, selectedTaskId, payload)
+              const loadedActivity = await boardController.loadTaskActivity(selectedTaskId)
+              setActivity(mapHistoryDetailsToColumnNames(loadedActivity))
+              setToast('Worklog добавлен')
+            } catch (error) {
+              setApiError(error, 'Не удалось добавить worklog')
+            } finally {
+              setIsMutating(false)
+            }
+          })()
+        }}
+        onAddTaskLabel={async (labelId) => {
+          if (!selectedBoardId || !selectedTaskId || !selectedTaskEntity) return
+          await runAdvanced(async () => {
+            await boardController.addTaskLabel(selectedTaskEntity.boardId, selectedTaskId, labelId)
+            await loadBoard(selectedBoardId, { force: true, silent: true })
+            setToast('Метка добавлена к задаче')
+          }, 'Не удалось добавить метку к задаче.', setIsLabelsLoading)
+        }}
+        onRemoveTaskLabel={async (labelId) => {
+          if (!selectedBoardId || !selectedTaskId || !selectedTaskEntity) return
+          await runAdvanced(async () => {
+            await boardController.removeTaskLabel(selectedTaskEntity.boardId, selectedTaskId, labelId)
+            await loadBoard(selectedBoardId, { force: true, silent: true })
+            setToast('Метка убрана из задачи')
+          }, 'Не удалось убрать метку из задачи.', setIsLabelsLoading)
+        }}
+        onCreateComment={async (payload) => {
+          if (!selectedBoardId || !selectedTaskId || !selectedTaskEntity) return
+          await runAdvanced(async () => {
+            await boardController.createTaskComment(selectedTaskEntity.boardId, selectedTaskId, payload)
+            setComments(await boardController.loadTaskComments(selectedTaskId))
+            setToast('Комментарий добавлен')
+          }, 'Не удалось добавить комментарий.', setIsCommentsLoading)
+        }}
+        onCreatePhotoComment={async (payload) => {
+          if (!selectedBoardId || !selectedTaskId || !selectedTaskEntity) return
+          await runAdvanced(async () => {
+            await boardController.createTaskCommentPhoto(selectedTaskEntity.boardId, selectedTaskId, payload)
+            setComments(await boardController.loadTaskComments(selectedTaskId))
+            setToast('Фото-комментарий добавлен')
+          }, 'Не удалось добавить фото-комментарий.', setIsCommentsLoading)
+        }}
+        onLoadAttachment={handleLoadAttachment}
+        onDeleteAttachment={handleDeleteAttachment}
+        onUpdateComment={async (commentId, content) => {
+          if (!selectedBoardId || !selectedTaskId || !selectedTaskEntity) return
+          await runAdvanced(async () => {
+            await boardController.updateComment(selectedTaskEntity.boardId, commentId, content)
+            setComments(await boardController.loadTaskComments(selectedTaskId))
+            setToast('Комментарий обновлен')
+          }, 'Не удалось обновить комментарий.', setIsCommentsLoading)
+        }}
+        onDeleteComment={async (commentId) => {
+          if (!selectedBoardId || !selectedTaskId || !selectedTaskEntity) return
+          await runAdvanced(async () => {
+            await boardController.deleteComment(selectedTaskEntity.boardId, commentId)
+            setComments(await boardController.loadTaskComments(selectedTaskId))
+            setToast('Комментарий удален')
+          }, 'Не удалось удалить комментарий.', setIsCommentsLoading)
+        }}
+        onRefreshComments={() => {
+          if (!selectedTaskId) return
+          void (async () => {
+            setIsCommentsLoading(true)
+            try {
+              setComments(await boardController.loadTaskComments(selectedTaskId))
+            } catch (error) {
+              setApiError(error, 'Не удалось обновить комментарии')
+            } finally {
+              setIsCommentsLoading(false)
+            }
+          })()
+        }}
+        onRefreshActivity={() => {
+          if (!selectedTaskId) return
+          void (async () => {
+            setActivityLoading(true)
+            try {
+              const loadedActivity = await boardController.loadTaskActivity(selectedTaskId)
+              setActivity(mapHistoryDetailsToColumnNames(loadedActivity))
+            } catch (error) {
+              setApiError(error, 'Не удалось обновить историю')
+            } finally {
+              setActivityLoading(false)
+            }
+          })()
+        }}
+      />
+
+      <AppPromptDialog
+        open={columnPrompt.open}
+        title={columnPrompt.mode === 'rename' ? 'Переименовать колонку' : 'Новая колонка'}
+        label="Название"
+        value={columnPromptValue}
+        placeholder="Введите название"
+        confirmText={columnPrompt.mode === 'rename' ? 'Сохранить' : 'Создать'}
+        isLoading={isMutating}
+        onChange={setColumnPromptValue}
+        onCancel={() => {
+          setColumnPrompt({ mode: 'create', columnId: '', initialValue: '', open: false })
+          setColumnPromptValue('')
+        }}
+        onConfirm={() => {
+          if (isMutating) return
+          setIsMutating(true)
+          void handleSubmitColumnPrompt().finally(() => {
+            setIsMutating(false)
+          })
+        }}
+      />
+
+      <AppConfirmDialog
+        open={Boolean(deleteColumnId)}
+        title="Удаление колонки"
+        message="Удалить колонку?"
+        confirmText="Удалить"
+        isLoading={isMutating}
+        onCancel={() => setDeleteColumnId('')}
+        onConfirm={() => {
+          if (isMutating) return
+          setIsMutating(true)
+          void handleConfirmDeleteColumn().finally(() => {
+            setIsMutating(false)
+          })
+        }}
+      />
+
+      <AppConfirmDialog
+        open={confirmDeleteTaskOpen}
+        title="Удаление задачи"
+        message="Удалить задачу?"
+        confirmText="Удалить"
+        isLoading={isMutating}
+        onCancel={() => setConfirmDeleteTaskOpen(false)}
+        onConfirm={() => {
+          if (isMutating) return
+          setIsMutating(true)
+          void handleConfirmDeleteTask()
+        }}
+      />
+
+      <AlemAIUploadModal
+        isOpen={showAlemAiUploadModal}
+        onClose={() => setShowAlemAiUploadModal(false)}
+        onUpload={handleAlemAiUpload}
+        isProcessing={isAlemAiProcessing}
+      />
+
+      {showAiGeneratedTasks && (
+        <AlemAIGeneratedTasks
+          tasks={generatedAiTasks}
+          kanbanContext={aiKanbanContext}
+          onClose={() => setShowAiGeneratedTasks(false)}
+          onConfirm={handleAlemAiConfirm}
+        />
+      )}
+      {showEditBoardModal && (
+        <AppPromptDialog
+          open={showEditBoardModal}
+          title="Редактировать доску"
+          label="Название доски"
+          value={editBoardValue}
+          onConfirm={handleUpdateBoard}
+          onCancel={() => setShowEditBoardModal(false)}
+          onChange={setEditBoardValue}
+        />
+      )}
+
+      {showDeleteBoardConfirm && (
+        <AppConfirmDialog
+          open={showDeleteBoardConfirm}
+          title="Удалить доску"
+          message={`Вы уверены, что хотите безвозвратно удалить доску "${boardDetails?.boardName}"? Все задачи в ней будут потеряны.`}
+          onConfirm={handleDeleteBoard}
+          onCancel={() => setShowDeleteBoardConfirm(false)}
+        />
+      )}
+
+      {/* в”Ђв”Ђ Toast / Error strip в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ */}
+      {(error || toast) ? (
+        <>
+          {error ? <AppToast variant="error" message={error} onClose={() => setError('')} /> : null}
+          {toast ? <AppToast variant="success" message={toast} onClose={() => setToast('')} /> : null}
+        </>
+      ) : null}
+    </main>
+  )
+}

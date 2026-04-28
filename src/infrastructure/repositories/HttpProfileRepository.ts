@@ -1,0 +1,531 @@
+import type { ProfileStats } from '../../domain/entities/ProfileStats'
+import type { ProfileUser } from '../../domain/entities/ProfileUser'
+import type { SaveE2eeKeyBackupInput } from '../../domain/entities/WebE2eeBootstrap'
+import {
+  availabilityStatuses,
+  type AvailabilityStatus,
+  type ChangePasswordRequest,
+  type ChangePasswordResponse,
+  type CurrentProfile,
+  type UpdateAvatarRequest,
+  type UpdateStatusRequest,
+  type UpdateStatusResponse,
+} from '../../domain/entities/profile-settings/ProfileSettingsModels'
+import type {
+  CreateEducationInput,
+  CreateLicenseCertificationInput,
+  EducationListResponse,
+  LicenseCertificationListResponse,
+  UpdateEducationInput,
+  UpdateLicenseCertificationInput,
+  UserEducationItem,
+  UserLicenseCertificationItem,
+} from '../../domain/entities/profile-settings/ProfileSectionsModels'
+import type { ProfileRepository } from '../../domain/repositories/ProfileRepository'
+import type { AuthSessionStore } from '../../domain/services/AuthSessionStore'
+import { authorizedFetch } from '../http/authorizedFetch'
+import { normalizeBackendAssetUrl } from '../http/normalizeBackendAssetUrl'
+
+interface CurrentProfileDto {
+  id: number
+  keycloak_id?: string
+  iin?: string
+  email: string
+  username?: string
+  first_name?: string
+  last_name?: string
+  full_name?: string
+  avatar_url?: string
+  bio?: string
+  position?: string
+  is_active?: boolean
+  availability_status?: string | null
+  full_name_local?: string
+  is_first_login?: boolean
+  last_login_at?: string
+  last_seen_at?: string
+  created_at?: string
+  role?: string
+  ministry_id?: number | null
+  state_body_id?: number | null
+  department_id?: number | null
+  division_id?: number | null
+  is_support?: boolean
+}
+
+interface ProfileStatsDto {
+  target_user_id: number
+  period: string
+  review_count: number
+  avg_data_fluency: number
+  avg_project_management: number
+  avg_digital_proficiency: number
+  avg_crisis_communication: number
+  avg_service_design_thinking: number
+}
+
+interface UserEducationItemDto {
+  id: number
+  user_id: number
+  school_name?: string
+  school_avatar_url?: string | null
+  school_avatar_object_name?: string | null
+  degree?: string | null
+  field_of_study?: string
+  start_date?: string
+  end_date?: string | null
+  created_at?: string
+  updated_at?: string
+}
+
+interface EducationListResponseDto {
+  user_id: number
+  count: number
+  items?: UserEducationItemDto[]
+}
+
+interface UserLicenseCertificationItemDto {
+  id: number
+  user_id: number
+  name?: string
+  issuing_organization?: string
+  skill_name?: string
+  avatar_url?: string | null
+  avatar_object_name?: string | null
+  issue_date?: string
+  expiration_date?: string | null
+  attachment_object_name?: string | null
+  attachment_file_name?: string | null
+  attachment_content_type?: string | null
+  attachment_size_bytes?: number | null
+  attachment_download_url?: string | null
+  created_at?: string
+  updated_at?: string
+}
+
+interface LicenseCertificationListResponseDto {
+  user_id: number
+  count: number
+  items?: UserLicenseCertificationItemDto[]
+}
+
+interface UploadedFileDto {
+  object_name: string
+  url: string
+  filename: string
+  size: number
+  type: string
+}
+
+interface UpdateStatusResponseDto {
+  message?: string
+  status?: string
+}
+
+interface ChangePasswordResponseDto {
+  message?: string
+}
+
+interface SaveE2eeBackupRequestDto {
+  encrypted_private_key: string
+  salt: string
+  iv: string
+  kdf_algorithm: string
+  kdf_params: {
+    iterations?: number
+    hash?: string
+    key_length?: number
+    memory?: number
+    memory_kib?: number
+    parallelism?: number
+    passes?: number
+  }
+  version: number
+  backup_key_type: string
+  backup_key_format: string
+  backup_key_scope: string
+  backup_format_version: number
+  cipher_algorithm: string
+  cipher_tag_embedded: boolean
+  aad_mode: string
+  password_processing: string
+}
+
+const isAvailabilityStatus = (value: unknown): value is AvailabilityStatus =>
+  typeof value === 'string' && availabilityStatuses.includes(value as AvailabilityStatus)
+
+const toSaveE2eeBackupRequestDto = (input: SaveE2eeKeyBackupInput): SaveE2eeBackupRequestDto => ({
+  encrypted_private_key: input.encryptedPrivateKey,
+  salt: input.salt,
+  iv: input.iv,
+  kdf_algorithm: input.kdfAlgorithm,
+  kdf_params: {
+    iterations: input.kdfParams.iterations,
+    hash: input.kdfParams.hash,
+    key_length: input.kdfParams.keyLength,
+    memory: input.kdfParams.memory,
+    memory_kib: input.kdfParams.memoryKiB,
+    parallelism: input.kdfParams.parallelism,
+    passes: input.kdfParams.passes,
+  },
+  version: input.version,
+  backup_key_type: input.backupKeyType,
+  backup_key_format: input.backupKeyFormat,
+  backup_key_scope: input.backupKeyScope,
+  backup_format_version: input.backupFormatVersion,
+  cipher_algorithm: input.cipherAlgorithm,
+  cipher_tag_embedded: input.cipherTagEmbedded,
+  aad_mode: input.aadMode,
+  password_processing: input.passwordProcessing,
+})
+
+const toCurrentProfile = (dto: CurrentProfileDto): CurrentProfile => ({
+  id: dto.id,
+  keycloakId: dto.keycloak_id ?? '',
+  iin: dto.iin ?? '',
+  email: dto.email ?? '',
+  username: dto.username ?? '',
+  firstName: dto.first_name ?? '',
+  lastName: dto.last_name ?? '',
+  fullName: dto.full_name ?? '',
+  avatarUrl: normalizeBackendAssetUrl(dto.avatar_url) ?? '',
+  bio: dto.bio ?? '',
+  position: dto.position ?? '',
+  isActive: Boolean(dto.is_active),
+  availabilityStatus: isAvailabilityStatus(dto.availability_status) ? dto.availability_status : null,
+  fullNameLocal: dto.full_name_local ?? '',
+  isFirstLogin: Boolean(dto.is_first_login),
+  lastLoginAt: dto.last_login_at ?? '',
+  lastSeenAt: dto.last_seen_at ?? '',
+  createdAt: dto.created_at ?? '',
+  role: dto.role ?? '',
+  ministryId: typeof dto.ministry_id === 'number' ? dto.ministry_id : null,
+  stateBodyId: typeof dto.state_body_id === 'number' ? dto.state_body_id : null,
+  departmentId: typeof dto.department_id === 'number' ? dto.department_id : null,
+  divisionId: typeof dto.division_id === 'number' ? dto.division_id : null,
+  isSupport: Boolean(dto.is_support),
+})
+
+const toProfileUser = (profile: CurrentProfile): ProfileUser => ({
+  id: profile.id,
+  uuid: profile.keycloakId,
+  email: profile.email,
+  firstName: profile.firstName,
+  lastName: profile.lastName,
+  username: profile.username,
+  iin: profile.iin,
+  ministryId: Number(profile.ministryId ?? 0),
+  fullName: profile.fullName,
+  isActive: profile.isActive,
+  lastLoginAt: profile.lastLoginAt,
+  createdAt: profile.createdAt,
+  avatarUrl: profile.avatarUrl,
+  isFirstLogin: profile.isFirstLogin,
+  availabilityStatus: profile.availabilityStatus ?? '',
+})
+
+const toProfileStats = (dto: ProfileStatsDto): ProfileStats => ({
+  targetUserId: Number(dto.target_user_id ?? 0),
+  period: dto.period ?? 'month',
+  reviewCount: Number(dto.review_count ?? 0),
+  avgDataFluency: Number(dto.avg_data_fluency ?? 0),
+  avgProjectManagement: Number(dto.avg_project_management ?? 0),
+  avgDigitalProficiency: Number(dto.avg_digital_proficiency ?? 0),
+  avgCrisisCommunication: Number(dto.avg_crisis_communication ?? 0),
+  avgServiceDesignThinking: Number(dto.avg_service_design_thinking ?? 0),
+})
+
+const toUserEducationItem = (dto: UserEducationItemDto): UserEducationItem => ({
+  id: Number(dto.id ?? 0),
+  userId: Number(dto.user_id ?? 0),
+  schoolName: dto.school_name ?? '',
+  schoolAvatarUrl: normalizeBackendAssetUrl(dto.school_avatar_url ?? null) ?? null,
+  schoolAvatarObjectName: dto.school_avatar_object_name ?? null,
+  degree: dto.degree ?? null,
+  fieldOfStudy: dto.field_of_study ?? '',
+  startDate: dto.start_date ?? '',
+  endDate: dto.end_date ?? null,
+  createdAt: dto.created_at ?? '',
+  updatedAt: dto.updated_at ?? '',
+})
+
+const toEducationListResponse = (dto: EducationListResponseDto): EducationListResponse => ({
+  userId: Number(dto.user_id ?? 0),
+  count: Number(dto.count ?? dto.items?.length ?? 0),
+  items: Array.isArray(dto.items) ? dto.items.map(toUserEducationItem) : [],
+})
+
+const toUserLicenseCertificationItem = (
+  dto: UserLicenseCertificationItemDto,
+): UserLicenseCertificationItem => ({
+  id: Number(dto.id ?? 0),
+  userId: Number(dto.user_id ?? 0),
+  name: dto.name ?? '',
+  issuingOrganization: dto.issuing_organization ?? '',
+  skillName: dto.skill_name ?? '',
+  avatarUrl: normalizeBackendAssetUrl(dto.avatar_url ?? null) ?? null,
+  avatarObjectName: dto.avatar_object_name ?? null,
+  issueDate: dto.issue_date ?? '',
+  expirationDate: dto.expiration_date ?? null,
+  attachmentObjectName: dto.attachment_object_name ?? null,
+  attachmentFileName: dto.attachment_file_name ?? null,
+  attachmentContentType: dto.attachment_content_type ?? null,
+  attachmentSizeBytes: typeof dto.attachment_size_bytes === 'number' ? dto.attachment_size_bytes : null,
+  attachmentDownloadUrl: normalizeBackendAssetUrl(dto.attachment_download_url ?? null) ?? null,
+  createdAt: dto.created_at ?? '',
+  updatedAt: dto.updated_at ?? '',
+})
+
+const toLicenseCertificationListResponse = (
+  dto: LicenseCertificationListResponseDto,
+): LicenseCertificationListResponse => ({
+  userId: Number(dto.user_id ?? 0),
+  count: Number(dto.count ?? dto.items?.length ?? 0),
+  items: Array.isArray(dto.items) ? dto.items.map(toUserLicenseCertificationItem) : [],
+})
+
+export class HttpProfileRepository implements ProfileRepository {
+  private readonly sessionStore: AuthSessionStore
+
+  constructor(sessionStore: AuthSessionStore) {
+    this.sessionStore = sessionStore
+  }
+
+  async getMe(): Promise<CurrentProfile> {
+    const response = await this.authorizedFetch('/api/v1/auth/me')
+    const data = (await response.json()) as CurrentProfileDto
+    return toCurrentProfile(data)
+  }
+
+  async getMyProfile(): Promise<ProfileUser> {
+    const profile = await this.getMe()
+    return toProfileUser(profile)
+  }
+
+  async getMyStats(): Promise<ProfileStats> {
+    const response = await this.authorizedFetch('/api/v1/reviews/my-stats')
+    const data = (await response.json()) as ProfileStatsDto
+    return toProfileStats(data)
+  }
+
+  async getMyEducations(): Promise<EducationListResponse> {
+    const response = await this.authorizedFetch('/api/v1/users/profile/education')
+    const data = (await response.json()) as EducationListResponseDto
+    return toEducationListResponse(data)
+  }
+
+  async getMyLicenseCertifications(): Promise<LicenseCertificationListResponse> {
+    const response = await this.authorizedFetch('/api/v1/users/profile/licenses-certifications')
+    const data = (await response.json()) as LicenseCertificationListResponseDto
+    return toLicenseCertificationListResponse(data)
+  }
+
+  async createEducation(payload: CreateEducationInput): Promise<UserEducationItem> {
+    let uploadedAvatar: UploadedFileDto | null = null
+
+    if (payload.avatarFile) {
+      uploadedAvatar = await this.uploadFile(payload.avatarFile, 'image')
+    }
+
+    const response = await this.authorizedFetch('/api/v1/users/profile/education', {
+      method: 'POST',
+      body: JSON.stringify({
+        school_name: payload.schoolName,
+        school_avatar_object_name: uploadedAvatar?.object_name,
+        degree: payload.degree?.trim() || undefined,
+        field_of_study: payload.fieldOfStudy,
+        start_date: payload.startDate,
+        end_date: payload.endDate?.trim() || undefined,
+      }),
+    })
+
+    return toUserEducationItem((await response.json()) as UserEducationItemDto)
+  }
+
+  async createLicenseCertification(
+    payload: CreateLicenseCertificationInput,
+  ): Promise<UserLicenseCertificationItem> {
+    let uploadedFile: UploadedFileDto | null = null
+    let uploadedAvatar: UploadedFileDto | null = null
+
+    if (payload.avatarFile) {
+      uploadedAvatar = await this.uploadFile(payload.avatarFile, 'image')
+    }
+
+    if (payload.attachmentFile) {
+      uploadedFile = await this.uploadFile(payload.attachmentFile, 'document')
+    }
+
+    const response = await this.authorizedFetch('/api/v1/users/profile/licenses-certifications', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: payload.name,
+        issuing_organization: payload.issuingOrganization,
+        skill_name: payload.skillName,
+        avatar_object_name: uploadedAvatar?.object_name,
+        issue_date: payload.issueDate,
+        expiration_date: payload.expirationDate?.trim() || undefined,
+        attachment_object_name: uploadedFile?.object_name,
+        attachment_file_name: uploadedFile?.filename,
+        attachment_content_type: payload.attachmentFile?.type || uploadedFile?.type,
+        attachment_size_bytes: payload.attachmentFile?.size || uploadedFile?.size,
+      }),
+    })
+
+    return toUserLicenseCertificationItem((await response.json()) as UserLicenseCertificationItemDto)
+  }
+
+  async updateEducation(id: number, payload: UpdateEducationInput): Promise<UserEducationItem> {
+    let uploadedAvatar: UploadedFileDto | null = null
+
+    if (payload.avatarFile) {
+      uploadedAvatar = await this.uploadFile(payload.avatarFile, 'image')
+    }
+
+    const response = await this.authorizedFetch(`/api/v1/users/profile/education/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        school_name: payload.schoolName,
+        school_avatar_object_name: uploadedAvatar?.object_name ?? (payload.removeAvatar ? '' : undefined),
+        school_avatar_url: payload.removeAvatar && !uploadedAvatar ? '' : undefined,
+        degree: payload.degree?.trim() || '',
+        field_of_study: payload.fieldOfStudy,
+        start_date: payload.startDate,
+        end_date: payload.endDate?.trim() || '',
+      }),
+    })
+
+    return toUserEducationItem((await response.json()) as UserEducationItemDto)
+  }
+
+  async updateLicenseCertification(
+    id: number,
+    payload: UpdateLicenseCertificationInput,
+  ): Promise<UserLicenseCertificationItem> {
+    let uploadedAvatar: UploadedFileDto | null = null
+    let uploadedAttachment: UploadedFileDto | null = null
+
+    if (payload.avatarFile) {
+      uploadedAvatar = await this.uploadFile(payload.avatarFile, 'image')
+    }
+
+    if (payload.attachmentFile) {
+      uploadedAttachment = await this.uploadFile(payload.attachmentFile, 'document')
+    }
+
+    const response = await this.authorizedFetch(`/api/v1/users/profile/licenses-certifications/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        name: payload.name,
+        issuing_organization: payload.issuingOrganization,
+        skill_name: payload.skillName,
+        avatar_object_name: uploadedAvatar?.object_name ?? (payload.removeAvatar ? '' : undefined),
+        avatar_url: payload.removeAvatar && !uploadedAvatar ? '' : undefined,
+        issue_date: payload.issueDate,
+        expiration_date: payload.expirationDate?.trim() || '',
+        attachment_object_name:
+          uploadedAttachment?.object_name ?? (payload.removeAttachment ? '' : undefined),
+        attachment_file_name:
+          uploadedAttachment?.filename ?? (payload.removeAttachment ? '' : undefined),
+        attachment_content_type:
+          (payload.attachmentFile?.type || uploadedAttachment?.type) ??
+          (payload.removeAttachment ? '' : undefined),
+        attachment_size_bytes:
+          payload.attachmentFile?.size ?? uploadedAttachment?.size ?? (payload.removeAttachment ? null : undefined),
+      }),
+    })
+
+    return toUserLicenseCertificationItem((await response.json()) as UserLicenseCertificationItemDto)
+  }
+
+  async deleteEducation(id: number): Promise<void> {
+    await this.authorizedFetch(`/api/v1/users/profile/education/${id}`, {
+      method: 'DELETE',
+    })
+  }
+
+  async deleteLicenseCertification(id: number): Promise<void> {
+    await this.authorizedFetch(`/api/v1/users/profile/licenses-certifications/${id}`, {
+      method: 'DELETE',
+    })
+  }
+
+  async updateStatus(payload: UpdateStatusRequest): Promise<UpdateStatusResponse> {
+    const response = await this.authorizedFetch('/api/v1/users/status', {
+      method: 'PUT',
+      body: JSON.stringify({
+        status: payload.status,
+      }),
+    })
+
+    const data = (await response.json()) as UpdateStatusResponseDto
+    return {
+      message: data.message ?? '',
+      status: isAvailabilityStatus(data.status) ? data.status : payload.status,
+    }
+  }
+
+  async updateAvatar(payload: UpdateAvatarRequest): Promise<CurrentProfile> {
+    let avatarUrl = payload.avatarUrl
+
+    if (payload.avatarFile) {
+      const formData = new FormData()
+      formData.append('file', payload.avatarFile)
+      formData.append('type', 'image')
+
+      const uploadResponse = await this.authorizedFetch('/api/v1/files/upload', {
+        method: 'POST',
+        body: formData,
+      })
+      const uploadData = (await uploadResponse.json()) as { url: string }
+      avatarUrl = uploadData.url
+    }
+
+    if (!avatarUrl) {
+      throw new Error('Аватар не выбран.')
+    }
+
+    const response = await this.authorizedFetch('/api/v1/auth/me/avatar', {
+      method: 'PUT',
+      body: JSON.stringify({
+        avatar_url: avatarUrl,
+      }),
+    })
+
+    const data = (await response.json()) as CurrentProfileDto
+    return toCurrentProfile(data)
+  }
+
+  async changePassword(payload: ChangePasswordRequest): Promise<ChangePasswordResponse> {
+    const response = await this.authorizedFetch('/api/v1/auth/password', {
+      method: 'PUT',
+      body: JSON.stringify({
+        old_password: payload.oldPassword,
+        new_password: payload.newPassword,
+        e2ee_backup: toSaveE2eeBackupRequestDto(payload.e2eeBackup),
+      }),
+    })
+
+    const data = (await response.json()) as ChangePasswordResponseDto
+    return {
+      message: data.message ?? '',
+    }
+  }
+
+  private async authorizedFetch(path: string, init: RequestInit = {}): Promise<Response> {
+    return authorizedFetch(this.sessionStore, path, init)
+  }
+
+  private async uploadFile(file: File, type: 'image' | 'document' | 'file'): Promise<UploadedFileDto> {
+    const formData = new FormData()
+    formData.append('file', file)
+    formData.append('type', type)
+
+    const response = await this.authorizedFetch('/api/v1/files/upload', {
+      method: 'POST',
+      body: formData,
+    })
+
+    return (await response.json()) as UploadedFileDto
+  }
+}

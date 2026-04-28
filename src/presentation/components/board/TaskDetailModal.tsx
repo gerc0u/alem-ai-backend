@@ -1,0 +1,915 @@
+import { useEffect, useRef, useState } from 'react'
+import type { BoardTask, BoardUser } from '../../../domain/entities/board/BoardModels'
+import type {
+  BoardActivityViewModel,
+  BoardCommentViewModel,
+  BoardLabelViewModel,
+} from '../../view-models/BoardViewModel'
+import AppConfirmDialog from '../../../shared/ui/AppConfirmDialog'
+import AppSelect from '../../../shared/ui/AppSelect'
+import MaterialSymbol from '../../../shared/ui/MaterialSymbol'
+import BoardCommentsSection from './advanced/BoardCommentsSection'
+import TaskAttachmentCard from './TaskAttachmentCard'
+
+type AttachmentPreviewKind = 'image' | 'video' | 'audio' | 'pdf' | 'text' | 'unsupported'
+
+interface AttachmentPreviewState {
+  fileName: string
+  mimeType: string
+  objectUrl: string
+  kind: AttachmentPreviewKind
+  textContent?: string
+}
+
+const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.svg'])
+const VIDEO_EXTENSIONS = new Set(['.mp4', '.webm', '.mov', '.m4v', '.avi', '.mkv'])
+const AUDIO_EXTENSIONS = new Set(['.mp3', '.wav', '.ogg', '.m4a', '.aac'])
+const TEXT_EXTENSIONS = new Set(['.txt', '.md', '.json', '.log', '.csv', '.xml', '.yaml', '.yml'])
+
+const getFileExtension = (fileName: string): string => {
+  const normalized = fileName.trim().toLowerCase()
+  const index = normalized.lastIndexOf('.')
+  return index >= 0 ? normalized.slice(index) : ''
+}
+
+const getFileNameFromUrl = (url: string): string => {
+  try {
+    const parsed = new URL(url)
+    const fromPath = parsed.pathname.split('/').pop()?.trim()
+    return fromPath || 'Вложение'
+  } catch {
+    const fallback = url.split('/').pop()?.split('?')[0]?.trim()
+    return fallback || 'Вложение'
+  }
+}
+
+const arrayBufferToHex = (buffer: ArrayBuffer): string =>
+  Array.from(new Uint8Array(buffer))
+    .map((value) => value.toString(16).padStart(2, '0'))
+    .join('')
+
+const createBlobFingerprint = async (blob: Blob): Promise<string> => {
+  const buffer = await blob.arrayBuffer()
+
+  if (!('subtle' in crypto)) {
+    return `${blob.size}:${blob.type}:${buffer.byteLength}`
+  }
+
+  const digest = await crypto.subtle.digest('SHA-256', buffer)
+  return `${blob.size}:${blob.type}:${arrayBufferToHex(digest)}`
+}
+
+const resolveAttachmentPreviewKind = (mimeType: string, fileName: string): AttachmentPreviewKind => {
+  const normalizedMime = mimeType.toLowerCase()
+  const extension = getFileExtension(fileName)
+
+  if (normalizedMime.startsWith('image/') || IMAGE_EXTENSIONS.has(extension)) return 'image'
+  if (normalizedMime.startsWith('video/') || VIDEO_EXTENSIONS.has(extension)) return 'video'
+  if (normalizedMime.startsWith('audio/') || AUDIO_EXTENSIONS.has(extension)) return 'audio'
+  if (normalizedMime === 'application/pdf' || extension === '.pdf') return 'pdf'
+  if (normalizedMime.startsWith('text/') || TEXT_EXTENSIONS.has(extension)) return 'text'
+  return 'unsupported'
+}
+
+interface TaskDetailModalProps {
+  open: boolean
+  task: BoardTask | null
+  users: BoardUser[]
+  activity: BoardActivityViewModel | null
+  activityLoading: boolean
+  labels: BoardLabelViewModel[]
+  labelsLoading: boolean
+  comments: BoardCommentViewModel[]
+  commentsLoading: boolean
+  saving: boolean
+  userRole?: string
+  onClose: () => void
+  onSave: (payload: {
+    title?: string
+    description?: string
+    priority?: string
+    dueAt?: string
+    sprintId?: string
+    assigneeIds?: number[]
+    status?: string
+  }) => void
+  onDelete: () => void
+  onUpload: (file: File) => Promise<void>
+  onAddWorklog: (payload: { timeSpentSec: number; comment?: string }) => void
+  onAddTaskLabel: (labelId: string) => Promise<void>
+  onRemoveTaskLabel: (labelId: string) => Promise<void>
+  onCreateComment: (payload: { content: string }) => Promise<void>
+  onCreatePhotoComment: (payload: { file: File; content?: string }) => Promise<void>
+  onLoadAttachment: (url: string) => Promise<Blob>
+  onDeleteAttachment: (attachmentId: string) => Promise<void>
+  onUpdateComment: (commentId: string, content: string) => Promise<void>
+  onDeleteComment: (commentId: string) => Promise<void>
+  onRefreshComments: () => void
+  onRefreshActivity: () => void
+  onUpdateStatus?: (status: string) => Promise<void>
+}
+
+export default function TaskDetailModal({
+  open,
+  task,
+  users,
+  activity,
+  activityLoading,
+  labels,
+  comments,
+  commentsLoading,
+  saving,
+  userRole,
+  onClose,
+  onDelete,
+  onSave,
+  onUpload,
+  onAddWorklog,
+  onAddTaskLabel,
+  onRemoveTaskLabel,
+  onCreateComment,
+  onCreatePhotoComment,
+  onLoadAttachment,
+  onDeleteAttachment,
+  onUpdateComment,
+  onDeleteComment,
+  onRefreshComments,
+  onRefreshActivity,
+  onUpdateStatus,
+}: TaskDetailModalProps) {
+  const [title, setTitle] = useState(task?.title ?? '')
+  const [description, setDescription] = useState(task?.description ?? '')
+  const [priority, setPriority] = useState<BoardTask['priority']>(task?.priority ?? 'medium')
+  const [dueAt, setDueAt] = useState(task?.dueAt ? task.dueAt.slice(0, 10) : '')
+  const [assigneeId, setAssigneeId] = useState(task?.assigneeIds[0] ? String(task.assigneeIds[0]) : '')
+  const [status, setStatus] = useState(task?.status ?? 'К ВЫПОЛНЕНИЮ')
+  const [worklogHours, setWorklogHours] = useState('1')
+  const [worklogComment, setWorklogComment] = useState('')
+  const [selectedUploadFile, setSelectedUploadFile] = useState<File | null>(null)
+  const [uploadStatus, setUploadStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+  const [isUploading, setIsUploading] = useState(false)
+  const [preview, setPreview] = useState<AttachmentPreviewState | null>(null)
+  const [previewLoading, setPreviewLoading] = useState(false)
+  const [previewError, setPreviewError] = useState('')
+  const [attachmentToDelete, setAttachmentToDelete] = useState<{ id: string; fileName: string } | null>(null)
+  const [hiddenTaskAttachmentIds, setHiddenTaskAttachmentIds] = useState<string[]>([])
+  const previewRequestIdRef = useRef(0)
+
+  const assignee = users.find((user) => user.id === Number(assigneeId))
+  const taskLabelIds = new Set((task?.labels ?? []).map((label) => label.id))
+  const addableLabelOptions = labels
+    .filter((label) => !taskLabelIds.has(label.id))
+    .map((label) => ({ value: label.id, label: label.name }))
+
+  const isOwner = userRole === 'owner'
+  const isEditor = userRole === 'editor'
+  const canEditTask = isOwner || isEditor
+  const canDeleteTask = isOwner || isEditor
+
+  const visibleTaskAttachments = (task?.attachments ?? []).filter(
+    (attachment) => !hiddenTaskAttachmentIds.includes(attachment.id),
+  )
+
+  useEffect(() => {
+    if (task) {
+      setTitle(task.title || '')
+      setDescription(task.description || '')
+      setPriority(task.priority || 'medium')
+      setDueAt(task.dueAt ? task.dueAt.slice(0, 10) : '')
+      setAssigneeId(task.assigneeIds?.[0] ? String(task.assigneeIds[0]) : '')
+      setStatus(task.status || 'К ВЫПОЛНЕНИЮ')
+    }
+  }, [task])
+
+  useEffect(() => {
+    return () => {
+      if (preview?.objectUrl) {
+        URL.revokeObjectURL(preview.objectUrl)
+      }
+    }
+  }, [preview])
+
+  const closePreview = () => {
+    previewRequestIdRef.current += 1
+    setPreview((current) => {
+      if (current?.objectUrl) {
+        URL.revokeObjectURL(current.objectUrl)
+      }
+      return null
+    })
+    setPreviewError('')
+    setPreviewLoading(false)
+  }
+
+  useEffect(() => {
+    if (!open) {
+      previewRequestIdRef.current += 1
+      setPreview((current) => {
+        if (current?.objectUrl) {
+          URL.revokeObjectURL(current.objectUrl)
+        }
+        return null
+      })
+      setPreviewError('')
+      setPreviewLoading(false)
+    }
+  }, [open])
+
+  useEffect(() => {
+    const taskAttachments = task?.attachments ?? []
+    const commentAttachmentUrls = comments
+      .map((comment) => comment.attachmentUrl)
+      .filter(Boolean)
+
+    let cancelled = false
+
+    if (!taskAttachments.length || !commentAttachmentUrls.length) {
+      Promise.resolve().then(() => {
+        if (!cancelled) {
+          setHiddenTaskAttachmentIds([])
+        }
+      })
+      return () => {
+        cancelled = true
+      }
+    }
+
+    void (async () => {
+      try {
+        const commentFingerprints = new Set(
+          await Promise.all(
+            commentAttachmentUrls.map(async (url) => {
+              const blob = await onLoadAttachment(url)
+              return createBlobFingerprint(blob)
+            }),
+          ),
+        )
+
+        const hiddenIds = (
+          await Promise.all(
+            taskAttachments.map(async (attachment) => {
+              if (!attachment.downloadUrl) return null
+
+              const blob = await onLoadAttachment(attachment.downloadUrl)
+              const fingerprint = await createBlobFingerprint(blob)
+              return commentFingerprints.has(fingerprint) ? attachment.id : null
+            }),
+          )
+        ).filter((value): value is string => Boolean(value))
+
+        if (!cancelled) {
+          setHiddenTaskAttachmentIds(hiddenIds)
+        }
+      } catch {
+        if (!cancelled) {
+          setHiddenTaskAttachmentIds([])
+        }
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [comments, onLoadAttachment, task])
+
+  const handleOpenAttachment = async (input: { url: string; fileName?: string; mimeType?: string; blob?: Blob }) => {
+    const requestId = previewRequestIdRef.current + 1
+    previewRequestIdRef.current = requestId
+    setPreviewLoading(true)
+    setPreviewError('')
+
+    try {
+      const blob = input.blob ?? await onLoadAttachment(input.url)
+      if (requestId !== previewRequestIdRef.current) return
+      const fileName = input.fileName || getFileNameFromUrl(input.url)
+      const mimeType = blob.type || input.mimeType || ''
+      const kind = resolveAttachmentPreviewKind(mimeType, fileName)
+      const objectUrl = URL.createObjectURL(blob)
+      const textContent = kind === 'text' ? await blob.text() : undefined
+
+      if (requestId !== previewRequestIdRef.current) {
+        URL.revokeObjectURL(objectUrl)
+        return
+      }
+
+      setPreview((current) => {
+        if (current?.objectUrl) {
+          URL.revokeObjectURL(current.objectUrl)
+        }
+        return {
+          fileName,
+          mimeType,
+          objectUrl,
+          kind,
+          textContent,
+        }
+      })
+    } catch (error) {
+      if (requestId !== previewRequestIdRef.current) return
+      const message = error instanceof Error && error.message ? error.message : 'Не удалось открыть вложение'
+      setPreviewError(message)
+      throw error
+    } finally {
+      if (requestId === previewRequestIdRef.current) {
+        setPreviewLoading(false)
+      }
+    }
+  }
+
+  const handleOpenPreviewInNewTab = () => {
+    if (!preview?.objectUrl) return
+
+    const anchor = document.createElement('a')
+    anchor.href = preview.objectUrl
+    anchor.target = '_blank'
+    anchor.rel = 'noopener noreferrer'
+    document.body.append(anchor)
+    anchor.click()
+    anchor.remove()
+  }
+
+  const handleDownloadPreview = () => {
+    if (!preview?.objectUrl) return
+
+    const anchor = document.createElement('a')
+    anchor.href = preview.objectUrl
+    anchor.download = preview.fileName
+    document.body.append(anchor)
+    anchor.click()
+    anchor.remove()
+  }
+
+  if (!open || !task) return null
+
+  return (
+    <div className="fixed inset-0 z-[700] flex items-center justify-center bg-[#091728]/55 p-3 sm:p-6 backdrop-blur-sm">
+      <div className="flex h-full w-full max-w-7xl flex-col overflow-hidden rounded-2xl border border-[#DCE4F1] bg-white shadow-[0_24px_70px_rgba(10,22,40,0.35)]">
+        <header className="flex items-center justify-between border-b border-[#E1E7F2] bg-[#F8F9FD] px-4 py-3 sm:px-6">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <MaterialSymbol name="description" size={20} color="#6F86A8" />
+            <input
+              value={title}
+              readOnly={!canEditTask}
+              onChange={(e) => setTitle(e.target.value)}
+              className={`w-full bg-transparent text-lg font-bold text-[#0A1628] outline-none placeholder:text-[#8497B4] ${!canEditTask ? 'cursor-default' : ''}`}
+              placeholder="Название задачи"
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#DDE3EE] bg-white text-[#4D6486] transition hover:bg-[#F3F7FE]"
+              aria-label="Закрыть"
+            >
+              <MaterialSymbol name="close" size={18} color="currentColor" />
+            </button>
+          </div>
+        </header>
+
+        <main className="flex min-h-0 flex-1 overflow-hidden">
+          <div className="flex-1 overflow-y-auto bg-white p-4 [scrollbar-color:#C8D5E8_transparent] [scrollbar-width:thin] sm:p-6">
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+              <article>
+                <SectionLabel>Приоритет</SectionLabel>
+                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                  <button
+                    type="button"
+                    disabled={!canEditTask}
+                    onClick={() => setPriority('high')}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-semibold transition ${
+                      priority === 'high' ? 'border-[#F8D7D7] bg-[#FFF5F5] text-[#C53030]' : 'border-[#DDE3EE] bg-white text-[#6F86A8]'
+                    } ${!canEditTask ? 'opacity-70 cursor-default' : ''}`}
+                  >
+                    Высокий
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canEditTask}
+                    onClick={() => setPriority('medium')}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-semibold transition ${
+                      priority === 'medium' ? 'border-[#FAEFCF] bg-[#FFFDF5] text-[#916A00]' : 'border-[#DDE3EE] bg-white text-[#6F86A8]'
+                    } ${!canEditTask ? 'opacity-70 cursor-default' : ''}`}
+                  >
+                    Средний
+                  </button>
+                </div>
+              </article>
+
+              <article>
+                <SectionLabel>Статус</SectionLabel>
+                <div className="relative">
+                  <ItemBox className="flex h-10 items-center justify-between py-0!">
+                    <select
+                      className="w-full appearance-none bg-transparent text-sm font-bold uppercase text-[#0A1628] outline-none"
+                      value={status}
+                      onChange={(e) => {
+                        const next = e.target.value
+                        setStatus(next)
+                        if (onUpdateStatus) {
+                          void onUpdateStatus(next)
+                        }
+                      }}
+                    >
+                      <option value="К ВЫПОЛНЕНИЮ">К ВЫПОЛНЕНИЮ</option>
+                      <option value="В РАБОТЕ">В РАБОТЕ</option>
+                      <option value="В ПРОЦЕССЕ ПРОВЕРКИ">ПРОВЕРКА</option>
+                      <option value="ГОТОВО">ГОТОВО</option>
+                    </select>
+                    <MaterialSymbol name="expand_more" size={16} color="#6F86A8" />
+                  </ItemBox>
+                </div>
+              </article>
+
+              <article>
+                <SectionLabel>Исполнители</SectionLabel>
+                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                  {assignee ? (
+                    <div className="inline-flex items-center gap-2 rounded-full border border-[#DDE3EE] bg-[#F8F9FD] px-2.5 py-1.5 shadow-sm">
+                      <div className="flex h-6 w-6 items-center justify-center rounded-full bg-[#3F51B5] text-[10px] font-bold uppercase text-white">
+                        {assignee.fullName.slice(0, 2)}
+                      </div>
+                      <span className="text-xs font-semibold text-[#0A1628]">{assignee.fullName}</span>
+                    </div>
+                  ) : (
+                    <span className="text-sm text-[#8497B4]">Не назначен</span>
+                  )}
+                  <AppSelect
+                    value={assigneeId}
+                    disabled={!canEditTask}
+                    options={[
+                      { value: '', label: 'Назначить...' },
+                      ...users.map((u) => ({ value: String(u.id), label: u.fullName })),
+                    ]}
+                    onChange={setAssigneeId}
+                    className="w-full sm:w-70"
+                    searchable
+                    searchPlaceholder="Найти исполнителя..."
+                  />
+                </div>
+              </article>
+
+              <article>
+                <SectionLabel>Срок выполнения</SectionLabel>
+                <div className="flex items-center gap-2">
+                  <MaterialSymbol name="calendar_today" size={18} color="#6F86A8" />
+                  <input
+                    type="date"
+                    value={dueAt}
+                    readOnly={!canEditTask}
+                    onChange={(e) => setDueAt(e.target.value)}
+                    className={`bg-transparent text-sm font-medium text-[#0A1628] outline-none ${!canEditTask ? 'cursor-default' : ''}`}
+                  />
+                </div>
+              </article>
+
+              <article className="md:col-span-2">
+                <SectionLabel>Учет времени</SectionLabel>
+                <ItemBox className="space-y-3">
+                  <div className="flex gap-2">
+                    <input
+                      type="number"
+                      value={worklogHours}
+                      onChange={(e) => setWorklogHours(e.target.value)}
+                      className="w-20 rounded-lg border border-[#DDE3EE] bg-white px-3 py-1.5 text-sm outline-none"
+                      placeholder="Часы"
+                    />
+                    <input
+                      value={worklogComment}
+                      onChange={(e) => setWorklogComment(e.target.value)}
+                      className="flex-1 rounded-lg border border-[#DDE3EE] bg-white px-3 py-1.5 text-sm outline-none"
+                      placeholder="Комментарий..."
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const h = Number(worklogHours)
+                      if (!h || h <= 0) return
+                      onAddWorklog({ timeSpentSec: Math.round(h * 3600), comment: worklogComment })
+                      setWorklogComment('')
+                    }}
+                    disabled={saving}
+                    className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#3F51B5] text-sm font-bold text-white shadow-md transition hover:bg-[#303F9F] active:scale-[0.98] disabled:opacity-50"
+                  >
+                    <MaterialSymbol name="add" size={16} color="white" />
+                    Записать время
+                  </button>
+                </ItemBox>
+              </article>
+
+              <article className="md:col-span-2">
+                <SectionLabel>Метки и вложения</SectionLabel>
+                <div className="space-y-4">
+                  <div className="flex flex-wrap gap-2">
+                    {(task.labels ?? []).map((l) => (
+                      <span
+                        key={l.id}
+                        className="inline-flex items-center gap-2 rounded-full border border-[#D9E4F3] bg-[#F8FBFF] px-3 py-1.5 text-xs text-[#294869]"
+                      >
+                        <span className="h-2 w-2 rounded-full" style={{ backgroundColor: l.color }} />
+                        <span className="font-semibold">{l.name}</span>
+                        {canEditTask && (
+                          <button
+                            type="button"
+                            onClick={() => void onRemoveTaskLabel(l.id)}
+                            className="text-red-500 hover:text-red-700"
+                          >
+                            ×
+                          </button>
+                        )}
+                      </span>
+                    ))}
+                    {canEditTask && (
+                      <AppSelect
+                        value=""
+                        options={[{ value: '', label: 'Добавить метку' }, ...addableLabelOptions]}
+                        onChange={(val) => val && void onAddTaskLabel(val)}
+                        className="min-w-37.5"
+                      />
+                    )}
+                  </div>
+
+                  <ItemBox className="flex items-center justify-between border-dashed">
+                    <span className="truncate pr-3 text-sm text-[#5E7596]">
+                      {selectedUploadFile ? selectedUploadFile.name : 'Файл не выбран'}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <label className="cursor-pointer rounded-lg border border-[#D5DEEC] bg-white px-3 py-1.5 text-xs font-bold text-[#39527A] hover:bg-[#F2F6FD]">
+                        Выбрать файл
+                        <input
+                          type="file"
+                          className="hidden"
+                          onChange={(e) => {
+                            setUploadStatus(null)
+                            setSelectedUploadFile(e.target.files?.[0] ?? null)
+                          }}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        disabled={!selectedUploadFile || isUploading || saving}
+                        onClick={() => {
+                          if (!selectedUploadFile) return
+
+                          void (async () => {
+                            setIsUploading(true)
+                            setUploadStatus(null)
+
+                            try {
+                              await onUpload(selectedUploadFile)
+                              setUploadStatus({ type: 'success', text: `Файл «${selectedUploadFile.name}» загружен` })
+                              setSelectedUploadFile(null)
+                            } catch (error) {
+                              const message =
+                                error instanceof Error && error.message
+                                  ? error.message
+                                  : 'Не удалось загрузить файл'
+                              setUploadStatus({ type: 'error', text: message })
+                            } finally {
+                              setIsUploading(false)
+                            }
+                          })()
+                        }}
+                        className="rounded-lg bg-[#3F51B5] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#303F9F] disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {isUploading ? 'Загрузка...' : 'Загрузить'}
+                      </button>
+                    </div>
+                  </ItemBox>
+
+                  {uploadStatus ? (
+                    <p
+                      className={`text-xs font-semibold ${
+                        uploadStatus.type === 'success' ? 'text-[#1B8F4D]' : 'text-[#C53030]'
+                      }`}
+                    >
+                      {uploadStatus.text}
+                    </p>
+                  ) : null}
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    {visibleTaskAttachments.length > 0 ? (
+                      visibleTaskAttachments.map((attachment) => (
+                        <TaskAttachmentCard
+                          key={`${attachment.id}:${attachment.downloadUrl}:${attachment.mimeType}`}
+                          attachment={attachment}
+                          onLoadAttachment={onLoadAttachment}
+                          onOpenAttachment={handleOpenAttachment}
+                          onDelete={() => setAttachmentToDelete({ id: attachment.id, fileName: attachment.fileName || 'Файл' })}
+                          deleteDisabled={saving}
+                        />
+                      ))
+                    ) : (
+                      <p className="text-xs text-[#8497B4]">Вложений пока нет</p>
+                    )}
+                  </div>
+
+                  {previewError ? (
+                    <p className="text-xs font-semibold text-[#C53030]">{previewError}</p>
+                  ) : null}
+                </div>
+              </article>
+
+              <article className="md:col-span-2">
+                <SectionLabel>Описание</SectionLabel>
+                <textarea
+                  value={description}
+                  readOnly={!canEditTask}
+                  onChange={(e) => setDescription(e.target.value)}
+                  className={`w-full rounded-xl border border-[#DDE3EE] bg-[#F8F9FD] p-3 text-sm text-[#0A1628] outline-none focus:border-[#3F51B5] ${!canEditTask ? 'cursor-default' : ''}`}
+                  rows={4}
+                  placeholder="Добавьте описание..."
+                />
+              </article>
+
+              <article className="md:col-span-2">
+                <SectionLabel icon="refresh" iconOnClick={onRefreshComments} iconDisabled={commentsLoading} iconSpinning={commentsLoading}>Комментарии</SectionLabel>
+                <BoardCommentsSection
+                  selectedTask={task}
+                  comments={comments}
+                  isLoading={commentsLoading}
+                  isSubmitting={saving}
+                  showContainer={false}
+                  showHeader={false}
+                  onCreateComment={onCreateComment}
+                  onCreatePhotoComment={onCreatePhotoComment}
+                  onLoadAttachment={onLoadAttachment}
+                  onOpenAttachment={(url) => handleOpenAttachment({ url })}
+                  onUpdateComment={onUpdateComment}
+                  onDeleteComment={onDeleteComment}
+                />
+              </article>
+            </div>
+          </div>
+
+          <aside className="hidden w-95 flex-col border-l border-[#E1E7F2] bg-[#F8F9FD] xl:flex">
+            <header className="flex items-center justify-between border-b border-[#E1E7F2] px-6 py-4">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#6F86A8]">История</span>
+              <button
+                type="button"
+                onClick={onRefreshActivity}
+                disabled={activityLoading}
+                aria-label="Обновить историю"
+                className={`inline-flex h-7 w-7 items-center justify-center rounded-lg text-[#6F86A8] transition ${
+                  activityLoading ? 'cursor-not-allowed opacity-60' : 'hover:bg-[#EAEFF8] hover:text-[#3F51B5]'
+                }`}
+              >
+                <span className={activityLoading ? 'animate-spin' : ''}>
+                  <MaterialSymbol name="refresh" size={16} color="currentColor" />
+                </span>
+              </button>
+            </header>
+            <div className="flex-1 overflow-y-auto p-6 [scrollbar-color:#C8D5E8_transparent] [scrollbar-width:thin]">
+              {activityLoading ? (
+                <div className="flex items-center justify-center py-10">
+                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-[#1E88E5] border-t-transparent" />
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  {(activity?.history ?? []).length > 0 ? (
+                    (activity?.history ?? []).map((item, idx) => (
+                      <div key={item.id} className="relative flex gap-4">
+                        {idx !== activity!.history.length - 1 && (
+                          <div className="absolute left-3.75 top-7.5 h-[calc(100%+20px)] w-0.5 bg-[#DDE3EE]" />
+                        )}
+                        <div className="z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#EAEFF8] text-[#6F86A8]">
+                          <MaterialSymbol name="history" size={16} color="currentColor" />
+                        </div>
+                        <div className="pt-1">
+                          <p className="text-sm font-bold text-[#1A2D45]">{item.userName}</p>
+                          <p className="mt-1 text-sm text-[#415A77]">{item.details || item.action}</p>
+                          <p className="mt-1 text-[10px] font-semibold uppercase text-[#8EA1BF]">{item.createdAtLabel}</p>
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="py-10 text-center text-sm text-[#8EA1BF]">История пуста</p>
+                  )}
+                </div>
+              )}
+            </div>
+          </aside>
+        </main>
+
+        <footer className="flex items-center justify-between border-t border-[#E1E7F2] bg-white px-6 py-4">
+          {canDeleteTask ? (
+            <button
+              type="button"
+              onClick={onDelete}
+              className="h-10 rounded-xl border border-[#F3D5D5] bg-[#FFF5F5] px-4 text-sm font-semibold text-[#C53030] hover:bg-[#FEEEEE]"
+            >
+              Удалить
+            </button>
+          ) : (
+            <div />
+          )}
+          <div className="flex gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="h-10 rounded-xl border border-[#DDE3EE] bg-white px-6 text-sm font-semibold text-[#374C6B] hover:bg-[#F9FAFB]"
+            >
+              Отмена
+            </button>
+            {canEditTask && (
+              <button
+                type="button"
+                disabled={saving || !title.trim()}
+                onClick={() =>
+                  onSave({
+                    title,
+                    description,
+                    priority,
+                    status,
+                    dueAt: dueAt ? `${dueAt}T00:00:00Z` : '',
+                    assigneeIds: assigneeId ? [Number(assigneeId)] : [],
+                  })
+                }
+                className="h-10 min-w-30 rounded-xl bg-[#1E88E5] px-6 text-sm font-bold text-white shadow-md transition hover:bg-[#1878CA] disabled:opacity-50"
+              >
+                {saving ? 'Сохранение...' : 'Сохранить'}
+              </button>
+            )}
+          </div>
+        </footer>
+      </div>
+
+      <AppConfirmDialog
+        open={Boolean(attachmentToDelete)}
+        title="Удаление файла"
+        message={attachmentToDelete ? `Удалить файл «${attachmentToDelete.fileName}»?` : 'Удалить файл?'}
+        confirmText="Удалить"
+        isLoading={saving}
+        onCancel={() => setAttachmentToDelete(null)}
+        onConfirm={() => {
+          if (!attachmentToDelete) return
+          void onDeleteAttachment(attachmentToDelete.id).finally(() => {
+            setAttachmentToDelete(null)
+          })
+        }}
+      />
+
+      {(previewLoading || preview) ? (
+        <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#091728]/60 p-4 backdrop-blur-[2px]">
+          <div className="flex h-full max-h-[calc(100vh-3rem)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[#DCE4F1] bg-white shadow-[0_30px_80px_rgba(10,22,40,0.38)]">
+            <header className="flex items-center justify-between gap-3 border-b border-[#E1E7F2] bg-[#F8F9FD] px-4 py-3 sm:px-6">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold text-[#0A1628]">{preview?.fileName || 'Вложение'}</p>
+                <p className="mt-1 text-xs text-[#6F86A8]">{preview?.mimeType || 'Файл'}</p>
+              </div>
+              <div className="flex items-center gap-2">
+                {preview ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleOpenPreviewInNewTab}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#DDE3EE] bg-white px-3 text-xs font-semibold text-[#334E73] transition hover:bg-[#F3F7FE]"
+                    >
+                      <MaterialSymbol name="open_in_new" size={14} color="currentColor" />
+                      <span>Открыть отдельно</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDownloadPreview}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#DDE3EE] bg-white px-3 text-xs font-semibold text-[#334E73] transition hover:bg-[#F3F7FE]"
+                    >
+                      <MaterialSymbol name="download" size={14} color="currentColor" />
+                      <span>Скачать</span>
+                    </button>
+                  </>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={closePreview}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#DDE3EE] bg-white text-[#4D6486] transition hover:bg-[#F3F7FE]"
+                  aria-label="Закрыть просмотр"
+                >
+                  <MaterialSymbol name="close" size={18} color="currentColor" />
+                </button>
+              </div>
+            </header>
+
+            <div className="min-h-0 flex-1 bg-[#EEF4FB] p-4 sm:p-6">
+              {previewLoading ? (
+                <div className="flex h-full items-center justify-center">
+                  <div className="h-8 w-8 animate-spin rounded-full border-[3px] border-[#1E88E5] border-t-transparent" />
+                </div>
+              ) : preview ? (
+                <AttachmentPreviewBody preview={preview} />
+              ) : (
+                <div className="flex h-full items-center justify-center rounded-2xl border border-dashed border-[#C8D5E8] bg-white/70 text-sm text-[#6F86A8]">
+                  Предпросмотр недоступен
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function SectionLabel({
+  children,
+  icon,
+  iconOnClick,
+  iconDisabled = false,
+  iconSpinning = false,
+}: {
+  children: React.ReactNode
+  icon?: string
+  iconOnClick?: () => void
+  iconDisabled?: boolean
+  iconSpinning?: boolean
+}) {
+  return (
+    <div className="mb-2 flex items-center justify-between">
+      <span className="text-[10px] font-bold uppercase tracking-wider text-[#6F86A8]">{children}</span>
+      {icon ? (
+        <button
+          type="button"
+          onClick={iconOnClick}
+          disabled={iconDisabled}
+          className={`flex h-5 w-5 items-center justify-center rounded transition ${
+            iconOnClick && !iconDisabled ? 'cursor-pointer hover:bg-[#EAEFF8] hover:text-[#3F51B5]' : ''
+          }`}
+        >
+          <span className={iconSpinning ? 'animate-spin' : ''}>
+            <MaterialSymbol name={icon} size={14} color="#6F86A8" />
+          </span>
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
+function ItemBox({ children, className = '' }: { children: React.ReactNode; className?: string }) {
+  return <div className={`rounded-xl border border-[#DDE3EE] bg-[#F8F9FD] p-3 ${className}`}>{children}</div>
+}
+
+function AttachmentPreviewBody({ preview }: { preview: AttachmentPreviewState }) {
+  switch (preview.kind) {
+    case 'image':
+      return (
+        <div className="flex h-full items-center justify-center overflow-auto rounded-2xl border border-[#DCE4F1] bg-white p-4">
+          <img
+            src={preview.objectUrl}
+            alt={preview.fileName}
+            className="max-h-full max-w-full rounded-xl object-contain shadow-[0_16px_40px_rgba(10,22,40,0.14)]"
+          />
+        </div>
+      )
+    case 'video':
+      return (
+        <div className="flex h-full items-center justify-center rounded-2xl border border-[#DCE4F1] bg-[#07111F] p-4">
+          <video src={preview.objectUrl} controls className="max-h-full w-full rounded-xl bg-black" />
+        </div>
+      )
+    case 'audio':
+      return (
+        <div className="flex h-full items-center justify-center rounded-2xl border border-[#DCE4F1] bg-white p-6">
+          <div className="w-full max-w-2xl rounded-2xl border border-[#E1E7F2] bg-[#F8F9FD] p-6">
+            <div className="mb-4 flex items-center gap-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EAF1FC] text-[#2D4D80]">
+                <MaterialSymbol name="graphic_eq" size={24} color="currentColor" />
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold text-[#0A1628]">{preview.fileName}</p>
+                <p className="mt-1 text-xs text-[#6F86A8]">{preview.mimeType || 'Аудио'}</p>
+              </div>
+            </div>
+            <audio src={preview.objectUrl} controls className="w-full" />
+          </div>
+        </div>
+      )
+    case 'pdf':
+      return (
+        <div className="h-full rounded-2xl border border-[#DCE4F1] bg-white p-2">
+          <iframe title={preview.fileName} src={preview.objectUrl} className="h-full w-full rounded-xl" />
+        </div>
+      )
+    case 'text':
+      return (
+        <div className="h-full overflow-auto rounded-2xl border border-[#DCE4F1] bg-white p-4">
+          <pre className="whitespace-pre-wrap break-words text-sm leading-6 text-[#1A2D45]">
+            {preview.textContent || 'Файл пуст.'}
+          </pre>
+        </div>
+      )
+    default:
+      return (
+        <div className="flex h-full items-center justify-center rounded-2xl border border-dashed border-[#C8D5E8] bg-white p-6">
+          <div className="max-w-md text-center">
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EAF1FC] text-[#2D4D80]">
+              <MaterialSymbol name="insert_drive_file" size={28} color="currentColor" />
+            </div>
+            <p className="text-base font-bold text-[#0A1628]">{preview.fileName}</p>
+            <p className="mt-2 text-sm text-[#5B7193]">
+              Для этого типа файла нет встроенного предпросмотра. Можно открыть его в новой вкладке или скачать.
+            </p>
+          </div>
+        </div>
+      )
+  }
+}
