@@ -1241,29 +1241,31 @@ export default function BoardPage() {
       </div>
 
       {showAdvancedPanel && boardDetails ? (
-        <div className="fixed inset-0 z-[320] bg-[#081528]/45 px-3 py-3 sm:px-6 sm:py-6">
-          <div
-            className="absolute inset-0"
+        <div className="fixed inset-0 z-[800] flex items-center justify-center p-4">
+          {/* Backdrop */}
+          <div 
+            className="absolute inset-0 bg-[#0A1628]/40 backdrop-blur-sm transition-opacity animate-in fade-in duration-300"
             onClick={() => setShowAdvancedPanel(false)}
-            aria-hidden="true"
           />
-          <div className="relative mx-auto my-2 flex h-[calc(100vh-2.5rem)] w-full max-w-[1240px] flex-col overflow-hidden rounded-2xl border border-[#D7E2F0] bg-[#F7FAFF] shadow-[0_24px_70px_rgba(10,22,40,0.35)] sm:my-4 sm:h-[calc(100vh-4rem)]">
-            <header className="flex items-center justify-between border-b border-[#E1EAF6] bg-white px-4 py-3 sm:px-6">
+          
+          {/* Modal Content */}
+          <div className="relative flex h-auto max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-[#D7E2F0] bg-[#F7FAFF] shadow-[0_24px_60px_rgba(10,22,40,0.3)] animate-in zoom-in-95 duration-200">
+            <header className="flex items-center justify-between border-b border-[#E1EAF6] bg-white px-6 py-4">
               <div className="min-w-0">
-                <p className="text-[17px] font-bold text-[#10233F]">Инструменты доски</p>
-                <p className="text-xs text-[#6F86A8]">Быстрые действия, фон и метки</p>
+                <p className="text-lg font-bold text-[#10233F]">Инструменты доски</p>
+                <p className="text-[11px] text-[#6F86A8]">Управление фоном и метками</p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowAdvancedPanel(false)}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#DDE5F2] bg-white text-[#4D6486] transition hover:bg-[#F3F7FE]"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#DDE5F2] bg-white text-[#4D6486] transition hover:bg-[#F3F7FE] hover:text-[#1E88E5]"
                 aria-label="Закрыть инструменты"
               >
-                <MaterialSymbol name="close" size={18} color="currentColor" />
+                <MaterialSymbol name="close" size={20} color="currentColor" />
               </button>
             </header>
 
-            <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
+            <div className="overflow-y-auto p-6 custom-scrollbar">
               <BoardAdvancedPanel
                 selectedTask={selectedTaskEntity}
                 quickActionTasks={quickActionTasks}
@@ -1469,6 +1471,14 @@ export default function BoardPage() {
               setIsMutating(false)
             }
           })()
+        }}
+        onCreateBoardLabel={async (payload) => {
+          if (!selectedBoardId) return
+          await runAdvanced(async () => {
+            await boardController.createBoardLabel(selectedBoardId, payload)
+            setLabels(await boardController.loadBoardLabels(selectedBoardId))
+            setToast('Метка создана')
+          }, 'Не удалось создать метку.', setIsLabelsLoading)
         }}
       />
 
@@ -1728,6 +1738,14 @@ export default function BoardPage() {
               setActivityLoading(false)
             }
           })()
+        }}
+        onCreateBoardLabel={async (payload) => {
+          if (!selectedBoardId) return
+          await runAdvanced(async () => {
+            await boardController.createBoardLabel(selectedBoardId, payload)
+            setLabels(await boardController.loadBoardLabels(selectedBoardId))
+            setToast('Метка создана')
+          }, 'Не удалось создать метку.', setIsLabelsLoading)
         }}
       />
 

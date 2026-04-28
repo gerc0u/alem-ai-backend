@@ -26,6 +26,7 @@ interface CreateTaskModalProps {
   onUpload: (file: File) => Promise<void>
   onRemoveAttachment: (id: string) => void
   onSubmit: () => void
+  onCreateBoardLabel: (payload: { name: string; color: string }) => Promise<void>
 }
 
 export default function CreateTaskModal({
@@ -41,9 +42,14 @@ export default function CreateTaskModal({
   onUpload,
   onRemoveAttachment,
   onSubmit,
+  onCreateBoardLabel,
 }: CreateTaskModalProps) {
   const [isUploading, setIsUploading] = useState(false)
   const [uploadError, setUploadError] = useState('')
+
+  const [showNewLabelForm, setShowNewLabelForm] = useState(false)
+  const [newLabelName, setNewLabelName] = useState('')
+  const [newLabelColor, setNewLabelColor] = useState('#1E88E5')
 
   if (!open) return null
 
@@ -60,6 +66,17 @@ export default function CreateTaskModal({
     } finally {
       setIsUploading(false)
       e.target.value = ''
+    }
+  }
+
+  const handleCreateLabel = async () => {
+    if (!newLabelName.trim()) return
+    try {
+      await onCreateBoardLabel({ name: newLabelName.trim(), color: newLabelColor })
+      setNewLabelName('')
+      setShowNewLabelForm(false)
+    } catch {
+      // handled by parent
     }
   }
 
@@ -152,15 +169,56 @@ export default function CreateTaskModal({
           </label>
 
           <div className="md:col-span-2">
-            <span className="text-xs font-semibold text-[#8497B4]">Метки</span>
-            <div className="mt-1 flex flex-wrap gap-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-[#8497B4]">Метки</span>
+              <button
+                type="button"
+                onClick={() => setShowNewLabelForm(!showNewLabelForm)}
+                className="text-[10px] font-bold uppercase tracking-wider text-[#1E88E5] hover:underline"
+              >
+                {showNewLabelForm ? 'Отмена' : '+ Создать метку'}
+              </button>
+            </div>
+
+            {showNewLabelForm && (
+              <div className="mt-2 flex items-center gap-2 animate-in fade-in slide-in-from-top-1 duration-200">
+                <input
+                  value={newLabelName}
+                  onChange={(e) => setNewLabelName(e.target.value)}
+                  placeholder="Имя метки..."
+                  className="h-9 flex-1 rounded-lg border border-[#DDE3EE] bg-[#F9FBFE] px-3 text-xs outline-none focus:border-[#1E88E5]"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      handleCreateLabel()
+                    }
+                  }}
+                />
+                <input
+                  type="color"
+                  value={newLabelColor}
+                  onChange={(e) => setNewLabelColor(e.target.value)}
+                  className="h-9 w-9 shrink-0 rounded-lg border border-[#DDE3EE] bg-white p-1"
+                />
+                <button
+                  type="button"
+                  onClick={handleCreateLabel}
+                  disabled={!newLabelName.trim()}
+                  className="h-9 rounded-lg bg-[#1E88E5] px-3 text-xs font-bold text-white transition hover:bg-[#1878CA] disabled:opacity-50"
+                >
+                  ОК
+                </button>
+              </div>
+            )}
+
+            <div className="mt-2 flex flex-wrap gap-2">
               {value.labelIds.map((lid) => {
                 const label = allLabels.find((l) => l.id === lid)
                 if (!label) return null
                 return (
                   <span
                     key={lid}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#DDE3EE] bg-white px-2.5 py-1 text-xs font-medium text-[#29405F]"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#DDE3EE] bg-white px-2.5 py-1 text-xs font-medium text-[#29405F] shadow-sm"
                   >
                     <span className="h-2 w-2 rounded-full" style={{ backgroundColor: label.color }} />
                     {label.name}
@@ -176,13 +234,13 @@ export default function CreateTaskModal({
               })}
               <AppSelect
                 value=""
-                options={[{ value: '', label: 'Добавить метку' }, ...addableLabelOptions]}
+                options={[{ value: '', label: 'Добавить...' }, ...addableLabelOptions]}
                 onChange={(lid) => {
                   if (lid && !value.labelIds.includes(lid)) {
                     onChange({ ...value, labelIds: [...value.labelIds, lid] })
                   }
                 }}
-                className="min-w-[140px]"
+                className="min-w-[120px]"
               />
             </div>
           </div>

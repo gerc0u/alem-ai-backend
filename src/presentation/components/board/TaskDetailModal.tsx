@@ -98,6 +98,7 @@ interface TaskDetailModalProps {
   onAddWorklog: (payload: { timeSpentSec: number; comment?: string }) => void
   onAddTaskLabel: (labelId: string) => Promise<void>
   onRemoveTaskLabel: (labelId: string) => Promise<void>
+  onCreateBoardLabel: (payload: { name: string; color: string }) => Promise<void>
   onCreateComment: (payload: { content: string }) => Promise<void>
   onCreatePhotoComment: (payload: { file: File; content?: string }) => Promise<void>
   onLoadAttachment: (url: string) => Promise<Blob>
@@ -127,6 +128,7 @@ export default function TaskDetailModal({
   onAddWorklog,
   onAddTaskLabel,
   onRemoveTaskLabel,
+  onCreateBoardLabel,
   onCreateComment,
   onCreatePhotoComment,
   onLoadAttachment,
@@ -153,6 +155,9 @@ export default function TaskDetailModal({
   const [previewError, setPreviewError] = useState('')
   const [attachmentToDelete, setAttachmentToDelete] = useState<{ id: string; fileName: string } | null>(null)
   const [hiddenTaskAttachmentIds, setHiddenTaskAttachmentIds] = useState<string[]>([])
+  const [showNewLabelForm, setShowNewLabelForm] = useState(false)
+  const [newLabelName, setNewLabelName] = useState('')
+  const [newLabelColor, setNewLabelColor] = useState('#1E88E5')
   const previewRequestIdRef = useRef(0)
 
   const assignee = users.find((user) => user.id === Number(assigneeId))
@@ -339,6 +344,17 @@ export default function TaskDetailModal({
     anchor.remove()
   }
 
+  const handleCreateLabel = async () => {
+    if (!newLabelName.trim()) return
+    try {
+      await onCreateBoardLabel({ name: newLabelName.trim(), color: newLabelColor })
+      setNewLabelName('')
+      setShowNewLabelForm(false)
+    } catch {
+      // handled by parent
+    }
+  }
+
   if (!open || !task) return null
 
   return (
@@ -499,13 +515,56 @@ export default function TaskDetailModal({
               </article>
 
               <article className="md:col-span-2">
-                <SectionLabel>Метки и вложения</SectionLabel>
                 <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <SectionLabel className="!mb-0">Метки и вложения</SectionLabel>
+                    {canEditTask && (
+                      <button
+                        type="button"
+                        onClick={() => setShowNewLabelForm(!showNewLabelForm)}
+                        className="text-[10px] font-bold uppercase tracking-wider text-[#1E88E5] hover:underline"
+                      >
+                        {showNewLabelForm ? 'Отмена' : '+ Создать метку'}
+                      </button>
+                    )}
+                  </div>
+
+                  {showNewLabelForm && (
+                    <div className="flex items-center gap-2 animate-in fade-in slide-in-from-top-1 duration-200">
+                      <input
+                        value={newLabelName}
+                        onChange={(e) => setNewLabelName(e.target.value)}
+                        placeholder="Имя метки..."
+                        className="h-9 flex-1 rounded-lg border border-[#DDE3EE] bg-white px-3 text-xs outline-none focus:border-[#3F51B5]"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault()
+                            handleCreateLabel()
+                          }
+                        }}
+                      />
+                      <input
+                        type="color"
+                        value={newLabelColor}
+                        onChange={(e) => setNewLabelColor(e.target.value)}
+                        className="h-9 w-9 shrink-0 rounded-lg border border-[#DDE3EE] bg-white p-1"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleCreateLabel}
+                        disabled={!newLabelName.trim()}
+                        className="h-9 rounded-lg bg-[#3F51B5] px-3 text-xs font-bold text-white transition hover:bg-[#303F9F] disabled:opacity-50"
+                      >
+                        ОК
+                      </button>
+                    </div>
+                  )}
+
                   <div className="flex flex-wrap gap-2">
                     {(task.labels ?? []).map((l) => (
                       <span
                         key={l.id}
-                        className="inline-flex items-center gap-2 rounded-full border border-[#D9E4F3] bg-[#F8FBFF] px-3 py-1.5 text-xs text-[#294869]"
+                        className="inline-flex items-center gap-2 rounded-full border border-[#D9E4F3] bg-[#F8FBFF] px-3 py-1.5 text-xs text-[#294869] shadow-sm"
                       >
                         <span className="h-2 w-2 rounded-full" style={{ backgroundColor: l.color }} />
                         <span className="font-semibold">{l.name}</span>
@@ -523,9 +582,9 @@ export default function TaskDetailModal({
                     {canEditTask && (
                       <AppSelect
                         value=""
-                        options={[{ value: '', label: 'Добавить метку' }, ...addableLabelOptions]}
+                        options={[{ value: '', label: 'Добавить...' }, ...addableLabelOptions]}
                         onChange={(val) => val && void onAddTaskLabel(val)}
-                        className="min-w-37.5"
+                        className="min-w-[120px]"
                       />
                     )}
                   </div>
@@ -816,15 +875,17 @@ function SectionLabel({
   iconOnClick,
   iconDisabled = false,
   iconSpinning = false,
+  className,
 }: {
   children: React.ReactNode
   icon?: string
   iconOnClick?: () => void
   iconDisabled?: boolean
   iconSpinning?: boolean
+  className?: string
 }) {
   return (
-    <div className="mb-2 flex items-center justify-between">
+    <div className={`mb-2 flex items-center justify-between ${className || ''}`}>
       <span className="text-[10px] font-bold uppercase tracking-wider text-[#6F86A8]">{children}</span>
       {icon ? (
         <button
