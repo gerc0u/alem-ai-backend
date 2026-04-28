@@ -438,30 +438,30 @@ export default function TaskDetailModal({
               </article>
 
               <article>
-                <SectionLabel>Исполнители</SectionLabel>
-                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-                  {assignee ? (
-                    <div className="inline-flex items-center gap-2 rounded-full border border-[#DDE3EE] bg-[#F8F9FD] px-2.5 py-1.5 shadow-sm">
-                      <div className="flex h-6 w-6 items-center justify-center rounded-full bg-[#3F51B5] text-[10px] font-bold uppercase text-white">
+                <SectionLabel>Исполнитель</SectionLabel>
+                <div className="flex flex-col gap-2">
+                  {canEditTask ? (
+                    <AppSelect
+                      value={assigneeId}
+                      options={[
+                        { value: '', label: 'Назначить...' },
+                        ...users.map((u) => ({ value: String(u.id), label: u.fullName })),
+                      ]}
+                      onChange={setAssigneeId}
+                      className="w-full sm:w-72"
+                      searchable
+                      searchPlaceholder="Найти исполнителя..."
+                    />
+                  ) : assignee ? (
+                    <div className="inline-flex items-center gap-3 rounded-2xl border border-[#F0F4FA] bg-[#F9FBFE] pl-2 pr-4 py-1.5 shadow-sm self-start">
+                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1E88E5] text-[11px] font-bold text-white uppercase">
                         {assignee.fullName.slice(0, 2)}
                       </div>
-                      <span className="text-xs font-semibold text-[#0A1628]">{assignee.fullName}</span>
+                      <span className="text-sm font-bold text-[#0A1628]">{assignee.fullName}</span>
                     </div>
                   ) : (
-                    <span className="text-sm text-[#8497B4]">Не назначен</span>
+                    <span className="text-sm font-medium text-[#8497B4]">Не назначен</span>
                   )}
-                  <AppSelect
-                    value={assigneeId}
-                    disabled={!canEditTask}
-                    options={[
-                      { value: '', label: 'Назначить...' },
-                      ...users.map((u) => ({ value: String(u.id), label: u.fullName })),
-                    ]}
-                    onChange={setAssigneeId}
-                    className="w-full sm:w-70"
-                    searchable
-                    searchPlaceholder="Найти исполнителя..."
-                  />
                 </div>
               </article>
 

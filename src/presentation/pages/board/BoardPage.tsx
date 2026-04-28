@@ -1603,9 +1603,10 @@ export default function BoardPage() {
             setIsMutating(true)
             try {
               await boardController.updateTask(selectedTaskEntity.boardId, selectedTaskId, payload)
-              await loadBoard(selectedBoardId, { force: true, silent: true })
-              const loadedActivity = await boardController.loadTaskActivity(selectedTaskId)
-              setActivity(mapHistoryDetailsToColumnNames(loadedActivity))
+              await Promise.all([
+                loadBoard(selectedBoardId, { force: true, silent: true }),
+                refreshSelectedTaskDetails(selectedTaskId),
+              ])
               setToast('Задача обновлена')
             } catch (error) {
               setApiError(error, 'Не удалось обновить задачу')
@@ -1619,7 +1620,10 @@ export default function BoardPage() {
           setIsMutating(true)
           try {
             await boardController.updateTaskStatus(selectedBoardId, selectedTaskId, status)
-            await loadBoard(selectedBoardId, { force: true, silent: true })
+            await Promise.all([
+              loadBoard(selectedBoardId, { force: true, silent: true }),
+              refreshSelectedTaskDetails(selectedTaskId),
+            ])
             setToast('Статус обновлен')
           } catch (error) {
             setApiError(error, 'Не удалось обновить статус')
@@ -1668,7 +1672,10 @@ export default function BoardPage() {
           if (!selectedBoardId || !selectedTaskId || !selectedTaskEntity) return
           await runAdvanced(async () => {
             await boardController.addTaskLabel(selectedTaskEntity.boardId, selectedTaskId, labelId)
-            await loadBoard(selectedBoardId, { force: true, silent: true })
+            await Promise.all([
+              loadBoard(selectedBoardId, { force: true, silent: true }),
+              refreshSelectedTaskDetails(selectedTaskId),
+            ])
             setToast('Метка добавлена к задаче')
           }, 'Не удалось добавить метку к задаче.', setIsLabelsLoading)
         }}
@@ -1676,7 +1683,10 @@ export default function BoardPage() {
           if (!selectedBoardId || !selectedTaskId || !selectedTaskEntity) return
           await runAdvanced(async () => {
             await boardController.removeTaskLabel(selectedTaskEntity.boardId, selectedTaskId, labelId)
-            await loadBoard(selectedBoardId, { force: true, silent: true })
+            await Promise.all([
+              loadBoard(selectedBoardId, { force: true, silent: true }),
+              refreshSelectedTaskDetails(selectedTaskId),
+            ])
             setToast('Метка убрана из задачи')
           }, 'Не удалось убрать метку из задачи.', setIsLabelsLoading)
         }}
