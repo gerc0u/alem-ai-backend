@@ -4,6 +4,7 @@ import type {
   BoardActivityViewModel,
   BoardCommentViewModel,
   BoardLabelViewModel,
+  BoardTaskViewModel,
 } from '../../view-models/BoardViewModel'
 import AppConfirmDialog from '../../../shared/ui/AppConfirmDialog'
 import AppSelect from '../../../shared/ui/AppSelect'
@@ -79,6 +80,8 @@ interface TaskDetailModalProps {
   activityLoading: boolean
   labels: BoardLabelViewModel[]
   labelsLoading: boolean
+  parentTask: BoardTaskViewModel | null
+  availableParentTasks: BoardTaskViewModel[]
   comments: BoardCommentViewModel[]
   commentsLoading: boolean
   saving: boolean
@@ -91,9 +94,12 @@ interface TaskDetailModalProps {
     dueAt?: string
     sprintId?: string
     assigneeIds?: number[]
+    parentId?: string | null
+    clearParentId?: boolean
     status?: string
   }) => void
   onDelete: () => void
+  onOpenTask: (taskId: string) => void
   onUpload: (file: File) => Promise<void>
   onAddWorklog: (payload: { timeSpentSec: number; comment?: string }) => void
   onAddTaskLabel: (labelId: string) => Promise<void>
@@ -117,12 +123,15 @@ export default function TaskDetailModal({
   activity,
   activityLoading,
   labels,
+  parentTask,
+  availableParentTasks,
   comments,
   commentsLoading,
   saving,
   userRole,
   onClose,
   onDelete,
+  onOpenTask,
   onSave,
   onUpload,
   onAddWorklog,
@@ -144,6 +153,7 @@ export default function TaskDetailModal({
   const [priority, setPriority] = useState<BoardTask['priority']>(task?.priority ?? 'medium')
   const [dueAt, setDueAt] = useState(task?.dueAt ? task.dueAt.slice(0, 10) : '')
   const [assigneeIds, setAssigneeIds] = useState<number[]>(task?.assigneeIds ?? [])
+  const [parentId, setParentId] = useState(task?.parentId ?? '')
   const [status, setStatus] = useState(task?.status ?? 'К ВЫПОЛНЕНИЮ')
   const [worklogHours, setWorklogHours] = useState('1')
   const [worklogComment, setWorklogComment] = useState('')
@@ -183,6 +193,7 @@ export default function TaskDetailModal({
       setPriority(task.priority || 'medium')
       setDueAt(task.dueAt ? task.dueAt.slice(0, 10) : '')
       setAssigneeIds(task.assigneeIds ?? [])
+      setParentId(task.parentId ?? '')
       setStatus(task.status || 'К ВЫПОЛНЕНИЮ')
       setShowWorklogForm(false)
       setWorklogComment('')
@@ -545,6 +556,63 @@ export default function TaskDetailModal({
                   />
                 </div>
               </article>
+
+              <article className="md:col-span-2">
+                <SectionLabel>Родительская задача</SectionLabel>
+                <div className="flex flex-col gap-2">
+                  {canEditTask ? (
+                    <AppSelect
+                      value={parentId}
+                      options={[
+                        { value: '', label: 'Без родителя' },
+                        ...availableParentTasks.map((item) => ({ value: item.id, label: item.title })),
+                      ]}
+                      onChange={setParentId}
+                      className="w-full sm:w-96"
+                      searchable
+                      searchPlaceholder="Поиск задач..."
+                    />
+                  ) : null}
+
+                  {parentTask ? (
+                    <button
+                      type="button"
+                      onClick={() => onOpenTask(parentTask.id)}
+                      className="flex w-full items-center justify-between gap-3 rounded-xl border border-[#DDE3EE] bg-[#F8F9FD] px-3 py-2 text-left transition hover:border-[#1E88E5] hover:bg-[#F1F7FE]"
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-semibold text-[#0A1628]">{parentTask.title}</span>
+                        <span className="mt-0.5 block text-xs text-[#6F86A8]">Открыть родительскую задачу</span>
+                      </span>
+                      <MaterialSymbol name="open_in_new" size={16} color="#6F86A8" />
+                    </button>
+                  ) : !canEditTask ? (
+                    <span className="text-sm font-medium text-[#8497B4]">Нет родительской задачи</span>
+                  ) : null}
+                </div>
+              </article>
+
+              {(task.subtasks?.length ?? 0) > 0 ? (
+                <article className="md:col-span-2">
+                  <SectionLabel>Подзадачи</SectionLabel>
+                  <div className="space-y-2">
+                    {(task.subtasks ?? []).map((subtask) => (
+                      <button
+                        key={subtask.id}
+                        type="button"
+                        onClick={() => onOpenTask(subtask.id)}
+                        className="flex w-full items-center justify-between gap-3 rounded-xl border border-[#DDE3EE] bg-white px-3 py-2 text-left transition hover:border-[#1E88E5] hover:bg-[#F8FBFF]"
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-semibold text-[#0A1628]">{subtask.title}</span>
+                          <span className="mt-0.5 block text-xs text-[#6F86A8]">{subtask.status || 'Без статуса'}</span>
+                        </span>
+                        <MaterialSymbol name="chevron_right" size={18} color="#6F86A8" />
+                      </button>
+                    ))}
+                  </div>
+                </article>
+              ) : null}
 
               <article className="md:col-span-2">
                 <div className="space-y-4">
@@ -945,6 +1013,8 @@ export default function TaskDetailModal({
                     status,
                     dueAt: dueAt ? `${dueAt}T00:00:00Z` : '',
                     assigneeIds,
+                    parentId: parentId || undefined,
+                    clearParentId: !parentId && Boolean(task.parentId),
                   })
                 }
                 className="h-10 min-w-30 rounded-xl bg-[#1E88E5] px-6 text-sm font-bold text-white shadow-md transition hover:bg-[#1878CA] disabled:opacity-50"

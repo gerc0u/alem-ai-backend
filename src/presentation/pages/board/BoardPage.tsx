@@ -88,6 +88,7 @@ const defaultTaskForm = {
   dueAt: '',
   assigneeIds: [] as number[],
   labelIds: [] as string[],
+  parentId: '',
   attachmentFileIds: [] as string[],
 }
 
@@ -228,8 +229,17 @@ export default function BoardPage() {
 
   const selectedTask = useMemo(() => {
     if (!boardDetails || !selectedTaskId) return null
+    const findTask = (tasks: typeof boardDetails.columns[number]['tasks']): typeof boardDetails.columns[number]['tasks'][number] | null => {
+      for (const task of tasks) {
+        if (task.id === selectedTaskId) return task
+        const nested = findTask(task.subtasks ?? [])
+        if (nested) return nested
+      }
+      return null
+    }
+
     for (const column of boardDetails.columns) {
-      const task = column.tasks.find((item) => item.id === selectedTaskId)
+      const task = findTask(column.tasks)
       if (task) {
         return task
       }
@@ -244,25 +254,37 @@ export default function BoardPage() {
     if (!selectedTask || !boardDetails) return null
 
     const fromBoard = boardDetails.columns.flatMap((column) => column.tasks).find((task) => task.id === selectedTask.id)
-    if (!fromBoard) return null
+    const findTask = (tasks: typeof boardDetails.columns[number]['tasks']): typeof boardDetails.columns[number]['tasks'][number] | null => {
+      for (const task of tasks) {
+        if (task.id === selectedTask.id) return task
+        const nested = findTask(task.subtasks ?? [])
+        if (nested) return nested
+      }
+      return null
+    }
+    const fromTree = fromBoard ?? findTask(boardDetails.columns.flatMap((column) => column.tasks))
+    if (!fromTree) return null
 
     return {
-      id: fromBoard.id,
+      id: fromTree.id,
       boardId: boardDetails.boardId,
-      columnId: boardDetails.columns.find((column) => column.tasks.some((item) => item.id === fromBoard.id))?.id ?? '',
-      sprintId: fromBoard.sprintId,
-      title: fromBoard.title,
-      description: fromBoard.description,
-      priority: fromBoard.priority,
-      assigneeIds: fromBoard.assigneeIds,
+      columnId: boardDetails.columns.find((column) => column.tasks.some((item) => item.id === fromTree.id))?.id ?? fromTree.boardId,
+      sprintId: fromTree.sprintId,
+      title: fromTree.title,
+      description: fromTree.description,
+      priority: fromTree.priority,
+      assigneeIds: fromTree.assigneeIds,
       originalEstimateSec: 0,
       timeSpentSec: 0,
-      dueAt: fromBoard.dueAt,
-      createdBy: fromBoard.createdBy,
-      createdAt: fromBoard.createdAt,
-      updatedAt: fromBoard.updatedAt,
+      dueAt: fromTree.dueAt,
+      status: fromTree.status,
+      parentId: fromTree.parentId,
+      subtasks: [],
+      createdBy: fromTree.createdBy,
+      createdAt: fromTree.createdAt,
+      updatedAt: fromTree.updatedAt,
       attachments: [],
-      labels: (fromBoard.labels ?? []).map((label) => ({
+      labels: (fromTree.labels ?? []).map((label) => ({
         id: label.id,
         boardId: boardDetails.boardId,
         name: label.name,
@@ -271,6 +293,38 @@ export default function BoardPage() {
       })),
     }
   }, [boardDetails, selectedTask, selectedTaskDetails, selectedTaskId])
+
+  const allBoardTasks = useMemo(() => {
+    const result: Array<BoardDetailsViewModel['columns'][number]['tasks'][number]> = []
+    const visit = (tasks: BoardDetailsViewModel['columns'][number]['tasks']) => {
+      for (const task of tasks) {
+        result.push(task)
+        visit(task.subtasks ?? [])
+      }
+    }
+    visit(boardDetails?.columns.flatMap((column) => column.tasks) ?? [])
+    return result
+  }, [boardDetails])
+
+  const selectedParentTask = useMemo(() => {
+    if (!selectedTaskEntity?.parentId) return null
+    return allBoardTasks.find((task) => task.id === selectedTaskEntity.parentId) ?? null
+  }, [allBoardTasks, selectedTaskEntity?.parentId])
+
+  const parentTaskOptions = useMemo(() => {
+    if (!selectedTaskEntity) return allBoardTasks
+
+    const excluded = new Set<string>([selectedTaskEntity.id])
+    const visit = (tasks: BoardTask['subtasks']) => {
+      for (const task of tasks ?? []) {
+        excluded.add(task.id)
+        visit(task.subtasks)
+      }
+    }
+    visit(selectedTaskEntity.subtasks)
+
+    return allBoardTasks.filter((task) => !excluded.has(task.id))
+  }, [allBoardTasks, selectedTaskEntity])
 
   const currentUserRole = useMemo(() => {
     if (!boardDetails || currentUserId === null) return 'member'
@@ -1473,6 +1527,7 @@ export default function BoardPage() {
         users={boardMembersAsUsers}
         sprints={boardDetails?.sprints ?? []}
         allLabels={labels}
+        availableParentTasks={allBoardTasks}
         isSubmitting={isMutating}
         value={createTaskValue}
         uploadedAttachments={uploadedFilesForNewTask}
@@ -1508,6 +1563,7 @@ export default function BoardPage() {
                 sprintId: createTaskValue.sprintId || undefined,
                 assigneeIds: createTaskValue.assigneeIds.length > 0 ? createTaskValue.assigneeIds : undefined,
                 dueAt: createTaskValue.dueAt ? `${createTaskValue.dueAt}T00:00:00Z` : undefined,
+                parentId: createTaskValue.parentId || undefined,
                 attachmentFileIds: createTaskValue.attachmentFileIds.length > 0 ? createTaskValue.attachmentFileIds : undefined,
                 columnId: createTaskColumnId || undefined,
               })
@@ -1643,6 +1699,8 @@ export default function BoardPage() {
         activityLoading={activityLoading}
         labels={labels}
         labelsLoading={isLabelsLoading}
+        parentTask={selectedParentTask}
+        availableParentTasks={parentTaskOptions}
         comments={comments}
         commentsLoading={isCommentsLoading}
         saving={isMutating}
@@ -1653,6 +1711,9 @@ export default function BoardPage() {
           setSelectedTaskDetails(null)
           setActivity(null)
           syncBoardUrl(selectedBoardId)
+        }}
+        onOpenTask={(taskId) => {
+          void openTaskDetail(taskId)
         }}
         onSave={(payload) => {
           if (!selectedBoardId || !selectedTaskId || !selectedTaskEntity) return

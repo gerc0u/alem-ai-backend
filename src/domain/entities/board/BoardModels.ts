@@ -78,6 +78,8 @@ export interface BoardTask {
   updatedAt: string
   attachments: BoardAttachment[]
   labels?: BoardLabel[]
+  parentId?: string
+  subtasks?: BoardTask[]
 }
 
 export interface BoardMember {
@@ -213,7 +215,7 @@ export interface CreateBoardTaskPayload {
   priority?: string
   originalEstimateSec?: number
   dueAt?: string
-  parentId?: string
+  parentId?: string | null
   attachmentFileIds?: string[]
 }
 
@@ -225,7 +227,8 @@ export interface UpdateBoardTaskPayload {
   sprintId?: string
   assigneeIds?: number[]
   originalEstimateSec?: number
-  parentId?: string
+  parentId?: string | null
+  clearParentId?: boolean
   addAttachmentFileIds?: string[]
   status?: string
   labelIds?: string[]

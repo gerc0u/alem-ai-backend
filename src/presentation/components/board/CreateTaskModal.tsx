@@ -1,4 +1,4 @@
-import type { BoardSprintViewModel, BoardUserViewModel, BoardLabelViewModel } from '../../view-models/BoardViewModel'
+import type { BoardSprintViewModel, BoardUserViewModel, BoardLabelViewModel, BoardTaskViewModel } from '../../view-models/BoardViewModel'
 import type { BoardTask } from '../../../domain/entities/board/BoardModels'
 import { useState } from 'react'
 import AppSelect from '../../../shared/ui/AppSelect'
@@ -9,6 +9,7 @@ interface CreateTaskModalProps {
   users: BoardUserViewModel[]
   sprints: BoardSprintViewModel[]
   allLabels: BoardLabelViewModel[]
+  availableParentTasks: BoardTaskViewModel[]
   isSubmitting: boolean
   value: {
     title: string
@@ -18,6 +19,7 @@ interface CreateTaskModalProps {
     dueAt: string
     assigneeIds: number[]
     labelIds: string[]
+    parentId: string
     attachmentFileIds: string[]
   }
   uploadedAttachments: { id: string; fileName: string }[]
@@ -34,6 +36,7 @@ export default function CreateTaskModal({
   users,
   sprints,
   allLabels,
+  availableParentTasks,
   isSubmitting,
   value,
   uploadedAttachments,
@@ -136,6 +139,22 @@ export default function CreateTaskModal({
               onChange={(next) => onChange({ ...value, sprintId: next })}
               className="mt-1"
               ariaLabel="Выбор спринта"
+            />
+          </label>
+
+          <label className="md:col-span-2">
+            <span className="text-xs font-semibold text-[#8497B4]">Родительская задача</span>
+            <AppSelect
+              value={value.parentId}
+              options={[
+                { value: '', label: 'Без родителя' },
+                ...availableParentTasks.map((task) => ({ value: task.id, label: task.title })),
+              ]}
+              onChange={(next) => onChange({ ...value, parentId: next })}
+              className="mt-1"
+              ariaLabel="Выбор родительской задачи"
+              searchable
+              searchPlaceholder="Поиск задач..."
             />
           </label>
 

@@ -46,6 +46,8 @@ export interface BoardTaskViewModel {
   updatedAt: string
   status?: string
   labels: Array<{ id: string; name: string; color: string }>
+  parentId?: string
+  subtasks: BoardTaskViewModel[]
 }
 
 export interface BoardColumnViewModel {
@@ -214,6 +216,7 @@ const fieldLabels: Record<string, string> = {
   column_id: 'Колонка',
   label_id: 'Метка',
   sprint_id: 'Спринт',
+  parent_id: 'Родительская задача',
 }
 
 const toHistoryDetails = (item: BoardHistory, userNamesById?: Map<number, string>): string => {
@@ -297,6 +300,8 @@ const toTaskViewModel = (task: BoardTask): BoardTaskViewModel => {
     updatedAt: task.updatedAt,
     status: task.status,
     labels: (task.labels ?? []).map((label) => ({ id: label.id, name: label.name, color: label.color })),
+    parentId: task.parentId,
+    subtasks: (task.subtasks ?? []).map(toTaskViewModel),
   }
 }
 
