@@ -19,7 +19,7 @@ type Note = { id: string; title?: string; content?: string; content_text?: strin
 type Folder = { id: string; name: string; sort_order?: number }
 
 const c = {
-  bg: '#EDF0F7',
+  bg: '#FFFFFF',
   panel: '#FFFFFF',
   glass: '#FFFFFF',
   surface: '#FFFFFF',
@@ -504,25 +504,27 @@ export default function NotesPage() {
                     onClick={() => void openNote(n.id)}
                     style={{
                       width: '100%',
-                      border: 0,
+                      border: `1px solid ${isActive ? '#CFE0F8' : '#E6EDF6'}`,
                       borderRadius: 10,
-                      padding: 10,
-                      minHeight: 0,
-                      background: isActive ? '#EBF4FE' : 'transparent',
+                      padding: '10px 11px',
+                      minHeight: 86,
+                      background: isActive ? '#EBF4FE' : '#FFFFFF',
                       cursor: 'pointer',
                       textAlign: 'left',
+                      display: 'block',
+                      contain: 'layout paint',
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                      <div style={{ fontSize: 14, color: c.text, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <div style={{ fontSize: 14, lineHeight: '20px', color: c.text, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {titleOf(n)}
                       </div>
                       {n.is_pinned ? <MaterialSymbol name="push_pin" size={15} color={c.muted} /> : null}
                     </div>
-                    <div style={{ marginTop: 4, fontSize: 12, color: c.muted, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                    <div style={{ marginTop: 4, fontSize: 12, lineHeight: '17px', color: c.muted, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', wordBreak: 'break-word' }}>
                       {n.content_text || n.content || textOf(n.content_doc) || 'Пустая заметка'}
                     </div>
-                    <div style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <div style={{ marginTop: 7, display: 'flex', alignItems: 'center', gap: 6, minHeight: 20 }}>
                       <span className="folder-pill">{dateOf(n.updated_at)}</span>
                       {n.folder_id ? <span className="folder-pill">{folders.find((f) => f.id === n.folder_id)?.name}</span> : null}
                     </div>

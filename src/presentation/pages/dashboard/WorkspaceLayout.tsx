@@ -568,7 +568,7 @@ export default function WorkspaceLayout() {
     >
       <>
         <TopNavLayout
-          background={C.bg}
+          background="#FFFFFF"
           fontFamily="'Inter', sans-serif"
           outletContext={{ activeNav: routeActiveNav, setActiveNav: setManualActiveNav, dashboardData }}
           topNav={topNav}

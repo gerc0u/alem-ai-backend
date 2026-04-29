@@ -266,13 +266,7 @@ export default function WorkspacePage() {
   }
 
   return (
-    <main
-      className="custom-scrollbar min-h-0 flex-1 overflow-y-auto bg-[#F2F5FA]"
-      style={{
-        backgroundImage:
-          'linear-gradient(180deg, #FFFFFF 0%, #F2F5FA 22%, #F2F5FA 100%), radial-gradient(ellipse 120% 80% at 50% -20%, rgba(99,132,232,0.12), transparent 55%)',
-      }}
-    >
+    <main className="custom-scrollbar min-h-0 flex-1 overflow-y-auto bg-white">
       {error ? <AppToast variant="error" message={error} onClose={() => setError('')} /> : null}
       {toast ? <AppToast variant="success" message={toast} onClose={() => setToast('')} /> : null}
 
@@ -458,7 +452,7 @@ export default function WorkspacePage() {
               {sideApp ? (
                 <div
                   className={[
-                    dragOverAppId === sideApp.id ? 'rounded-2xl ring-2 ring-[#1E88E5]/35 ring-offset-2 ring-offset-[#F2F5FA]' : '',
+                    dragOverAppId === sideApp.id ? 'rounded-2xl ring-2 ring-[#1E88E5]/35 ring-offset-2 ring-offset-white' : '',
                     'lg:col-span-4',
                   ].join(' ')}
                 >
@@ -503,7 +497,7 @@ export default function WorkspacePage() {
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {remainingApps.map((app) => (
-                  <div key={app.id} className={dragOverAppId === app.id ? 'rounded-2xl ring-2 ring-[#1E88E5]/35 ring-offset-2 ring-offset-[#F2F5FA]' : ''}>
+                  <div key={app.id} className={dragOverAppId === app.id ? 'rounded-2xl ring-2 ring-[#1E88E5]/35 ring-offset-2 ring-offset-white' : ''}>
                     <WorkspaceAppCard
                       app={app}
                       variant="compact"

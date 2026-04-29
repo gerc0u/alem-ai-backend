@@ -54,17 +54,13 @@ export default function WorkspaceAppCard({
   variant = 'compact',
   draggable,
   isRemoving,
-  isRatingPending,
   onOpen,
-  onRate,
-  onClearRating,
   onDragStart,
   onDragOver,
   onDrop,
   onDragEnd,
   onRemove,
 }: WorkspaceAppCardProps) {
-  const [hoverRating, setHoverRating] = useState<number | null>(null)
   const [isTagsExpanded, setIsTagsExpanded] = useState(false)
   const [showMenu, setShowMenu] = useState(false)
   const [tagsContentHeight, setTagsContentHeight] = useState(0)
@@ -82,7 +78,6 @@ export default function WorkspaceAppCard({
   const canOpen = app.id === 36 || app.id === 38 || app.id === 42 || Boolean(app.link)
   const summary = getDescription(app.isGlobal)
   const ratingLabel = app.ratingCount > 0 ? `${app.averageRating.toFixed(1)} ★ (${app.ratingCount})` : 'Нет оценок'
-  const previewRating = hoverRating ?? app.myRating
   const collapsedCompactTags = app.tags.slice(0, 3)
   const visibleCompactTags = isTagsExpanded ? app.tags : collapsedCompactTags
   const hiddenCompactTagsCount = Math.max(app.tags.length - collapsedCompactTags.length, 0)
@@ -93,8 +88,8 @@ export default function WorkspaceAppCard({
   const shellClass = isFeatured
     ? 'p-7 pb-24 min-h-[500px] shadow-[0_3px_12px_rgba(15,31,58,0.06)]'
     : isRail
-      ? 'bg-white/95 p-4 min-h-full shadow-[0_4px_16px_rgba(15,31,58,0.04)]'
-      : 'p-4 min-h-[238px] shadow-[0_2px_8px_rgba(15,31,58,0.04)]'
+      ? 'bg-white p-4 min-h-full shadow-[0_1px_3px_rgba(15,31,58,0.04)]'
+      : 'p-3.5 min-h-[156px] shadow-[0_1px_3px_rgba(15,31,58,0.04)]'
 
   const today = useMemo(() => new Date(), [])
   const currentDay = today.getDate()
@@ -169,7 +164,7 @@ export default function WorkspaceAppCard({
         'group relative isolate flex flex-col overflow-hidden rounded-2xl border border-[#E2EAF5] bg-white transition',
         isCompact ? 'h-full' : '',
         shellClass,
-        !isFeatured && canOpen ? 'cursor-pointer hover:border-[#CED9EC] hover:shadow-[0_8px_24px_rgba(15,31,58,0.08)]' : '',
+        !isFeatured && canOpen ? 'cursor-pointer hover:border-[#C8D6EA] hover:shadow-[0_8px_22px_rgba(15,31,58,0.07)]' : '',
         !isFeatured && !canOpen ? 'cursor-not-allowed' : '',
       ].join(' ')}
     >
@@ -232,7 +227,7 @@ export default function WorkspaceAppCard({
           <div className="flex min-w-0 items-center gap-3">
             <div
               className={[
-                'flex shrink-0 items-center justify-center overflow-hidden border border-[#D7E0ED] bg-[#F7FAFF] shadow-[0_6px_18px_rgba(15,40,90,0.08)]',
+                'flex shrink-0 items-center justify-center overflow-hidden border border-[#E8ECF4] bg-[#F6F9FF]',
                 isRail ? 'h-16 w-16 rounded-2xl p-2' : 'h-12 w-12 rounded-xl p-1.5',
               ].join(' ')}
             >
@@ -249,7 +244,7 @@ export default function WorkspaceAppCard({
               <h3
                 className={[
                   'font-bold text-[#13233E]',
-                  isRail ? 'text-[20px] leading-tight' : 'truncate whitespace-nowrap text-[15px] leading-tight',
+                  isRail ? 'text-[19px] leading-tight' : 'truncate whitespace-nowrap text-[14px] leading-tight',
                 ].join(' ')}
                 style={
                   isRail
@@ -288,7 +283,7 @@ export default function WorkspaceAppCard({
 
             {showMenu && (
               <div
-                className="absolute right-0 top-full z-50 mt-1 w-40 overflow-hidden rounded-xl border border-[#E2EAF5] bg-white shadow-[0_10px_30px_rgba(15,31,58,0.12)] animate-in fade-in zoom-in-95 duration-150"
+                className="absolute right-0 top-full z-50 mt-1 w-44 overflow-hidden rounded-xl border border-[#E2EAF5] bg-white shadow-[0_12px_34px_rgba(15,31,58,0.14)] animate-in fade-in zoom-in-95 duration-150"
                 onClick={(e) => e.stopPropagation()}
               >
                 <button
@@ -387,64 +382,24 @@ export default function WorkspaceAppCard({
             <div className="rounded-2xl border border-[#E5ECF7] bg-[#F8FBFF] px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]">
               <p className="text-[13px] leading-relaxed text-[#5F7291]">{summary}</p>
             </div>
-          ) : (
+          ) : !isCompact ? (
             <p className={isCompact ? 'min-h-10 text-[13px] leading-relaxed text-[#5F7291]' : 'text-[13px] leading-relaxed text-[#5F7291]'}>
               {summary}
             </p>
-          )}
+          ) : null}
 
-          <div className={isRail ? 'mt-4 flex items-center justify-between gap-2' : 'mt-3 flex items-center justify-between gap-2'}>
-            <p className="text-[12px] font-bold text-[#45658F]">{ratingLabel}</p>
-          </div>
-
-          <div
-            className={[
-              isRail ? 'mt-3 rounded-2xl px-3 py-2.5' : 'mt-2 rounded-xl px-2.5 py-2',
-              'border border-[#E5ECF7] bg-[#FAFCFF]',
-            ].join(' ')}
-          >
-            <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.06em] text-[#7B8FAA]">Ваша оценка</p>
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1" onMouseLeave={() => setHoverRating(null)}>
-                {Array.from({ length: 5 }).map((_, index) => {
-                  const value = index + 1
-                  const isActive = (previewRating ?? 0) >= value
-                  return (
-                    <button
-                      key={value}
-                      type="button"
-                      disabled={isRatingPending}
-                      onMouseEnter={() => setHoverRating(value)}
-                      onFocus={() => setHoverRating(value)}
-                      onBlur={() => setHoverRating(null)}
-                      onClick={() => onRate(app, value)}
-                      className={[
-                        'h-5 w-5 text-[16px] leading-none transition-transform duration-150 active:scale-95',
-                        isRatingPending ? 'cursor-not-allowed opacity-50' : 'hover:scale-110',
-                        isActive ? 'text-[#F59E0B]' : 'text-[#C8D3E4]',
-                      ].join(' ')}
-                      aria-label={`Оценить ${app.appName} на ${value}`}
-                    >
-                      ★
-                    </button>
-                  )
-                })}
-              </div>
-              {app.myRating !== null ? (
-                <button
-                  type="button"
-                  disabled={isRatingPending}
-                  onClick={() => onClearRating(app)}
-                  className="text-[11px] font-semibold text-[#5B6F8E] underline decoration-dotted underline-offset-2 transition hover:text-[#2D4E80] disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  Сбросить
-                </button>
-              ) : null}
-            </div>
+          <div className={isRail ? 'mt-4 flex items-center justify-between gap-2' : isCompact ? 'mt-2.5 flex items-center gap-3 text-[12px] text-[#6F84A4]' : 'mt-3 flex items-center justify-between gap-2'}>
+            <p className="text-[12px] font-semibold text-[#4A5F7A]">{ratingLabel}</p>
+            {isCompact && app.favoriteCount > 0 ? (
+              <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#6F84A4]">
+                <MaterialSymbol name="group" size={14} color="#8AA2C4" />
+                {app.favoriteCount}
+              </span>
+            ) : null}
           </div>
 
           {isCompact ? (
-            <div className="mt-3">
+            <div className="mt-2.5">
               <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.06em] text-[#7B8FAA]">
                 <MaterialSymbol name="label" size={12} color="#8AA2C4" />
                 Теги

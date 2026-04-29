@@ -14,6 +14,10 @@ import type { SmartAgentWidget } from '../../pages/alemai/smart-agent/types'
 const authSessionStore = new LocalStorageAuthSessionStore()
 
 const CHAT_FONT_STACK = '"Roboto", sans-serif'
+const IOS_BUBBLE_RADIUS_OUTGOING = '22px 22px 6px 22px'
+const IOS_BUBBLE_RADIUS_INCOMING = '22px 22px 22px 6px'
+const IOS_INCOMING_BG = '#F2F2F7'
+const IOS_INCOMING_BORDER = '#E5E7EF'
 const EMOJI_TOKEN_SOURCE = String.raw`\p{Regional_Indicator}{2}|(?:\p{Extended_Pictographic}(?:\uFE0F|\uFE0E|\p{Emoji_Modifier})?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\uFE0E|\p{Emoji_Modifier})?)*)`
 const EMOJI_SPLIT_REGEX = new RegExp(`(${EMOJI_TOKEN_SOURCE})`, 'gu')
 const EMOJI_EXACT_REGEX = new RegExp(`^${EMOJI_TOKEN_SOURCE}$`, 'u')
@@ -233,7 +237,8 @@ const isDarkColor = (value: string): boolean => {
 }
 
 const buildOutgoingPalette = (value: string | null | undefined) => {
-  const base = normalizeHexColor(value) ?? C.blue
+  const themed = normalizeHexColor(value)
+  const base = themed && !isDarkColor(themed) ? themed : '#0A84FF'
   const isDark = isDarkColor(base)
 
   return {
@@ -615,12 +620,12 @@ function CallSummaryBubble({ msg, showSenderLabel, theme }: { msg: MessageView; 
             width: 'fit-content',
             minWidth: 220,
             maxWidth: 'min(320px, 100%)',
-            background: isMe ? `linear-gradient(135deg, ${outgoingPalette.gradientStart} 0%, ${outgoingPalette.solid} 100%)` : 'linear-gradient(180deg, #F7F9FD 0%, #EEF3FA 100%)',
+            background: isMe ? outgoingPalette.solid : IOS_INCOMING_BG,
             color: isMe ? outgoingPalette.text : C.ink,
-            borderRadius: isMe ? '20px 20px 8px 20px' : '20px 20px 20px 8px',
+            borderRadius: isMe ? IOS_BUBBLE_RADIUS_OUTGOING : IOS_BUBBLE_RADIUS_INCOMING,
             padding: '14px 16px 12px',
-            boxShadow: isMe ? `0 10px 26px ${outgoingPalette.shadow}` : '0 8px 22px rgba(10,22,40,0.08)',
-            border: `1px solid ${isMe ? outgoingPalette.border : '#E0E7F2'}`,
+            boxShadow: isMe ? `0 8px 20px ${withAlpha(outgoingPalette.solid, 0.2)}` : '0 2px 8px rgba(10,22,40,0.06)',
+            border: `1px solid ${isMe ? withAlpha(outgoingPalette.solid, 0.18) : IOS_INCOMING_BORDER}`,
             fontFamily: CHAT_FONT_STACK,
           }}
         >
@@ -853,12 +858,12 @@ function VoiceMessagePlayer({ msg, showSenderLabel, theme }: { msg: MessageView;
         ) : null}
         <div
           style={{
-            background: isMe ? mixHex(outgoingPalette.solid, '#FFFFFF', 0.86) : C.surface,
+            background: isMe ? mixHex(outgoingPalette.solid, '#FFFFFF', 0.82) : IOS_INCOMING_BG,
             color: C.ink,
-            borderRadius: isMe ? '20px 20px 6px 20px' : '20px 20px 20px 6px',
+            borderRadius: isMe ? IOS_BUBBLE_RADIUS_OUTGOING : IOS_BUBBLE_RADIUS_INCOMING,
             padding: '10px 12px 8px',
             boxShadow: isMe ? `0 3px 14px ${withAlpha(outgoingPalette.solid, 0.16)}` : '0 1px 4px rgba(10,22,40,0.07)',
-            border: `1px solid ${isMe ? withAlpha(outgoingPalette.solid, 0.18) : C.borderLight}`,
+            border: `1px solid ${isMe ? withAlpha(outgoingPalette.solid, 0.18) : IOS_INCOMING_BORDER}`,
             opacity: msg.unavailable ? 0.78 : 1,
             maxWidth: '100%',
             minWidth: 250,
@@ -1207,11 +1212,11 @@ function VideoAttachmentBubble({
         <div
           style={{
             position: 'relative',
-            background: isMe ? outgoingPalette.solid : C.surface,
-            borderRadius: isMe ? '20px 20px 8px 20px' : '20px 20px 20px 8px',
+            background: isMe ? outgoingPalette.solid : IOS_INCOMING_BG,
+            borderRadius: isMe ? IOS_BUBBLE_RADIUS_OUTGOING : IOS_BUBBLE_RADIUS_INCOMING,
             padding: 8,
             boxShadow: isMe ? `0 8px 24px ${withAlpha(outgoingPalette.solid, 0.16)}` : '0 8px 24px rgba(10,22,40,0.08)',
-            border: isMe ? `1px solid ${withAlpha(outgoingPalette.solid, 0.14)}` : `1px solid ${C.borderLight}`,
+            border: isMe ? `1px solid ${withAlpha(outgoingPalette.solid, 0.14)}` : `1px solid ${IOS_INCOMING_BORDER}`,
             opacity: msg.unavailable ? 0.78 : 1,
             fontFamily: CHAT_FONT_STACK,
           }}
@@ -1351,12 +1356,12 @@ function FileAttachmentBubble({ msg, showSenderLabel, theme }: { msg: MessageVie
             display: 'block',
             minWidth: 260,
             maxWidth: 360,
-            background: isMe ? `linear-gradient(135deg, ${outgoingPalette.gradientStart} 0%, ${outgoingPalette.solid} 100%)` : C.surface,
+            background: isMe ? outgoingPalette.solid : IOS_INCOMING_BG,
             color: isMe ? outgoingPalette.text : C.ink,
-            borderRadius: isMe ? '20px 20px 8px 20px' : '20px 20px 20px 8px',
+            borderRadius: isMe ? IOS_BUBBLE_RADIUS_OUTGOING : IOS_BUBBLE_RADIUS_INCOMING,
             padding: 14,
             boxShadow: isMe ? `0 12px 30px ${outgoingPalette.shadow}` : '0 8px 22px rgba(10,22,40,0.08)',
-            border: `1px solid ${isMe ? outgoingPalette.border : '#E0E7F2'}`,
+            border: `1px solid ${isMe ? outgoingPalette.border : IOS_INCOMING_BORDER}`,
             opacity: msg.unavailable ? 0.78 : 1,
             fontFamily: CHAT_FONT_STACK,
             textDecoration: 'none',
@@ -1501,10 +1506,10 @@ export default function MessageBubble({ msg, showSenderLabel, onOpenImage, onOpe
         meta: '#907441',
       }
     : {
-        background: isMe ? outgoingPalette.solid : C.surface,
+        background: isMe ? outgoingPalette.solid : IOS_INCOMING_BG,
         color: isMe ? outgoingPalette.text : C.ink,
-        border: isMe ? 'none' : `1px solid ${C.borderLight}`,
-        boxShadow: isMe ? `0 2px 12px ${outgoingPalette.shadow}` : '0 1px 4px rgba(10,22,40,0.07)',
+        border: isMe ? `1px solid ${withAlpha(outgoingPalette.solid, 0.16)}` : `1px solid ${IOS_INCOMING_BORDER}`,
+        boxShadow: isMe ? `0 6px 16px ${withAlpha(outgoingPalette.solid, 0.18)}` : '0 2px 8px rgba(10,22,40,0.06)',
         meta: isMe ? outgoingPalette.textMuted : C.inkFaint,
       }
 
@@ -1542,9 +1547,9 @@ export default function MessageBubble({ msg, showSenderLabel, onOpenImage, onOpe
             style={{
               position: 'relative',
               display: 'block',
-              border: isMe ? `1px solid ${withAlpha(outgoingPalette.solid, 0.16)}` : `1px solid ${C.borderLight}`,
-              background: isMe ? outgoingPalette.solid : C.surface,
-              borderRadius: isMe ? '20px 20px 8px 20px' : '20px 20px 20px 8px',
+              border: isMe ? `1px solid ${withAlpha(outgoingPalette.solid, 0.16)}` : `1px solid ${IOS_INCOMING_BORDER}`,
+              background: isMe ? outgoingPalette.solid : IOS_INCOMING_BG,
+              borderRadius: isMe ? IOS_BUBBLE_RADIUS_OUTGOING : IOS_BUBBLE_RADIUS_INCOMING,
               padding: 0,
               boxShadow: isMe ? `0 12px 32px ${withAlpha(outgoingPalette.solid, 0.22)}` : '0 10px 28px rgba(10,22,40,0.12)',
               opacity: msg.unavailable ? 0.78 : 1,
@@ -1669,7 +1674,7 @@ export default function MessageBubble({ msg, showSenderLabel, onOpenImage, onOpe
           style={{
             background: unavailablePalette.background,
             color: unavailablePalette.color,
-            borderRadius: isMe ? '14px 14px 4px 14px' : '14px 14px 14px 4px',
+            borderRadius: isMe ? IOS_BUBBLE_RADIUS_OUTGOING : IOS_BUBBLE_RADIUS_INCOMING,
             padding: emojiOnlyMessage ? '8px 12px 7px' : '9px 13px 8px',
             fontSize: emojiOnlyMessage ? 16 : 15,
             lineHeight: emojiOnlyMessage ? 1.22 : 1.38,

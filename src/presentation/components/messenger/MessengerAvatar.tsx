@@ -19,6 +19,8 @@ interface MessengerAvatarProps {
 export default function MessengerAvatar({ initials, imageUrl = null, size = 36, seed = 0, online = false }: MessengerAvatarProps) {
   const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null)
   const shouldShowImage = Boolean(imageUrl && failedImageUrl !== imageUrl)
+  const onlineDotSize = Math.max(11, Math.round(size * 0.28))
+  const onlineDotBorder = Math.max(2, Math.round(size * 0.06))
 
   return (
     <div style={{ position: 'relative', flexShrink: 0 }}>
@@ -59,13 +61,13 @@ export default function MessengerAvatar({ initials, imageUrl = null, size = 36, 
         <div
           style={{
             position: 'absolute',
-            bottom: 1,
-            right: 1,
-            width: 9,
-            height: 9,
-            borderRadius: 5,
+            bottom: Math.max(1, Math.round(size * 0.03)),
+            right: Math.max(1, Math.round(size * 0.03)),
+            width: onlineDotSize,
+            height: onlineDotSize,
+            borderRadius: onlineDotSize / 2,
             background: C.green,
-            border: '2px solid #fff',
+            border: `${onlineDotBorder}px solid #fff`,
           }}
         />
       ) : null}

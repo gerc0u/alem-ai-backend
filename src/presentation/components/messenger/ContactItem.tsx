@@ -56,24 +56,25 @@ export default function ContactItem({ item, isActive, typingLabel, onClick, onCo
       onClick={onClick}
       onContextMenu={onContextMenu}
       style={{
-        width: 'calc(100% - 12px)',
-        maxWidth: 'calc(100% - 12px)',
+        width: '100%',
+        maxWidth: '100%',
         boxSizing: 'border-box',
         display: 'grid',
-        gridTemplateColumns: `46px minmax(0, 1fr) ${CHAT_META_WIDTH}px`,
+        gridTemplateColumns: `52px minmax(0, 1fr) ${CHAT_META_WIDTH}px`,
         columnGap: 12,
-        rowGap: 5,
+        rowGap: 3,
         alignItems: 'center',
-        margin: '4px 6px',
-        padding: '12px 14px',
+        margin: 0,
+        padding: '9px 14px 10px',
         cursor: 'pointer',
-        background: isActive ? 'linear-gradient(135deg, #E7F2FF 0%, #DDEBFF 100%)' : 'transparent',
+        background: isActive ? '#EAF3FF' : '#FFFFFF',
         border: 'none',
-        borderRadius: 18,
+        borderBottom: '1px solid #EDF1F6',
+        borderRadius: 0,
         textAlign: 'left',
         position: 'relative',
-        boxShadow: isActive ? '0 12px 30px rgba(52, 120, 246, 0.14)' : 'none',
-        transition: 'background 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease',
+        boxShadow: 'none',
+        transition: 'background 0.14s ease',
         fontFamily: '"Roboto", sans-serif',
         WebkitFontSmoothing: 'antialiased',
         MozOsxFontSmoothing: 'grayscale',
@@ -83,31 +84,31 @@ export default function ContactItem({ item, isActive, typingLabel, onClick, onCo
         <span
           style={{
             position: 'absolute',
-            left: -6,
-            top: 10,
-            bottom: 10,
-            width: 3,
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: 2,
             borderRadius: 999,
-            background: C.blue,
-            boxShadow: `0 0 0 6px ${C.blue}12`,
+            background: '#4A9EFF',
+            boxShadow: 'none',
           }}
         />
       ) : null}
 
       <div style={{ gridRow: '1 / span 2' }}>
-        <MessengerAvatar initials={item.avatar} imageUrl={item.avatarUrl} size={46} seed={item.seed} online={item.online} />
+        <MessengerAvatar initials={item.avatar} imageUrl={item.avatarUrl} size={52} seed={item.seed} online={item.online} />
       </div>
       <div
         style={{
           fontSize: 15,
-          fontWeight: isActive || hasUnread ? 700 : 500,
+          fontWeight: hasUnread ? 600 : 500,
           color: C.ink,
           minWidth: 0,
           overflow: 'hidden',
           textOverflow: 'ellipsis',
           whiteSpace: 'nowrap',
-          letterSpacing: '-0.012em',
-          lineHeight: 1.22,
+          letterSpacing: 0,
+          lineHeight: 1.2,
         }}
       >
         {item.title}
@@ -134,9 +135,9 @@ export default function ContactItem({ item, isActive, typingLabel, onClick, onCo
         ) : null}
         <div
           style={{
-            fontSize: 12,
-            color: isActive ? '#5C83B4' : C.inkMuted,
-            fontWeight: hasUnread || isActive ? 500 : 400,
+          fontSize: 12,
+          color: hasUnread ? '#6E93BF' : '#9CAEC5',
+          fontWeight: 500,
             letterSpacing: 0,
             lineHeight: 1.2,
             fontVariantNumeric: 'tabular-nums',
@@ -147,16 +148,16 @@ export default function ContactItem({ item, isActive, typingLabel, onClick, onCo
       </div>
       <div
         style={{
-          fontSize: 14,
-          color: typingLabel ? C.blue : C.inkMuted,
+          fontSize: 13,
+          color: typingLabel ? '#4A9EFF' : '#94A3B8',
           overflow: 'hidden',
           textOverflow: 'ellipsis',
           whiteSpace: 'nowrap',
           minWidth: 0,
           fontStyle: 'normal',
-          fontWeight: typingLabel ? 500 : item.isDraft ? 400 : 400,
-          lineHeight: 1.28,
-          letterSpacing: '-0.005em',
+          fontWeight: 400,
+          lineHeight: 1.26,
+          letterSpacing: 0,
         }}
       >
         {typingLabel ?? renderPreviewText(item.subtitle)}
@@ -172,10 +173,10 @@ export default function ContactItem({ item, isActive, typingLabel, onClick, onCo
             background: isActive ? '#2E78F6' : C.blue,
             color: '#fff',
             borderRadius: 999,
-            padding: '0 7px',
-            minWidth: 20,
+            padding: '0 8px',
+            minWidth: 22,
             textAlign: 'center',
-            boxShadow: `0 8px 16px ${C.blue}2B`,
+            boxShadow: 'none',
           }}
         >
           {item.unread > 99 ? '99+' : item.unread}

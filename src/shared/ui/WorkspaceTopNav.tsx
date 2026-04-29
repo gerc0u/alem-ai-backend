@@ -26,6 +26,12 @@ const NAV_ITEMS = [
   { id: 'chat', icon: 'forum', label: 'Сообщения', route: '/messenger' },
 ]
 
+const NAV_GROUPS: string[][] = [
+  ['home', 'workspace', 'board', 'calendar'],
+  ['alemstore', 'alem-rag', 'alemdrive'],
+  ['notes', 'chat'],
+]
+
 interface WorkspaceTopNavProps {
   activeNav: string
   setActiveNav: (id: string) => void
@@ -150,7 +156,8 @@ export default function WorkspaceTopNav({
         <div className="fixed inset-0 z-[490] bg-black/5 lg:hidden" onClick={handleOverlayClick} />
       )}
 
-      <header className="sticky top-0 z-[500] flex h-14 items-center border-b border-[#DDE3EE] bg-white px-4 shadow-[0_1px_3px_rgba(10,22,40,0.06)]">
+      <header className="sticky top-0 z-[500] bg-white px-4 py-3">
+        <div className="mx-auto flex h-16 max-w-[1600px] items-center rounded-2xl border border-[#E8EDF5] bg-white px-3 shadow-[0_6px_20px_rgba(10,22,40,0.06)]">
         <div className="flex items-center gap-2 lg:gap-4 flex-1 lg:flex-initial">
           <button
             onClick={() => { setMobileMenuOpen(!mobileMenuOpen); closeNotifications(); setProfileOpen(false) }}
@@ -160,7 +167,7 @@ export default function WorkspaceTopNav({
           </button>
           
           <div
-            className="flex shrink-0 cursor-pointer items-center gap-2.5 pr-4"
+            className="flex shrink-0 cursor-pointer items-center gap-2.5 border-r border-[#EDF2F8] pr-4"
             onClick={() => handleNav(NAV_ITEMS[0])}
           >
             <img src={`${import.meta.env.BASE_URL}logo.png`} alt="Alem logo" className="h-15 w-auto object-contain" />
@@ -170,8 +177,13 @@ export default function WorkspaceTopNav({
           </div>
         </div>
 
-        <nav className="hidden lg:flex flex-1 items-stretch justify-center gap-1">
-          {NAV_ITEMS.map((item) => {
+        <nav className="hidden lg:flex flex-1 items-center justify-center px-2">
+          <div className="flex max-w-full items-center overflow-x-auto bg-transparent px-1 [mask-image:linear-gradient(to_right,transparent,black_10px,black_calc(100%-10px),transparent)]">
+          {NAV_GROUPS.map((groupIds, groupIndex) => (
+            <div key={`group-${groupIndex}`} className="flex items-stretch">
+              {groupIds.map((itemId) => {
+                const item = NAV_ITEMS.find((navItem) => navItem.id === itemId)
+                if (!item) return null
             const isActive = activeNav === item.id
             const isAiNav = Boolean(item.isAi)
             const itemBadge = item.id === 'chat' ? chatUnreadCount : item.badge
@@ -180,73 +192,93 @@ export default function WorkspaceTopNav({
                 key={item.id}
                 onClick={() => handleNav(item)}
                 className={[
-                  'relative flex flex-col items-center justify-center gap-0.5 px-2 xl:px-5 py-1 text-center transition-all duration-200',
+                  'group relative flex h-13 min-w-[84px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 xl:px-3 py-1 text-center transition-all duration-150',
                   'cursor-pointer border-0 font-[inherit]',
                   isAiNav
                     ? [
-                        'rounded-xl xl:px-4',
-                        'bg-gradient-to-br from-violet-50 via-white to-sky-50',
-                        'shadow-[0_2px_14px_rgba(124,58,237,0.12),inset_0_0_0_1px_rgba(167,139,250,0.35)]',
+                        'rounded-lg xl:px-4',
+                        'bg-transparent',
                         isActive
-                          ? 'text-[#0A1628] ring-1 ring-[#1E88E5]/35'
-                          : 'text-[#6D28D9] hover:shadow-[0_4px_18px_rgba(124,58,237,0.18)] hover:ring-1 hover:ring-violet-300/60',
+                          ? 'text-[#0A1628] bg-[#F2F7FF]'
+                          : 'text-[#6D28D9] hover:bg-[#F8FAFF]',
                       ].join(' ')
                     : [
                         'bg-transparent',
                         isActive
-                          ? 'text-[#0A1628]'
-                          : 'text-[#8497B4] hover:text-[#374C6B]',
+                          ? 'bg-[#F3F8FF] text-[#0F4EA3] font-bold shadow-[0_0_0_1px_rgba(210,226,248,0.9),0_6px_16px_rgba(30,136,229,0.10)]'
+                          : 'text-[#6E819F] hover:bg-[#F8FAFF] hover:text-[#3E5678]',
                       ].join(' '),
                 ].join(' ')}
               >
                 <div className="relative">
-                  <MaterialSymbol
-                    name={item.icon}
-                    size={20}
-                    color={
+                  <span
+                    className={[
+                      'inline-flex h-7 w-7 items-center justify-center rounded-md transition-all duration-150',
                       isAiNav
                         ? isActive
-                          ? '#1E88E5'
-                          : '#7C3AED'
+                          ? 'bg-violet-100/70'
+                          : 'bg-transparent group-hover:bg-violet-50/70'
                         : isActive
-                          ? '#1E88E5'
-                          : 'currentColor'
-                    }
-                  />
+                          ? 'bg-[#E7F1FF]'
+                          : 'bg-transparent group-hover:bg-[#EEF4FF]',
+                    ].join(' ')}
+                  >
+                    <MaterialSymbol
+                      name={item.icon}
+                      size={19}
+                      color={
+                        isAiNav
+                          ? isActive
+                            ? '#1E88E5'
+                            : '#7C3AED'
+                          : isActive
+                            ? '#1E88E5'
+                            : 'currentColor'
+                      }
+                    />
+                  </span>
                   {itemBadge ? (
-                    <span className="absolute -top-1 -right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[#C53030] px-0.75 text-[9px] font-bold text-white">
+                    <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full border border-white bg-[#C53030] px-1 text-[9px] font-bold text-white shadow-[0_2px_6px_rgba(197,48,48,0.35)]">
                       {itemBadge > 99 ? '99+' : itemBadge}
                     </span>
                   ) : null}
                 </div>
                 <span
                   className={[
-                    'hidden xl:flex items-center justify-center gap-1 text-[11px] font-semibold leading-none',
+                    'hidden xl:flex flex-col items-center justify-center gap-1 text-[11px] leading-none tracking-[0.01em]',
+                    isActive ? 'font-bold' : 'font-semibold',
                     isAiNav && !isActive
                       ? 'bg-gradient-to-r from-violet-700 via-fuchsia-600 to-indigo-600 bg-clip-text text-transparent'
                       : '',
                   ].join(' ')}
                 >
-                  {item.label}
-                  {isAiNav ? (
-                    <span
-                      className="shrink-0 rounded-md bg-gradient-to-r from-violet-600 to-fuchsia-600 px-1 py-0.5 text-[8px] font-extrabold uppercase tracking-wider text-white shadow-sm"
-                      title="Искусственный интеллект"
-                    >
-                      ИИ
-                    </span>
+                  <span className="flex items-center justify-center gap-1">
+                    {item.label}
+                    {isAiNav ? (
+                      <span
+                        className="shrink-0 rounded-md bg-gradient-to-r from-violet-600 to-fuchsia-600 px-1 py-0.5 text-[8px] font-extrabold uppercase tracking-wider text-white shadow-sm"
+                        title="Искусственный интеллект"
+                      >
+                        ИИ
+                      </span>
+                    ) : null}
+                  </span>
+                  {isActive ? (
+                    <span className="mt-0.5 h-1.5 w-1.5 rounded-full bg-[#2C8FFF] ring-2 ring-[#EAF3FF]" />
                   ) : null}
                 </span>
-
-                {isActive && (
-                  <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-t-full bg-[#1E88E5]" />
-                )}
               </button>
             )
-          })}
+              })}
+              {groupIndex < NAV_GROUPS.length - 1 ? (
+                <span className="mx-1 my-1.5 w-px rounded-full bg-[#E9EEF6]" aria-hidden />
+              ) : null}
+            </div>
+          ))}
+          </div>
         </nav>
 
-        <div className="flex shrink-0 items-center gap-2 rounded-2xl border border-[#E2E8F2] bg-[#F4F7FB] p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]">
+        <div className="flex shrink-0 items-center gap-2 rounded-xl border border-[#E6ECF5] bg-white p-1">
           <div className="relative" ref={notifRef}>
             <button
               onClick={toggleNotifications}
@@ -377,6 +409,7 @@ export default function WorkspaceTopNav({
               </div>
             )}
           </div>
+        </div>
         </div>
       </header>
 

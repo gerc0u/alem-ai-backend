@@ -72,9 +72,9 @@ import {
 } from './utils'
 
 const CHAT_FOLDERS_RAIL_WIDTH = 76
-const DEFAULT_CHAT_LIST_PANEL_WIDTH = 392
-const MIN_CHAT_LIST_PANEL_WIDTH = 320
-const MAX_CHAT_LIST_PANEL_WIDTH = 620
+const DEFAULT_CHAT_LIST_PANEL_WIDTH = 420
+const MIN_CHAT_LIST_PANEL_WIDTH = 340
+const MAX_CHAT_LIST_PANEL_WIDTH = 580
 const RECORD_LOCK_THRESHOLD = 84
 const CHAT_HISTORY_PAGE_SIZE = 50
 const CHAT_HISTORY_TOP_THRESHOLD = 120
@@ -5663,7 +5663,7 @@ export default function MessengerPageContent() {
       <div
         style={{
           width: showFoldersRail ? chatListPanelWidth : '100%',
-          background: C.surface,
+          background: '#F9FBFE',
           borderRight: !isMobileLayout ? `1px solid ${C.border}` : 'none',
           display: 'flex',
           flexShrink: 0,
@@ -5691,18 +5691,18 @@ export default function MessengerPageContent() {
             }}
             style={{
               width: '100%',
-              border: `1px solid ${selectedFolderId === null && filter === 'all' ? `${C.blue}22` : 'transparent'}`,
-              background: selectedFolderId === null && filter === 'all' ? '#FFFFFF' : 'transparent',
-              borderRadius: 18,
-              color: selectedFolderId === null && filter === 'all' ? C.blue : C.inkMuted,
+              border: `1px solid ${selectedFolderId === null && filter === 'all' ? '#CFE0F8' : '#E3EAF4'}`,
+              background: selectedFolderId === null && filter === 'all' ? '#EEF5FF' : '#FFFFFF',
+              borderRadius: 12,
+              color: selectedFolderId === null && filter === 'all' ? '#1F6FD1' : '#6D819F',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
-              gap: 6,
+              gap: 5,
               cursor: 'pointer',
-              padding: '10px 6px 8px',
-              boxShadow: selectedFolderId === null && filter === 'all' ? '0 8px 20px rgba(10,22,40,0.06)' : 'none',
-              transition: 'background 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, color 0.16s ease',
+              padding: '8px 6px 7px',
+              boxShadow: 'none',
+              transition: 'background 0.14s ease, border-color 0.14s ease, color 0.14s ease',
             }}
           >
             <div style={{ position: 'relative', width: 30, height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -5731,7 +5731,7 @@ export default function MessengerPageContent() {
                 </span>
               ) : null}
             </div>
-            <span style={{ fontSize: 11, fontWeight: 700, textAlign: 'center', lineHeight: 1.2 }}>Все</span>
+            <span style={{ fontSize: 10, fontWeight: 700, textAlign: 'center', lineHeight: 1.2 }}>Все</span>
           </button>
 
           <button
@@ -5742,22 +5742,22 @@ export default function MessengerPageContent() {
             }}
             style={{
               width: '100%',
-              border: `1px solid ${selectedFolderId === null && filter === 'groups' ? `${C.blue}22` : 'transparent'}`,
-              background: selectedFolderId === null && filter === 'groups' ? '#FFFFFF' : 'transparent',
-              borderRadius: 18,
-              color: selectedFolderId === null && filter === 'groups' ? C.blue : C.inkMuted,
+              border: `1px solid ${selectedFolderId === null && filter === 'groups' ? '#CFE0F8' : '#E3EAF4'}`,
+              background: selectedFolderId === null && filter === 'groups' ? '#EEF5FF' : '#FFFFFF',
+              borderRadius: 12,
+              color: selectedFolderId === null && filter === 'groups' ? '#1F6FD1' : '#6D819F',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
-              gap: 6,
+              gap: 5,
               cursor: 'pointer',
-              padding: '10px 6px 8px',
-              boxShadow: selectedFolderId === null && filter === 'groups' ? '0 8px 20px rgba(10,22,40,0.06)' : 'none',
-              transition: 'background 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, color 0.16s ease',
+              padding: '8px 6px 7px',
+              boxShadow: 'none',
+              transition: 'background 0.14s ease, border-color 0.14s ease, color 0.14s ease',
             }}
           >
             <MS name="group" size={28} color={selectedFolderId === null && filter === 'groups' ? C.blue : C.inkMuted} />
-            <span style={{ fontSize: 11, fontWeight: 700, textAlign: 'center', lineHeight: 1.2 }}>Группы</span>
+            <span style={{ fontSize: 10, fontWeight: 700, textAlign: 'center', lineHeight: 1.2 }}>Группы</span>
           </button>
 
           <button
@@ -5768,22 +5768,22 @@ export default function MessengerPageContent() {
             }}
             style={{
               width: '100%',
-              border: `1px solid ${selectedFolderId === null && filter === 'channels' ? `${C.blue}22` : 'transparent'}`,
-              background: selectedFolderId === null && filter === 'channels' ? '#FFFFFF' : 'transparent',
-              borderRadius: 18,
-              color: selectedFolderId === null && filter === 'channels' ? C.blue : C.inkMuted,
+              border: `1px solid ${selectedFolderId === null && filter === 'channels' ? '#CFE0F8' : '#E3EAF4'}`,
+              background: selectedFolderId === null && filter === 'channels' ? '#EEF5FF' : '#FFFFFF',
+              borderRadius: 12,
+              color: selectedFolderId === null && filter === 'channels' ? '#1F6FD1' : '#6D819F',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
-              gap: 6,
+              gap: 5,
               cursor: 'pointer',
-              padding: '10px 6px 8px',
-              boxShadow: selectedFolderId === null && filter === 'channels' ? '0 8px 20px rgba(10,22,40,0.06)' : 'none',
-              transition: 'background 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, color 0.16s ease',
+              padding: '8px 6px 7px',
+              boxShadow: 'none',
+              transition: 'background 0.14s ease, border-color 0.14s ease, color 0.14s ease',
             }}
           >
             <MS name="campaign" size={28} color={selectedFolderId === null && filter === 'channels' ? C.blue : C.inkMuted} />
-            <span style={{ fontSize: 11, fontWeight: 700, textAlign: 'center', lineHeight: 1.2 }}>Каналы</span>
+            <span style={{ fontSize: 10, fontWeight: 700, textAlign: 'center', lineHeight: 1.2 }}>Каналы</span>
           </button>
 
           <button
@@ -5966,7 +5966,7 @@ export default function MessengerPageContent() {
         <div
           style={{
             width: showFoldersRail ? Math.max(chatListPanelWidth - CHAT_FOLDERS_RAIL_WIDTH, 0) : '100%',
-            background: 'linear-gradient(180deg, #FBFCFF 0%, #F5F8FD 100%)',
+            background: '#FFFFFF',
             display: 'flex',
             flexDirection: 'column',
             minHeight: 0,
@@ -5981,8 +5981,7 @@ export default function MessengerPageContent() {
             padding: isMobileLayout ? '14px 12px 12px' : '18px 16px 14px',
             borderBottom: `1px solid ${C.borderLight}`,
             flexShrink: 0,
-            background: 'rgba(255,255,255,0.82)',
-            backdropFilter: 'blur(12px)',
+            background: '#FFFFFF',
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
@@ -5992,15 +5991,15 @@ export default function MessengerPageContent() {
                 style={{
                   width: 38,
                   height: 38,
-                  borderRadius: 12,
+                  borderRadius: 10,
                   border: `1px solid ${C.borderLight}`,
-                  background: 'linear-gradient(180deg, #FFFFFF 0%, #F3F7FD 100%)',
+                  background: '#FFFFFF',
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   position: 'relative',
-                  boxShadow: '0 10px 22px rgba(10,22,40,0.06)',
+                  boxShadow: 'none',
                 }}
                 onClick={() => {
                   resetChatCreationModal()
@@ -6061,13 +6060,13 @@ export default function MessengerPageContent() {
                     setFilter(tab.key as 'all' | 'groups' | 'personal' | 'channels')
                   }}
                   style={{
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: selectedFolderId === null && filter === tab.key ? 700 : 600,
-                    color: selectedFolderId === null && filter === tab.key ? C.blue : C.inkMuted,
-                    background: selectedFolderId === null && filter === tab.key ? C.blueSoft : C.canvas,
-                    border: `1px solid ${selectedFolderId === null && filter === tab.key ? `${C.blue}44` : C.borderLight}`,
+                    color: selectedFolderId === null && filter === tab.key ? '#1F6FD1' : '#6D819F',
+                    background: selectedFolderId === null && filter === tab.key ? '#EEF5FF' : '#FFFFFF',
+                    border: `1px solid ${selectedFolderId === null && filter === tab.key ? '#CFE0F8' : '#E3EAF4'}`,
                     borderRadius: 999,
-                    padding: '6px 12px',
+                    padding: '7px 13px',
                     cursor: 'pointer',
                     fontFamily: 'inherit',
                     whiteSpace: 'nowrap',
@@ -6172,7 +6171,7 @@ export default function MessengerPageContent() {
           </div>
         ) : null}
 
-        <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: isMobileLayout ? '8px 8px 14px' : '8px 8px 14px 0', scrollbarGutter: 'stable' }}>
+        <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 0, scrollbarGutter: 'stable' }}>
           {isSearchingGlobal && (
             <div style={{ padding: '8px 16px', fontSize: 11, color: C.blue, fontWeight: 700, opacity: 0.8 }}>Поиск в Alem...</div>
           )}
@@ -6687,7 +6686,7 @@ export default function MessengerPageContent() {
       ) : null}
 
       {showChatPane ? (
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', background: C.bg, minWidth: 0, minHeight: 0, position: 'relative' }}>
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', background: '#FFFFFF', minWidth: 0, minHeight: 0, position: 'relative' }}>
         {!activeChat ? (
           <div
             style={{
@@ -7134,6 +7133,13 @@ export default function MessengerPageContent() {
                   background: 'transparent',
                 }}
               >
+              <div
+                style={{
+                  width: '100%',
+                  maxWidth: '100%',
+                  margin: 0,
+                }}
+              >
               {isLoadingOlderMessages ? (
                 <div style={{ display: 'flex', justifyContent: 'center', padding: '4px 0 10px' }}>
                   <div
@@ -7314,6 +7320,7 @@ export default function MessengerPageContent() {
                 </div>
               ) : null}
               <div ref={bottomRef} />
+              </div>
               </div>
 
               {isChatSearchOpen ? (
@@ -7509,11 +7516,11 @@ export default function MessengerPageContent() {
                   display: 'flex',
                   alignItems: 'center',
                   gap: isRecordingUiActive ? 0 : 12,
-                  background: isRecordingUiActive ? 'transparent' : `linear-gradient(180deg, ${C.canvas} 0%, #F6F9FF 100%)`,
+                  background: isRecordingUiActive ? 'transparent' : '#FFFFFF',
                   border: isRecordingUiActive ? 'none' : `1px solid ${C.borderLight}`,
-                  borderRadius: isRecordingUiActive ? 0 : 18,
+                  borderRadius: isRecordingUiActive ? 0 : 14,
                   padding: isRecordingUiActive ? 0 : '10px 12px 10px 16px',
-                  boxShadow: isRecordingUiActive ? 'none' : 'inset 0 1px 0 rgba(255,255,255,0.72), 0 6px 18px rgba(10,22,40,0.04)',
+                  boxShadow: 'none',
                   position: 'relative',
                 }}
               >
