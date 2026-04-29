@@ -118,7 +118,8 @@ interface TaskDetailModalProps {
 
 const buildTaskShareUrl = (task: BoardTask): string => {
   const taskRef = task.taskKey || task.id
-  const path = `/board?boardId=${encodeURIComponent(task.boardId)}&taskId=${encodeURIComponent(taskRef)}`
+  const baseUrl = import.meta.env.BASE_URL || '/'
+  const path = `${baseUrl}board?boardId=${encodeURIComponent(task.boardId)}&taskId=${encodeURIComponent(taskRef)}`
   return `${window.location.origin}${path}`
 }
 
