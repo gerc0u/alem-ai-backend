@@ -148,6 +148,9 @@ export default function BoardPage() {
   const [columnDropTargetId, setColumnDropTargetId] = useState('')
   const [dragTaskState, setDragTaskState] = useState<{ taskId: string; sourceColumnId: string } | null>(null)
   const columnRefs = useRef(new Map<string, HTMLDivElement>())
+  const mainContainerRef = useRef<HTMLElement | null>(null)
+  const columnsScrollRef = useRef<HTMLElement | null>(null)
+
 
   const [showCreateBoardModal, setShowCreateBoardModal] = useState(false)
   const [showCreateTaskModal, setShowCreateTaskModal] = useState(false)
@@ -760,10 +763,9 @@ export default function BoardPage() {
 
   const handleTaskDrop = async (targetColumnId: string) => {
     if (dragColumnId || !dragTaskState || !boardDetails || !selectedBoardId) return
-    if (dragTaskState.sourceColumnId === targetColumnId) {
-      setDragTaskState(null)
-      return
-    }
+    
+    // We now allow dropping in the same column (it will move to top)
+
 
     const previous = boardDetails
     const sourceColumn = boardDetails.columns.find((item) => item.id === dragTaskState.sourceColumnId)
@@ -774,6 +776,11 @@ export default function BoardPage() {
     if (!task) return
 
     const nextColumns = boardDetails.columns.map((column) => {
+      if (column.id === sourceColumn.id && column.id === targetColumn.id) {
+        // Move within same column: remove and put at top
+        const filtered = column.tasks.filter((item) => item.id !== dragTaskState.taskId)
+        return { ...column, tasks: [{ ...task }, ...filtered] }
+      }
       if (column.id === sourceColumn.id) {
         return { ...column, tasks: column.tasks.filter((item) => item.id !== dragTaskState.taskId) }
       }
@@ -782,7 +789,6 @@ export default function BoardPage() {
       }
       return column
     })
-
     setBoardDetails({ ...boardDetails, columns: nextColumns })
     setDragTaskState(null)
 
@@ -1003,7 +1009,35 @@ export default function BoardPage() {
     }
   }
 
+  const handleGlobalDragOver = useCallback((e: React.DragEvent) => {
+    if (!dragTaskState && !dragColumnId) return
+
+    const threshold = 100
+    const scrollSpeed = 20
+
+    // Vertical scroll for main board area
+    if (mainContainerRef.current) {
+      const rect = mainContainerRef.current.getBoundingClientRect()
+      if (e.clientY < rect.top + threshold) {
+        mainContainerRef.current.scrollTop -= scrollSpeed
+      } else if (e.clientY > rect.bottom - threshold) {
+        mainContainerRef.current.scrollTop += scrollSpeed
+      }
+    }
+
+    // Horizontal scroll for columns list
+    if (columnsScrollRef.current) {
+      const rect = columnsScrollRef.current.getBoundingClientRect()
+      if (e.clientX < rect.left + threshold) {
+        columnsScrollRef.current.scrollLeft -= scrollSpeed
+      } else if (e.clientX > rect.right - threshold) {
+        columnsScrollRef.current.scrollLeft += scrollSpeed
+      }
+    }
+  }, [dragTaskState, dragColumnId])
+
   const runAdvanced = useCallback(async (
+
     action: () => Promise<void>,
     onError: string,
     setLoading?: (value: boolean) => void,
@@ -1060,9 +1094,12 @@ export default function BoardPage() {
 
   return (
     <main
+      ref={mainContainerRef}
+      onDragOver={handleGlobalDragOver}
       className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-[#F3F6FB]"
       style={boardSurfaceStyle}
     >
+
       <div className="flex min-h-full w-full flex-col px-4 py-6 md:px-6 lg:px-8 lg:py-8">
       {/* Sticky Toolbar */}
       {(boardView === 'kanban' || boards.length === 0) && (
@@ -1222,7 +1259,11 @@ export default function BoardPage() {
 
         {/* Kanban columns */}
         {!contentIsLoading && boardView === 'kanban' && boardDetails && filteredColumns.length > 0 ? (
-          <section className="flex min-h-0 flex-1 flex-col gap-4 overflow-x-auto pb-5 [scrollbar-color:#C8D5E8_transparent] [scrollbar-width:thin] md:flex-row md:items-stretch md:pb-6 md:snap-x md:snap-mandatory">
+          <section 
+            ref={columnsScrollRef}
+            className="flex min-h-0 flex-1 flex-col gap-4 overflow-x-auto pb-5 [scrollbar-color:#C8D5E8_transparent] [scrollbar-width:thin] md:flex-row md:items-stretch md:pb-6 md:snap-x md:snap-mandatory"
+          >
+
             {filteredColumns.map((column) => (
               <div
                 key={column.id}

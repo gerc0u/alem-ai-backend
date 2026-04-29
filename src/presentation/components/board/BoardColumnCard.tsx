@@ -202,7 +202,20 @@ export default function BoardColumnCard({
         onDragOver={(e) => { 
           e.preventDefault()
           e.dataTransfer.dropEffect = 'move'
+
+          // Auto-scroll the column task list
+          const container = e.currentTarget
+          const rect = container.getBoundingClientRect()
+          const threshold = 40
+          const scrollSpeed = 10
+
+          if (e.clientY < rect.top + threshold) {
+            container.scrollTop -= scrollSpeed
+          } else if (e.clientY > rect.bottom - threshold) {
+            container.scrollTop += scrollSpeed
+          }
         }}
+
         onDrop={() => onTaskDrop(column.id)}
       >
         {column.tasks.map((task) => {
