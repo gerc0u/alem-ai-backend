@@ -12,6 +12,7 @@ export interface WorkspaceFavoriteAppViewModel {
   averageRating: number
   ratingCount: number
   myRating: number | null
+  favoriteCount: number
 }
 
 export interface WorkspaceFavoritesViewModel {
@@ -38,6 +39,7 @@ export const toWorkspaceFavoritesViewModel = (apps: FavoriteApp[]): WorkspaceFav
     averageRating: Number(app.averageRating ?? 0),
     ratingCount: Number(app.ratingCount ?? 0),
     myRating: app.myRating === null || typeof app.myRating === 'undefined' ? null : Number(app.myRating),
+    favoriteCount: Number(app.favoriteCount ?? 0),
   }))
 
   mapped.sort(byPositionThenName)

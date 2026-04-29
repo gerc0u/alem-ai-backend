@@ -1,5 +1,4 @@
 import MessengerPageContent from '../../components/messenger/MessengerPageContent'
-import { C } from '../dashboard/model/constants'
 
 export default function MessengerPage() {
   return (
