@@ -63,6 +63,23 @@ interface BoardRouteState {
   taskId?: string
 }
 
+const buildBoardUrl = (boardId?: string, taskId?: string) => {
+  const params = new URLSearchParams()
+  const normalizedBoardId = boardId?.trim()
+  const normalizedTaskId = taskId?.trim()
+
+  if (normalizedBoardId) {
+    params.set('boardId', normalizedBoardId)
+  }
+
+  if (normalizedTaskId) {
+    params.set('taskId', normalizedTaskId)
+  }
+
+  const search = params.toString()
+  return search ? `/board?${search}` : '/board'
+}
+
 const defaultTaskForm = {
   title: '',
   description: '',
@@ -88,8 +105,13 @@ export default function BoardPage() {
   const { authController } = useMemo(() => createAuthController(), [])
   const { alemAiRepository } = useMemo(() => createAlemAiController(), [])
   const routeState = (location.state as BoardRouteState | null) ?? null
-  const requestedBoardId = typeof routeState?.boardId === 'string' ? routeState.boardId.trim() : ''
-  const requestedTaskId = typeof routeState?.taskId === 'string' ? routeState.taskId : ''
+  const searchParams = useMemo(() => new URLSearchParams(location.search), [location.search])
+  const requestedBoardId =
+    searchParams.get('boardId')?.trim() ||
+    (typeof routeState?.boardId === 'string' ? routeState.boardId.trim() : '')
+  const requestedTaskId =
+    searchParams.get('taskId')?.trim() ||
+    (typeof routeState?.taskId === 'string' ? routeState.taskId.trim() : '')
   const skipBoardPicker = Boolean(requestedBoardId)
   const pendingRequestedTaskIdRef = useRef(requestedTaskId)
 
@@ -179,6 +201,15 @@ export default function BoardPage() {
     setUploadedFilesForNewTask([])
     setCreateTaskColumnId('')
   }, [])
+
+  const syncBoardUrl = useCallback((boardId?: string, taskId?: string) => {
+    const nextUrl = buildBoardUrl(boardId, taskId)
+    const currentUrl = `${location.pathname}${location.search}`
+
+    if (currentUrl !== nextUrl) {
+      navigate(nextUrl, { replace: true })
+    }
+  }, [location.pathname, location.search, navigate])
 
   const [columnPrompt, setColumnPrompt] = useState<{
     mode: 'create' | 'rename'
@@ -496,6 +527,14 @@ export default function BoardPage() {
     pushBoardVisitId(selectedBoardId)
   }, [boardView, selectedBoardId])
 
+  useEffect(() => {
+    if (boardView !== 'kanban' || !selectedBoardId || pendingRequestedTaskIdRef.current) {
+      return
+    }
+
+    syncBoardUrl(selectedBoardId, showTaskDetailModal ? selectedTaskId : undefined)
+  }, [boardView, selectedBoardId, selectedTaskId, showTaskDetailModal, syncBoardUrl])
+
   const filteredColumns = useMemo(() => {
     if (!boardDetails) return []
 
@@ -743,8 +782,7 @@ export default function BoardPage() {
 
     pendingRequestedTaskIdRef.current = ''
     void openTaskDetail(pendingTaskId)
-    navigate('/board', { replace: true })
-  }, [boardDetails, navigate, openTaskDetail])
+  }, [boardDetails, openTaskDetail])
 
   const handleSubmitColumnPrompt = async () => {
     if (!selectedBoardId) return
@@ -808,6 +846,7 @@ export default function BoardPage() {
       setSelectedTaskId('')
       setSelectedTaskDetails(null)
       setActivity(null)
+      syncBoardUrl(selectedBoardId)
       setToast('Задача удалена')
     } catch (error) {
       setApiError(error, 'Не удалось удалить задачу')
@@ -870,8 +909,8 @@ export default function BoardPage() {
     setBoardView('picker')
     setSelectedBoardId('')
     setBoardDetails(null)
-    navigate('/board', { replace: true })
-  }, [navigate])
+    syncBoardUrl()
+  }, [syncBoardUrl])
 
   const handleDeleteBoard = async () => {
     if (!selectedBoardId) return
@@ -883,6 +922,7 @@ export default function BoardPage() {
       setSelectedBoardId('')
       setBoardDetails(null)
       setBoardView('picker')
+      syncBoardUrl()
       await loadBootstrap(true)
     } catch (error) {
       setApiError(error, 'Не удалось удалить доску')
@@ -1112,7 +1152,7 @@ export default function BoardPage() {
                 window.localStorage.setItem(LAST_BOARD_KEY, boardId)
                 setSelectedBoardId(boardId)
                 setBoardView('kanban')
-                navigate('/board', { replace: true })
+                syncBoardUrl(boardId)
               }}
               onCreateBoard={() => setShowCreateBoardModal(true)}
             />
@@ -1612,6 +1652,7 @@ export default function BoardPage() {
           setSelectedTaskId('')
           setSelectedTaskDetails(null)
           setActivity(null)
+          syncBoardUrl(selectedBoardId)
         }}
         onSave={(payload) => {
           if (!selectedBoardId || !selectedTaskId || !selectedTaskEntity) return
