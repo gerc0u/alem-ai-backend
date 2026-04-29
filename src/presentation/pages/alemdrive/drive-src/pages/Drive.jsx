@@ -305,9 +305,8 @@ const Drive = ({ mode = 'my-drive' }) => {
             const fileName = name.endsWith(`.${extension}`) ? name : `${name}.${extension}`;
             const file = new File([blob], fileName, { type: mimeType });
 
-            addToast(`Создание файла "${fileName}"...`, 'info');
             const newFile = await uploadFile(file, currentFolderId);
-            addToast(`Файл "${fileName}" создан`, 'success');
+            addToast(`Файл "${fileName}" успешно создан`, 'success');
 
             // Optimistic update
             setFiles(prev => [newFile, ...prev]);
@@ -416,7 +415,6 @@ const Drive = ({ mode = 'my-drive' }) => {
         }
 
         try {
-            addToast(`Загрузка файла "${file.name}"...`, 'info');
             await uploadFile(file, currentFolderId);
             addToast(`Файл "${file.name}" успешно загружен`, 'success');
             loadFiles(currentFolderId); // Refresh list

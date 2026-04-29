@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { X, CheckCircle, AlertCircle, Info } from 'lucide-react';
 
@@ -6,6 +7,11 @@ const ToastContext = createContext(null);
 
 export const ToastProvider = ({ children }) => {
     const [toasts, setToasts] = useState([]);
+    const [isMounted, setIsMounted] = useState(false);
+
+    useEffect(() => {
+        setIsMounted(true);
+    }, []);
 
     const addToast = useCallback((message, type = 'info') => {
         const id = Date.now().toString();
@@ -20,13 +26,16 @@ export const ToastProvider = ({ children }) => {
     return (
         <ToastContext.Provider value={{ addToast, removeToast }}>
             {children}
-            <div className="fixed top-4 right-4 z-[100] flex flex-col gap-2 pointer-events-none">
-                <AnimatePresence>
-                    {toasts.map(toast => (
-                        <Toast key={toast.id} {...toast} onClose={() => removeToast(toast.id)} />
-                    ))}
-                </AnimatePresence>
-            </div>
+            {isMounted ? createPortal(
+                <div className="fixed right-4 top-20 z-[9999] flex max-w-[calc(100vw-2rem)] flex-col gap-2 pointer-events-none sm:right-6 sm:top-24">
+                    <AnimatePresence>
+                        {toasts.map(toast => (
+                            <Toast key={toast.id} {...toast} onClose={() => removeToast(toast.id)} />
+                        ))}
+                    </AnimatePresence>
+                </div>,
+                document.body
+            ) : null}
         </ToastContext.Provider>
     );
 };
