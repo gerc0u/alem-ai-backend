@@ -30,6 +30,9 @@ export interface BoardUserViewModel {
 export interface BoardTaskViewModel {
   id: string
   boardId: string
+  taskNumber: number
+  taskKey: string
+  link: string
   title: string
   description: string
   priority: 'low' | 'medium' | 'high' | 'critical'
@@ -284,6 +287,9 @@ const toTaskViewModel = (task: BoardTask): BoardTaskViewModel => {
   return {
     id: task.id,
     boardId: task.boardId,
+    taskNumber: task.taskNumber,
+    taskKey: task.taskKey,
+    link: task.link,
     title: task.title,
     description: task.description,
     priority: task.priority,

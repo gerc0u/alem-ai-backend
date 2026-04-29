@@ -116,6 +116,12 @@ interface TaskDetailModalProps {
   onUpdateStatus?: (status: string) => Promise<void>
 }
 
+const buildTaskShareUrl = (task: BoardTask): string => {
+  const taskRef = task.taskKey || task.id
+  const path = `/board?boardId=${encodeURIComponent(task.boardId)}&taskId=${encodeURIComponent(taskRef)}`
+  return `${window.location.origin}${path}`
+}
+
 export default function TaskDetailModal({
   open,
   task,
@@ -169,6 +175,7 @@ export default function TaskDetailModal({
   const [showNewLabelForm, setShowNewLabelForm] = useState(false)
   const [newLabelName, setNewLabelName] = useState('')
   const [newLabelColor, setNewLabelColor] = useState('#1E88E5')
+  const [copyStatus, setCopyStatus] = useState('')
   const previewRequestIdRef = useRef(0)
 
   const assignees = users.filter((user) => assigneeIds.includes(user.id))
@@ -369,16 +376,49 @@ export default function TaskDetailModal({
     }
   }
 
+  const handleCopyTaskLink = async () => {
+    if (!task) return
+
+    const shareUrl = buildTaskShareUrl(task)
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl)
+      } else {
+        const textarea = document.createElement('textarea')
+        textarea.value = shareUrl
+        textarea.style.position = 'fixed'
+        textarea.style.opacity = '0'
+        document.body.append(textarea)
+        textarea.select()
+        document.execCommand('copy')
+        textarea.remove()
+      }
+      setCopyStatus('Ссылка скопирована')
+      window.setTimeout(() => setCopyStatus(''), 1800)
+    } catch {
+      setCopyStatus('Не удалось скопировать ссылку')
+      window.setTimeout(() => setCopyStatus(''), 2400)
+    }
+  }
+
   if (!open || !task) return null
+
+  const taskDisplayKey = task.taskKey || `TASK-${task.id.slice(0, 8)}`
 
   return (
     <div className="fixed inset-0 z-[700] flex items-center justify-center bg-[#091728]/45 p-3 sm:p-6 backdrop-blur-sm">
       <div className="flex h-full w-full max-w-[1440px] flex-col overflow-hidden rounded-2xl border border-[#DCE4F1] bg-white shadow-[0_24px_70px_rgba(10,22,40,0.35)]">
         <header className="flex items-center justify-between border-b border-[#E1E7F2] bg-white px-4 py-3 sm:px-6">
           <div className="flex min-w-0 flex-1 items-center gap-3">
-            <span className="rounded-md bg-[#EEF3FF] px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-[#3F51B5]">
-              TASK-{task.id.slice(0, 8)}
-            </span>
+            <button
+              type="button"
+              onClick={handleCopyTaskLink}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-[#EEF3FF] px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-[#3F51B5] transition hover:bg-[#E1E9FF]"
+              title="Скопировать ссылку на задачу"
+            >
+              <MaterialSymbol name="content_copy" size={13} color="currentColor" />
+              {taskDisplayKey}
+            </button>
             <input
               value={title}
               readOnly={!canEditTask}
@@ -388,6 +428,11 @@ export default function TaskDetailModal({
             />
           </div>
           <div className="flex items-center gap-2">
+            {copyStatus ? (
+              <span className="hidden rounded-md bg-[#F0FAF3] px-2 py-1 text-xs font-semibold text-[#0A8F5C] sm:inline-flex">
+                {copyStatus}
+              </span>
+            ) : null}
             <button
               type="button"
               onClick={onClose}

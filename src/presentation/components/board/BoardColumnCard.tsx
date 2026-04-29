@@ -213,6 +213,7 @@ export default function BoardColumnCard({
           const visibleAssignees = task.assigneeIds?.slice(0, 3) ?? []
           const extraAssignees = (task.assigneeIds?.length ?? 0) - visibleAssignees.length
           const subtasksCount = task.subtasks?.length ?? 0
+          const taskKey = task.taskKey || `TASK-${task.id.slice(0, 8)}`
 
           return (
             <button
@@ -250,6 +251,10 @@ export default function BoardColumnCard({
                     )}
                   </div>
                 )}
+
+                <span className="mb-1.5 inline-flex text-[10px] font-bold uppercase tracking-wide text-[#6B84AA]">
+                  {taskKey}
+                </span>
 
                 {/* Title */}
                 <p className="line-clamp-2 text-[13px] font-semibold leading-snug text-[#0A1628]">{task.title}</p>

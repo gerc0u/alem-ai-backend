@@ -93,6 +93,9 @@ interface TaskDto {
   board_id: string
   column_id: string
   sprint_id?: string
+  task_number?: number
+  task_key?: string
+  link?: string
   title: string
   description?: string
   priority?: 'low' | 'medium' | 'high' | 'critical'
@@ -314,6 +317,9 @@ const mapTask = (value: TaskDto): BoardTask => ({
   boardId: value.board_id,
   columnId: value.column_id,
   sprintId: value.sprint_id ?? '',
+  taskNumber: Number(value.task_number ?? 0),
+  taskKey: value.task_key ?? '',
+  link: value.link ?? '',
   title: value.title,
   description: value.description ?? '',
   priority: value.priority ?? 'medium',

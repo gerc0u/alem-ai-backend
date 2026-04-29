@@ -270,6 +270,9 @@ export default function BoardPage() {
       boardId: boardDetails.boardId,
       columnId: boardDetails.columns.find((column) => column.tasks.some((item) => item.id === fromTree.id))?.id ?? fromTree.boardId,
       sprintId: fromTree.sprintId,
+      taskNumber: fromTree.taskNumber,
+      taskKey: fromTree.taskKey,
+      link: fromTree.link,
       title: fromTree.title,
       description: fromTree.description,
       priority: fromTree.priority,
@@ -586,8 +589,8 @@ export default function BoardPage() {
       return
     }
 
-    syncBoardUrl(selectedBoardId, showTaskDetailModal ? selectedTaskId : undefined)
-  }, [boardView, selectedBoardId, selectedTaskId, showTaskDetailModal, syncBoardUrl])
+    syncBoardUrl(selectedBoardId, showTaskDetailModal ? (selectedTaskEntity?.taskKey || selectedTaskId) : undefined)
+  }, [boardView, selectedBoardId, selectedTaskEntity?.taskKey, selectedTaskId, showTaskDetailModal, syncBoardUrl])
 
   const filteredColumns = useMemo(() => {
     if (!boardDetails) return []
@@ -617,6 +620,7 @@ export default function BoardPage() {
 
         if (!normalizedSearch) return true
         return (
+          task.taskKey.toLowerCase().includes(normalizedSearch) ||
           task.title.toLowerCase().includes(normalizedSearch) ||
           task.description.toLowerCase().includes(normalizedSearch)
         )
@@ -829,13 +833,16 @@ export default function BoardPage() {
       return
     }
 
-    const hasPendingTask = boardDetails.columns.some((column) => column.tasks.some((task) => task.id === pendingTaskId))
-    if (!hasPendingTask) {
+    const pendingTask = boardDetails.columns
+      .flatMap((column) => column.tasks)
+      .find((task) => task.id === pendingTaskId || task.taskKey.toLowerCase() === pendingTaskId.toLowerCase())
+
+    if (!pendingTask) {
       return
     }
 
     pendingRequestedTaskIdRef.current = ''
-    void openTaskDetail(pendingTaskId)
+    void openTaskDetail(pendingTask.id)
   }, [boardDetails, openTaskDetail])
 
   const handleSubmitColumnPrompt = async () => {

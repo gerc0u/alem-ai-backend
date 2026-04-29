@@ -65,6 +65,9 @@ export interface BoardTask {
   boardId: string
   columnId: string
   sprintId: string
+  taskNumber: number
+  taskKey: string
+  link: string
   title: string
   description: string
   priority: 'low' | 'medium' | 'high' | 'critical'
