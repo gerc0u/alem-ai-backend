@@ -28,6 +28,7 @@ export default function AlemStorePage() {
   const [sort, setSort] = useState<SortKind>('position')
   const [downloaded, setDownloaded] = useState<DownloadedKind>('all')
   const [selectedTags, setSelectedTags] = useState<string[]>([])
+  const [selectedCategory, setSelectedCategory] = useState<string>('')
   const [pendingId, setPendingId] = useState<number | null>(null)
   const [pendingRatingId, setPendingRatingId] = useState<number | null>(null)
   const [removedIds, setRemovedIds] = useState<number[]>(() => {
@@ -52,7 +53,7 @@ export default function AlemStorePage() {
   }, [toast])
 
   const loadApps = useCallback(
-    async (options?: { force?: boolean; name?: string; downloaded?: boolean }) => {
+    async (options?: { force?: boolean; name?: string; downloaded?: boolean; category?: string }) => {
       setIsLoading(true)
       setError('')
 
@@ -60,6 +61,7 @@ export default function AlemStorePage() {
         const viewModel = await alemStoreController.load({
           ...options,
           sort,
+          category: options?.category,
         })
         setApps(viewModel.apps)
       } catch (error) {
@@ -76,11 +78,12 @@ export default function AlemStorePage() {
       void loadApps({
         name: query.trim() || undefined,
         downloaded: downloaded === 'all' ? undefined : downloaded === 'downloaded',
+        category: selectedCategory || undefined,
       })
     }, 280)
 
     return () => window.clearTimeout(timeout)
-  }, [downloaded, loadApps, query])
+  }, [downloaded, loadApps, query, selectedCategory])
 
   const tagOptions = useMemo(() => {
     const counts = new Map<string, number>()
@@ -315,6 +318,8 @@ export default function AlemStorePage() {
             selectedTags={selectedTags}
             onSelectedTagsChange={setSelectedTags}
             onClearTags={clearTags}
+            category={selectedCategory}
+            onCategoryChange={setSelectedCategory}
           />
         </header>
 

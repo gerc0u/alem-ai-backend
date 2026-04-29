@@ -37,6 +37,17 @@ const catalogText = (app: AlemStoreAppViewModel): string => {
  * Подгруппа для витрины: сначала ИИ/AI, иначе документы/ОДО, иначе прочее.
  */
 export function getAlemStoreSubcategory(app: AlemStoreAppViewModel): AlemStoreSubcategoryId {
+  if (app.category === 'ИИ') {
+    return 'ai'
+  }
+  if (app.category === 'Документация') {
+    return 'documents'
+  }
+  if (app.category === 'Прочие') {
+    return 'other'
+  }
+
+  // Fallback to heuristics if category is missing or unknown
   const haystack = catalogText(app)
   if (hasAiSignals(haystack)) {
     return 'ai'

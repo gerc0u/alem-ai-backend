@@ -149,24 +149,59 @@ export default function CreateTaskModal({
             />
           </label>
 
-          <label>
-            <span className="text-xs font-semibold text-[#8497B4]">Исполнитель</span>
+          <div className="md:col-span-2">
+            <span className="text-xs font-semibold text-[#8497B4]">Исполнители</span>
             <AppSelect
-              value={value.assigneeIds[0] ? String(value.assigneeIds[0]) : ''}
-              options={[
-                { value: '', label: 'Не назначен' },
-                ...users.map((user) => ({ value: String(user.id), label: user.fullName })),
-              ]}
-              onChange={(next) => {
-                const id = Number(next)
-                onChange({ ...value, assigneeIds: id ? [id] : [] })
+              multiple
+              selectedValues={value.assigneeIds.map(String)}
+              options={users.map((user) => ({
+                value: String(user.id),
+                label: user.fullName,
+                image: user.avatarUrl,
+              }))}
+              onSelectedValuesChange={(next) => {
+                const ids = next.map(Number).filter(Boolean)
+                onChange({ ...value, assigneeIds: ids })
               }}
               className="mt-1"
-              ariaLabel="Выбор исполнителя"
+              ariaLabel="Выбор исполнителей"
               searchable
-              searchPlaceholder="Поиск исполнителя..."
+              searchPlaceholder="Поиск исполнителей..."
+              placeholder="Добавить исполнителя..."
             />
-          </label>
+            {value.assigneeIds.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {value.assigneeIds.map((uid) => {
+                  const user = users.find((u) => u.id === uid)
+                  if (!user) return null
+                  return (
+                    <span
+                      key={uid}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#DDE3EE] bg-white px-2 py-0.5 pr-1 text-xs font-medium text-[#29405F] shadow-sm"
+                    >
+                      {user.avatarUrl ? (
+                        <img src={user.avatarUrl} alt="" className="h-5 w-5 rounded-full object-cover" />
+                      ) : (
+                        <div className="flex h-5 w-5 items-center justify-center rounded-full bg-[#EBF4FE] text-[10px] font-bold text-[#1E88E5]">
+                          {user.initials}
+                        </div>
+                      )}
+                      <span className="max-w-[120px] truncate">{user.fullName}</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onChange({ ...value, assigneeIds: value.assigneeIds.filter((id) => id !== uid) })
+                        }
+                        className="ml-1 flex h-4 w-4 items-center justify-center rounded-full text-[#8497B4] hover:bg-[#FDEAEA] hover:text-[#C53030]"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  )
+                })}
+              </div>
+            )}
+          </div>
 
           <div className="md:col-span-2">
             <div className="flex items-center justify-between">

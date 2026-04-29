@@ -1502,7 +1502,25 @@ export default function DashboardPage() {
                   <p style={{ fontSize: 15, fontWeight: 600, color: T.n900 }}>{selectedNotif.title}</p>
                   <p style={{ fontSize: 13, color: T.n500, marginTop: 8, lineHeight: 1.6 }}>{selectedNotif.sub}</p>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16, gap: 10 }}>
+                  {selectedNotif.metadata?.kind === 'kanban_task' && (
+                    <button
+                      type="button"
+                      onClick={() => void handleOpenInBoard(String(selectedNotif.metadata?.task_id))}
+                      style={{
+                        padding: '7px 16px',
+                        borderRadius: T.rMd,
+                        background: T.brand,
+                        border: 'none',
+                        fontSize: 13,
+                        fontWeight: 600,
+                        color: T.white,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Перейти к задаче
+                    </button>
+                  )}
                   <button type="button" onClick={() => setSelectedNotif(null)}
                     style={{ padding: '7px 16px', borderRadius: T.rMd, background: T.brandLt, border: `1px solid ${T.brandBd}`, fontSize: 13, fontWeight: 600, color: T.brand, cursor: 'pointer' }}
                     onMouseEnter={e => { e.currentTarget.style.background = T.brand; e.currentTarget.style.color = T.white }}

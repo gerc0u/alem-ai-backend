@@ -230,3 +230,70 @@ export interface UpdateBoardTaskPayload {
   status?: string
   labelIds?: string[]
 }
+
+export interface BoardStatsSummary {
+  totalTasks: number
+  completedTasks: number
+  activeTasks: number
+  overdueTasks: number
+  unassignedTasks: number
+  completionPercent: number
+  totalEstimateSeconds: number
+  totalSpentSeconds: number
+  avgCompletionSeconds: number
+}
+
+export interface BoardStatsDistribution {
+  key: string
+  name: string
+  count: number
+  percent: number
+}
+
+export interface BoardStatsColumnDistribution extends BoardStatsDistribution {
+  columnId: string
+  position: number
+}
+
+export interface BoardStatsEmployee {
+  userId: number
+  fullName: string
+  assignedTasks: number
+  createdTasks: number
+  completedTasks: number
+  activeTasks: number
+  overdueTasks: number
+  completionPercent: number
+  overduePercent: number
+  totalEstimateSeconds: number
+  totalSpentSeconds: number
+  worklogSeconds: number
+  productivityScore: number
+}
+
+export interface BoardStatsActivity {
+  action: string
+  count: number
+}
+
+export interface BoardStatsWorklog {
+  date: string
+  totalSeconds: number
+}
+
+export interface BoardStats {
+  boardId: string
+  boardName: string
+  period: {
+    dateFrom: string
+    dateTo: string
+  }
+  summary: BoardStatsSummary
+  byStatus: BoardStatsDistribution[]
+  byColumn: BoardStatsColumnDistribution[]
+  byPriority: BoardStatsDistribution[]
+  byDeadline: BoardStatsDistribution[]
+  employees: BoardStatsEmployee[]
+  activity: BoardStatsActivity[]
+  worklogs: BoardStatsWorklog[]
+}

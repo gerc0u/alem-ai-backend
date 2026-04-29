@@ -10,6 +10,7 @@ import type {
   OrgAccessCheck,
   OrgAccessUser,
   OrgKanbanStats,
+  BoardStats,
 } from '../../../domain/entities/board/BoardModels'
 import type { BoardRepository } from '../../../domain/repositories/BoardRepository'
 
@@ -158,5 +159,9 @@ export class KanbanAdvancedUseCase {
 
   revokeOrgKanbanAccess(stateBodyId: number, userId: number): Promise<void> {
     return this.boardRepository.revokeOrgKanbanAccess(stateBodyId, userId)
+  }
+
+  getBoardStats(boardId: string, params?: { dateFrom?: string; dateTo?: string }): Promise<BoardStats> {
+    return this.boardRepository.getBoardStats(boardId, params)
   }
 }

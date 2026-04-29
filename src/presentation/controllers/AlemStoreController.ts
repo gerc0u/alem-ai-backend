@@ -42,13 +42,15 @@ export class AlemStoreController {
     sort?: 'position' | 'rating'
     name?: string
     downloaded?: boolean
+    category?: string
   }): Promise<AlemStoreViewModel> {
     const force = options?.force ?? false
     const sort = options?.sort ?? 'position'
     const name = options?.name?.trim() ?? ''
     const downloaded =
       typeof options?.downloaded === 'boolean' ? String(options.downloaded) : 'all'
-    const cacheKey = `public-apps:${sort}:name=${name}:downloaded=${downloaded}`
+    const category = options?.category ?? ''
+    const cacheKey = `public-apps:${sort}:name=${name}:downloaded=${downloaded}:category=${category}`
     const now = Date.now()
     const cached = AlemStoreController.cache.get(cacheKey) ?? null
     const cacheAtMs = AlemStoreController.cacheAtMs.get(cacheKey) ?? 0
@@ -68,6 +70,7 @@ export class AlemStoreController {
         sort,
         name: name || undefined,
         downloaded: typeof options?.downloaded === 'boolean' ? options.downloaded : undefined,
+        category: category || undefined,
       })
       .then(async (apps) => {
         const favorites = await this.loadFavoritePublicAppsUseCase.execute()

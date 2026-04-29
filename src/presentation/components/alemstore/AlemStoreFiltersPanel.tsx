@@ -16,6 +16,8 @@ interface AlemStoreFiltersPanelProps {
   selectedTags: string[]
   onSelectedTagsChange: (tags: string[]) => void
   onClearTags: () => void
+  category: string
+  onCategoryChange: (value: string) => void
 }
 
 const buildSelectedTagsSummary = (options: AppSelectOption[]): string => {
@@ -41,6 +43,8 @@ export default function AlemStoreFiltersPanel({
   selectedTags,
   onSelectedTagsChange,
   onClearTags,
+  category,
+  onCategoryChange,
 }: AlemStoreFiltersPanelProps) {
   const tagSelectOptions: AppSelectOption[] = tagOptions.map(({ tag, count }) => ({
     value: tag,
@@ -49,6 +53,65 @@ export default function AlemStoreFiltersPanel({
 
   return (
     <div className="flex flex-col gap-5">
+      <div>
+        <p className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.06em] text-[#7A8EAA]">
+          <MaterialSymbol name="category" size={14} color="#8AA2C4" />
+          Категория
+        </p>
+        <div className="inline-flex w-full flex-wrap items-center rounded-xl border border-[#D8E2F0] bg-[#F8FAFF] p-0.5">
+          <button
+            type="button"
+            onClick={() => onCategoryChange('')}
+            className={[
+              'min-h-10 flex-1 rounded-lg px-2.5 py-2 text-[13px] font-semibold transition sm:flex-none sm:px-3',
+              category === '' ? 'bg-white text-[#1C56C4] shadow-sm' : 'text-[#607493] hover:text-[#12243D]',
+            ].join(' ')}
+          >
+            Все
+          </button>
+          <button
+            type="button"
+            onClick={() => onCategoryChange('ИИ')}
+            className={[
+              'min-h-10 flex-1 rounded-lg px-2.5 py-2 text-[13px] font-semibold transition sm:flex-none sm:px-3',
+              category === 'ИИ' ? 'bg-white text-[#1C56C4] shadow-sm' : 'text-[#607493] hover:text-[#12243D]',
+            ].join(' ')}
+          >
+            ИИ
+          </button>
+          <button
+            type="button"
+            onClick={() => onCategoryChange('Документация')}
+            className={[
+              'min-h-10 flex-1 rounded-lg px-2.5 py-2 text-[13px] font-semibold transition sm:flex-none sm:px-3',
+              category === 'Документация' ? 'bg-white text-[#1C56C4] shadow-sm' : 'text-[#607493] hover:text-[#12243D]',
+            ].join(' ')}
+          >
+            Документы
+          </button>
+          <button
+            type="button"
+            onClick={() => onCategoryChange('Разработка')}
+            className={[
+              'min-h-10 flex-1 rounded-lg px-2.5 py-2 text-[13px] font-semibold transition sm:flex-none sm:px-3',
+              category === 'Разработка' ? 'bg-white text-[#1C56C4] shadow-sm' : 'text-[#607493] hover:text-[#12243D]',
+            ].join(' ')}
+          >
+            Разработка
+          </button>
+          <button
+            type="button"
+            onClick={() => onCategoryChange('Прочие')}
+            className={[
+              'min-h-10 flex-1 rounded-lg px-2.5 py-2 text-[13px] font-semibold transition sm:flex-none sm:px-3',
+              category === 'Прочие' ? 'bg-white text-[#1C56C4] shadow-sm' : 'text-[#607493] hover:text-[#12243D]',
+            ].join(' ')}
+          >
+            Прочие
+          </button>
+        </div>
+      </div>
+
       <div>
         <p className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.06em] text-[#7A8EAA]">
           <MaterialSymbol name="tune" size={14} color="#8AA2C4" />

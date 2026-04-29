@@ -12,6 +12,7 @@ export class LoadAllPublicAppsUseCase {
     sort?: 'position' | 'rating'
     name?: string
     downloaded?: boolean
+    category?: string
   }): Promise<FavoriteApp[]> {
     return this.homeRepository.getPublicApps(options)
   }

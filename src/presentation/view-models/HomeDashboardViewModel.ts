@@ -72,6 +72,7 @@ export interface HomeDashboardViewModel {
     sub: string
     read: boolean
     color: string
+    metadata?: Record<string, any>
   }>
   services: Array<{
     id: number
@@ -183,11 +184,16 @@ export const toHomeDashboardViewModel = (data: HomeDashboardData): HomeDashboard
   // 4. Notifications
   const notifications = data.notifications.map((notification) => ({
     id: notification.id,
-    icon: notification.type.includes('calendar') ? 'event' : notification.type.includes('task') ? 'task_alt' : 'description',
+    icon: notification.type.includes('calendar')
+      ? 'event'
+      : notification.type.includes('task') || notification.metadata?.kind === 'kanban_task'
+      ? 'task_alt'
+      : 'description',
     title: notification.title,
     sub: `${notification.content} · ${toShortDate(notification.createdAt)}`,
     read: notification.isRead,
     color: notification.isRead ? C.inkMuted : C.blue,
+    metadata: notification.metadata,
   }))
 
   // 5. Services — из GET /api/v1/public-apps/favorites (см. HttpHomeRepository.getFavorites)

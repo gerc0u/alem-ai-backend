@@ -14,6 +14,7 @@ export interface HomeRepository {
     sort?: 'position' | 'rating'
     name?: string
     downloaded?: boolean
+    category?: string
   }): Promise<FavoriteApp[]>
   getFavorites(): Promise<FavoriteApp[]>
   addFavoriteApp(appId: number): Promise<void>

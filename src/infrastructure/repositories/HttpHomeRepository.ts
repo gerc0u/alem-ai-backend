@@ -28,6 +28,7 @@ interface FavoriteDto {
   rating_count?: number | string | null
   my_rating?: number | string | null
   favorite_count?: number | string | null
+  category?: string
 }
 
 interface NotificationDto {
@@ -37,6 +38,7 @@ interface NotificationDto {
   type: string
   is_read: boolean
   created_at: string
+  metadata?: Record<string, any>
 }
 
 interface NotificationEnvelopeDto {
@@ -95,6 +97,7 @@ export class HttpHomeRepository implements HomeRepository {
     sort?: 'position' | 'rating'
     name?: string
     downloaded?: boolean
+    category?: string
   }): Promise<FavoriteApp[]> {
     const params = new URLSearchParams()
     if (options?.sort) {
@@ -105,6 +108,9 @@ export class HttpHomeRepository implements HomeRepository {
     }
     if (typeof options?.downloaded === 'boolean') {
       params.set('downloaded', String(options.downloaded))
+    }
+    if (options?.category) {
+      params.set('category', options.category)
     }
     const query = params.toString()
     const response = await this.authorizedFetch(`/api/v1/public-apps${query ? `?${query}` : ''}`)
@@ -156,6 +162,7 @@ export class HttpHomeRepository implements HomeRepository {
       type: item.type,
       isRead: item.is_read,
       createdAt: item.created_at,
+      metadata: item.metadata,
     }))
   }
 
@@ -275,6 +282,7 @@ export class HttpHomeRepository implements HomeRepository {
       myRating:
         item.my_rating === null || typeof item.my_rating === 'undefined' ? null : Number(item.my_rating),
       favoriteCount: Number(item.favorite_count ?? 0),
+      category: item.category ?? '',
     }))
   }
 

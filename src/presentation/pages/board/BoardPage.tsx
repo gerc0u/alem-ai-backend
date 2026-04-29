@@ -19,6 +19,7 @@ import CreateTaskModal from '../../components/board/CreateTaskModal'
 import TaskDetailModal from '../../components/board/TaskDetailModal'
 import BoardPickerGrid from '../../components/board/BoardPickerGrid'
 import BoardToolsMenu from '../../components/board/BoardToolsMenu'
+import BoardStatsDashboard from '../../components/board/BoardStatsDashboard'
 import { AlemAIUploadModal } from '../../components/board/AlemAIUploadModal'
 import { AlemAIGeneratedTasks } from '../../components/board/AlemAIGeneratedTasks'
 import AppConfirmDialog from '../../../shared/ui/AppConfirmDialog'
@@ -32,6 +33,7 @@ import type {
   BoardLabelViewModel,
   BoardOptionViewModel,
   BoardUserViewModel,
+  BoardStatsViewModel,
 } from '../../view-models/BoardViewModel'
 
 const LAST_BOARD_KEY = 'superapp.last_board_id'
@@ -128,6 +130,9 @@ export default function BoardPage() {
   const [showCreateTaskModal, setShowCreateTaskModal] = useState(false)
   const [showCreateSprintModal, setShowCreateSprintModal] = useState(false)
   const [showMembersModal, setShowMembersModal] = useState(false)
+  const [showStatsModal, setShowStatsModal] = useState(false)
+  const [boardStats, setBoardStats] = useState<BoardStatsViewModel | null>(null)
+  const [isStatsLoading, setIsStatsLoading] = useState(false)
   const [showTaskDetailModal, setShowTaskDetailModal] = useState(false)
 
   const [createBoardValue, setCreateBoardValue] = useState('')
@@ -887,6 +892,20 @@ export default function BoardPage() {
     }
   }
 
+  const handleOpenStats = async () => {
+    if (!selectedBoardId) return
+    setIsStatsLoading(true)
+    try {
+      const stats = await boardController.loadBoardStats(selectedBoardId)
+      setBoardStats(stats)
+      setShowStatsModal(true)
+    } catch (error) {
+      setApiError(error, 'Не удалось загрузить статистику')
+    } finally {
+      setIsStatsLoading(false)
+    }
+  }
+
   const runAdvanced = useCallback(async (
     action: () => Promise<void>,
     onError: string,
@@ -1068,6 +1087,7 @@ export default function BoardPage() {
                   setShowEditBoardModal(true)
                 }}
                 onOpenDeleteBoard={() => setShowDeleteBoardConfirm(true)}
+                onOpenStats={handleOpenStats}
                 isOwner={isBoardOwner}
                 canModifyBoard={currentUserRole !== 'member'}
               />
@@ -1847,6 +1867,13 @@ export default function BoardPage() {
           message={`Вы уверены, что хотите безвозвратно удалить доску "${boardDetails?.boardName}"? Все задачи в ней будут потеряны.`}
           onConfirm={handleDeleteBoard}
           onCancel={() => setShowDeleteBoardConfirm(false)}
+        />
+      )}
+
+      {showStatsModal && boardStats && (
+        <BoardStatsDashboard
+          stats={boardStats}
+          onClose={() => setShowStatsModal(false)}
         />
       )}
 

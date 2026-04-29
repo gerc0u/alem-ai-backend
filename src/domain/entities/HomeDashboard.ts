@@ -8,6 +8,7 @@ export interface FavoriteApp {
   isPrivate?: boolean
   webView: boolean
   position?: number
+  category?: string
   tags?: string[]
   averageRating?: number
   ratingCount?: number
@@ -22,6 +23,7 @@ export interface HomeNotification {
   type: string
   isRead: boolean
   createdAt: string
+  metadata?: Record<string, any>
 }
 
 export interface HomeUpcomingEvent {

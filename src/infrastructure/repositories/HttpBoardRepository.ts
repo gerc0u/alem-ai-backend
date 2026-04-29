@@ -19,6 +19,7 @@ import type {
   OrgAccessUser,
   OrgKanbanStats,
   UpdateBoardTaskPayload,
+  BoardStats,
 } from '../../domain/entities/board/BoardModels'
 import type { BoardRepository } from '../../domain/repositories/BoardRepository'
 import type { AuthSessionStore } from '../../domain/services/AuthSessionStore'
@@ -204,6 +205,47 @@ interface UploadedFileDto {
   file_name?: string
 }
 
+interface BoardStatsDto {
+  board_id: string
+  board_name: string
+  period: {
+    date_from: string
+    date_to: string
+  }
+  summary: {
+    total_tasks: number
+    completed_tasks: number
+    active_tasks: number
+    overdue_tasks: number
+    unassigned_tasks: number
+    completion_percent: number
+    total_estimate_seconds: number
+    total_spent_seconds: number
+    avg_completion_seconds: number
+  }
+  by_status: Array<{ key: string; name: string; count: number; percent: number }>
+  by_column: Array<{ column_id: string; key: string; name: string; position: number; count: number; percent: number }>
+  by_priority: Array<{ key: string; name: string; count: number; percent: number }>
+  by_deadline: Array<{ key: string; name: string; count: number; percent: number }>
+  employees: Array<{
+    user_id: number
+    full_name: string
+    assigned_tasks: number
+    created_tasks: number
+    completed_tasks: number
+    active_tasks: number
+    overdue_tasks: number
+    completion_percent: number
+    overdue_percent: number
+    total_estimate_seconds: number
+    total_spent_seconds: number
+    worklog_seconds: number
+    productivity_score: number
+  }>
+  activity: Array<{ action: string; count: number }>
+  worklogs: Array<{ date: string; total_seconds: number }>
+}
+
 const ALLOWED_COMMENT_PHOTO_MIME_TYPES = new Set(['image/jpeg', 'image/png'])
 const ALLOWED_COMMENT_PHOTO_EXTENSIONS = ['.jpg', '.jpeg', '.png']
 
@@ -341,6 +383,54 @@ const mapBoardDetails = (data: BoardDetailsDto): BoardDetails => ({
     .sort((a, b) => a.column.position - b.column.position),
   sprints: (data.sprints ?? []).map(mapSprint),
   members: (data.members ?? []).map(mapMember),
+})
+
+const mapBoardStats = (data: BoardStatsDto): BoardStats => ({
+  boardId: data.board_id,
+  boardName: data.board_name,
+  period: {
+    dateFrom: data.period.date_from,
+    dateTo: data.period.date_to,
+  },
+  summary: {
+    totalTasks: data.summary.total_tasks,
+    completedTasks: data.summary.completed_tasks,
+    activeTasks: data.summary.active_tasks,
+    overdueTasks: data.summary.overdue_tasks,
+    unassignedTasks: data.summary.unassigned_tasks,
+    completionPercent: data.summary.completion_percent,
+    totalEstimateSeconds: data.summary.total_estimate_seconds,
+    totalSpentSeconds: data.summary.total_spent_seconds,
+    avgCompletionSeconds: data.summary.avg_completion_seconds,
+  },
+  byStatus: (data.by_status ?? []).map((item) => ({ ...item })),
+  byColumn: (data.by_column ?? []).map((item) => ({
+    columnId: item.column_id,
+    key: item.key,
+    name: item.name,
+    position: item.position,
+    count: item.count,
+    percent: item.percent,
+  })),
+  byPriority: (data.by_priority ?? []).map((item) => ({ ...item })),
+  byDeadline: (data.by_deadline ?? []).map((item) => ({ ...item })),
+  employees: (data.employees ?? []).map((item) => ({
+    userId: item.user_id,
+    fullName: item.full_name,
+    assignedTasks: item.assigned_tasks,
+    createdTasks: item.created_tasks,
+    completedTasks: item.completed_tasks,
+    activeTasks: item.active_tasks,
+    overdueTasks: item.overdue_tasks,
+    completionPercent: item.completion_percent,
+    overduePercent: item.overdue_percent,
+    totalEstimateSeconds: item.total_estimate_seconds,
+    totalSpentSeconds: item.total_spent_seconds,
+    worklogSeconds: item.worklog_seconds,
+    productivityScore: item.productivity_score,
+  })),
+  activity: (data.activity ?? []).map((item) => ({ action: item.action, count: item.count })),
+  worklogs: (data.worklogs ?? []).map((item) => ({ date: item.date, totalSeconds: item.total_seconds })),
 })
 
 const appendArrayParam = (params: URLSearchParams, key: string, values: Array<string | number> | undefined) => {
@@ -919,6 +1009,16 @@ export class HttpBoardRepository implements BoardRepository {
     await this.fetchAuthorized(`/api/v1/kanban/org/${stateBodyId}/access/${userId}`, {
       method: 'DELETE',
     })
+  }
+
+  async getBoardStats(boardId: string, params?: { dateFrom?: string; dateTo?: string }): Promise<BoardStats> {
+    const query = new URLSearchParams()
+    if (params?.dateFrom) query.set('date_from', params.dateFrom)
+    if (params?.dateTo) query.set('date_to', params.dateTo)
+
+    const response = await this.fetchAuthorized(`/api/v1/kanban/boards/${boardId}/stats?${query.toString()}`)
+    const data = (await response.json()) as BoardStatsDto
+    return mapBoardStats(data)
   }
 
   private async fetchAuthorized(path: string, init: RequestInit = {}): Promise<Response> {

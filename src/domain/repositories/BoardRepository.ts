@@ -16,6 +16,7 @@ import type {
   OrgAccessUser,
   OrgKanbanStats,
   UpdateBoardTaskPayload,
+  BoardStats,
 } from '../entities/board/BoardModels'
 
 export interface BoardRepository {
@@ -90,4 +91,6 @@ export interface BoardRepository {
   listOrgKanbanAccessUsers(stateBodyId: number): Promise<OrgAccessUser[]>
   grantOrgKanbanAccess(stateBodyId: number, userId: number): Promise<void>
   revokeOrgKanbanAccess(stateBodyId: number, userId: number): Promise<void>
+
+  getBoardStats(boardId: string, params?: { dateFrom?: string; dateTo?: string }): Promise<BoardStats>
 }

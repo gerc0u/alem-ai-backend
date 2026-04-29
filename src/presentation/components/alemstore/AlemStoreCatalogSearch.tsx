@@ -13,6 +13,8 @@ interface AlemStoreCatalogSearchProps {
   selectedTags: string[]
   onSelectedTagsChange: (tags: string[]) => void
   onClearTags: () => void
+  category: string
+  onCategoryChange: (value: string) => void
 }
 
 export default function AlemStoreCatalogSearch({
@@ -26,6 +28,8 @@ export default function AlemStoreCatalogSearch({
   selectedTags,
   onSelectedTagsChange,
   onClearTags,
+  category,
+  onCategoryChange,
 }: AlemStoreCatalogSearchProps) {
   const [filtersOpen, setFiltersOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -38,8 +42,11 @@ export default function AlemStoreCatalogSearch({
     if (downloaded !== 'all') {
       n += 1
     }
+    if (category) {
+      n += 1
+    }
     return n
-  }, [downloaded, selectedTags.length, sort])
+  }, [category, downloaded, selectedTags.length, sort])
 
   useEffect(() => {
     if (!filtersOpen) {
@@ -139,6 +146,8 @@ export default function AlemStoreCatalogSearch({
             selectedTags={selectedTags}
             onSelectedTagsChange={onSelectedTagsChange}
             onClearTags={onClearTags}
+            category={category}
+            onCategoryChange={onCategoryChange}
           />
         </div>
       ) : null}

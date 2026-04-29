@@ -149,6 +149,15 @@ export default function AlemStoreAppGridCard({
                 </span>
               </>
             ) : null}
+
+            {app.category && (
+              <>
+                <span className="h-1 w-1 rounded-full bg-[#D1D9E6]" />
+                <span className="rounded-full bg-[#EBF4FE] px-2 py-px text-[10px] font-bold text-[#1E88E5]">
+                  {app.category}
+                </span>
+              </>
+            )}
           </div>
         </div>
       </div>

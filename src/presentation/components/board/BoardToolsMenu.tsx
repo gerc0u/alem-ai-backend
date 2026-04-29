@@ -13,6 +13,7 @@ interface BoardToolsMenuProps {
   onOpenLabels: () => void
   onOpenEditBoard: () => void
   onOpenDeleteBoard: () => void
+  onOpenStats: () => void
   isOwner: boolean
   canModifyBoard: boolean
 }
@@ -29,6 +30,7 @@ export default function BoardToolsMenu({
   onOpenLabels,
   onOpenEditBoard,
   onOpenDeleteBoard,
+  onOpenStats,
   isOwner,
   canModifyBoard,
 }: BoardToolsMenuProps) {
@@ -65,6 +67,8 @@ export default function BoardToolsMenu({
       className="absolute right-0 top-full z-[520] mt-2 w-64 origin-top-right overflow-hidden rounded-2xl border border-[#EFE0D5] bg-[#FDF5F0] shadow-2xl animate-in fade-in zoom-in duration-200"
     >
       <MenuItem icon="group" label="Участники" onClick={() => { onOpenMembers(); onClose(); }} />
+      <Divider />
+      <MenuItem icon="analytics" label="Статистика" onClick={() => { onOpenStats(); onClose(); }} />
       <Divider />
       <MenuItem icon="add" label="Создать доску" onClick={() => { onOpenCreateBoard(); onClose(); }} />
       {canModifyBoard && (

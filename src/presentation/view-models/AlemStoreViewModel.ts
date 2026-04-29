@@ -15,6 +15,7 @@ export interface AlemStoreAppViewModel {
   ratingCount: number
   myRating: number | null
   favoriteCount: number
+  category: string
 }
 
 export interface AlemStoreViewModel {
@@ -61,6 +62,7 @@ export const toAlemStoreViewModel = (
     myRating:
       app.myRating === null || typeof app.myRating === 'undefined' ? null : Number(app.myRating),
     favoriteCount: Number(app.favoriteCount ?? 0),
+    category: app.category ?? '',
   }))
 
   if (options?.sort === 'rating') {

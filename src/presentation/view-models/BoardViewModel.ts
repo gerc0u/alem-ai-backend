@@ -10,6 +10,7 @@ import type {
   BoardWorklog,
   OrgAccessUser,
   OrgKanbanStats,
+  BoardStats,
 } from '../../domain/entities/board/BoardModels'
 
 export interface BoardOptionViewModel {
@@ -420,4 +421,58 @@ export const toBoardActivityViewModel = (
     createdAtLabel: dateTimeFormatter.format(new Date(item.createdAt)),
     userName: item.user?.fullName ?? `User ${item.userId}`,
   })),
+})
+
+export interface BoardStatsViewModel {
+  summary: {
+    totalTasks: number
+    completedTasks: number
+    activeTasks: number
+    overdueTasks: number
+    unassignedTasks: number
+    completionPercent: number
+    totalEstimateLabel: string
+    totalSpentLabel: string
+    avgCompletionLabel: string
+  }
+  byStatus: Array<{ name: string; count: number; percent: number }>
+  byPriority: Array<{ name: string; count: number; percent: number }>
+  byDeadline: Array<{ name: string; count: number; percent: number }>
+  employees: Array<{
+    userId: number
+    fullName: string
+    assignedTasks: number
+    completedTasks: number
+    overdueTasks: number
+    productivityScore: number
+    worklogLabel: string
+  }>
+  activity: Array<{ action: string; count: number }>
+}
+
+export const toBoardStatsViewModel = (stats: BoardStats): BoardStatsViewModel => ({
+  summary: {
+    totalTasks: stats.summary.totalTasks,
+    completedTasks: stats.summary.completedTasks,
+    activeTasks: stats.summary.activeTasks,
+    overdueTasks: stats.summary.overdueTasks,
+    unassignedTasks: stats.summary.unassignedTasks,
+    completionPercent: stats.summary.completionPercent,
+    totalEstimateLabel: secondsToLabel(stats.summary.totalEstimateSeconds),
+    totalSpentLabel: secondsToLabel(stats.summary.totalSpentSeconds),
+    avgCompletionLabel: secondsToLabel(stats.summary.avgCompletionSeconds),
+  },
+  byStatus: stats.byStatus.map((item) => ({ name: item.name, count: item.count, percent: item.percent })),
+  byPriority: stats.byPriority.map((item) => ({ name: item.name, count: item.count, percent: item.percent })),
+  byDeadline: stats.byDeadline.map((item) => ({ name: item.name, count: item.count, percent: item.percent })),
+  employees: stats.employees.map((item) => ({
+    userId: item.userId,
+    fullName: item.fullName,
+    assignedTasks: item.assignedTasks,
+    completedTasks: item.completedTasks,
+    overdueTasks: item.overdueTasks,
+    productivityScore: item.productivityScore,
+    worklogLabel: secondsToLabel(item.worklogSeconds),
+  })),
+  activity: stats.activity.map((item) => ({ action: item.action, count: item.count })),
 })

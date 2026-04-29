@@ -143,7 +143,7 @@ export default function TaskDetailModal({
   const [description, setDescription] = useState(task?.description ?? '')
   const [priority, setPriority] = useState<BoardTask['priority']>(task?.priority ?? 'medium')
   const [dueAt, setDueAt] = useState(task?.dueAt ? task.dueAt.slice(0, 10) : '')
-  const [assigneeId, setAssigneeId] = useState(task?.assigneeIds[0] ? String(task.assigneeIds[0]) : '')
+  const [assigneeIds, setAssigneeIds] = useState<number[]>(task?.assigneeIds ?? [])
   const [status, setStatus] = useState(task?.status ?? 'К ВЫПОЛНЕНИЮ')
   const [worklogHours, setWorklogHours] = useState('1')
   const [worklogComment, setWorklogComment] = useState('')
@@ -160,7 +160,7 @@ export default function TaskDetailModal({
   const [newLabelColor, setNewLabelColor] = useState('#1E88E5')
   const previewRequestIdRef = useRef(0)
 
-  const assignee = users.find((user) => user.id === Number(assigneeId))
+  const assignees = users.filter((user) => assigneeIds.includes(user.id))
   const taskLabelIds = new Set((task?.labels ?? []).map((label) => label.id))
   const addableLabelOptions = labels
     .filter((label) => !taskLabelIds.has(label.id))
@@ -181,7 +181,7 @@ export default function TaskDetailModal({
       setDescription(task.description || '')
       setPriority(task.priority || 'medium')
       setDueAt(task.dueAt ? task.dueAt.slice(0, 10) : '')
-      setAssigneeId(task.assigneeIds?.[0] ? String(task.assigneeIds[0]) : '')
+      setAssigneeIds(task.assigneeIds ?? [])
       setStatus(task.status || 'К ВЫПОЛНЕНИЮ')
     }
   }, [task])
@@ -441,23 +441,71 @@ export default function TaskDetailModal({
                 <SectionLabel>Исполнитель</SectionLabel>
                 <div className="flex flex-col gap-2">
                   {canEditTask ? (
-                    <AppSelect
-                      value={assigneeId}
-                      options={[
-                        { value: '', label: 'Назначить...' },
-                        ...users.map((u) => ({ value: String(u.id), label: u.fullName })),
-                      ]}
-                      onChange={setAssigneeId}
-                      className="w-full sm:w-72"
-                      searchable
-                      searchPlaceholder="Найти исполнителя..."
-                    />
-                  ) : assignee ? (
-                    <div className="inline-flex items-center gap-3 rounded-2xl border border-[#F0F4FA] bg-[#F9FBFE] pl-2 pr-4 py-1.5 shadow-sm self-start">
-                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1E88E5] text-[11px] font-bold text-white uppercase">
-                        {assignee.fullName.slice(0, 2)}
-                      </div>
-                      <span className="text-sm font-bold text-[#0A1628]">{assignee.fullName}</span>
+                    <>
+                      <AppSelect
+                        multiple
+                        selectedValues={assigneeIds.map(String)}
+                        options={users.map((u) => ({
+                          value: String(u.id),
+                          label: u.fullName,
+                          image: u.avatarUrl,
+                        }))}
+                        onSelectedValuesChange={(next) => {
+                          setAssigneeIds(next.map(Number).filter(Boolean))
+                        }}
+                        className="w-full sm:w-72"
+                        searchable
+                        searchPlaceholder="Найти исполнителей..."
+                        placeholder="Добавить исполнителя..."
+                      />
+                      {assigneeIds.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {assigneeIds.map((uid) => {
+                            const user = users.find((u) => u.id === uid)
+                            if (!user) return null
+                            return (
+                              <span
+                                key={uid}
+                                className="inline-flex items-center gap-1.5 rounded-full border border-[#DDE3EE] bg-white px-2 py-0.5 pr-1 text-xs font-medium text-[#29405F] shadow-sm"
+                              >
+                                {user.avatarUrl ? (
+                                  <img src={user.avatarUrl} alt="" className="h-5 w-5 rounded-full object-cover" />
+                                ) : (
+                                  <div className="flex h-5 w-5 items-center justify-center rounded-full bg-[#EBF4FE] text-[10px] font-bold text-[#1E88E5]">
+                                    {user.fullName.slice(0, 2).toUpperCase()}
+                                  </div>
+                                )}
+                                <span className="max-w-[120px] truncate">{user.fullName}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => setAssigneeIds((prev) => prev.filter((id) => id !== uid))}
+                                  className="ml-1 flex h-4 w-4 items-center justify-center rounded-full text-[#8497B4] hover:bg-[#FDEAEA] hover:text-[#C53030]"
+                                >
+                                  ×
+                                </button>
+                              </span>
+                            )
+                          })}
+                        </div>
+                      )}
+                    </>
+                  ) : assignees.length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {assignees.map((user) => (
+                        <div
+                          key={user.id}
+                          className="inline-flex items-center gap-3 rounded-2xl border border-[#F0F4FA] bg-[#F9FBFE] pl-2 pr-4 py-1.5 shadow-sm"
+                        >
+                          {user.avatarUrl ? (
+                            <img src={user.avatarUrl} alt="" className="h-7 w-7 rounded-full object-cover" />
+                          ) : (
+                            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1E88E5] text-[11px] font-bold text-white uppercase">
+                              {user.fullName.slice(0, 2)}
+                            </div>
+                          )}
+                          <span className="text-sm font-bold text-[#0A1628]">{user.fullName}</span>
+                        </div>
+                      ))}
                     </div>
                   ) : (
                     <span className="text-sm font-medium text-[#8497B4]">Не назначен</span>
@@ -782,7 +830,7 @@ export default function TaskDetailModal({
                     priority,
                     status,
                     dueAt: dueAt ? `${dueAt}T00:00:00Z` : '',
-                    assigneeIds: assigneeId ? [Number(assigneeId)] : [],
+                    assigneeIds,
                   })
                 }
                 className="h-10 min-w-30 rounded-xl bg-[#1E88E5] px-6 text-sm font-bold text-white shadow-md transition hover:bg-[#1878CA] disabled:opacity-50"
