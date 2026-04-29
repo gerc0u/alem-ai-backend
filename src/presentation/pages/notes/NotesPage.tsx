@@ -1,9 +1,11 @@
 /* eslint-disable */
 // @ts-nocheck
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { authorizedFetch } from '../../../infrastructure/http/authorizedFetch'
 import { normalizeBackendAssetUrl } from '../../../infrastructure/http/normalizeBackendAssetUrl'
 import { LocalStorageAuthSessionStore } from '../../../infrastructure/storage/LocalStorageAuthSessionStore'
+import AppToast from '../../../shared/ui/AppToast'
 import MaterialSymbol from '../../../shared/ui/MaterialSymbol'
 
 type Mode = 'notes' | 'trash'
@@ -41,6 +43,16 @@ const foldersOf = (x: any): Folder[] => { const d = x?.data ?? x; return Array.i
 const textOf = (doc?: Doc | null) => doc?.blocks?.map((b) => b.type === 'paragraph' ? b.runs.map((r) => r.text).join('') : b.type === 'checklist' ? b.items.map((i) => `${i.checked || i.is_done ? '✓' : '○'} ${i.text}`).join('\n') : b.type === 'table' ? b.rows.map((r) => r.map((cell) => cell.text).join(' | ')).join('\n') : '[Изображение]').join('\n') ?? ''
 const titleOf = (n?: Note | null) => n?.title?.trim() || (n?.content_text || n?.content || textOf(n?.content_doc)).split('\n').find((v) => v.trim()) || 'Новая заметка'
 const docOf = (n?: Note | null): Doc => n?.content_doc?.blocks?.length ? n.content_doc : n?.checklist_items?.length ? { type: 'doc', version: 1, blocks: [{ id: 'c0', type: 'checklist', items: n.checklist_items }] } : { type: 'doc', version: 1, blocks: (n?.content || n?.content_text || '').split('\n').map((line, i) => ({ id: `p${i}`, type: 'paragraph', runs: [{ text: line }] })) as Block[] || emptyDoc().blocks }
+const buildNotesUrl = (noteId?: string) => {
+  const normalizedNoteId = noteId?.trim()
+  return normalizedNoteId ? `/notes?noteId=${encodeURIComponent(normalizedNoteId)}` : '/notes'
+}
+const buildAbsoluteNoteUrl = (noteId: string) => {
+  const url = new URL(window.location.href)
+  url.search = `?noteId=${encodeURIComponent(noteId)}`
+  url.hash = ''
+  return url.toString()
+}
 const isChecklistOnly = (d: Doc) => d.blocks.length === 1 && d.blocks[0]?.type === 'checklist'
 const hasRich = (d: Doc) => d.blocks.some((b) => b.type === 'table' || b.type === 'image' || (b.type === 'paragraph' && b.runs.some((r) => r.marks?.length)))
 const dateOf = (v?: string) => { const d = new Date(v || ''); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('ru-RU', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) }
@@ -80,9 +92,13 @@ const toggleMarkInRuns = (runs: { text: string; marks?: string[] }[], start: num
 }
 
 export default function NotesPage() {
+  const navigate = useNavigate()
+  const location = useLocation()
   const session = useMemo(() => new LocalStorageAuthSessionStore(), [])
   const fileRef = useRef<HTMLInputElement | null>(null)
   const hydrating = useRef(false)
+  const openingNoteId = useRef('')
+  const openNoteRequest = useRef(0)
   const saveTimer = useRef<number | null>(null)
   const savedDraft = useRef('')
   const selectedText = useRef<{ blockId: string; start: number; end: number } | null>(null)
@@ -104,8 +120,19 @@ export default function NotesPage() {
   const [renameFolderModal, setRenameFolderModal] = useState<Folder | null>(null)
   const [renameFolderName, setRenameFolderName] = useState('')
   const [activeMarks, setActiveMarks] = useState<string[]>([])
+  const [shareToast, setShareToast] = useState<{ message: string; variant: 'success' | 'error' | 'info' } | null>(null)
+  const searchParams = useMemo(() => new URLSearchParams(location.search), [location.search])
+  const requestedNoteId = searchParams.get('noteId')?.trim() || ''
 
   const api = useCallback(async (path: string, init: RequestInit = {}) => parse(await authorizedFetch(session, path, init)), [session])
+  const syncNotesUrl = useCallback((noteId?: string) => {
+    const nextUrl = buildNotesUrl(noteId)
+    const currentUrl = `${location.pathname}${location.search}`
+
+    if (currentUrl !== nextUrl) {
+      navigate(nextUrl, { replace: true })
+    }
+  }, [location.pathname, location.search, navigate])
   const upsert = (n: Note) => setItems((prev) => (prev.some((x) => x.id === n.id) ? prev.map((x) => x.id === n.id ? n : x) : [n, ...prev]).sort((a, b) => Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned)) || new Date(b.updated_at || '').getTime() - new Date(a.updated_at || '').getTime()))
   const loadFolders = useCallback(async () => setFolders(foldersOf(await api('/api/v1/notes/folders')).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))), [api])
   const loadNotes = useCallback(async (reset = true) => {
@@ -116,18 +143,50 @@ export default function NotesPage() {
     setLoading(reset); setErr('')
     try { const r = listOf(await api(`/api/v1/notes?${p}`)); setItems((old) => reset ? r.items : [...old, ...r.items]); setCursor(r.cursor) } catch (e) { setErr(e instanceof Error ? e.message : 'Не удалось загрузить заметки') } finally { setLoading(false) }
   }, [api, cursor, folderId, mode, q])
-  const openNote = async (id: string) => {
+  const openNote = useCallback(async (id: string) => {
+    const requestId = openNoteRequest.current + 1
+    openNoteRequest.current = requestId
+    openingNoteId.current = id
+    syncNotesUrl(id)
+
+    const cachedNote = items.find((item) => item.id === id)
+    if (cachedNote && note?.id !== id) {
+      const cachedDoc = docOf(cachedNote)
+      hydrating.current = true
+      savedDraft.current = draftKey(cachedNote.title || '', cachedDoc)
+      setNote(cachedNote)
+      setTitle(cachedNote.title || '')
+      setDoc(cachedDoc)
+      window.setTimeout(() => {
+        if (openNoteRequest.current === requestId) hydrating.current = false
+      }, 0)
+    }
+
     try {
       const n = noteOf(await api(`/api/v1/notes/${id}`))
+      if (openNoteRequest.current !== requestId) return
+
       const initialDoc = docOf(n)
       hydrating.current = true; savedDraft.current = draftKey(n.title || '', initialDoc); setNote(n); setTitle(n.title || ''); setDoc(initialDoc)
+      if (n.id && n.id !== id) syncNotesUrl(n.id)
       window.setTimeout(() => { hydrating.current = false }, 0)
-    } catch (e) { setErr(e instanceof Error ? e.message : 'Не удалось открыть заметку') }
-  }
+    } catch (e) {
+      if (openNoteRequest.current === requestId) {
+        setErr(e instanceof Error ? e.message : 'Не удалось открыть заметку')
+      }
+    } finally {
+      if (openNoteRequest.current === requestId) openingNoteId.current = ''
+    }
+  }, [api, items, note?.id, syncNotesUrl])
 
   useEffect(() => { const t = window.setTimeout(() => setQ(query), 450); return () => window.clearTimeout(t) }, [query])
   useEffect(() => { void loadFolders() }, [loadFolders])
   useEffect(() => { setCursor(''); void loadNotes(true) }, [mode, folderId, q])
+  useEffect(() => {
+    if (!requestedNoteId || note?.id === requestedNoteId) return
+    if (openingNoteId.current) return
+    void openNote(requestedNoteId)
+  }, [note?.id, openNote, requestedNoteId])
   useEffect(() => {
     const close = () => setFolderMenu(null)
     window.addEventListener('click', close)
@@ -192,9 +251,50 @@ export default function NotesPage() {
   }
   const pin = async (n = note) => { if (!n) return; const next = noteOf(await api(`/api/v1/notes/${n.id}/${n.is_pinned ? 'unpin' : 'pin'}`, { method: 'POST', body: JSON.stringify({ version: n.version }) })); if (note?.id === next.id) setNote(next); upsert(next) }
   const move = async (nextFolderId: string | null) => { if (!note) return; const n = noteOf(await api(`/api/v1/notes/${note.id}/move`, { method: 'POST', body: JSON.stringify({ folder_id: nextFolderId, version: note.version }) })); setNote(n); upsert(n) }
-  const del = async (n = note) => { if (!n) return; await api(`/api/v1/notes/${n.id}`, { method: 'DELETE', body: JSON.stringify({ version: n.version }) }); setItems((old) => old.filter((x) => x.id !== n.id)); if (note?.id === n.id) setNote(null) }
-  const restore = async () => { if (!note) return; await api(`/api/v1/notes/${note.id}/restore`, { method: 'POST', body: JSON.stringify({ version: note.version }) }); setItems((old) => old.filter((x) => x.id !== note.id)); setNote(null) }
-  const hardDelete = async () => { if (!note) return; await api(`/api/v1/notes/${note.id}/hard`, { method: 'DELETE', body: JSON.stringify({ version: note.version }) }); setItems((old) => old.filter((x) => x.id !== note.id)); setNote(null) }
+  const del = async (n = note) => { if (!n) return; await api(`/api/v1/notes/${n.id}`, { method: 'DELETE', body: JSON.stringify({ version: n.version }) }); setItems((old) => old.filter((x) => x.id !== n.id)); if (note?.id === n.id) { setNote(null); syncNotesUrl() } }
+  const restore = async () => { if (!note) return; await api(`/api/v1/notes/${note.id}/restore`, { method: 'POST', body: JSON.stringify({ version: note.version }) }); setItems((old) => old.filter((x) => x.id !== note.id)); setNote(null); syncNotesUrl() }
+  const hardDelete = async () => { if (!note) return; await api(`/api/v1/notes/${note.id}/hard`, { method: 'DELETE', body: JSON.stringify({ version: note.version }) }); setItems((old) => old.filter((x) => x.id !== note.id)); setNote(null); syncNotesUrl() }
+  const copyShareText = async (value: string) => {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(value)
+      return
+    }
+
+    const textarea = document.createElement('textarea')
+    textarea.value = value
+    textarea.setAttribute('readonly', '')
+    textarea.style.position = 'fixed'
+    textarea.style.left = '-9999px'
+    document.body.appendChild(textarea)
+    textarea.select()
+    const copied = document.execCommand('copy')
+    document.body.removeChild(textarea)
+    if (!copied) throw new Error('Не удалось скопировать заметку')
+  }
+  const shareNote = async () => {
+    if (!note) return
+
+    const shareTitle = titleOf({ ...note, title, content_doc: doc })
+    const shareUrl = buildAbsoluteNoteUrl(note.id)
+
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: shareTitle, url: shareUrl })
+        return
+      }
+
+      await copyShareText(shareUrl)
+      setShareToast({ message: 'Ссылка на заметку скопирована', variant: 'success' })
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return
+      try {
+        await copyShareText(shareUrl)
+        setShareToast({ message: 'Ссылка на заметку скопирована', variant: 'success' })
+      } catch {
+        setShareToast({ message: 'Не удалось скопировать ссылку на заметку', variant: 'error' })
+      }
+    }
+  }
   const patchBlock = (id: string, next: Block) => setDoc((d) => ({ ...d, blocks: d.blocks.map((b) => b.id === id ? next : b) }))
   const removeBlock = (id: string) => setDoc((d) => {
     const nextBlocks = d.blocks.filter((b) => b.id !== id)
@@ -281,7 +381,7 @@ export default function NotesPage() {
               {(['notes', 'trash'] as Mode[]).map((m) => (
                 <button
                   key={m}
-                  onClick={() => { setMode(m); setNote(null) }}
+                  onClick={() => { setMode(m); setNote(null); syncNotesUrl() }}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -447,6 +547,7 @@ export default function NotesPage() {
                     </div>
                   ) : (
                     <div style={{ display: 'flex', gap: 4 }}>
+                      <button className="action-icon" title="Поделиться" onClick={() => void shareNote()}><MaterialSymbol name="share" size={18} color={c.muted} /></button>
                       <button className="action-icon" onClick={() => void pin()}><MaterialSymbol name={note.is_pinned ? 'push_pin' : 'keep'} size={18} color={note.is_pinned ? c.brand : c.muted} /></button>
                       <select
                         value={note.folder_id || ''}
@@ -554,6 +655,13 @@ export default function NotesPage() {
             </div>
           </div>
         </div>}
+        {shareToast ? (
+          <AppToast
+            message={shareToast.message}
+            variant={shareToast.variant}
+            onClose={() => setShareToast(null)}
+          />
+        ) : null}
       </div>
     </>
   )

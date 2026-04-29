@@ -8,6 +8,7 @@ import type {
 } from '../../view-models/BoardViewModel'
 import AppConfirmDialog from '../../../shared/ui/AppConfirmDialog'
 import AppSelect from '../../../shared/ui/AppSelect'
+import AppToast from '../../../shared/ui/AppToast'
 import MaterialSymbol from '../../../shared/ui/MaterialSymbol'
 import BoardCommentsSection from './advanced/BoardCommentsSection'
 import TaskAttachmentCard from './TaskAttachmentCard'
@@ -176,7 +177,7 @@ export default function TaskDetailModal({
   const [showNewLabelForm, setShowNewLabelForm] = useState(false)
   const [newLabelName, setNewLabelName] = useState('')
   const [newLabelColor, setNewLabelColor] = useState('#1E88E5')
-  const [copyStatus, setCopyStatus] = useState('')
+  const [shareToast, setShareToast] = useState<{ message: string; variant: 'success' | 'error' } | null>(null)
   const previewRequestIdRef = useRef(0)
   const descriptionRef = useRef<HTMLTextAreaElement | null>(null)
 
@@ -385,28 +386,58 @@ export default function TaskDetailModal({
     }
   }
 
+  const copyShareLink = async (value: string) => {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(value)
+      return
+    }
+
+    const textarea = document.createElement('textarea')
+    textarea.value = value
+    textarea.setAttribute('readonly', '')
+    textarea.style.position = 'fixed'
+    textarea.style.left = '-9999px'
+    document.body.appendChild(textarea)
+    textarea.select()
+    const copied = document.execCommand('copy')
+    document.body.removeChild(textarea)
+    if (!copied) throw new Error('Не удалось скопировать ссылку')
+  }
+
   const handleCopyTaskLink = async () => {
     if (!task) return
 
-    const shareUrl = buildTaskShareUrl(task)
     try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(shareUrl)
-      } else {
-        const textarea = document.createElement('textarea')
-        textarea.value = shareUrl
-        textarea.style.position = 'fixed'
-        textarea.style.opacity = '0'
-        document.body.append(textarea)
-        textarea.select()
-        document.execCommand('copy')
-        textarea.remove()
-      }
-      setCopyStatus('Ссылка скопирована')
-      window.setTimeout(() => setCopyStatus(''), 1800)
+      await copyShareLink(buildTaskShareUrl(task))
+      setShareToast({ message: 'Ссылка на задачу скопирована', variant: 'success' })
     } catch {
-      setCopyStatus('Не удалось скопировать ссылку')
-      window.setTimeout(() => setCopyStatus(''), 2400)
+      setShareToast({ message: 'Не удалось скопировать ссылку на задачу', variant: 'error' })
+    }
+  }
+
+  const handleShareTask = async () => {
+    if (!task) return
+
+    const shareUrl = buildTaskShareUrl(task)
+    const shareTitle = task.title || 'Задача'
+
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: shareTitle, url: shareUrl })
+        return
+      }
+
+      await copyShareLink(shareUrl)
+      setShareToast({ message: 'Ссылка на задачу скопирована', variant: 'success' })
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return
+
+      try {
+        await copyShareLink(shareUrl)
+        setShareToast({ message: 'Ссылка на задачу скопирована', variant: 'success' })
+      } catch {
+        setShareToast({ message: 'Не удалось скопировать ссылку на задачу', variant: 'error' })
+      }
     }
   }
 
@@ -437,11 +468,15 @@ export default function TaskDetailModal({
             />
           </div>
           <div className="flex items-center gap-2">
-            {copyStatus ? (
-              <span className="hidden rounded-md bg-[#F0FAF3] px-2 py-1 text-xs font-semibold text-[#0A8F5C] sm:inline-flex">
-                {copyStatus}
-              </span>
-            ) : null}
+            <button
+              type="button"
+              onClick={() => void handleShareTask()}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#DDE3EE] bg-white text-[#4D6486] transition hover:bg-[#F3F7FE]"
+              aria-label="Поделиться задачей"
+              title="Поделиться"
+            >
+              <MaterialSymbol name="share" size={18} color="currentColor" />
+            </button>
             <button
               type="button"
               onClick={onClose}
@@ -1150,6 +1185,13 @@ export default function TaskDetailModal({
             </div>
           </div>
         </div>
+      ) : null}
+      {shareToast ? (
+        <AppToast
+          message={shareToast.message}
+          variant={shareToast.variant}
+          onClose={() => setShareToast(null)}
+        />
       ) : null}
     </div>
   )
