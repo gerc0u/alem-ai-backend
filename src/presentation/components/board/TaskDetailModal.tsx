@@ -177,6 +177,7 @@ export default function TaskDetailModal({
   const [newLabelColor, setNewLabelColor] = useState('#1E88E5')
   const [copyStatus, setCopyStatus] = useState('')
   const previewRequestIdRef = useRef(0)
+  const descriptionRef = useRef<HTMLTextAreaElement | null>(null)
 
   const assignees = users.filter((user) => assigneeIds.includes(user.id))
   const taskLabelIds = new Set((task?.labels ?? []).map((label) => label.id))
@@ -206,6 +207,13 @@ export default function TaskDetailModal({
       setWorklogComment('')
     }
   }, [task])
+
+  useEffect(() => {
+    const textarea = descriptionRef.current
+    if (!textarea) return
+    textarea.style.height = 'auto'
+    textarea.style.height = `${textarea.scrollHeight}px`
+  }, [description, open, task?.id])
 
   useEffect(() => {
     return () => {
@@ -450,11 +458,11 @@ export default function TaskDetailModal({
               <article className="md:col-span-2">
                 <SectionLabel>Описание</SectionLabel>
                 <textarea
+                  ref={descriptionRef}
                   value={description}
                   readOnly={!canEditTask}
                   onChange={(e) => setDescription(e.target.value)}
-                  className={`w-full rounded-xl border border-[#DDE3EE] bg-[#F8F9FD] p-3 text-sm text-[#0A1628] outline-none focus:border-[#3F51B5] ${!canEditTask ? 'cursor-default' : ''}`}
-                  rows={4}
+                  className={`w-full min-h-[120px] resize-none overflow-hidden rounded-xl border border-[#DDE3EE] bg-[#F8F9FD] p-3 text-sm leading-6 text-[#0A1628] outline-none focus:border-[#3F51B5] ${!canEditTask ? 'cursor-default' : ''}`}
                   placeholder="Добавьте описание..."
                 />
               </article>

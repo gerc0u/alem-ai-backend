@@ -1,4 +1,5 @@
 import type { ProfileStats } from '../entities/ProfileStats'
+import type { ProfileHr } from '../entities/ProfileHr'
 import type { ProfileUser } from '../entities/ProfileUser'
 import type {
   ChangePasswordRequest,
@@ -22,6 +23,7 @@ import type {
 export interface ProfileRepository {
   getMe(): Promise<CurrentProfile>
   getMyProfile(): Promise<ProfileUser>
+  getHrProfileByIin(iin: string): Promise<ProfileHr | null>
   getMyStats(): Promise<ProfileStats>
   getMyEducations(): Promise<EducationListResponse>
   getMyLicenseCertifications(): Promise<LicenseCertificationListResponse>

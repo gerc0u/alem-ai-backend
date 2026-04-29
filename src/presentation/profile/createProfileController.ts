@@ -6,6 +6,7 @@ import { DeleteEducationUseCase } from '../../application/use-cases/profile/Dele
 import { DeleteLicenseCertificationUseCase } from '../../application/use-cases/profile/DeleteLicenseCertificationUseCase'
 import { GetCurrentProfileUseCase } from '../../application/use-cases/profile/GetCurrentProfileUseCase'
 import { LoadMyEducationsUseCase } from '../../application/use-cases/profile/LoadMyEducationsUseCase'
+import { LoadProfileHrByIinUseCase } from '../../application/use-cases/profile/LoadProfileHrByIinUseCase'
 import { LoadMyLicenseCertificationsUseCase } from '../../application/use-cases/profile/LoadMyLicenseCertificationsUseCase'
 import { LoadProfileStatsUseCase } from '../../application/use-cases/profile/LoadProfileStatsUseCase'
 import { LoadProfileUserUseCase } from '../../application/use-cases/profile/LoadProfileUserUseCase'
@@ -30,6 +31,7 @@ export const createProfileController = () => {
   const webDeviceSessionStore = new WebDeviceSessionStore()
 
   const loadProfileUserUseCase = new LoadProfileUserUseCase(profileRepository)
+  const loadProfileHrByIinUseCase = new LoadProfileHrByIinUseCase(profileRepository)
   const loadProfileStatsUseCase = new LoadProfileStatsUseCase(profileRepository)
   const loadMyEducationsUseCase = new LoadMyEducationsUseCase(profileRepository)
   const loadMyLicenseCertificationsUseCase = new LoadMyLicenseCertificationsUseCase(profileRepository)
@@ -59,6 +61,7 @@ export const createProfileController = () => {
 
   const profileController = new ProfileController(
     loadProfileUserUseCase,
+    loadProfileHrByIinUseCase,
     loadProfileStatsUseCase,
     loadMyEducationsUseCase,
     loadMyLicenseCertificationsUseCase,

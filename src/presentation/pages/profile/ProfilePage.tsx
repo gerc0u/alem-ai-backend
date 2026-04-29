@@ -24,6 +24,7 @@ import type { CurrentProfileViewModel, ProfilePageViewModel } from '../../view-m
 
 const emptyProfileViewModel: ProfilePageViewModel = {
   user: null,
+  hrProfile: null,
   stats: null,
   sections: null,
 }
@@ -506,27 +507,32 @@ export default function ProfilePage() {
   const hasFullError = !viewModel.user && !viewModel.stats && (userError || statsError)
 
   return (
-<main className="min-h-0 flex-1 overflow-y-auto bg-white" style={{ fontFamily: '"Roboto", Arial, sans-serif' }}>
-
-      <div className="mx-auto w-full max-w-360 px-6 py-8 xl:px-10">
-        <header className="mb-10 flex flex-wrap items-center justify-between gap-6">
-          <div className="flex flex-col gap-1">
-            <nav className="flex items-center gap-2 text-xs font-medium text-[#64748B]">
-              <span>Личный кабинет</span>
-              <MaterialSymbol name="chevron_right" size={14} color="currentColor" />
-              <span className="text-[#1E293B]">Профиль</span>
-            </nav>
-            <h1 className="mt-1 text-[36px] font-bold tracking-tight text-[#1E293B]">Управление профилем</h1>
-            <p className="max-w-xl text-base text-[#64748B]">
-              Персональные данные, безопасность и показатели активности в рабочем пространстве.
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
+    <main className="min-h-0 flex-1 overflow-y-auto bg-[#F2F5FA]" style={{ fontFamily: '"Roboto", Arial, sans-serif' }}>
+      <div className="mx-auto w-full max-w-[1360px] px-4 py-6 sm:px-6 xl:px-8">
+        <header className="mb-6 overflow-hidden rounded-3xl border border-[#DDE3EE] bg-gradient-to-r from-[#FFFFFF] via-[#FFFFFF] to-[#F4F8FF] p-6 shadow-sm">
+          <div className="flex flex-wrap items-start justify-between gap-5">
+            <div className="flex flex-col gap-2">
+              <nav className="flex items-center gap-2 text-xs font-semibold text-[#8497B4]">
+                <span>Личный кабинет</span>
+                <MaterialSymbol name="chevron_right" size={14} color="currentColor" />
+                <span className="text-[#1E88E5]">Профиль</span>
+              </nav>
+              <h1 className="text-[34px] font-bold tracking-tight text-[#0A1628]">Профессиональный профиль</h1>
+              <p className="max-w-2xl text-sm text-[#4E6485] sm:text-base">
+                Управляйте личными данными, достижениями, рейтингом и безопасностью аккаунта в едином структурированном пространстве.
+              </p>
+              {viewModel.hrProfile ? (
+                <div className="mt-1 inline-flex w-fit items-center gap-2 rounded-full border border-[#BFE4C7] bg-[#EAF8EE] px-3 py-1 text-[11px] font-semibold text-[#1E7A34]">
+                  <MaterialSymbol name="verified" size={14} color="currentColor" />
+                  Верифицирован с Eqyzmet
+                </div>
+              ) : null}
+            </div>
             <button
               type="button"
               disabled={isLoading || isRefreshing}
               onClick={() => void loadPage(true)}
-              className="inline-flex h-11 items-center gap-2 rounded-2xl border border-[#E2E8F0] bg-white px-5 text-sm font-semibold text-[#475569] shadow-sm transition-all hover:bg-[#F8FAFC] hover:shadow-md active:scale-95 disabled:opacity-50"
+              className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#DDE3EE] bg-white px-5 text-sm font-semibold text-[#374C6B] shadow-sm transition-all hover:bg-[#F8FBFF] hover:shadow-md active:scale-95 disabled:opacity-50"
             >
               <MaterialSymbol name="refresh" size={18} color="currentColor" />
               {isRefreshing ? 'Обновление...' : 'Обновить данные'}
@@ -556,7 +562,7 @@ export default function ProfilePage() {
 
         {!isLoading && !hasFullError ? (
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-            <div className="space-y-4 xl:col-span-4">
+            <div className="space-y-4 xl:col-span-4 xl:sticky xl:top-5 xl:self-start">
               {viewModel.user ? (
                 <ProfileUserCard
                   user={viewModel.user}
@@ -580,10 +586,57 @@ export default function ProfilePage() {
             </div>
 
             <div className="space-y-5 xl:col-span-8">
+              {viewModel.hrProfile ? (
+                <CardShell className="border-[#E0E8F4] bg-white p-5 shadow-sm">
+                  <div className="mb-4 flex items-center gap-2 text-sm font-bold text-[#0A1628]">
+                    <MaterialSymbol name="badge" size={17} color="#1E88E5" />
+                    HR-профиль
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="rounded-xl bg-[#F8FBFF] p-3">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">ГО</p>
+                      <p className="mt-1 text-sm font-semibold text-[#0A1628]">{viewModel.hrProfile.nameGo || '-'}</p>
+                    </div>
+                    <div className="rounded-xl bg-[#F8FBFF] p-3">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Тип документа</p>
+                      <p className="mt-1 text-sm font-semibold text-[#0A1628]">{viewModel.hrProfile.docType || '-'}</p>
+                    </div>
+                    <div className="rounded-xl bg-[#F8FBFF] p-3">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Должность</p>
+                      <p className="mt-1 text-sm font-semibold text-[#0A1628]">{viewModel.hrProfile.jobName || '-'}</p>
+                    </div>
+                    <div className="rounded-xl bg-[#F8FBFF] p-3">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Подразделение</p>
+                      <p className="mt-1 text-sm font-semibold text-[#0A1628]">{viewModel.hrProfile.subName || '-'}</p>
+                    </div>
+                    <div className="rounded-xl bg-[#F8FBFF] p-3">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Дата приказа</p>
+                      <p className="mt-1 text-sm font-semibold text-[#0A1628]">{viewModel.hrProfile.lastOrderDate || '-'}</p>
+                    </div>
+                    <div className="rounded-xl bg-[#F8FBFF] p-3">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">Номер приказа</p>
+                      <p className="mt-1 text-sm font-semibold text-[#0A1628]">{viewModel.hrProfile.lastOrderNumber || '-'}</p>
+                    </div>
+                  </div>
+                </CardShell>
+              ) : null}
+
               {viewModel.stats ? (
                 <>
+                  <section className="rounded-2xl border border-[#E0E8F4] bg-white px-5 py-3 shadow-sm">
+                    <div className="flex items-center gap-2 text-sm font-bold text-[#0A1628]">
+                      <MaterialSymbol name="analytics" size={17} color="#1E88E5" />
+                      Аналитика и оценка профиля
+                    </div>
+                  </section>
                   <ProfileStatsCard stats={viewModel.stats} />
                   <ProfileSkillsSection stats={viewModel.stats} />
+                  <section className="rounded-2xl border border-[#E0E8F4] bg-white px-5 py-3 shadow-sm">
+                    <div className="flex items-center gap-2 text-sm font-bold text-[#0A1628]">
+                      <MaterialSymbol name="school" size={17} color="#1E88E5" />
+                      Опыт, образование и подтверждения
+                    </div>
+                  </section>
                   {viewModel.sections ? (
                     <ProfileExperienceSection
                       educations={viewModel.sections.educations}
@@ -628,33 +681,41 @@ export default function ProfilePage() {
                   Загрузка настроек профиля...
                 </CardShell>
               ) : (
-                <ProfileSettingsSection
-                  oldPasswordValue={oldPasswordValue}
-                  newPasswordValue={newPasswordValue}
-                  backupPasswordValue={backupPasswordValue}
-                  passwordError={passwordError}
-                  backupSyncError={backupSyncError}
-                  isPasswordSaving={isPasswordSaving}
-                  isBackupSyncing={isBackupSyncing}
-                  onOldPasswordChange={(value) => {
-                    setPasswordError('')
-                    setOldPasswordValue(value)
-                  }}
-                  onNewPasswordChange={(value) => {
-                    setPasswordError('')
-                    setNewPasswordValue(value)
-                  }}
-                  onBackupPasswordChange={(value) => {
-                    setBackupSyncError('')
-                    setBackupPasswordValue(value)
-                  }}
-                  onPasswordSubmit={() => {
-                    void handlePasswordSubmit()
-                  }}
-                  onBackupSyncSubmit={() => {
-                    void handleBackupSyncSubmit()
-                  }}
-                />
+                <>
+                  <section className="rounded-2xl border border-[#E0E8F4] bg-white px-5 py-3 shadow-sm">
+                    <div className="flex items-center gap-2 text-sm font-bold text-[#0A1628]">
+                      <MaterialSymbol name="lock" size={17} color="#1E88E5" />
+                      Безопасность и доступ
+                    </div>
+                  </section>
+                  <ProfileSettingsSection
+                    oldPasswordValue={oldPasswordValue}
+                    newPasswordValue={newPasswordValue}
+                    backupPasswordValue={backupPasswordValue}
+                    passwordError={passwordError}
+                    backupSyncError={backupSyncError}
+                    isPasswordSaving={isPasswordSaving}
+                    isBackupSyncing={isBackupSyncing}
+                    onOldPasswordChange={(value) => {
+                      setPasswordError('')
+                      setOldPasswordValue(value)
+                    }}
+                    onNewPasswordChange={(value) => {
+                      setPasswordError('')
+                      setNewPasswordValue(value)
+                    }}
+                    onBackupPasswordChange={(value) => {
+                      setBackupSyncError('')
+                      setBackupPasswordValue(value)
+                    }}
+                    onPasswordSubmit={() => {
+                      void handlePasswordSubmit()
+                    }}
+                    onBackupSyncSubmit={() => {
+                      void handleBackupSyncSubmit()
+                    }}
+                  />
+                </>
               )}
             </div>
           </div>
