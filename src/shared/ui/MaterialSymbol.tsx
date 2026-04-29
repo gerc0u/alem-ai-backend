@@ -110,6 +110,7 @@ import {
   ListTodo,
   Table,
   GraduationCap,
+  Share2,
 } from 'lucide-react'
 
 interface MaterialSymbolProps {
@@ -248,6 +249,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
   format_italic: Italic,
   checklist: ListTodo,
   school: GraduationCap,
+  share: Share2,
   workspace_premium: BadgeCheck,
   verified: BadgeCheck,
 }

@@ -905,6 +905,10 @@
       color: var(--text);
       font-weight: 400;
       box-shadow: 0 10px 22px rgba(18,36,61,0.05);
+      min-width: 0;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      word-break: break-word;
     }
     .bubble-bot.markdown { font-weight: 400; }
     .bubble-loading { min-height: 44px; display: flex; align-items: center; }
@@ -913,7 +917,35 @@
     .bubble-bot.markdown p { margin: 0.45em 0; }
     .bubble-bot.markdown p:first-child { margin-top: 0; }
     .bubble-bot.markdown ul, .bubble-bot.markdown ol { margin: 0.45em 0; padding-left: 1.25rem; }
-    .bubble-bot.markdown table { border-collapse: collapse; width: 100%; font-size: 0.86em; }
+    .bubble-bot.markdown pre {
+      max-width: 100%;
+      overflow-x: auto;
+      white-space: pre;
+      padding: 0.75rem 0.9rem;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.05);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      font-size: 0.86em;
+      line-height: 1.55;
+    }
+    .bubble-bot.markdown pre code {
+      display: block;
+      min-width: max-content;
+      padding: 0;
+      background: transparent;
+      border-radius: 0;
+      white-space: inherit;
+      overflow-wrap: normal;
+      word-break: normal;
+    }
+    .bubble-bot.markdown table {
+      display: block;
+      max-width: 100%;
+      overflow-x: auto;
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 0.86em;
+    }
     .bubble-bot.markdown th, .bubble-bot.markdown td {
       border: 1px solid var(--bot-bubble-border);
       padding: 0.35rem 0.5rem;
@@ -921,10 +953,14 @@
     .bubble-bot.markdown a { color: var(--teal-dark); font-weight: 500; }
     .bubble-bot.markdown strong { font-weight: 600; }
     .bubble-bot.markdown code {
+      max-width: 100%;
       background: rgba(0,0,0,.06);
       padding: 0.12em 0.35em;
       border-radius: 5px;
       font-size: 0.88em;
+      white-space: break-spaces;
+      overflow-wrap: anywhere;
+      word-break: break-word;
     }
 
     .msg.err .bubble-bot,
