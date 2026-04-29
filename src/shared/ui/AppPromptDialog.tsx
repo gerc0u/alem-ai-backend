@@ -28,7 +28,7 @@ export default function AppPromptDialog({
   if (!open) return null
 
   return (
-    <div className="fixed inset-0 z-[520] flex items-center justify-center bg-[#0A1628]/45 p-4">
+    <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-[#0A1628]/45 p-4">
       <div className="w-full max-w-md rounded-2xl border border-[#DDE3EE] bg-white p-5 shadow-[0_18px_60px_rgba(10,22,40,0.25)]">
         <h3 className="text-base font-bold text-[#0A1628]">{title}</h3>
 

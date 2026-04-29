@@ -24,7 +24,7 @@ export default function AppConfirmDialog({
   if (!open) return null
 
   return (
-    <div className="fixed inset-0 z-[520] flex items-center justify-center bg-[#0A1628]/45 p-4">
+    <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-[#0A1628]/45 p-4">
       <div className="w-full max-w-md rounded-2xl border border-[#DDE3EE] bg-white p-5 shadow-[0_18px_60px_rgba(10,22,40,0.25)]">
         <div className="flex items-start gap-3">
           <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FFF6F6]">
