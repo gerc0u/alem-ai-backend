@@ -159,6 +159,8 @@ export default function CreateTaskModal({
                 label: user.fullName,
                 image: user.avatarUrl,
               }))}
+              value=""
+              onChange={() => {}}
               onSelectedValuesChange={(next) => {
                 const ids = next.map(Number).filter(Boolean)
                 onChange({ ...value, assigneeIds: ids })

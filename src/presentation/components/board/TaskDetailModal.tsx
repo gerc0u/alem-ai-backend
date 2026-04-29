@@ -450,6 +450,8 @@ export default function TaskDetailModal({
                           label: u.fullName,
                           image: u.avatarUrl,
                         }))}
+                        value=""
+                        onChange={() => {}}
                         onSelectedValuesChange={(next) => {
                           setAssigneeIds(next.map(Number).filter(Boolean))
                         }}

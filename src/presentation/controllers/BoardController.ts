@@ -11,6 +11,7 @@ import type {
   BoardCommentViewModel,
   BoardDetailsViewModel,
   BoardLabelViewModel,
+  BoardOptionViewModel,
   BoardTaskViewModel,
   BoardUserViewModel,
   BoardStatsViewModel,
@@ -449,7 +450,7 @@ export class BoardController {
     await this.kanbanAdvancedUseCase.revokeOrgKanbanAccess(stateBodyId, userId)
   }
 
-  async getBoardStats(boardId: string, params?: { dateFrom?: string; dateTo?: string }): Promise<BoardStatsViewModel> {
+  async loadBoardStats(boardId: string, params?: { dateFrom?: string; dateTo?: string }): Promise<BoardStatsViewModel> {
     const stats = await this.kanbanAdvancedUseCase.getBoardStats(boardId, params)
     return toBoardStatsViewModel(stats)
   }

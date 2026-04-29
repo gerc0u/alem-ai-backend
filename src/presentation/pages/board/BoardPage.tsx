@@ -132,7 +132,6 @@ export default function BoardPage() {
   const [showMembersModal, setShowMembersModal] = useState(false)
   const [showStatsModal, setShowStatsModal] = useState(false)
   const [boardStats, setBoardStats] = useState<BoardStatsViewModel | null>(null)
-  const [isStatsLoading, setIsStatsLoading] = useState(false)
   const [showTaskDetailModal, setShowTaskDetailModal] = useState(false)
 
   const [createBoardValue, setCreateBoardValue] = useState('')
@@ -894,15 +893,12 @@ export default function BoardPage() {
 
   const handleOpenStats = async () => {
     if (!selectedBoardId) return
-    setIsStatsLoading(true)
     try {
       const stats = await boardController.loadBoardStats(selectedBoardId)
       setBoardStats(stats)
       setShowStatsModal(true)
     } catch (error) {
       setApiError(error, 'Не удалось загрузить статистику')
-    } finally {
-      setIsStatsLoading(false)
     }
   }
 
