@@ -1,5 +1,6 @@
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
+const X25519_ALGORITHM = { name: 'X25519' } as const
 const X25519_PKCS8_PREFIX = Uint8Array.from([
   0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06,
   0x03, 0x2b, 0x65, 0x6e, 0x04, 0x22, 0x04, 0x20,
@@ -12,6 +13,26 @@ const createWebCryptoUnavailableError = (): Error => {
       : ' Open the app in a modern browser and try again.'
 
   return new Error(`This browser cannot use Web Crypto for E2EE device keys.${secureContextHint}`)
+}
+
+const createX25519UnsupportedError = (cause: unknown): Error => {
+  const secureContextHint =
+    typeof globalThis.isSecureContext === 'boolean' && !globalThis.isSecureContext
+      ? ' Open the app over HTTPS (or localhost) and try again.'
+      : ''
+  const causeMessage = cause instanceof Error && cause.message.trim() ? ` Browser error: ${cause.message}` : ''
+
+  return new Error(
+    `This browser cannot generate X25519 E2EE device keys with Web Crypto.${secureContextHint} Use a browser/runtime with WebCrypto X25519 support or switch to QR linked-device flow.${causeMessage}`,
+  )
+}
+
+const isUnrecognizedAlgorithmError = (error: unknown): boolean => {
+  if (!(error instanceof Error)) {
+    return false
+  }
+
+  return /unrecognized name|unrecognized algorithm|algorithm.*not supported|not supported/i.test(error.message)
 }
 
 const ensureSubtleCrypto = (): SubtleCrypto => {
@@ -111,7 +132,7 @@ const derivePublicKeyFromPrivateKey = async (privateKey: CryptoKey): Promise<Cry
         ext: true,
         key_ops: [],
       },
-      { name: 'X25519' },
+      X25519_ALGORITHM,
       true,
       [],
     )
@@ -140,7 +161,7 @@ export const importX25519PrivateKeyFlexible = async (
       subtle.importKey(
         'pkcs8',
         toArrayBuffer(privateKeyBytes),
-        { name: 'X25519' },
+        X25519_ALGORITHM,
         extractable,
         ['deriveBits'],
       ),
@@ -148,7 +169,7 @@ export const importX25519PrivateKeyFlexible = async (
       subtle.importKey(
         'raw-private',
         toArrayBuffer(privateKeyBytes),
-        { name: 'X25519' },
+        X25519_ALGORITHM,
         extractable,
         ['deriveBits'],
       ),
@@ -212,11 +233,23 @@ export const generateX25519DeviceKeyMaterial = async (
 ): Promise<{ deviceId: string; publicKey: string; privateKey: string }> => {
   const subtle = ensureSubtleCrypto()
 
-  const keyPair = (await subtle.generateKey(
-    { name: 'X25519' },
-    true,
-    ['deriveBits'],
-  )) as CryptoKeyPair
+  console.debug('generateKey algorithm:', X25519_ALGORITHM)
+
+  let keyPair: CryptoKeyPair
+
+  try {
+    keyPair = (await subtle.generateKey(
+      X25519_ALGORITHM,
+      true,
+      ['deriveBits'],
+    )) as CryptoKeyPair
+  } catch (error) {
+    if (isUnrecognizedAlgorithmError(error)) {
+      throw createX25519UnsupportedError(error)
+    }
+
+    throw error
+  }
 
   const publicKey = await exportPublicKeyRawBase64(keyPair.publicKey)
   const privateKey = bytesToBase64(new Uint8Array(await subtle.exportKey('pkcs8', keyPair.privateKey)))
