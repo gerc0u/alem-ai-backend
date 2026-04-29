@@ -1,4 +1,9 @@
-import { importX25519PrivateKeyFlexible } from './e2eeDeviceCrypto'
+import {
+  assertX25519PublicKeyBytes,
+  deriveX25519PublicKeyBytes,
+  deriveX25519SharedSecretBytes,
+  getRawX25519PrivateKeyBytes,
+} from './e2eeDeviceCrypto'
 
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
@@ -137,15 +142,17 @@ const randomBytes = (size: number): Uint8Array => {
 const toArrayBuffer = (bytes: Uint8Array): ArrayBuffer =>
   bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
 
-const importX25519PublicKey = (publicKeyBase64: string): Promise<CryptoKey> =>
-  crypto.subtle.importKey('raw', toArrayBuffer(base64ToBytes(publicKeyBase64)), { name: 'X25519' }, false, [])
+const generateX25519EphemeralKeyPair = (): { privateKey: Uint8Array; publicKey: Uint8Array } => {
+  const privateKey = randomBytes(PUBLIC_KEY_BYTES)
+  return {
+    privateKey,
+    publicKey: deriveX25519PublicKeyBytes(privateKey),
+  }
+}
 
-const importX25519PrivateKey = (privateKeyBase64: string): Promise<CryptoKey> =>
-  importX25519PrivateKeyFlexible(privateKeyBase64)
-
-const deriveWrappingKey = async (privateKey: CryptoKey, publicKey: CryptoKey, info = ''): Promise<CryptoKey> => {
-  const sharedBits = await crypto.subtle.deriveBits({ name: 'X25519', public: publicKey }, privateKey, 256)
-  const sharedSecret = await crypto.subtle.importKey('raw', sharedBits, 'HKDF', false, ['deriveKey'])
+const deriveWrappingKey = async (privateKey: Uint8Array, publicKey: Uint8Array, info = ''): Promise<CryptoKey> => {
+  const sharedBits = deriveX25519SharedSecretBytes(privateKey, publicKey)
+  const sharedSecret = await crypto.subtle.importKey('raw', toArrayBuffer(sharedBits), 'HKDF', false, ['deriveKey'])
 
   return crypto.subtle.deriveKey(
     {
@@ -162,8 +169,8 @@ const deriveWrappingKey = async (privateKey: CryptoKey, publicKey: CryptoKey, in
 }
 
 const decryptWrappedMessageKey = async (
-  privateKey: CryptoKey,
-  ephemeralPublicKey: CryptoKey,
+  privateKey: Uint8Array,
+  ephemeralPublicKey: Uint8Array,
   wrapIv: Uint8Array,
   wrappedCiphertext: Uint8Array,
 ): Promise<Uint8Array> => {
@@ -226,12 +233,8 @@ export const encryptChatContent = async (
 
   const keysEntries = await Promise.all(
     Object.entries(recipientPublicKeys).map(async ([deviceId, publicKeyBase64]) => {
-      const recipientPublicKey = await importX25519PublicKey(publicKeyBase64)
-      const ephemeralKeyPair = (await crypto.subtle.generateKey(
-        { name: 'X25519' },
-        true,
-        ['deriveBits'],
-      )) as CryptoKeyPair
+      const recipientPublicKey = assertX25519PublicKeyBytes(publicKeyBase64)
+      const ephemeralKeyPair = generateX25519EphemeralKeyPair()
       const wrappingKey = await deriveWrappingKey(ephemeralKeyPair.privateKey, recipientPublicKey, '')
       const wrapIv = randomBytes(12)
       const wrappedKeyCiphertext = new Uint8Array(
@@ -241,12 +244,11 @@ export const encryptChatContent = async (
           toArrayBuffer(messageKeyBytes),
         ),
       )
-      const exportedEphemeralPublicKey = new Uint8Array(await crypto.subtle.exportKey('raw', ephemeralKeyPair.publicKey))
-      const wrappedBlob = new Uint8Array(exportedEphemeralPublicKey.length + wrapIv.length + wrappedKeyCiphertext.length)
+      const wrappedBlob = new Uint8Array(ephemeralKeyPair.publicKey.length + wrapIv.length + wrappedKeyCiphertext.length)
 
-      wrappedBlob.set(exportedEphemeralPublicKey, 0)
-      wrappedBlob.set(wrapIv, exportedEphemeralPublicKey.length)
-      wrappedBlob.set(wrappedKeyCiphertext, exportedEphemeralPublicKey.length + wrapIv.length)
+      wrappedBlob.set(ephemeralKeyPair.publicKey, 0)
+      wrappedBlob.set(wrapIv, ephemeralKeyPair.publicKey.length)
+      wrappedBlob.set(wrappedKeyCiphertext, ephemeralKeyPair.publicKey.length + wrapIv.length)
 
       return [deviceId, bytesToBase64(wrappedBlob)] as const
     }),
@@ -270,7 +272,7 @@ export const decryptChatContent = async (
   const contentEnvelope = tryParseEnvelope<CipherEnvelope>(ciphertextPayload)
   const wrappedEnvelope = tryParseEnvelope<WrappedKeyEnvelope>(wrappedKeyPayload)
 
-  const privateKey = await importX25519PrivateKey(privateKeyBase64)
+  const privateKey = getRawX25519PrivateKeyBytes(privateKeyBase64)
   let rawMessageKey: Uint8Array
   let plaintext: ArrayBuffer
 
@@ -279,7 +281,7 @@ export const decryptChatContent = async (
       throw new Error('Unsupported encryption format')
     }
 
-    const ephemeralPublicKey = await importX25519PublicKey(wrappedEnvelope.epk)
+    const ephemeralPublicKey = assertX25519PublicKeyBytes(wrappedEnvelope.epk)
     try {
       rawMessageKey = await decryptWrappedMessageKey(
         privateKey,
@@ -310,9 +312,8 @@ export const decryptChatContent = async (
       throw new Error('Invalid encryption envelope')
     }
 
-    const ephemeralPublicKey = await crypto.subtle.importKey('raw', toArrayBuffer(wrappedBlob.epk), { name: 'X25519' }, false, [])
     try {
-      rawMessageKey = await decryptWrappedMessageKey(privateKey, ephemeralPublicKey, wrappedBlob.iv, wrappedBlob.ciphertext)
+      rawMessageKey = await decryptWrappedMessageKey(privateKey, wrappedBlob.epk, wrappedBlob.iv, wrappedBlob.ciphertext)
     } catch (error) {
       throw new Error(`Wrapped key decrypt failed${error instanceof Error && error.message ? `: ${error.message}` : ''}`)
     }

@@ -5,6 +5,13 @@ const X25519_PKCS8_PREFIX = Uint8Array.from([
   0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06,
   0x03, 0x2b, 0x65, 0x6e, 0x04, 0x22, 0x04, 0x20,
 ])
+const X25519_PUBLIC_KEY_BYTES = 32
+const X25519_PRIVATE_KEY_BYTES = 32
+const X25519_BASE_POINT = Uint8Array.from([
+  9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+])
+const X25519_FIELD_PRIME = (1n << 255n) - 19n
 
 const createWebCryptoUnavailableError = (): Error => {
   const secureContextHint =
@@ -15,34 +22,22 @@ const createWebCryptoUnavailableError = (): Error => {
   return new Error(`This browser cannot use Web Crypto for E2EE device keys.${secureContextHint}`)
 }
 
-const createX25519UnsupportedError = (cause: unknown): Error => {
-  const secureContextHint =
-    typeof globalThis.isSecureContext === 'boolean' && !globalThis.isSecureContext
-      ? ' Open the app over HTTPS (or localhost) and try again.'
-      : ''
-  const causeMessage = cause instanceof Error && cause.message.trim() ? ` Browser error: ${cause.message}` : ''
+const ensureCryptoApi = (): Crypto => {
+  const cryptoApi = globalThis.crypto
 
-  return new Error(
-    `This browser cannot generate X25519 E2EE device keys with Web Crypto.${secureContextHint} Use a browser/runtime with WebCrypto X25519 support or switch to QR linked-device flow.${causeMessage}`,
-  )
-}
-
-const isUnrecognizedAlgorithmError = (error: unknown): boolean => {
-  if (!(error instanceof Error)) {
-    return false
-  }
-
-  return /unrecognized name|unrecognized algorithm|algorithm.*not supported|not supported/i.test(error.message)
-}
-
-const ensureSubtleCrypto = (): SubtleCrypto => {
-  const subtle = globalThis.crypto?.subtle
-
-  if (!subtle) {
+  if (!cryptoApi?.subtle || typeof cryptoApi.getRandomValues !== 'function') {
     throw createWebCryptoUnavailableError()
   }
 
-  return subtle
+  return cryptoApi
+}
+
+const ensureSubtleCrypto = (): SubtleCrypto => ensureCryptoApi().subtle
+
+const randomBytes = (length: number): Uint8Array => {
+  const bytes = new Uint8Array(length)
+  ensureCryptoApi().getRandomValues(bytes)
+  return bytes
 }
 
 const toArrayBuffer = (bytes: Uint8Array): ArrayBuffer =>
@@ -79,6 +74,164 @@ export const base64ToBytes = (value: string): Uint8Array => {
 
   return bytes
 }
+
+const bytesEqual = (left: Uint8Array, right: Uint8Array): boolean => {
+  if (left.byteLength !== right.byteLength) {
+    return false
+  }
+
+  for (let index = 0; index < left.byteLength; index += 1) {
+    if (left[index] !== right[index]) {
+      return false
+    }
+  }
+
+  return true
+}
+
+const mod = (value: bigint): bigint => {
+  const result = value % X25519_FIELD_PRIME
+  return result >= 0n ? result : result + X25519_FIELD_PRIME
+}
+
+const powMod = (base: bigint, exponent: bigint): bigint => {
+  let result = 1n
+  let currentBase = mod(base)
+  let currentExponent = exponent
+
+  while (currentExponent > 0n) {
+    if ((currentExponent & 1n) === 1n) {
+      result = mod(result * currentBase)
+    }
+
+    currentBase = mod(currentBase * currentBase)
+    currentExponent >>= 1n
+  }
+
+  return result
+}
+
+const decodeLittleEndian = (bytes: Uint8Array): bigint => {
+  let value = 0n
+
+  for (let index = bytes.length - 1; index >= 0; index -= 1) {
+    value = (value << 8n) + BigInt(bytes[index])
+  }
+
+  return value
+}
+
+const encodeLittleEndian = (value: bigint, length: number): Uint8Array => {
+  const bytes = new Uint8Array(length)
+  let current = value
+
+  for (let index = 0; index < length; index += 1) {
+    bytes[index] = Number(current & 0xffn)
+    current >>= 8n
+  }
+
+  return bytes
+}
+
+export const getRawX25519PrivateKeyBytes = (privateKeyBase64: string): Uint8Array => {
+  const privateKeyBytes = base64ToBytes(privateKeyBase64)
+
+  if (privateKeyBytes.byteLength === X25519_PRIVATE_KEY_BYTES) {
+    return privateKeyBytes
+  }
+
+  if (
+    privateKeyBytes.byteLength === X25519_PKCS8_PREFIX.byteLength + X25519_PRIVATE_KEY_BYTES &&
+    bytesEqual(privateKeyBytes.slice(0, X25519_PKCS8_PREFIX.byteLength), X25519_PKCS8_PREFIX)
+  ) {
+    return privateKeyBytes.slice(X25519_PKCS8_PREFIX.byteLength)
+  }
+
+  throw new Error('Unsupported X25519 private key format.')
+}
+
+export const assertX25519PublicKeyBytes = (publicKeyBase64: string): Uint8Array => {
+  const publicKeyBytes = base64ToBytes(publicKeyBase64)
+
+  if (publicKeyBytes.byteLength !== X25519_PUBLIC_KEY_BYTES) {
+    throw new Error(`Expected 32-byte X25519 public key, got ${publicKeyBytes.byteLength} bytes.`)
+  }
+
+  return publicKeyBytes
+}
+
+export const deriveX25519SharedSecretBytes = (privateKeyBytes: Uint8Array, publicKeyBytes: Uint8Array): Uint8Array => {
+  if (privateKeyBytes.byteLength !== X25519_PRIVATE_KEY_BYTES) {
+    throw new Error(`Expected 32-byte X25519 private key, got ${privateKeyBytes.byteLength} bytes.`)
+  }
+
+  if (publicKeyBytes.byteLength !== X25519_PUBLIC_KEY_BYTES) {
+    throw new Error(`Expected 32-byte X25519 public key, got ${publicKeyBytes.byteLength} bytes.`)
+  }
+
+  const scalar = Uint8Array.from(privateKeyBytes)
+  scalar[0] &= 248
+  scalar[31] &= 127
+  scalar[31] |= 64
+
+  const uBytes = Uint8Array.from(publicKeyBytes)
+  uBytes[31] &= 127
+
+  const k = decodeLittleEndian(scalar)
+  const x1 = decodeLittleEndian(uBytes)
+  let x2 = 1n
+  let z2 = 0n
+  let x3 = x1
+  let z3 = 1n
+  let swap = 0
+
+  for (let bitIndex = 254; bitIndex >= 0; bitIndex -= 1) {
+    const bit = Number((k >> BigInt(bitIndex)) & 1n)
+    swap ^= bit
+
+    if (swap === 1) {
+      const previousX2 = x2
+      const previousZ2 = z2
+      x2 = x3
+      z2 = z3
+      x3 = previousX2
+      z3 = previousZ2
+    }
+
+    swap = bit
+
+    const a = mod(x2 + z2)
+    const aa = mod(a * a)
+    const b = mod(x2 - z2)
+    const bb = mod(b * b)
+    const e = mod(aa - bb)
+    const c = mod(x3 + z3)
+    const d = mod(x3 - z3)
+    const da = mod(d * a)
+    const cb = mod(c * b)
+    const daPlusCb = mod(da + cb)
+    const daMinusCb = mod(da - cb)
+
+    x3 = mod(daPlusCb * daPlusCb)
+    z3 = mod(x1 * daMinusCb * daMinusCb)
+    x2 = mod(aa * bb)
+    z2 = mod(e * (aa + 121665n * e))
+  }
+
+  if (swap === 1) {
+    const previousX2 = x2
+    const previousZ2 = z2
+    x2 = x3
+    z2 = z3
+    x3 = previousX2
+    z3 = previousZ2
+  }
+
+  return encodeLittleEndian(mod(x2 * powMod(z2, X25519_FIELD_PRIME - 2n)), X25519_PUBLIC_KEY_BYTES)
+}
+
+export const deriveX25519PublicKeyBytes = (privateKeyBytes: Uint8Array): Uint8Array =>
+  deriveX25519SharedSecretBytes(privateKeyBytes, X25519_BASE_POINT)
 
 export const generateStableWebDeviceId = (): string => {
   if (typeof globalThis.crypto?.randomUUID === 'function') {
@@ -189,17 +342,26 @@ export const importX25519PrivateKeyFlexible = async (
 }
 
 export const deriveX25519PublicKeyBase64 = async (privateKeyBase64: string): Promise<string> => {
-  const privateKey = await importX25519PrivateKeyFlexible(privateKeyBase64, { extractable: true })
-  const publicKey = await derivePublicKeyFromPrivateKey(privateKey)
-  return exportPublicKeyRawBase64(publicKey)
+  try {
+    const privateKey = await importX25519PrivateKeyFlexible(privateKeyBase64, { extractable: true })
+    const publicKey = await derivePublicKeyFromPrivateKey(privateKey)
+    return exportPublicKeyRawBase64(publicKey)
+  } catch {
+    return bytesToBase64(deriveX25519PublicKeyBytes(getRawX25519PrivateKeyBytes(privateKeyBase64)))
+  }
 }
 
 export const canImportX25519PrivateKey = async (privateKeyBase64: string): Promise<boolean> => {
   try {
-    await importX25519PrivateKeyFlexible(privateKeyBase64)
+    getRawX25519PrivateKeyBytes(privateKeyBase64)
     return true
   } catch {
-    return false
+    try {
+      await importX25519PrivateKeyFlexible(privateKeyBase64)
+      return true
+    } catch {
+      return false
+    }
   }
 }
 
@@ -233,31 +395,26 @@ export const generateX25519DeviceKeyMaterial = async (
 ): Promise<{ deviceId: string; publicKey: string; privateKey: string }> => {
   const subtle = ensureSubtleCrypto()
 
-  console.debug('generateKey algorithm:', X25519_ALGORITHM)
-
-  let keyPair: CryptoKeyPair
-
   try {
-    keyPair = (await subtle.generateKey(
+    const keyPair = (await subtle.generateKey(
       X25519_ALGORITHM,
       true,
       ['deriveBits'],
     )) as CryptoKeyPair
-  } catch (error) {
-    if (isUnrecognizedAlgorithmError(error)) {
-      throw createX25519UnsupportedError(error)
+
+    return {
+      deviceId,
+      publicKey: await exportPublicKeyRawBase64(keyPair.publicKey),
+      privateKey: bytesToBase64(new Uint8Array(await subtle.exportKey('pkcs8', keyPair.privateKey))),
     }
+  } catch {
+    const rawPrivateKey = randomBytes(X25519_PRIVATE_KEY_BYTES)
 
-    throw error
-  }
-
-  const publicKey = await exportPublicKeyRawBase64(keyPair.publicKey)
-  const privateKey = bytesToBase64(new Uint8Array(await subtle.exportKey('pkcs8', keyPair.privateKey)))
-
-  return {
-    deviceId,
-    publicKey,
-    privateKey,
+    return {
+      deviceId,
+      publicKey: bytesToBase64(deriveX25519PublicKeyBytes(rawPrivateKey)),
+      privateKey: rawX25519PrivateKeyToPkcs8Base64(rawPrivateKey),
+    }
   }
 }
 
