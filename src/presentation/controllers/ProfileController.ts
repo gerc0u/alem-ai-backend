@@ -3,6 +3,7 @@ import { CreateLicenseCertificationUseCase } from '../../application/use-cases/p
 import { DeleteEducationUseCase } from '../../application/use-cases/profile/DeleteEducationUseCase'
 import { DeleteLicenseCertificationUseCase } from '../../application/use-cases/profile/DeleteLicenseCertificationUseCase'
 import { LoadMyEducationsUseCase } from '../../application/use-cases/profile/LoadMyEducationsUseCase'
+import { LoadProfileHrByIinUseCase } from '../../application/use-cases/profile/LoadProfileHrByIinUseCase'
 import { LoadMyLicenseCertificationsUseCase } from '../../application/use-cases/profile/LoadMyLicenseCertificationsUseCase'
 import { LoadProfileStatsUseCase } from '../../application/use-cases/profile/LoadProfileStatsUseCase'
 import { LoadProfileUserUseCase } from '../../application/use-cases/profile/LoadProfileUserUseCase'
@@ -23,6 +24,7 @@ import type {
 import {
   toProfileEducationViewModel,
   toProfileEducationsViewModel,
+  toProfileHrViewModel,
   toProfileLicenseCertificationViewModel,
   toProfileLicenseCertificationsViewModel,
   toProfileStatsViewModel,
@@ -39,6 +41,7 @@ export interface ProfileLoadResult {
 
 export class ProfileController {
   private readonly loadProfileUserUseCase: LoadProfileUserUseCase
+  private readonly loadProfileHrByIinUseCase: LoadProfileHrByIinUseCase
   private readonly loadProfileStatsUseCase: LoadProfileStatsUseCase
   private readonly loadMyEducationsUseCase: LoadMyEducationsUseCase
   private readonly loadMyLicenseCertificationsUseCase: LoadMyLicenseCertificationsUseCase
@@ -51,6 +54,7 @@ export class ProfileController {
 
   constructor(
     loadProfileUserUseCase: LoadProfileUserUseCase,
+    loadProfileHrByIinUseCase: LoadProfileHrByIinUseCase,
     loadProfileStatsUseCase: LoadProfileStatsUseCase,
     loadMyEducationsUseCase: LoadMyEducationsUseCase,
     loadMyLicenseCertificationsUseCase: LoadMyLicenseCertificationsUseCase,
@@ -62,6 +66,7 @@ export class ProfileController {
     deleteLicenseCertificationUseCase: DeleteLicenseCertificationUseCase,
   ) {
     this.loadProfileUserUseCase = loadProfileUserUseCase
+    this.loadProfileHrByIinUseCase = loadProfileHrByIinUseCase
     this.loadProfileStatsUseCase = loadProfileStatsUseCase
     this.loadMyEducationsUseCase = loadMyEducationsUseCase
     this.loadMyLicenseCertificationsUseCase = loadMyLicenseCertificationsUseCase
@@ -80,6 +85,16 @@ export class ProfileController {
       this.loadMyEducationsUseCase.execute(),
       this.loadMyLicenseCertificationsUseCase.execute(),
     ])
+    const hrLookupIin =
+      userResult.status === 'fulfilled' && typeof userResult.value.iin === 'string'
+        ? userResult.value.iin.trim()
+        : ''
+
+    const hrResult = hrLookupIin
+      ? await Promise.allSettled([this.loadProfileHrByIinUseCase.execute(hrLookupIin)]).then(
+          (results) => results[0],
+        )
+      : null
 
     const isUnauthorizedRejection = (result: PromiseSettledResult<unknown>): boolean =>
       result.status === 'rejected' &&
@@ -89,6 +104,10 @@ export class ProfileController {
     return {
       viewModel: {
         user: userResult.status === 'fulfilled' ? toProfileUserViewModel(userResult.value) : null,
+        hrProfile:
+          hrResult?.status === 'fulfilled' && hrResult.value
+            ? toProfileHrViewModel(hrResult.value)
+            : null,
         stats: statsResult.status === 'fulfilled' ? toProfileStatsViewModel(statsResult.value) : null,
         sections:
           educationsResult.status === 'fulfilled' && licensesResult.status === 'fulfilled'

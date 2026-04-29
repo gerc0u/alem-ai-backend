@@ -5,6 +5,8 @@ type AppToastVariant = 'success' | 'error' | 'info' | 'warning'
 
 interface AppToastProps {
   message: string
+  title?: string
+  subtitle?: string
   variant?: AppToastVariant
   onClose?: () => void
   autoCloseMs?: number
@@ -13,36 +15,44 @@ interface AppToastProps {
 
 const tone = {
   success: {
-    wrapper: 'border-[#D7EBDD] bg-[#F0FAF3] text-[#0A8F5C]',
-    iconWrap: 'bg-[#E2F7EA]',
+    wrapper: 'border-[#CFE9D7] bg-gradient-to-br from-[#F8FFFB] to-[#EFFAF3] text-[#0F7D4F]',
+    iconWrap: 'bg-[#E5F7EC]',
+    title: 'text-[#0A6D46]',
+    subtitle: 'text-[#4D8C6C]',
     icon: 'check_circle',
-    iconColor: '#0A8F5C',
+    iconColor: '#0F7D4F',
     closeAfterMs: 2400,
   },
   error: {
-    wrapper: 'border-[#F4C8C8] bg-[#FFF6F6] text-[#C53030]',
+    wrapper: 'border-[#F1C9C9] bg-gradient-to-br from-[#FFF9F9] to-[#FFF1F1] text-[#B32626]',
     iconWrap: 'bg-[#FDEBEC]',
+    title: 'text-[#A61F1F]',
+    subtitle: 'text-[#A95959]',
     icon: 'error',
-    iconColor: '#C53030',
+    iconColor: '#B32626',
     closeAfterMs: 5200,
   },
   warning: {
-    wrapper: 'border-[#F6DEB8] bg-[#FFF8EC] text-[#B7791F]',
+    wrapper: 'border-[#F2DEBB] bg-gradient-to-br from-[#FFFDF8] to-[#FFF7EA] text-[#A56A12]',
     iconWrap: 'bg-[#FFF1D6]',
+    title: 'text-[#915B0E]',
+    subtitle: 'text-[#9D7A43]',
     icon: 'warning',
-    iconColor: '#B7791F',
+    iconColor: '#A56A12',
     closeAfterMs: 5600,
   },
   info: {
-    wrapper: 'border-[#D8E9FB] bg-[#EBF4FE] text-[#1E88E5]',
-    iconWrap: 'bg-[#DCEEFF]',
+    wrapper: 'border-[#D6E8FE] bg-gradient-to-br from-[#FAFDFF] to-[#EEF5FF] text-[#1F6FD1]',
+    iconWrap: 'bg-[#E8F1FF]',
+    title: 'text-[#1261C2]',
+    subtitle: 'text-[#5F7FA9]',
     icon: 'info',
-    iconColor: '#1E88E5',
+    iconColor: '#1F6FD1',
     closeAfterMs: 3200,
   },
 } as const
 
-export default function AppToast({ message, variant = 'info', onClose, autoCloseMs, floating = true }: AppToastProps) {
+export default function AppToast({ message, title, subtitle, variant = 'info', onClose, autoCloseMs, floating = true }: AppToastProps) {
   const styles = tone[variant]
 
   useEffect(() => {
@@ -58,17 +68,22 @@ export default function AppToast({ message, variant = 'info', onClose, autoClose
   }, [autoCloseMs, onClose, styles.closeAfterMs])
 
   return (
-    <div className={`${floating ? 'fixed right-4 top-16 z-[9999] w-[min(460px,calc(100vw-2rem))]' : 'w-full'} flex items-start gap-3 rounded-xl border px-3 py-2.5 shadow-[0_10px_28px_rgba(10,22,40,0.16)] ${styles.wrapper}`}>
-      <span className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${styles.iconWrap}`}>
+    <div className={`${floating ? 'fixed right-4 top-16 z-[9999] w-[min(460px,calc(100vw-2rem))]' : 'w-full'} flex items-start gap-3 rounded-2xl border px-3.5 py-3 shadow-[0_12px_28px_rgba(10,22,40,0.12)] backdrop-blur-sm ${styles.wrapper}`}>
+      <span className={`mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${styles.iconWrap}`}>
         <MaterialSymbol name={styles.icon} size={14} color={styles.iconColor} />
       </span>
-      <p className="flex-1 text-sm font-semibold leading-5">{message}</p>
+      <div className="min-w-0 flex-1">
+        {title ? (
+          <p className={`truncate text-[15px] font-semibold leading-5 ${styles.title}`}>{title}</p>
+        ) : null}
+        <p className={`line-clamp-2 text-[13px] leading-5 ${title ? styles.subtitle : styles.title}`}>{subtitle || message}</p>
+      </div>
       {onClose ? (
         <button
           type="button"
           aria-label="Закрыть уведомление"
           onClick={onClose}
-          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition hover:bg-black/5"
+          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition hover:bg-black/5"
         >
           <MaterialSymbol name="close" size={14} color="currentColor" />
         </button>

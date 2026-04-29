@@ -1,4 +1,5 @@
 import type { ProfileStats } from '../../domain/entities/ProfileStats'
+import type { ProfileHr } from '../../domain/entities/ProfileHr'
 import type { ProfileUser } from '../../domain/entities/ProfileUser'
 import type { AvailabilityStatus, CurrentProfile } from '../../domain/entities/profile-settings/ProfileSettingsModels'
 import type {
@@ -40,8 +41,18 @@ export interface ProfileUserViewModel {
 
 export interface ProfilePageViewModel {
   user: ProfileUserViewModel | null
+  hrProfile: ProfileHrViewModel | null
   stats: ProfileStatsViewModel | null
   sections: ProfileSectionsViewModel | null
+}
+
+export interface ProfileHrViewModel {
+  nameGo: string
+  docType: string
+  jobName: string
+  subName: string
+  lastOrderDate: string
+  lastOrderNumber: string
 }
 
 export interface ProfileEducationViewModel {
@@ -138,6 +149,15 @@ export const toProfileStatsViewModel = (stats: ProfileStats): ProfileStatsViewMo
     skills,
   }
 }
+
+export const toProfileHrViewModel = (hr: ProfileHr): ProfileHrViewModel => ({
+  nameGo: hr.nameGo,
+  docType: hr.docType,
+  jobName: hr.jobName,
+  subName: hr.subName,
+  lastOrderDate: hr.lastOrderDate,
+  lastOrderNumber: hr.lastOrderNumber,
+})
 
 export const toProfileEducationsViewModel = (
   response: EducationListResponse,

@@ -80,11 +80,12 @@ const SendToMessengerModal = ({ isOpen, onClose, file }) => {
 
             // 2. Prepare message content
             const type = 'text';
+            const baseUrl = import.meta.env.BASE_URL || '/';
             let link;
             if (window.location.origin) {
-                link = `${window.location.origin}/editor-external/${file.id}`;
+                link = `${window.location.origin}${baseUrl}editor-external/${file.id}`;
             } else {
-                link = `http://92.38.48.9:3000/editor-external/${file.id}`;
+                link = `http://92.38.48.9:3000${baseUrl}editor-external/${file.id}`;
             }
             const content = `📄 Вам отправили документ "${file.name}" через Alem Drive\n\nПросмотреть: ${link}`;
 

@@ -93,6 +93,9 @@ interface TaskDto {
   board_id: string
   column_id: string
   sprint_id?: string
+  task_number?: number
+  task_key?: string
+  link?: string
   title: string
   description?: string
   priority?: 'low' | 'medium' | 'high' | 'critical'
@@ -106,6 +109,8 @@ interface TaskDto {
   updated_at?: string
   attachments?: AttachmentDto[]
   labels?: LabelDto[]
+  parent_id?: string | null
+  subtasks?: TaskDto[]
 }
 
 interface MemberDto {
@@ -312,6 +317,9 @@ const mapTask = (value: TaskDto): BoardTask => ({
   boardId: value.board_id,
   columnId: value.column_id,
   sprintId: value.sprint_id ?? '',
+  taskNumber: Number(value.task_number ?? 0),
+  taskKey: value.task_key ?? '',
+  link: value.link ?? '',
   title: value.title,
   description: value.description ?? '',
   priority: value.priority ?? 'medium',
@@ -325,6 +333,8 @@ const mapTask = (value: TaskDto): BoardTask => ({
   updatedAt: value.updated_at ?? '',
   attachments: Array.isArray(value.attachments) ? value.attachments.map(mapAttachment) : [],
   labels: Array.isArray(value.labels) ? value.labels.map(mapLabel) : [],
+  parentId: value.parent_id ?? undefined,
+  subtasks: Array.isArray(value.subtasks) ? value.subtasks.map(mapTask) : [],
 })
 
 const mapColumn = (value: ColumnDto): BoardColumn => ({
@@ -657,7 +667,8 @@ export class HttpBoardRepository implements BoardRepository {
         sprint_id: payload.sprintId,
         assignee_ids: payload.assigneeIds,
         original_estimate_sec: payload.originalEstimateSec,
-        parent_id: payload.parentId,
+        parent_id: payload.parentId ?? undefined,
+        clear_parent_id: payload.clearParentId || undefined,
         add_attachment_file_ids: payload.addAttachmentFileIds,
         status: payload.status,
         label_ids: payload.labelIds,

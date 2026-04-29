@@ -1,4 +1,5 @@
 import type { ProfileStats } from '../../domain/entities/ProfileStats'
+import type { ProfileHr } from '../../domain/entities/ProfileHr'
 import type { ProfileUser } from '../../domain/entities/ProfileUser'
 import type { SaveE2eeKeyBackupInput } from '../../domain/entities/WebE2eeBootstrap'
 import {
@@ -62,6 +63,23 @@ interface ProfileStatsDto {
   avg_digital_proficiency: number
   avg_crisis_communication: number
   avg_service_design_thinking: number
+}
+
+interface HrProfileDto {
+  name_go?: string
+  doc_type?: string
+  job_name?: string
+  sub_name?: string
+  last_order_date?: string
+  last_order_number?: string
+}
+
+interface HrSearchItemDto {
+  hr_profile?: HrProfileDto | null
+}
+
+interface HrSearchResponseDto {
+  items?: HrSearchItemDto[]
 }
 
 interface UserEducationItemDto {
@@ -235,6 +253,24 @@ const toProfileStats = (dto: ProfileStatsDto): ProfileStats => ({
   avgServiceDesignThinking: Number(dto.avg_service_design_thinking ?? 0),
 })
 
+const normalizeIsoDate = (value?: string): string => {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) {
+    return value
+  }
+  return date.toISOString().slice(0, 10)
+}
+
+const toProfileHr = (dto: HrProfileDto): ProfileHr => ({
+  nameGo: dto.name_go ?? '',
+  docType: dto.doc_type ?? '',
+  jobName: dto.job_name ?? '',
+  subName: dto.sub_name ?? '',
+  lastOrderDate: normalizeIsoDate(dto.last_order_date),
+  lastOrderNumber: dto.last_order_number ?? '',
+})
+
 const toUserEducationItem = (dto: UserEducationItemDto): UserEducationItem => ({
   id: Number(dto.id ?? 0),
   userId: Number(dto.user_id ?? 0),
@@ -300,6 +336,16 @@ export class HttpProfileRepository implements ProfileRepository {
   async getMyProfile(): Promise<ProfileUser> {
     const profile = await this.getMe()
     return toProfileUser(profile)
+  }
+
+  async getHrProfileByIin(iin: string): Promise<ProfileHr | null> {
+    if (!iin.trim()) return null
+
+    const response = await this.authorizedFetch(`/api/v1/users/hr?q=${encodeURIComponent(iin)}`)
+    const data = (await response.json()) as HrSearchResponseDto
+    const item = Array.isArray(data.items) ? data.items[0] : undefined
+    if (!item?.hr_profile) return null
+    return toProfileHr(item.hr_profile)
   }
 
   async getMyStats(): Promise<ProfileStats> {

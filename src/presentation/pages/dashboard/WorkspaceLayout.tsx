@@ -1,6 +1,6 @@
 /* eslint-disable */
 // @ts-nocheck
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { LogoutUseCase } from '../../../application/use-cases/auth/LogoutUseCase'
 import { NotificationRealtimeClient } from '../../../infrastructure/notifications/NotificationRealtimeClient'
@@ -9,6 +9,7 @@ import { HttpChatRepository } from '../../../infrastructure/repositories/HttpCha
 import { LocalStorageAuthSessionStore } from '../../../infrastructure/storage/LocalStorageAuthSessionStore'
 import TopNavLayout from '../../../shared/ui/TopNavLayout'
 import WorkspaceTopNav from '../../../shared/ui/WorkspaceTopNav'
+import AppToast from '../../../shared/ui/AppToast'
 import { AUTH_SESSION_EXPIRED_EVENT, type AuthSessionExpiredDetail } from '../../../shared/auth/authSessionEvents'
 import { consumeAuthFlashNotice, storeAuthFlashNotice, type AuthFlashNotice } from '../../../shared/auth/authFlashNotice'
 import { C } from './model/constants'
@@ -20,6 +21,14 @@ import { createNotificationController } from '../../notifications/createNotifica
 import type { NotificationItemViewModel } from '../../view-models/NotificationViewModel'
 
 const MESSENGER_UNREAD_COUNT_EVENT = 'messenger:unread-count-changed'
+const GLOBAL_TOAST_LIMIT = 4
+
+type GlobalToastItem = {
+  id: string
+  title: string
+  subtitle: string
+  variant: 'success' | 'error' | 'info' | 'warning'
+}
 
 const flashNoticeStyles: Record<AuthFlashNotice['kind'], { bg: string; border: string; text: string }> = {
   info: { bg: '#EEF6FF', border: '#BFDBFE', text: '#1D4ED8' },
@@ -61,8 +70,22 @@ const getRealtimeIcon = (eventType: string): string => {
   if (eventType.includes('call')) return 'call'
   if (eventType.includes('message') || eventType === 'typing') return 'forum'
   if (eventType.includes('chat')) return 'forum'
+  if (eventType.includes('kanban') || eventType.includes('task')) return 'task_alt'
+  if (eventType.includes('security') || eventType.includes('login')) return 'shield'
   if (eventType.includes('status')) return 'badge'
   return 'notifications'
+}
+
+const pickFirstText = (...values: unknown[]): string => {
+  for (const value of values) {
+    if (typeof value === 'string') {
+      const normalized = value.trim()
+      if (normalized) {
+        return normalized
+      }
+    }
+  }
+  return ''
 }
 
 const toRealtimeNotification = (event: Record<string, unknown>): NotificationItemViewModel | null => {
@@ -81,13 +104,32 @@ const toRealtimeNotification = (event: Record<string, unknown>): NotificationIte
       ? event.messageId
       : ''
   const createdAt = parseEventTimestamp(event.created_at ?? event.timestamp)
-  const senderName = typeof eventContent.from_name === 'string'
-    ? eventContent.from_name
-    : typeof eventContent.sender_name === 'string'
-      ? eventContent.sender_name
-      : 'Система'
+  const senderName = pickFirstText(
+    eventContent.sender_full_name,
+    eventContent.senderFullName,
+    eventContent.from_full_name,
+    eventContent.fromFullName,
+    eventContent.from_name,
+    eventContent.fromName,
+    eventContent.sender_name,
+    eventContent.senderName,
+    eventContent.author_name,
+    eventContent.authorName,
+    eventContent.user_name,
+    eventContent.username,
+    eventContent.sender_username,
+    eventContent.senderUsername,
+    eventContent.full_name,
+    eventContent.name,
+    event.from_name,
+    event.sender_name,
+  )
+  const senderId = typeof event.from === 'number' && Number.isFinite(event.from) ? event.from : null
+  const resolvedSenderName = senderName || (senderId && senderId > 0 ? `User ${senderId}` : 'Система')
   const roomName = typeof eventContent.room_name === 'string' ? eventContent.room_name : ''
   const callRoom = typeof eventContent.room_id === 'string' ? eventContent.room_id : ''
+  const title = typeof event.title === 'string' && event.title.trim() ? event.title.trim() : ''
+  const content = typeof event.content === 'string' && event.content.trim() ? event.content.trim() : ''
   const idParts = [
     eventType,
     typeof event.id === 'string' ? event.id : '',
@@ -103,7 +145,7 @@ const toRealtimeNotification = (event: Record<string, unknown>): NotificationIte
         id: fallbackId,
         type: eventType,
         title: 'Новое сообщение',
-        subtitle: `${senderName}${roomName ? ` · ${roomName}` : ''} · ${toReadableDate(createdAt)}`,
+        subtitle: `${resolvedSenderName}${roomName ? ` · ${roomName}` : ''} · ${toReadableDate(createdAt)}`,
         isRead: false,
         icon: getRealtimeIcon(eventType),
         createdAt,
@@ -113,7 +155,7 @@ const toRealtimeNotification = (event: Record<string, unknown>): NotificationIte
         id: fallbackId,
         type: eventType,
         title: 'Входящий звонок',
-        subtitle: `${senderName}${callRoom ? ` · ${callRoom}` : ''} · ${toReadableDate(createdAt)}`,
+        subtitle: `${resolvedSenderName}${callRoom ? ` · ${callRoom}` : ''} · ${toReadableDate(createdAt)}`,
         isRead: false,
         icon: getRealtimeIcon(eventType),
         createdAt,
@@ -123,7 +165,7 @@ const toRealtimeNotification = (event: Record<string, unknown>): NotificationIte
         id: fallbackId,
         type: eventType,
         title: 'Набор текста',
-        subtitle: `${senderName} печатает...`,
+        subtitle: `${resolvedSenderName} печатает...`,
         isRead: true,
         icon: getRealtimeIcon(eventType),
         createdAt,
@@ -153,7 +195,7 @@ const toRealtimeNotification = (event: Record<string, unknown>): NotificationIte
         id: fallbackId,
         type: eventType,
         title: 'Статус пользователя',
-        subtitle: `${senderName} · ${toReadableDate(createdAt)}`,
+        subtitle: `${resolvedSenderName} · ${toReadableDate(createdAt)}`,
         isRead: true,
         icon: getRealtimeIcon(eventType),
         createdAt,
@@ -163,13 +205,24 @@ const toRealtimeNotification = (event: Record<string, unknown>): NotificationIte
         id: fallbackId,
         type: eventType,
         title: 'Уведомление',
-        subtitle: `${senderName} · ${toReadableDate(createdAt)}`,
+        subtitle: `${resolvedSenderName} · ${toReadableDate(createdAt)}`,
         isRead: false,
         icon: getRealtimeIcon(eventType),
         createdAt,
       }
     default:
-      return null
+      if (!title && !content) {
+        return null
+      }
+      return {
+        id: fallbackId,
+        type: eventType,
+        title: title || 'Уведомление',
+        subtitle: content || toReadableDate(createdAt),
+        isRead: false,
+        icon: getRealtimeIcon(eventType),
+        createdAt,
+      }
   }
 }
 
@@ -190,6 +243,19 @@ const mergeNotifications = (
     .slice(0, 60)
 }
 
+const toGlobalToast = (notification: NotificationItemViewModel): GlobalToastItem | null => {
+  if (notification.type === 'typing') {
+    return null
+  }
+
+  return {
+    id: notification.id,
+    title: notification.title,
+    subtitle: notification.subtitle,
+    variant: notification.type === 'incoming_call' ? 'warning' : 'info',
+  }
+}
+
 export default function WorkspaceLayout() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -201,9 +267,11 @@ export default function WorkspaceLayout() {
   const [dashboardData, setDashboardData] = useState(getDefaultHomeDashboardViewModel())
   const [notifications, setNotifications] = useState<NotificationItemViewModel[]>([])
   const [chatUnreadCount, setChatUnreadCount] = useState(0)
+  const [globalToasts, setGlobalToasts] = useState<GlobalToastItem[]>([])
   const [flashNotice, setFlashNotice] = useState<AuthFlashNotice | null>(() => consumeAuthFlashNotice())
   const [isNotificationsBootstrapped, setIsNotificationsBootstrapped] = useState(false)
   const [, setNotificationSocketStatus] = useState('idle')
+  const shownRealtimeToastIdsRef = useRef<Set<string>>(new Set())
 
   const authRepository = useMemo(() => new HttpAuthRepository(), [])
   const sessionStore = useMemo(() => new LocalStorageAuthSessionStore(), [])
@@ -292,6 +360,20 @@ export default function WorkspaceLayout() {
       const mapped = toRealtimeNotification(event)
       if (!mapped) return
       setNotifications((prev) => mergeNotifications(prev, mapped))
+
+      const toast = toGlobalToast(mapped)
+      if (!toast) return
+      if (shownRealtimeToastIdsRef.current.has(toast.id)) return
+
+      shownRealtimeToastIdsRef.current.add(toast.id)
+      setGlobalToasts((prev) => {
+        const next = [toast, ...prev.filter((item) => item.id !== toast.id)]
+        return next.slice(0, GLOBAL_TOAST_LIMIT)
+      })
+
+      if (shownRealtimeToastIdsRef.current.size > 200) {
+        shownRealtimeToastIdsRef.current = new Set([toast.id])
+      }
     })
 
     if (isNotificationsBootstrapped) {
@@ -389,6 +471,10 @@ export default function WorkspaceLayout() {
     }
   }, [isLoggingOut, logoutUseCase, navigate, notificationRealtimeClient])
 
+  const handleCloseGlobalToast = useCallback((toastId: string) => {
+    setGlobalToasts((prev) => prev.filter((item) => item.id !== toastId))
+  }, [])
+
   const topNav = (
     <>
       {flashNotice ? (
@@ -448,12 +534,30 @@ export default function WorkspaceLayout() {
       realtimeClient={notificationRealtimeClient}
       sessionStore={sessionStore}
     >
-      <TopNavLayout
-        background={C.bg}
-        fontFamily="'Inter', sans-serif"
-        outletContext={{ activeNav: routeActiveNav, setActiveNav: setManualActiveNav, dashboardData }}
-        topNav={topNav}
-      />
+      <>
+        <TopNavLayout
+          background={C.bg}
+          fontFamily="'Inter', sans-serif"
+          outletContext={{ activeNav: routeActiveNav, setActiveNav: setManualActiveNav, dashboardData }}
+          topNav={topNav}
+        />
+        {globalToasts.length > 0 ? (
+          <div className="pointer-events-none fixed right-4 top-16 z-[9999] flex w-[min(460px,calc(100vw-2rem))] flex-col gap-2">
+            {globalToasts.map((toast) => (
+              <div key={toast.id} className="pointer-events-auto">
+                <AppToast
+                  message={toast.subtitle}
+                  title={toast.title}
+                  subtitle={toast.subtitle}
+                  variant={toast.variant}
+                  floating={false}
+                  onClose={() => handleCloseGlobalToast(toast.id)}
+                />
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </>
     </CallManagerProvider>
   )
 }

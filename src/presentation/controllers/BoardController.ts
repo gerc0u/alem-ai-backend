@@ -200,7 +200,7 @@ export class BoardController {
     dueAt?: string
     columnId?: string
     originalEstimateSec?: number
-    parentId?: string
+    parentId?: string | null
     attachmentFileIds?: string[]
   }): Promise<BoardTask> {
     const created = await this.manageBoardTasksUseCase.createTask({
@@ -248,7 +248,8 @@ export class BoardController {
     sprintId?: string
     assigneeIds?: number[]
     originalEstimateSec?: number
-    parentId?: string
+    parentId?: string | null
+    clearParentId?: boolean
     addAttachmentFileIds?: string[]
     status?: string
     labelIds?: string[]
