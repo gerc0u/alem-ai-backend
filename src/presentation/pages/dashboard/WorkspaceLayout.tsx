@@ -88,6 +88,23 @@ const pickFirstText = (...values: unknown[]): string => {
   return ''
 }
 
+const toFiniteNumber = (value: unknown): number | null => {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value
+  }
+
+  if (typeof value === 'string') {
+    const trimmed = value.trim()
+    if (!trimmed) return null
+    const parsed = Number(trimmed)
+    if (Number.isFinite(parsed)) {
+      return parsed
+    }
+  }
+
+  return null
+}
+
 const toRealtimeNotification = (event: Record<string, unknown>): NotificationItemViewModel | null => {
   const eventType = typeof event.type === 'string' ? event.type : ''
   if (!eventType) return null
@@ -244,7 +261,7 @@ const mergeNotifications = (
 }
 
 const toGlobalToast = (notification: NotificationItemViewModel): GlobalToastItem | null => {
-  if (notification.type === 'typing') {
+  if (notification.type === 'typing' || notification.type === 'user_status') {
     return null
   }
 
@@ -357,6 +374,21 @@ export default function WorkspaceLayout() {
     })
 
     const unsubscribeEvents = notificationRealtimeClient.subscribe((event) => {
+      const eventType = typeof event.type === 'string' ? event.type : ''
+      const eventContent = event.content && typeof event.content === 'object' ? (event.content as Record<string, unknown>) : null
+      const senderId = toFiniteNumber(
+        eventContent?.sender_id ??
+        eventContent?.senderId ??
+        eventContent?.author_id ??
+        eventContent?.authorId ??
+        eventContent?.user_id ??
+        eventContent?.userId ??
+        event.from,
+      )
+      if (currentUserId !== null && senderId === currentUserId && (eventType === 'new_message' || eventType === 'typing')) {
+        return
+      }
+
       const mapped = toRealtimeNotification(event)
       if (!mapped) return
       setNotifications((prev) => mergeNotifications(prev, mapped))
@@ -385,7 +417,7 @@ export default function WorkspaceLayout() {
       unsubscribeEvents()
       notificationRealtimeClient.disconnect()
     }
-  }, [isNotificationsBootstrapped, notificationRealtimeClient])
+  }, [currentUserId, isNotificationsBootstrapped, notificationRealtimeClient])
 
   useEffect(() => {
     if (typeof window === 'undefined') {
