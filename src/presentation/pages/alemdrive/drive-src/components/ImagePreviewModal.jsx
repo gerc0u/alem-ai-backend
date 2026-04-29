@@ -72,6 +72,17 @@ const ImagePreviewModal = ({ isOpen, onClose, file }) => {
         };
     }, [blobUrl]);
 
+    useEffect(() => {
+        if (!isOpen) return undefined;
+        const onKeyDown = (event) => {
+            if (event.key === 'Escape') {
+                onClose?.();
+            }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [isOpen, onClose]);
+
     if (!isOpen || !file) return null;
 
     const isPdf = file.mime_type === 'application/pdf' || /\.pdf$/i.test(file.name);
@@ -79,7 +90,10 @@ const ImagePreviewModal = ({ isOpen, onClose, file }) => {
 
     return (
         <AnimatePresence>
-            <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/90 backdrop-blur-md">
+            <div
+                className="fixed inset-0 z-[60] flex items-center justify-center bg-black/90 backdrop-blur-md"
+                onClick={onClose}
+            >
                 <button
                     onClick={onClose}
                     className="absolute top-4 right-4 text-white/70 hover:text-white transition-colors z-[70]"

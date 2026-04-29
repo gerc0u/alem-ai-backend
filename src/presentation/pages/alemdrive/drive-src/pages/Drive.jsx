@@ -30,6 +30,15 @@ const item = {
     show: { opacity: 1, y: 0 }
 };
 
+const ALLOWED_UPLOAD_EXTENSIONS = ['docx', 'xlsx', 'pdf', 'pptx', 'txt'];
+const ALLOWED_UPLOAD_MIME_TYPES = new Set([
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'application/pdf',
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    'text/plain',
+]);
+
 const Drive = ({ mode = 'my-drive' }) => {
     const [files, setFiles] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -397,6 +406,15 @@ const Drive = ({ mode = 'my-drive' }) => {
         const file = e.target.files[0];
         if (!file) return;
 
+        const extension = file.name.split('.').pop()?.toLowerCase() || '';
+        const isAllowedExtension = ALLOWED_UPLOAD_EXTENSIONS.includes(extension);
+        const isAllowedMime = ALLOWED_UPLOAD_MIME_TYPES.has(file.type);
+        if (!isAllowedExtension && !isAllowedMime) {
+            addToast('Разрешены только файлы: docx, xlsx, pdf, pptx, txt', 'error');
+            if (fileInputRef.current) fileInputRef.current.value = '';
+            return;
+        }
+
         try {
             addToast(`Загрузка файла "${file.name}"...`, 'info');
             await uploadFile(file, currentFolderId);
@@ -632,6 +650,13 @@ const Drive = ({ mode = 'my-drive' }) => {
                     )}
                     {mode === 'my-drive' && !isCreatingFolder && (
                         <div className="flex items-center space-x-2">
+                            <button
+                                onClick={handleUploadClick}
+                                className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50"
+                            >
+                                <UploadCloud className="h-4 w-4" />
+                                <span>Загрузить</span>
+                            </button>
                             <CreateMenu
                                 onCreateFolder={() => setIsCreatingFolder(true)}
                                 onCreateFile={(type) => {
@@ -807,6 +832,7 @@ const Drive = ({ mode = 'my-drive' }) => {
                 type="file"
                 ref={fileInputRef}
                 onChange={handleFileChange}
+                accept=".docx,.xlsx,.pdf,.pptx,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain"
                 className="hidden"
             />
 

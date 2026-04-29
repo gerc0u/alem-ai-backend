@@ -6,7 +6,7 @@ import { normalizeBackendAssetUrl } from '../../../infrastructure/http/normalize
 import { LocalStorageAuthSessionStore } from '../../../infrastructure/storage/LocalStorageAuthSessionStore'
 import MaterialSymbol from '../../../shared/ui/MaterialSymbol'
 
-type Mode = 'notes' | 'archive' | 'trash'
+type Mode = 'notes' | 'trash'
 type Block =
   | { id: string; type: 'paragraph'; runs: { text: string; marks?: string[] }[] }
   | { id: string; type: 'checklist'; items: { id: string; text: string; checked?: boolean; is_done?: boolean }[] }
@@ -16,20 +16,20 @@ type Doc = { type: 'doc'; version: number; blocks: Block[] }
 type Note = { id: string; title?: string; content?: string; content_text?: string; content_doc?: Doc | null; type?: string; checklist_items?: any[]; folder_id?: string | null; is_pinned?: boolean; is_deleted?: boolean; is_archived?: boolean; updated_at?: string; version: number; attachments?: any[] }
 type Folder = { id: string; name: string; sort_order?: number }
 
-const c = { 
-  bg: '#F3F7FD', 
-  panel: 'rgba(255, 255, 255, 0.76)', 
-  glass: 'rgba(255, 255, 255, 0.18)',
+const c = {
+  bg: '#EDF0F7',
+  panel: '#FFFFFF',
+  glass: '#FFFFFF',
   surface: '#FFFFFF',
-  border: 'rgba(148, 163, 184, 0.18)', 
-  borderHover: 'rgba(59, 130, 246, 0.18)',
-  text: '#18181B', 
-  muted: '#71717A', 
-  accent: '#18181B', 
-  primary: '#0F172A',
-  brand: '#3B82F6',
-  danger: '#EF4444', 
-  success: '#10B981',
+  border: '#DDE3EE',
+  borderHover: '#EAEFF8',
+  text: '#0A1628',
+  muted: '#8497B4',
+  accent: '#0A1628',
+  primary: '#1E88E5',
+  brand: '#1E88E5',
+  danger: '#DC2626',
+  success: '#15803D',
   indigo: '#4F46E5',
 }
 const bid = (p = 'b') => `${p}_${Date.now()}_${Math.random().toString(16).slice(2)}`
@@ -46,6 +46,8 @@ const hasRich = (d: Doc) => d.blocks.some((b) => b.type === 'table' || b.type ==
 const dateOf = (v?: string) => { const d = new Date(v || ''); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('ru-RU', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) }
 const draftKey = (title: string, doc: Doc) => JSON.stringify({ title, doc })
 const sameMarks = (a?: string[], b?: string[]) => JSON.stringify([...(a ?? [])].sort()) === JSON.stringify([...(b ?? [])].sort())
+const colorMark = (marks?: string[]) => (marks ?? []).find((m) => m.startsWith('color:')) ?? ''
+const stripColorMarks = (marks?: string[]) => (marks ?? []).filter((m) => !m.startsWith('color:'))
 const toggleMarkInRuns = (runs: { text: string; marks?: string[] }[], start: number, end: number, markName: string) => {
   const textLength = runs.reduce((sum, run) => sum + run.text.length, 0)
   const from = Math.max(0, Math.min(start, end, textLength))
@@ -107,7 +109,7 @@ export default function NotesPage() {
   const upsert = (n: Note) => setItems((prev) => (prev.some((x) => x.id === n.id) ? prev.map((x) => x.id === n.id ? n : x) : [n, ...prev]).sort((a, b) => Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned)) || new Date(b.updated_at || '').getTime() - new Date(a.updated_at || '').getTime()))
   const loadFolders = useCallback(async () => setFolders(foldersOf(await api('/api/v1/notes/folders')).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))), [api])
   const loadNotes = useCallback(async (reset = true) => {
-    const p = new URLSearchParams({ limit: '20', isDeleted: mode === 'trash' ? 'true' : 'false', isArchived: mode === 'archive' ? 'true' : 'false' })
+    const p = new URLSearchParams({ limit: '20', isDeleted: mode === 'trash' ? 'true' : 'false', isArchived: 'false' })
     if (folderId && mode === 'notes') p.set('folderId', folderId)
     if (q.trim()) p.set('q', q.trim())
     if (!reset && cursor) p.set('cursor', cursor)
@@ -195,13 +197,32 @@ export default function NotesPage() {
   const hardDelete = async () => { if (!note) return; await api(`/api/v1/notes/${note.id}/hard`, { method: 'DELETE', body: JSON.stringify({ version: note.version }) }); setItems((old) => old.filter((x) => x.id !== note.id)); setNote(null) }
   const patchBlock = (id: string, next: Block) => setDoc((d) => ({ ...d, blocks: d.blocks.map((b) => b.id === id ? next : b) }))
   const removeBlock = (id: string) => setDoc((d) => {
-    return { ...d, blocks: d.blocks.map((b) => b.id === id ? (b.type === 'paragraph' ? { ...b, runs: [{ text: '' }] } : b) : b) }
+    const nextBlocks = d.blocks.filter((b) => b.id !== id)
+    if (nextBlocks.length === 0) {
+      return { ...d, blocks: [{ id: bid('p'), type: 'paragraph', runs: [{ text: '' }] }] }
+    }
+    return { ...d, blocks: nextBlocks }
   })
   const addBlock = (b: Block) => { setDoc((d) => ({ ...d, blocks: [...d.blocks, b] })); setActiveMarks([]) }
+  const insertBlockAfter = (afterId: string, b: Block) => {
+    setDoc((d) => {
+      const idx = d.blocks.findIndex((x) => x.id === afterId)
+      if (idx < 0) return { ...d, blocks: [...d.blocks, b] }
+      const blocks = [...d.blocks]
+      blocks.splice(idx + 1, 0, b)
+      return { ...d, blocks }
+    })
+    setActiveMarks([])
+  }
   const mark = (m: string) => {
-    document.execCommand(m === 'bold' ? 'bold' : 'italic', false)
+    const command = m === 'bold' ? 'bold' : m === 'italic' ? 'italic' : 'strikeThrough'
+    document.execCommand(command, false)
     setActiveMarks((prev) => prev.includes(m) ? prev.filter((x) => x !== m) : [...prev, m])
     // Синхронизация произойдет через onInput
+  }
+  const setTextColor = (color: string) => {
+    document.execCommand('foreColor', false, color)
+    setActiveMarks((prev) => [...stripColorMarks(prev), `color:${color}`])
   }
   const upload = async (file: File) => {
     if (!note) return
@@ -221,303 +242,315 @@ export default function NotesPage() {
   return (
     <>
       <style>{`
-        .studio-ui * { box-sizing: border-box; transition: all 0.2s ease-out; }
-        .studio-ui ::-webkit-scrollbar { width: 4px; height: 4px; }
-        .studio-ui ::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.1); border-radius: 10px; }
-        .studio-ui .glass-card { background: rgba(255,255,255,0.78); backdrop-filter: blur(22px); border: 1px solid rgba(255,255,255,0.58); border-radius: 24px; transition: all 0.3s cubic-bezier(0.2, 0, 0, 1); box-shadow: 0 12px 30px rgba(30, 64, 175, 0.06); }
-        .studio-ui .glass-card:hover { transform: translateY(-4px); background: rgba(255,255,255,0.9); box-shadow: 0 24px 44px -14px rgba(37, 99, 235, 0.14); border-color: rgba(255,255,255,0.86); }
-        .studio-ui .nav-btn { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; border-radius: 12px; font-weight: 600; font-size: 14px; cursor: pointer; border: 1px solid transparent; background: transparent; color: ${c.muted}; }
-        .studio-ui .nav-btn:hover { background: rgba(0,0,0,0.03); color: ${c.text}; }
-        .studio-ui .nav-btn.active { background: white; color: ${c.text}; border-color: ${c.border}; box-shadow: 0 2px 4px rgba(0,0,0,0.02); }
-        .studio-ui .primary-btn { display: flex; align-items: center; gap: 10px; padding: 12px 24px; border-radius: 14px; background: ${c.primary}; color: white; font-weight: 700; border: none; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
-        .studio-ui .primary-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(0,0,0,0.15); filter: brightness(1.1); }
-        .studio-ui .search-input { width: 100%; padding: 14px 48px; border-radius: 16px; border: 1px solid ${c.border}; background: white; font-weight: 500; outline: none; box-shadow: 0 1px 2px rgba(0,0,0,0.02); }
-        .studio-ui .search-input:focus { border-color: ${c.brand}; box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.08); }
-        .studio-ui .folder-pill { padding: 4px 10px; border-radius: 8px; background: rgba(0,0,0,0.04); font-size: 11px; font-weight: 700; color: ${c.muted}; text-transform: uppercase; letter-spacing: 0.02em; }
-        .studio-ui .action-icon { width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border-radius: 10px; color: ${c.muted}; border: none; background: transparent; cursor: pointer; }
-        .studio-ui .action-icon:hover { background: rgba(0,0,0,0.05); color: ${c.text}; }
-        .studio-ui .block-wrapper { position: relative; margin-bottom: 4px; padding: 4px; border-radius: 12px; transition: all 0.2s; }
-        .studio-ui .block-wrapper:hover { background: rgba(0,0,0,0.015); }
-        .studio-ui .block-controls { position: absolute; right: 8px; top: 8px; opacity: 0; transition: opacity 0.2s; z-index: 10; display: flex; gap: 4px; }
-        .studio-ui .block-wrapper:hover .block-controls { opacity: 1; }
-        .studio-ui .editor-block { position: relative; padding: 24px; border-radius: 20px; border: 1px solid ${c.border}; background: white; transition: all 0.2s ease-out; box-shadow: 0 4px 20px rgba(0,0,0,0.02); }
-        .studio-ui .editor-input { border: none; background: transparent; outline: none; width: 100%; font-size: 16px; font-weight: 500; color: ${c.text}; resize: none; overflow: hidden; }
-        .studio-ui .editor-btn { border: 1px solid ${c.border}; background: white; padding: 8px 16px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer; color: ${c.muted}; }
-        .studio-ui .editor-btn:hover { background: #f9f9fb; border-color: ${c.borderHover}; color: ${c.text}; }
-        .studio-ui .floating-footer { position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%); background: rgba(255,255,255,0.9); backdrop-filter: blur(30px); border: 1px solid ${c.borderHover}; padding: 10px 24px; border-radius: 24px; box-shadow: 0 20px 50px -10px rgba(0,0,0,0.12); display: flex; align-items: center; gap: 4px; z-index: 200; }
-        .studio-ui .editor-input:empty:before { content: attr(data-placeholder); color: ${c.muted}; opacity: 0.5; pointer-events: none; }
-        .studio-modal { animation: studioModalFadeUp 0.3s cubic-bezier(0.2, 0, 0, 1); }
-        @keyframes studioModalFadeUp { from { opacity: 0; transform: translateY(20px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        .studio-ui * { box-sizing: border-box; }
+        .studio-ui ::-webkit-scrollbar { width: 8px; height: 8px; }
+        .studio-ui ::-webkit-scrollbar-thumb { background: rgba(15, 23, 42, 0.16); border-radius: 999px; }
+        .studio-ui .primary-btn { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 10px; background: #1E88E5; color: #fff; font-weight: 600; border: none; cursor: pointer; }
+        .studio-ui .primary-btn:hover { background: #1976D2; }
+        .studio-ui .search-input { width: 100%; padding: 10px 14px 10px 38px; border-radius: 10px; border: 1px solid #e2e8f0; background: #fff; font-size: 14px; outline: none; }
+        .studio-ui .search-input:focus { border-color: #1E88E5; box-shadow: 0 0 0 3px rgba(30, 136, 229, 0.18); }
+        .studio-ui .folder-pill { padding: 2px 8px; border-radius: 6px; background: #f1f5f9; font-size: 11px; font-weight: 600; color: #64748b; }
+        .studio-ui .action-icon { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #64748b; border: none; background: transparent; cursor: pointer; }
+        .studio-ui .action-icon:hover { background: #f1f5f9; color: #0f172a; }
+        .studio-ui .editor-block { position: relative; padding: 12px 0; border-radius: 8px; background: transparent; }
+        .studio-ui .block-wrapper { border-radius: 8px; padding: 4px 8px; border: 1px dashed transparent; }
+        .studio-ui .block-wrapper:focus-within { background: #fafafa; border-color: #d6d3d1; }
+        .studio-ui .editor-input { border: none; background: transparent; outline: none; width: 100%; font-size: 16px; font-weight: 400; color: #111827; resize: none; overflow: hidden; }
+        .studio-ui .editor-btn { border: 1px solid #e2e8f0; background: #fff; padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; color: #475569; }
+        .studio-ui .editor-btn:hover { background: #f8fafc; border-color: #cbd5e1; color: #0f172a; }
+        .studio-ui .editor-input:empty:before { content: attr(data-placeholder); color: #9ca3af; pointer-events: none; font-style: italic; }
       `}</style>
       <div
         className="studio-ui"
         style={{
           height: 'calc(100vh - 56px)',
-          overflowY: 'auto',
-          background: `
-            radial-gradient(circle at 12% 18%, rgba(96, 165, 250, 0.22) 0%, rgba(96, 165, 250, 0) 28%),
-            radial-gradient(circle at 78% 16%, rgba(125, 211, 252, 0.2) 0%, rgba(125, 211, 252, 0) 24%),
-            radial-gradient(circle at 24% 76%, rgba(45, 212, 191, 0.16) 0%, rgba(45, 212, 191, 0) 26%),
-            radial-gradient(circle at 88% 74%, rgba(59, 130, 246, 0.14) 0%, rgba(59, 130, 246, 0) 22%),
-            linear-gradient(180deg, #F8FBFF 0%, #F2F7FD 46%, #ECF3FB 100%)
-          `,
-          color: c.text,
+          overflow: 'hidden',
+          background: c.bg,
+          color: '#111827',
           fontFamily: "'Inter', sans-serif",
-          scrollBehavior: 'smooth',
         }}
       >
-        <div style={{ maxWidth: 1200, margin: '0 auto', padding: '60px 24px' }}>
-          
-          <div style={{ display: 'grid', gridTemplateColumns: '260px 1fr', gap: 60 }}>
-            <aside style={{ position: 'sticky', top: 60, alignSelf: 'start' }}>
-              <div style={{ marginBottom: 40, paddingLeft: 8 }}>
-                <h1 style={{ margin: 0, fontSize: 32, fontWeight: 900, letterSpacing: '-0.04em', color: '#0F172A', fontFamily: "'Outfit', sans-serif" }}>Заметки</h1>
-                <div style={{ color: '#64748B', marginTop: 4, fontStyle: 'italic', fontSize: 13, fontWeight: 500 }}>
-                  {loading ? 'Синхронизация...' : `Всего объектов: ${items.length}`}
-                </div>
+        <div style={{ height: '100%', minHeight: 0, display: 'grid', gridTemplateColumns: '240px 320px 1fr', borderTop: `1px solid ${c.border}` }}>
+          <aside style={{ borderRight: `1px solid ${c.border}`, padding: 16, overflowY: 'auto', background: '#FAFBFD' }}>
+            <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: c.text }}>AlemNotes</h1>
+            <div style={{ color: c.muted, marginTop: 4, fontSize: 12 }}>
+              {loading ? 'Синхронизация...' : `${items.length} записей`}
+            </div>
+
+            <div style={{ marginTop: 18, display: 'grid', gap: 4 }}>
+              {(['notes', 'trash'] as Mode[]).map((m) => (
+                <button
+                  key={m}
+                  onClick={() => { setMode(m); setNote(null) }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    width: '100%',
+                    border: 0,
+                    background: mode === m ? '#EBF4FE' : 'transparent',
+                    borderRadius: 8,
+                    padding: '8px 10px',
+                    cursor: 'pointer',
+                    color: c.text,
+                    fontSize: 14,
+                    textAlign: 'left',
+                  }}
+                >
+                  <MaterialSymbol name={m === 'notes' ? 'description' : 'delete'} size={18} />
+                  {m === 'notes' ? 'Мои заметки' : 'Корзина'}
+                </button>
+              ))}
+            </div>
+
+            <div style={{ marginTop: 22 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: c.muted, textTransform: 'uppercase', marginBottom: 8 }}>
+                Папки
+              </div>
+              <div style={{ display: 'grid', gap: 4 }}>
+                <button
+                  onClick={() => setFolderId(null)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    width: '100%',
+                    border: 0,
+                    background: !folderId ? '#EBF4FE' : 'transparent',
+                    borderRadius: 8,
+                    padding: '8px 10px',
+                    cursor: 'pointer',
+                    color: c.text,
+                    fontSize: 14,
+                    textAlign: 'left',
+                  }}
+                >
+                  <MaterialSymbol name="grid_view" size={18} />
+                  Все
+                </button>
+                {folders.map((f) => (
+                  <button
+                    key={f.id}
+                    onClick={() => setFolderId(f.id)}
+                    onContextMenu={(e) => openFolderMenu(e, f)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      width: '100%',
+                      border: 0,
+                      background: folderId === f.id ? '#EBF4FE' : 'transparent',
+                      borderRadius: 8,
+                      padding: '8px 10px',
+                      cursor: 'pointer',
+                      color: c.text,
+                      fontSize: 14,
+                      textAlign: 'left',
+                    }}
+                  >
+                    <MaterialSymbol name="folder" size={18} />
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</span>
+                  </button>
+                ))}
               </div>
 
-              <div style={{ display: 'grid', gap: 32 }}>
-                <div>
-                  <div style={{ paddingLeft: 12, fontSize: 11, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 16 }}>Навигация</div>
-                  <div style={{ display: 'grid', gap: 4 }}>
-                    {(['notes', 'archive', 'trash'] as Mode[]).map((m) => (
-                      <div key={m} onClick={() => { setMode(m); setNote(null) }} style={sidebarBtn(mode === m)}>
-                        <MaterialSymbol name={m === 'notes' ? 'description' : m === 'archive' ? 'archive' : 'delete'} size={20} />
-                        {m === 'notes' ? 'Мои заметки' : m === 'archive' ? 'Архив' : 'Корзина'}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <div style={{ paddingLeft: 12, fontSize: 11, fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 16 }}>Библиотека</div>
-                  <div style={{ display: 'grid', gap: 4 }}>
-                    <div onClick={() => setFolderId(null)} style={sidebarBtn(!folderId)}>
-                      <MaterialSymbol name="grid_view" size={20} />
-                      Все коллекции
-                    </div>
-                    {folders.map((f) => (
-                      <div key={f.id} onClick={() => setFolderId(f.id)} onContextMenu={(e) => openFolderMenu(e, f)} style={sidebarBtn(folderId === f.id)}>
-                        <MaterialSymbol name="folder" size={20} />
-                        {f.name}
-                      </div>
-                    ))}
-                  </div>
-
-                  <div style={{ marginTop: 24, position: 'relative' }}>
-                    <input 
-                      value={folderName} 
-                      onChange={(e) => setFolderName(e.target.value)} 
-                      onKeyDown={(e) => e.key === 'Enter' && void createFolder()}
-                      placeholder="Новая коллекция..." 
-                      style={{ 
-                        width: '100%', 
-                        padding: '12px 48px 12px 16px', 
-                        borderRadius: 14, 
-                        border: '1px solid rgba(0,0,0,0.05)', 
-                        background: 'rgba(255,255,255,0.7)', 
-                        fontSize: 13, 
-                        fontWeight: 600,
-                        outline: 'none',
-                        transition: 'all 0.2s'
-                      }} 
-                    />
-                    <button 
-                      onClick={() => void createFolder()} 
-                      style={{ 
-                        position: 'absolute', 
-                        right: 6, 
-                        top: 6, 
-                        width: 32, 
-                        height: 32, 
-                        borderRadius: 10, 
-                        background: '#0F172A', 
-                        color: 'white', 
-                        border: 'none', 
-                        display: 'flex', 
-                        alignItems: 'center', 
-                        justifyContent: 'center', 
-                        cursor: 'pointer'
-                      }}
-                    >
-                      <MaterialSymbol name="add" size={18} />
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {folderMenu && <div onClick={(e) => e.stopPropagation()} style={{ position: 'fixed', left: folderMenu.x, top: folderMenu.y, zIndex: 1000, minWidth: 200, padding: 8, background: '#fff', border: `1px solid ${c.border}`, borderRadius: 16, boxShadow: '0 10px 30px rgba(0,0,0,0.1)' }}>
-                <button onClick={() => { const f = folderMenu.folder; setFolderMenu(null); openRenameFolderModal(f) }} style={menuBtn}><MaterialSymbol name="edit" size={18} />Переименовать</button>
-                <div style={{ height: 1, background: c.border, margin: '6px 0' }} />
-                <button onClick={() => { const f = folderMenu.folder; setFolderMenu(null); void deleteFolder(f) }} style={{ ...menuBtn, color: '#EF4444' }}><MaterialSymbol name="delete" size={18} />Удалить навсегда</button>
-              </div>}
-            </aside>
-
-            <main style={{ minWidth: 0 }}>
-              <div style={{ display: 'flex', gap: 16, marginBottom: 44 }}>
-                <div style={{ position: 'relative', flex: 1 }}>
-                  <MaterialSymbol name="search" size={20} color={c.muted} style={{ position: 'absolute', left: 18, top: 14 }} />
-                  <input className="search-input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Поиск по всем записям..." />
-                </div>
-                <button className="primary-btn" onClick={createNote} style={{ whiteSpace: 'nowrap' }}>
-                  <MaterialSymbol name="add_circle" size={22} />
-                  Создать заметку
+              <div style={{ marginTop: 10, display: 'flex', gap: 6 }}>
+                <input
+                  value={folderName}
+                  onChange={(e) => setFolderName(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && void createFolder()}
+                  placeholder="Новая папка"
+                  style={{
+                    flex: 1,
+                    border: '1px solid #e2e8f0',
+                    borderRadius: 8,
+                    padding: '8px 10px',
+                    fontSize: 13,
+                    outline: 'none',
+                    background: '#fff',
+                  }}
+                />
+                <button onClick={() => void createFolder()} className="action-icon" style={{ width: 32, height: 32 }}>
+                  <MaterialSymbol name="add" size={18} />
                 </button>
               </div>
+            </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(100%, 1fr))', gap: 16 }}>
-                {items.length ? items.map((n) => (
-                  <article key={n.id} className="glass-card" onClick={() => void openNote(n.id)} style={{ padding: 28, borderRadius: 24, cursor: 'pointer', display: 'flex', flexDirection: 'column' }}>
-                    <div style={{ ...row('space-between', 20), marginBottom: 16 }}>
-                      <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800, letterSpacing: '-0.03em', fontFamily: "'Outfit', sans-serif", color: c.text, wordBreak: 'break-word' }}>{titleOf(n)}</h2>
-                      {n.is_pinned && <MaterialSymbol name="push_pin" size={20} color={c.brand} />}
-                    </div>
-                    <p style={{ margin: '0 0 28px', color: c.muted, fontSize: 16, lineHeight: 1.6, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                      {n.content_text || n.content || textOf(n.content_doc) || 'Рабочее пространство готово для ваших идей...'}
-                    </p>
-                    <div style={row('space-between', 12)}>
-                      <div style={row('flex-start', 12)}>
-                        <span className="folder-pill">{dateOf(n.updated_at)}</span>
-                        {n.folder_id && <span className="folder-pill" style={{ background: 'rgba(59, 130, 246, 0.08)', color: c.brand }}>{folders.find(f => f.id === n.folder_id)?.name}</span>}
-                      </div>
-                      <div style={row('flex-end', 4)}>
-                        {mode !== 'trash' && <button className="action-icon" onClick={(e) => { e.stopPropagation(); void pin(n) }}>
-                          <MaterialSymbol name={n.is_pinned ? 'push_pin' : 'keep'} size={18} color={n.is_pinned ? c.brand : c.muted} />
-                        </button>}
-                        <button className="action-icon" onClick={(e) => { e.stopPropagation(); void del(n) }}>
-                          <MaterialSymbol name="delete" size={18} />
-                        </button>
-                      </div>
-                    </div>
-                  </article>
-                )) : <div style={{ textAlign: 'center', padding: '120px 40px', border: `2px dashed ${c.border}`, borderRadius: 32, background: 'rgba(255,255,255,0.4)' }}>
-                  <MaterialSymbol name="edit_note" size={48} color={c.muted} style={{ marginBottom: 16, opacity: 0.5 }} />
-                  <div style={{ fontSize: 20, fontWeight: 700, color: c.text }}>Ваш рабочий стол пуст</div>
-                  <div style={{ color: c.muted, marginTop: 8 }}>Нажмите «Создать заметку», чтобы зафиксировать мысли</div>
-                </div>}
-                {cursor && <button className="nav-btn active" onClick={() => void loadNotes(false)} style={{ marginTop: 20, height: 48, justifyContent: 'center' }}>Загрузить еще</button>}
+            {folderMenu && <div onClick={(e) => e.stopPropagation()} style={{ position: 'fixed', left: folderMenu.x, top: folderMenu.y, zIndex: 1000, minWidth: 200, padding: 8, background: '#fff', border: `1px solid ${c.border}`, borderRadius: 12, boxShadow: '0 10px 24px rgba(0,0,0,0.12)' }}>
+              <button onClick={() => { const f = folderMenu.folder; setFolderMenu(null); openRenameFolderModal(f) }} style={menuBtn}><MaterialSymbol name="edit" size={18} />Переименовать</button>
+              <div style={{ height: 1, background: c.border, margin: '6px 0' }} />
+              <button onClick={() => { const f = folderMenu.folder; setFolderMenu(null); void deleteFolder(f) }} style={{ ...menuBtn, color: '#EF4444' }}><MaterialSymbol name="delete" size={18} />Удалить навсегда</button>
+            </div>}
+          </aside>
+
+          <section style={{ borderRight: `1px solid ${c.border}`, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0 }}>
+            <div style={{ padding: 14, borderBottom: `1px solid ${c.border}` }}>
+              <div style={{ position: 'relative', marginBottom: 10 }}>
+                <MaterialSymbol name="search" size={18} color="#94a3b8" style={{ position: 'absolute', left: 12, top: 9 }} />
+                <input className="search-input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Поиск..." />
               </div>
+              <button className="primary-btn" onClick={createNote} style={{ width: '100%', justifyContent: 'center' }}>
+                <MaterialSymbol name="add" size={18} />
+                Новая заметка
+              </button>
+            </div>
 
-              {note && <div style={noteModalOverlay} onClick={() => setNote(null)}>
-                <section className="studio-modal" style={noteModalPanel} onClick={(e) => e.stopPropagation()}>
-                  <nav style={{ 
-                    ...row('space-between', 24), 
-                    padding: '20px 32px', 
-                    borderBottom: `1px solid ${c.border}`, 
-                    position: 'sticky', 
-                    top: 0, 
-                    background: 'rgba(255,255,255,0.85)', 
-                    backdropFilter: 'blur(30px)', 
-                    zIndex: 100 
-                  }}>
-                    <div style={row('flex-start', 16)}>
-                      <button className="action-icon" onClick={() => setNote(null)} style={{ background: 'rgba(0,0,0,0.05)' }}>
-                        <MaterialSymbol name="arrow_back" size={22} color={c.text} />
-                      </button>
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ fontSize: 10, fontWeight: 800, color: c.muted, textTransform: 'uppercase', letterSpacing: '0.15em', marginBottom: 2 }}>Студия записи</div>
-                        <div style={{ fontSize: 15, fontWeight: 700, color: c.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {titleOf(note)}
-                        </div>
+            <div style={{ overflowY: 'auto', flex: 1, minHeight: 0, padding: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {items.length ? items.map((n) => {
+                const isActive = note?.id === n.id
+                return (
+                  <button
+                    key={n.id}
+                    onClick={() => void openNote(n.id)}
+                    style={{
+                      width: '100%',
+                      border: 0,
+                      borderRadius: 10,
+                      padding: 10,
+                      minHeight: 0,
+                      background: isActive ? '#EBF4FE' : 'transparent',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <div style={{ fontSize: 14, color: c.text, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {titleOf(n)}
                       </div>
+                      {n.is_pinned ? <MaterialSymbol name="push_pin" size={15} color={c.muted} /> : null}
                     </div>
-                    <div style={row('flex-end', 16)}>
-                      <div style={{ 
-                        fontSize: 12, 
-                        fontWeight: 700, 
-                        color: saving ? c.brand : c.success, 
-                        display: 'flex', 
-                        alignItems: 'center', 
-                        gap: 8,
-                        background: saving ? 'rgba(59, 130, 246, 0.08)' : 'rgba(16, 185, 129, 0.08)',
-                        padding: '6px 12px',
-                        borderRadius: 10,
-                       }}>
-                        <div style={{ 
-                          width: 6, 
-                          height: 6, 
-                          borderRadius: '50%', 
-                          background: saving ? c.brand : c.success,
-                          boxShadow: `0 0 8px ${saving ? c.brand : c.success}`
-                        }} />
-                        {saving ? 'Синхронизация...' : 'Синхронизировано'}
-                      </div>
+                    <div style={{ marginTop: 4, fontSize: 12, color: c.muted, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                      {n.content_text || n.content || textOf(n.content_doc) || 'Пустая заметка'}
                     </div>
-                  </nav>
+                    <div style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <span className="folder-pill">{dateOf(n.updated_at)}</span>
+                      {n.folder_id ? <span className="folder-pill">{folders.find((f) => f.id === n.folder_id)?.name}</span> : null}
+                    </div>
+                  </button>
+                )
+              }) : (
+                <div style={{ textAlign: 'center', color: c.muted, fontSize: 13, padding: '24px 10px' }}>Нет заметок</div>
+              )}
+              {cursor && <button className="editor-btn" onClick={() => void loadNotes(false)}>Загрузить еще</button>}
+            </div>
+          </section>
 
-                  <div style={{ padding: '60px 40px 180px', maxWidth: 900, margin: '0 auto' }}>
-                    <textarea 
-                      ref={titleRef}
-                      value={title} 
-                      onChange={(e) => setTitle(e.target.value)} 
-                      placeholder="Заголовок заметки" 
-                      rows={1}
-                      style={{ 
-                        width: '100%', 
-                        border: 'none', 
-                        background: 'transparent', 
-                        outline: 'none', 
-                        fontSize: 48, 
-                        fontWeight: 800, 
-                        letterSpacing: '-0.03em', 
-                        color: c.text, 
-                        marginBottom: 40, 
-                        fontFamily: "'Outfit', sans-serif",
-                        resize: 'none',
-                        lineHeight: 1.3,
-                        display: 'block',
-                        wordBreak: 'break-word',
-                        padding: '15px 0',
-                        overflow: 'visible'
-                      }} 
-                    />
-                    <div style={{ display: 'grid', gap: 16 }}>
-                      {doc.blocks.map((b) => (
-                        <BlockEditor key={b.id} block={b} activeMarks={activeMarks} attachment={note.attachments?.find((a) => a.id === (b as any).attachmentId || a.file_id === (b as any).attachmentId)} onChange={(next) => patchBlock(b.id, next)} onTextSelect={(range) => { 
+          <main style={{ minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', background: '#fff' }}>
+            {note ? (
+              <>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '12px 18px', borderBottom: `1px solid ${c.border}` }}>
+                  <div style={{ fontSize: 12, color: c.muted }}>{saving ? 'Сохранение...' : 'Сохранено'}</div>
+                  {mode === 'trash' ? (
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button className="editor-btn" onClick={() => void restore()}>Восстановить</button>
+                      <button className="editor-btn" onClick={() => void hardDelete()} style={{ color: c.danger }}>Удалить навсегда</button>
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', gap: 4 }}>
+                      <button className="action-icon" onClick={() => void pin()}><MaterialSymbol name={note.is_pinned ? 'push_pin' : 'keep'} size={18} color={note.is_pinned ? c.brand : c.muted} /></button>
+                      <select
+                        value={note.folder_id || ''}
+                        onChange={(e) => void move(e.target.value || null)}
+                        style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '4px 8px', fontSize: 12 }}
+                      >
+                        <option value="">Без папки</option>
+                        {folders.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                      </select>
+                      <button className="action-icon" onClick={() => void del()}><MaterialSymbol name="delete" size={18} /></button>
+                    </div>
+                  )}
+                </div>
+                <div style={{ overflowY: 'auto', flex: 1, minHeight: 0, padding: '28px 44px 24px' }}>
+                  <textarea
+                    ref={titleRef}
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="Без названия"
+                    rows={1}
+                    style={{
+                      width: '100%',
+                      border: 'none',
+                      outline: 'none',
+                      resize: 'none',
+                      fontSize: 40,
+                      lineHeight: 1.25,
+                      fontWeight: 700,
+                      color: c.text,
+                      marginBottom: 18,
+                      padding: 0,
+                    }}
+                  />
+                  <div style={{ display: 'grid', gap: 2 }}>
+                    {doc.blocks.map((b) => (
+                      <BlockEditor
+                        key={b.id}
+                        block={b}
+                        activeMarks={activeMarks}
+                        attachment={note.attachments?.find((a) => a.id === (b as any).attachmentId || a.file_id === (b as any).attachmentId)}
+                        onChange={(next) => patchBlock(b.id, next)}
+                        onInsertAfter={(nextBlock) => insertBlockAfter(b.id, nextBlock)}
+                        onTextSelect={(range) => {
                           selectedText.current = range
                           if (range && range.start !== range.end && b.type === 'paragraph') {
                             const run = b.runs.find((_, i, arr) => {
-                              let pos = 0; 
-                              for(let j=0; j<i; j++) pos += arr[j].text.length;
+                              let pos = 0
+                              for (let j = 0; j < i; j++) pos += arr[j].text.length
                               return range.start >= pos && range.start < pos + arr[i].text.length
                             })
                             if (run) setActiveMarks(run.marks || [])
                           }
-                        }} onRemove={() => removeBlock(b.id)} />
-                      ))}
-                    </div>
+                        }}
+                        onRemove={() => removeBlock(b.id)}
+                      />
+                    ))}
                   </div>
-
-                  {mode !== 'trash' && <footer className="floating-footer">
-                    <button className="action-icon" onClick={() => void pin()} style={{ width: 44, height: 44 }}>
-                      <MaterialSymbol name={note.is_pinned ? 'push_pin' : 'keep'} size={21} color={note.is_pinned ? c.brand : c.muted} />
-                    </button>
-                    <div style={{ width: 1, height: 24, background: c.border, margin: '0 8px' }} />
-                    <button onMouseDown={(e) => { e.preventDefault(); mark('bold') }} style={{ ...toolBtn, color: activeMarks.includes('bold') ? c.brand : '#94A3B8' }}><MaterialSymbol name="format_bold" size={21} /></button>
-                    <button onMouseDown={(e) => { e.preventDefault(); mark('italic') }} style={{ ...toolBtn, color: activeMarks.includes('italic') ? c.brand : '#94A3B8' }}><MaterialSymbol name="format_italic" size={21} /></button>
-                    <button onClick={() => addBlock({ id: bid('p'), type: 'paragraph', runs: [{ text: '' }] })} style={toolBtn}><MaterialSymbol name="notes" size={21} /></button>
-                    <button onClick={() => addBlock({ id: bid('c'), type: 'checklist', items: [{ id: bid('i'), text: '', checked: false }] })} style={toolBtn}><MaterialSymbol name="checklist" size={21} /></button>
-                    <button onClick={() => addBlock({ id: bid('t'), type: 'table', runs: [] })} style={toolBtn}><MaterialSymbol name="table_chart" size={21} /></button>
-                    <button onClick={() => fileRef.current?.click()} style={toolBtn}><MaterialSymbol name="image" size={21} /></button>
-                    <div style={{ width: 1, height: 24, background: c.border, margin: '0 8px' }} />
-                    <button onClick={() => void del()} style={{ ...toolBtn, color: c.danger }}><MaterialSymbol name="delete" size={21} /></button>
+                </div>
+                {mode !== 'trash' && (
+                  <footer style={{ borderTop: `1px solid ${c.border}`, padding: '10px 16px', display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+                    <button onMouseDown={(e) => { e.preventDefault(); mark('bold') }} style={{ ...toolBtn, width: 34, height: 34, color: activeMarks.includes('bold') ? c.brand : '#94A3B8' }}><MaterialSymbol name="format_bold" size={18} /></button>
+                    <button onMouseDown={(e) => { e.preventDefault(); mark('italic') }} style={{ ...toolBtn, width: 34, height: 34, color: activeMarks.includes('italic') ? c.brand : '#94A3B8' }}><MaterialSymbol name="format_italic" size={18} /></button>
+                    <button onMouseDown={(e) => { e.preventDefault(); mark('strike') }} title="Зачеркнутый (Cmd/Ctrl+Shift+X)" style={{ ...toolBtn, width: 34, height: 34, color: activeMarks.includes('strike') ? c.brand : '#94A3B8', fontSize: 14, fontWeight: 700 }}><span style={{ textDecoration: 'line-through' }}>S</span></button>
+                    {['#37352F', '#2563EB', '#DC2626', '#16A34A'].map((color) => (
+                      <button
+                        key={color}
+                        onMouseDown={(e) => { e.preventDefault(); setTextColor(color) }}
+                        title={`Цвет ${color}`}
+                        style={{
+                          ...toolBtn,
+                          width: 28,
+                          height: 28,
+                          borderRadius: '999px',
+                          border: colorMark(activeMarks) === `color:${color}` ? '2px solid #1F2937' : '1px solid #D1D5DB',
+                        }}
+                      >
+                        <span style={{ width: 12, height: 12, borderRadius: '50%', background: color, display: 'block' }} />
+                      </button>
+                    ))}
+                    <button onClick={() => addBlock({ id: bid('p'), type: 'paragraph', runs: [{ text: '' }] })} style={{ ...toolBtn, width: 34, height: 34 }}><MaterialSymbol name="notes" size={18} /></button>
+                    <button onClick={() => addBlock({ id: bid('c'), type: 'checklist', items: [{ id: bid('i'), text: '', checked: false }] })} style={{ ...toolBtn, width: 34, height: 34 }}><MaterialSymbol name="checklist" size={18} /></button>
+                    <button onClick={() => addBlock({ id: bid('t'), type: 'table', rows: [[{ text: '' }, { text: '' }]] })} style={{ ...toolBtn, width: 34, height: 34 }}><MaterialSymbol name="table_chart" size={18} /></button>
+                    <button onClick={() => fileRef.current?.click()} style={{ ...toolBtn, width: 34, height: 34 }}><MaterialSymbol name="image" size={18} /></button>
                     <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = '' }} />
-                  </footer>}
-                </section>
-              </div>}
-            </main>
-          </div>
+                  </footer>
+                )}
+              </>
+            ) : (
+              <div style={{ margin: 'auto', textAlign: 'center', color: c.muted }}>
+                <MaterialSymbol name="description" size={40} color="#c4c4c2" />
+                <div style={{ marginTop: 10, fontSize: 14 }}>Выберите заметку слева или создайте новую</div>
+              </div>
+            )}
+          </main>
         </div>
 
         {renameFolderModal && <div style={modalOverlay} onClick={() => setRenameFolderModal(null)}>
-          <div style={{ ...modalPanel, padding: 44, borderRadius: 32 }}>
-            <h3 style={{ margin: '0 0 12px', fontSize: 28, fontWeight: 800, fontFamily: "'Outfit', sans-serif" }}>Настройка коллекции</h3>
-            <p style={{ margin: '0 0 32px', color: c.muted, fontSize: 16 }}>Настройте свои коллекции для более удобной работы.</p>
-            <input value={renameFolderName} onChange={(e) => setRenameFolderName(e.target.value)} autoFocus className="search-input" style={{ background: '#F8FAFC' }} />
-            <div style={{ ...row('flex-end', 16), marginTop: 44 }}>
-              <button onClick={() => setRenameFolderModal(null)} style={{ border: 'none', background: 'transparent', color: c.muted, fontWeight: 700, cursor: 'pointer', fontSize: 15 }}>Закрыть</button>
-              <button className="primary-btn" onClick={() => void renameFolder()} style={{ borderRadius: 16 }}>Сохранить изменения</button>
+          <div style={{ ...modalPanel, padding: 24, borderRadius: 16 }}>
+            <h3 style={{ margin: '0 0 8px', fontSize: 20, fontWeight: 700 }}>Переименовать папку</h3>
+            <p style={{ margin: '0 0 16px', color: c.muted, fontSize: 13 }}>Новое имя будет применено ко всем связанным заметкам.</p>
+            <input value={renameFolderName} onChange={(e) => setRenameFolderName(e.target.value)} autoFocus className="search-input" style={{ background: '#fff' }} />
+            <div style={{ ...row('flex-end', 10), marginTop: 18 }}>
+              <button onClick={() => setRenameFolderModal(null)} style={{ border: 'none', background: 'transparent', color: c.muted, fontWeight: 600, cursor: 'pointer', fontSize: 13 }}>Отмена</button>
+              <button className="primary-btn" onClick={() => void renameFolder()} style={{ borderRadius: 10, padding: '8px 12px' }}>Сохранить</button>
             </div>
           </div>
         </div>}
@@ -526,7 +559,7 @@ export default function NotesPage() {
   )
 }
 
-function BlockEditor({ block, activeMarks, attachment, onChange, onTextSelect, onRemove }: any) {
+function BlockEditor({ block, activeMarks, attachment, onChange, onInsertAfter, onTextSelect, onRemove }: any) {
   if (block.type === 'paragraph') return <ParagraphEditor block={block} activeMarks={activeMarks} onChange={onChange} onTextSelect={onTextSelect} onRemove={onRemove} />
   
   if (block.type === 'checklist') return (
@@ -547,12 +580,35 @@ function BlockEditor({ block, activeMarks, attachment, onChange, onTextSelect, o
               className="editor-input" 
               value={it.text} 
               onChange={(e) => onChange({ ...block, items: block.items.map((x: any, ix: number) => ix === i ? { ...x, text: e.target.value } : x) })} 
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  if (!it.text.trim()) {
+                    const restItems = block.items.filter((_: any, ix: number) => ix !== i)
+                    if (restItems.length) onChange({ ...block, items: restItems })
+                    else onRemove()
+                    onInsertAfter?.({ id: bid('p'), type: 'paragraph', runs: [{ text: '' }] })
+                    return
+                  }
+                  const nextItems = [...block.items]
+                  nextItems.splice(i + 1, 0, { id: bid('i'), text: '', checked: false })
+                  onChange({ ...block, items: nextItems })
+                  return
+                }
+                if (e.key === 'Backspace' && !it.text && block.items.length > 1) {
+                  e.preventDefault()
+                  onChange({ ...block, items: block.items.filter((_: any, ix: number) => ix !== i) })
+                }
+              }}
               placeholder="Пункт списка..." 
               style={{ 
                 fontSize: 17, 
                 textDecoration: Boolean(it.checked || it.is_done) ? 'line-through' : 'none',
                 opacity: Boolean(it.checked || it.is_done) ? 0.5 : 1,
-                fontWeight: 500
+                fontWeight: 500,
+                padding: '6px 8px',
+                borderRadius: 8,
+                background: 'rgba(15, 23, 42, 0.03)',
               }}
             />
             <button className="action-icon" onClick={() => onChange({ ...block, items: block.items.length > 1 ? block.items.filter((_: any, ix: number) => ix !== i) : [{ id: bid('i'), text: '', checked: false }] })} style={{ opacity: 0.4 }}>
@@ -568,28 +624,7 @@ function BlockEditor({ block, activeMarks, attachment, onChange, onTextSelect, o
     </div>
   )
 
-  if (block.type === 'table') return (
-    <div className="editor-block" style={{ overflowX: 'auto' }}>
-      <table style={{ borderCollapse: 'collapse', width: '100%', marginBottom: 16 }}>
-        <tbody>
-          {block.rows.map((rowArr: any[], ri: number) => (
-            <tr key={ri}>
-              {rowArr.map((cell, ci) => (
-                <td key={`${ri}-${ci}`} style={{ border: `1px solid ${c.border}`, padding: '8px 12px' }}>
-                  <input className="editor-input" value={cell.text} onChange={(e) => onChange({ ...block, rows: block.rows.map((r: any[], rix: number) => r.map((x, cix) => rix === ri && cix === ci ? { text: e.target.value } : x)) })} style={{ fontSize: 14 }} />
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <div style={row('flex-start', 12)}>
-        <button className="editor-btn" onClick={() => onChange({ ...block, rows: [...block.rows, new Array(block.rows[0]?.length || 2).fill(null).map(() => ({ text: '' }))] })}>Строка</button>
-        <button className="editor-btn" onClick={() => onChange({ ...block, rows: block.rows.map((r: any[]) => [...r, { text: '' }]) })}>Колонка</button>
-        <button className="editor-btn" onClick={onRemove} style={{ color: c.danger, borderColor: 'transparent' }}>Удалить таблицу</button>
-      </div>
-    </div>
-  )
+  if (block.type === 'table') return <TableEditor block={block} onChange={onChange} onRemove={onRemove} />
 
   const url = normalizeBackendAssetUrl(attachment?.download_url)
   return (
@@ -604,15 +639,244 @@ function BlockEditor({ block, activeMarks, attachment, onChange, onTextSelect, o
   )
 }
 
+function TableEditor({ block, onChange, onRemove }: any) {
+  const [menu, setMenu] = useState<{ row: number; col: number; x: number; y: number } | null>(null)
+  const colCount = block.rows[0]?.length || 0
+
+  const updateCell = (ri: number, ci: number, nextCell: { text: string; html?: string }) => {
+    onChange({
+      ...block,
+      rows: block.rows.map((r: any[], rix: number) =>
+        r.map((x, cix) => (rix === ri && cix === ci ? { ...x, ...nextCell } : x)),
+      ),
+    })
+  }
+
+  const insertRow = (index: number) => {
+    const nextRow = new Array(colCount || 2).fill(null).map(() => ({ text: '' }))
+    const nextRows = [...block.rows]
+    nextRows.splice(index, 0, nextRow)
+    onChange({ ...block, rows: nextRows })
+  }
+
+  const removeRow = (index: number) => {
+    if (block.rows.length <= 1) return
+    onChange({ ...block, rows: block.rows.filter((_: any, ri: number) => ri !== index) })
+  }
+
+  const insertColumn = (index: number) => {
+    onChange({
+      ...block,
+      rows: block.rows.map((r: any[]) => {
+        const next = [...r]
+        next.splice(index, 0, { text: '' })
+        return next
+      }),
+    })
+  }
+
+  const removeColumn = (index: number) => {
+    if (colCount <= 1) return
+    onChange({
+      ...block,
+      rows: block.rows.map((r: any[]) => r.filter((_: any, ci: number) => ci !== index)),
+    })
+  }
+
+  useEffect(() => {
+    if (!menu) return
+    const close = () => setMenu(null)
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close()
+    }
+    window.addEventListener('click', close)
+    window.addEventListener('scroll', close, true)
+    window.addEventListener('keydown', onEsc)
+    return () => {
+      window.removeEventListener('click', close)
+      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('keydown', onEsc)
+    }
+  }, [menu])
+
+  const runAndClose = (fn: () => void) => {
+    fn()
+    setMenu(null)
+  }
+
+  const autoResizeTextarea = (el: HTMLTextAreaElement) => {
+    el.style.height = 'auto'
+    el.style.height = `${Math.max(30, el.scrollHeight)}px`
+  }
+
+  return (
+    <div className="editor-block" style={{ overflowX: 'auto' }}>
+      <div style={{ position: 'relative', width: 'fit-content', minWidth: '100%' }}>
+        <table style={{ borderCollapse: 'collapse', width: '100%', marginBottom: 16 }}>
+          <tbody>
+            {block.rows.map((rowArr: any[], ri: number) => (
+              <tr key={ri}>
+                {rowArr.map((cell, ci) => (
+                  <td
+                    key={`${ri}-${ci}`}
+                    onContextMenu={(e) => {
+                      e.preventDefault()
+                      setMenu({ row: ri, col: ci, x: e.clientX, y: e.clientY })
+                    }}
+                    style={{ border: `1px solid ${c.border}`, padding: '6px 8px', minWidth: 120, verticalAlign: 'top' }}
+                  >
+                    <TableCellEditor cell={cell} onChange={(next) => updateCell(ri, ci, next)} />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -6 }}>
+        <button
+          className="action-icon"
+          onClick={onRemove}
+          title="Удалить таблицу"
+          style={{
+            width: 34,
+            height: 34,
+            border: '1px solid #E5E7EB',
+            background: '#fff',
+            color: '#DC2626',
+            boxShadow: '0 2px 8px rgba(15,23,42,0.08)',
+          }}
+        >
+          <MaterialSymbol name="delete_outline" size={18} color="#DC2626" />
+        </button>
+      </div>
+
+      {menu ? (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          style={{
+            position: 'fixed',
+            left: menu.x,
+            top: menu.y,
+            zIndex: 1300,
+            width: 240,
+            background: '#fff',
+            border: '1px solid #E5E7EB',
+            borderRadius: 10,
+            boxShadow: '0 14px 34px rgba(15,23,42,0.18)',
+            padding: 6,
+          }}
+        >
+          <button style={tableMenuBtn} onClick={() => runAndClose(() => insertRow(menu.row))}>+ Вставить строку выше</button>
+          <button style={tableMenuBtn} onClick={() => runAndClose(() => insertRow(menu.row + 1))}>+ Вставить строку ниже</button>
+          <button style={tableMenuBtn} onClick={() => runAndClose(() => insertColumn(menu.col))}>+ Вставить колонку слева</button>
+          <button style={tableMenuBtn} onClick={() => runAndClose(() => insertColumn(menu.col + 1))}>+ Вставить колонку справа</button>
+          <div style={{ height: 1, background: '#E5E7EB', margin: '6px 0' }} />
+          <button disabled={block.rows.length <= 1} style={{ ...tableMenuBtn, color: block.rows.length <= 1 ? '#94A3B8' : '#B91C1C' }} onClick={() => runAndClose(() => removeRow(menu.row))}>Удалить строку</button>
+          <button disabled={colCount <= 1} style={{ ...tableMenuBtn, color: colCount <= 1 ? '#94A3B8' : '#B91C1C' }} onClick={() => runAndClose(() => removeColumn(menu.col))}>Удалить колонку</button>
+          <button style={{ ...tableMenuBtn, color: '#B91C1C' }} onClick={() => runAndClose(onRemove)}>Удалить таблицу</button>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function TableCellEditor({ cell, onChange }: any) {
+  const ref = useRef<HTMLDivElement | null>(null)
+  const isTyping = useRef(false)
+
+  const escapeHtml = (value: string) => value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+
+  const normalizeStoredHtml = (value: string) => {
+    if (!value) return ''
+    let html = value
+    // Some backends return escaped HTML entities; decode once.
+    if (html.includes('&lt;') || html.includes('&gt;') || html.includes('&#')) {
+      const textarea = document.createElement('textarea')
+      textarea.innerHTML = html
+      html = textarea.value
+    }
+    // Accept only actual HTML payloads, otherwise fallback to plain text.
+    return /<([a-z][^>\s]*)(?:\s[^>]*)?>/i.test(html) ? html : ''
+  }
+
+  useEffect(() => {
+    if (!ref.current || isTyping.current) return
+    const restoredHtml = normalizeStoredHtml(cell?.html || '')
+    const nextHtml = restoredHtml || escapeHtml(cell?.text || '').replace(/\n/g, '<br/>')
+    if (ref.current.innerHTML !== nextHtml) {
+      ref.current.innerHTML = nextHtml
+    }
+  }, [cell?.html, cell?.text])
+
+  return (
+    <div
+      ref={ref}
+      className="editor-input"
+      contentEditable
+      suppressContentEditableWarning
+      onPaste={(e) => {
+        e.preventDefault()
+        const text = e.clipboardData.getData('text/plain')
+        document.execCommand('insertText', false, text)
+      }}
+      onKeyDown={(e) => {
+        const isMod = e.metaKey || e.ctrlKey
+        const key = e.key.toLowerCase()
+        if (isMod && key === 'b') {
+          e.preventDefault()
+          document.execCommand('bold', false)
+          return
+        }
+        if (isMod && key === 'i') {
+          e.preventDefault()
+          document.execCommand('italic', false)
+          return
+        }
+        if (isMod && e.shiftKey && key === 'x') {
+          e.preventDefault()
+          document.execCommand('strikeThrough', false)
+        }
+      }}
+      onInput={(e) => {
+        isTyping.current = true
+        const el = e.currentTarget
+        onChange({ text: el.innerText || '', html: el.innerHTML || '' })
+        setTimeout(() => { isTyping.current = false }, 10)
+      }}
+      style={{
+        fontSize: 14,
+        minHeight: 30,
+        lineHeight: 1.45,
+        whiteSpace: 'pre-wrap',
+        wordBreak: 'break-word',
+        padding: '2px 0',
+      }}
+    />
+  )
+}
+
 function ParagraphEditor({ block, activeMarks, onChange, onTextSelect, onRemove }: any) {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const isTyping = useRef(false)
+  const escapeHtml = (value: string) => value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
 
   const runsToHtml = (runs: any[]) => {
     return runs.map(run => {
-      let node = `<span>${run.text || ''}</span>`
+      const cMark = colorMark(run.marks)
+      const cValue = cMark ? cMark.replace('color:', '') : ''
+      const safeText = escapeHtml(run.text || '').replace(/\n/g, '<br/>')
+      let node = `<span style="${cValue ? `color:${cValue};` : ''}">${safeText}</span>`
       if (run.marks?.includes('bold')) node = `<b>${node}</b>`
       if (run.marks?.includes('italic')) node = `<i>${node}</i>`
+      if (run.marks?.includes('strike')) node = `<s>${node}</s>`
       return node
     }).join('') || ''
   }
@@ -631,10 +895,24 @@ function ParagraphEditor({ block, activeMarks, onChange, onTextSelect, onRemove 
       if (node.nodeType === Node.TEXT_NODE) {
         if (node.textContent) runs.push({ text: node.textContent, marks: [...marks] })
       } else if (node.nodeType === Node.ELEMENT_NODE) {
-        const nextMarks = [...marks]
         const tag = (node as HTMLElement).tagName
+        if (tag === 'BR') {
+          runs.push({ text: '\n', marks: [...marks] })
+          return
+        }
+        const nextMarks = [...marks]
         if (tag === 'B' || tag === 'STRONG' || (node as HTMLElement).style.fontWeight === 'bold') nextMarks.push('bold')
         if (tag === 'I' || tag === 'EM' || (node as HTMLElement).style.fontStyle === 'italic') nextMarks.push('italic')
+        const textDecoration = (node as HTMLElement).style.textDecoration || ''
+        if (tag === 'S' || tag === 'STRIKE' || tag === 'DEL' || textDecoration.includes('line-through')) nextMarks.push('strike')
+        const styleColor = (node as HTMLElement).style.color
+        const fontColor = tag === 'FONT' ? (node as HTMLElement).getAttribute('color') : ''
+        const pickedColor = styleColor || fontColor || ''
+        if (pickedColor) {
+          const noColor = nextMarks.filter((m) => !m.startsWith('color:'))
+          nextMarks.length = 0
+          nextMarks.push(...noColor, `color:${pickedColor}`)
+        }
         node.childNodes.forEach(child => walk(child, nextMarks))
       }
     }
@@ -684,21 +962,47 @@ function ParagraphEditor({ block, activeMarks, onChange, onTextSelect, onRemove 
         className="editor-input"
         contentEditable
         suppressContentEditableWarning
+        onPaste={(e) => {
+          e.preventDefault()
+          const text = e.clipboardData.getData('text/plain')
+          document.execCommand('insertText', false, text)
+        }}
         onMouseUp={rememberSelection}
+        onKeyDown={(e) => {
+          const isMod = e.metaKey || e.ctrlKey
+          const key = e.key.toLowerCase()
+          if (isMod && key === 'b') {
+            e.preventDefault()
+            document.execCommand('bold', false)
+            return
+          }
+          if (isMod && key === 'i') {
+            e.preventDefault()
+            document.execCommand('italic', false)
+            return
+          }
+          if (isMod && e.shiftKey && key === 'x') {
+            e.preventDefault()
+            document.execCommand('strikeThrough', false)
+            return
+          }
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            document.execCommand('insertLineBreak')
+          }
+        }}
         onKeyUp={(e) => {
           rememberSelection()
-          if (e.key === 'Enter') {
-            document.execCommand('insertLineBreak')
-            e.preventDefault()
-          }
         }}
         onInput={onInput}
         style={{ 
           minHeight: 28, 
-          padding: '4px 12px 4px 0', 
-          lineHeight: 1.8, 
-          fontSize: 19, 
-          color: '#334155',
+          padding: '8px 10px',
+          borderRadius: 8,
+          background: 'rgba(15, 23, 42, 0.03)',
+          lineHeight: 1.65, 
+          fontSize: 16, 
+          color: '#37352F',
           outline: 'none',
           whiteSpace: 'pre-wrap',
           wordBreak: 'break-word',
@@ -739,3 +1043,4 @@ const noteModalOverlay: React.CSSProperties = { position: 'fixed', inset: 0, zIn
 const noteModalPanel: React.CSSProperties = { background: '#fff', width: 'min(100%, 1100px)', height: 'min(100%, 92vh)', borderRadius: 32, overflow: 'auto', boxShadow: '0 40px 100px -20px rgba(0,0,0,0.2)', position: 'relative' }
 const modalOverlay: React.CSSProperties = { position: 'fixed', inset: 0, zIndex: 1200, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(9, 9, 11, 0.6)', backdropFilter: 'blur(12px)', padding: 20 }
 const modalPanel: React.CSSProperties = { background: '#fff', borderRadius: 32, width: 'min(100%, 480px)', boxShadow: '0 40px 100px -20px rgba(0,0,0,0.2)' }
+const tableMenuBtn: React.CSSProperties = { width: '100%', border: 0, borderRadius: 8, background: 'transparent', color: '#334155', padding: '9px 10px', fontSize: 13, fontWeight: 600, textAlign: 'left', cursor: 'pointer' }
