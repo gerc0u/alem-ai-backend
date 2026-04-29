@@ -503,7 +503,8 @@ export default function DashboardPage() {
     setActiveMenu(null); setActionTargetId(taskId); setError('')
     try {
       const t = await boardController.loadTask(taskId)
-      navigate('/board', { state: { boardId: t.boardId, taskId: t.id } })
+      const params = new URLSearchParams({ boardId: t.boardId, taskId: t.id })
+      navigate(`/board?${params.toString()}`)
     } catch (e) {
       setError(getErrorMessage(e, 'Не удалось открыть задачу в Kanban.'))
     } finally { setActionTargetId('') }
