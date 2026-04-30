@@ -2745,6 +2745,56 @@ export default function MessengerPageContent() {
     )
   }, [])
 
+  const updateChatPreviewForEditedMessage = useCallback((messageId: string, content: string, isEdited = true) => {
+    setChats((prev) => {
+      const targets = prev
+        .filter((item) => item.chat.lastMessage?.id === messageId)
+        .map((item) => {
+          const updatedRaw: ChatMessage = {
+            ...item.chat.lastMessage!,
+            content,
+            isEdited,
+            editedAt: item.chat.lastMessage?.editedAt ?? new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          }
+
+          return resolveMessageText(updatedRaw, cryptoRef.current, { compact: true }).then((preview) => ({
+            chatId: item.chat.id,
+            updatedRaw,
+            previewText: preview.text,
+          }))
+        })
+
+      if (!targets.length) {
+        return prev
+      }
+
+      void Promise.all(targets).then((updates) => {
+        setChats((current) =>
+          current.map((item) => {
+            const update = updates.find((candidate) => candidate.chatId === item.chat.id)
+            if (!update || item.chat.lastMessage?.id !== messageId) {
+              return item
+            }
+
+            return {
+              ...item,
+              chat: {
+                ...item.chat,
+                lastMessage: update.updatedRaw,
+                updatedAt: update.updatedRaw.updatedAt,
+              },
+              subtitle: update.previewText,
+              time: formatTimeLabel(update.updatedRaw.createdAt),
+            }
+          }),
+        )
+      })
+
+      return prev
+    })
+  }, [])
+
   const clearSelectedMessages = useCallback(() => {
     setSelectedMessages({ ids: [], anchorId: null })
     setMessageActionError('')
@@ -3064,21 +3114,25 @@ export default function MessengerPageContent() {
 
     try {
       await chatRepository.editMessage(editTargetMessage.raw.id, editDraft.trim())
+      const editedContent = editDraft.trim()
       setMessages((prev) =>
         prev.map((message) =>
           message.raw.id === editTargetMessage.raw.id
             ? {
                 ...message,
-                text: editDraft.trim(),
+                text: editedContent,
                 raw: {
                   ...message.raw,
-                  content: editDraft.trim(),
+                  content: editedContent,
                   isEdited: true,
+                  editedAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString(),
                 },
               }
             : message,
         ),
       )
+      updateChatPreviewForEditedMessage(editTargetMessage.raw.id, editedContent, true)
       setIsEditModalOpen(false)
       setEditTargetMessageId(null)
     } catch (actionError) {
@@ -3086,7 +3140,7 @@ export default function MessengerPageContent() {
     } finally {
       setIsMessageActionLoading(false)
     }
-  }, [chatRepository, editDraft, editTargetMessage])
+  }, [chatRepository, editDraft, editTargetMessage, updateChatPreviewForEditedMessage])
   const handleTogglePinMessage = useCallback(async (messageId?: string) => {
     const targetMessage = messageId ? getMessageById(messageId) : selectedMessage
     if (!activeChat || !targetMessage) {
@@ -4002,6 +4056,8 @@ export default function MessengerPageContent() {
                       ...message.raw,
                       content: editedContent,
                       isEdited: edited.is_edited ?? true,
+                      editedAt: new Date().toISOString(),
+                      updatedAt: new Date().toISOString(),
                     }
                     const resolved = await resolveMessageText(updatedRaw, cryptoRef.current)
 
@@ -4018,6 +4074,7 @@ export default function MessengerPageContent() {
 
                 return prev
               })
+              updateChatPreviewForEditedMessage(edited.id, editedContent, edited.is_edited ?? true)
             }
             return
           }
@@ -4253,7 +4310,7 @@ export default function MessengerPageContent() {
         socket.close()
       }
     }
-  }, [clearTypingIndicator, currentUser, sessionStore, setTypingIndicator, updateChatPreview, webDeviceStore])
+  }, [clearTypingIndicator, currentUser, sessionStore, setTypingIndicator, updateChatPreview, updateChatPreviewForEditedMessage, webDeviceStore])
 
   useEffect(() => {
     stopOutgoingTyping()
