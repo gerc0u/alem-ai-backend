@@ -260,8 +260,11 @@ const mergeNotifications = (
     .slice(0, 60)
 }
 
+const isEphemeralRealtimeNotification = (notification: NotificationItemViewModel): boolean =>
+  notification.type === 'typing' || notification.type === 'user_status'
+
 const toGlobalToast = (notification: NotificationItemViewModel): GlobalToastItem | null => {
-  if (notification.type === 'typing' || notification.type === 'user_status') {
+  if (isEphemeralRealtimeNotification(notification)) {
     return null
   }
 
@@ -391,6 +394,7 @@ export default function WorkspaceLayout() {
 
       const mapped = toRealtimeNotification(event)
       if (!mapped) return
+      if (isEphemeralRealtimeNotification(mapped)) return
       setNotifications((prev) => mergeNotifications(prev, mapped))
 
       const toast = toGlobalToast(mapped)

@@ -156,8 +156,8 @@ export default function WorkspaceTopNav({
         <div className="fixed inset-0 z-[490] bg-black/5 lg:hidden" onClick={handleOverlayClick} />
       )}
 
-      <header className="sticky top-0 z-[500] bg-white px-4 py-3">
-        <div className="mx-auto flex h-16 max-w-[1600px] items-center rounded-2xl border border-[#E8EDF5] bg-white px-3 shadow-[0_6px_20px_rgba(10,22,40,0.06)]">
+      <header className="sticky top-0 z-[500] bg-white px-2.5 py-3">
+        <div className="mx-auto flex h-16 max-w-[1780px] items-center rounded-2xl border border-[#E8EDF5] bg-white px-3 shadow-[0_6px_20px_rgba(10,22,40,0.06)]">
         <div className="flex items-center gap-2 lg:gap-4 flex-1 lg:flex-initial">
           <button
             onClick={() => { setMobileMenuOpen(!mobileMenuOpen); closeNotifications(); setProfileOpen(false) }}
@@ -167,7 +167,7 @@ export default function WorkspaceTopNav({
           </button>
           
           <div
-            className="flex shrink-0 cursor-pointer items-center gap-2.5 border-r border-[#EDF2F8] pr-4"
+            className="flex shrink-0 cursor-pointer items-center gap-3 border-r border-[#EDF2F8] pr-6"
             onClick={() => handleNav(NAV_ITEMS[0])}
           >
             <img src={`${import.meta.env.BASE_URL}logo.png`} alt="Alem logo" className="h-15 w-auto object-contain" />
@@ -178,7 +178,7 @@ export default function WorkspaceTopNav({
         </div>
 
         <nav className="hidden lg:flex flex-1 items-center justify-center px-2">
-          <div className="flex max-w-full items-center overflow-x-auto bg-transparent px-1 [mask-image:linear-gradient(to_right,transparent,black_10px,black_calc(100%-10px),transparent)]">
+          <div className="no-scrollbar flex h-full max-w-full items-center overflow-x-auto bg-transparent px-1 [mask-image:linear-gradient(to_right,transparent,black_10px,black_calc(100%-10px),transparent)]">
           {NAV_GROUPS.map((groupIds, groupIndex) => (
             <div key={`group-${groupIndex}`} className="flex items-stretch">
               {groupIds.map((itemId) => {
@@ -192,7 +192,7 @@ export default function WorkspaceTopNav({
                 key={item.id}
                 onClick={() => handleNav(item)}
                 className={[
-                  'group relative flex h-13 min-w-[84px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 xl:px-3 py-1 text-center transition-all duration-150',
+                  'group relative flex h-13 min-w-[96px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 xl:px-4 py-1 text-center transition-all duration-150',
                   'cursor-pointer border-0 font-[inherit]',
                   isAiNav
                     ? [
@@ -271,14 +271,14 @@ export default function WorkspaceTopNav({
             )
               })}
               {groupIndex < NAV_GROUPS.length - 1 ? (
-                <span className="mx-1 my-1.5 w-px rounded-full bg-[#E9EEF6]" aria-hidden />
+                <span className="mx-2 my-1.5 w-px rounded-full bg-[#E9EEF6]" aria-hidden />
               ) : null}
             </div>
           ))}
           </div>
         </nav>
 
-        <div className="flex shrink-0 items-center gap-2 rounded-xl border border-[#E6ECF5] bg-white p-1">
+        <div className="flex shrink-0 items-center gap-3 rounded-xl border border-[#E6ECF5] bg-white p-1.5">
           <div className="relative" ref={notifRef}>
             <button
               onClick={toggleNotifications}
