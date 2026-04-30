@@ -120,6 +120,12 @@ const toRealtimeNotification = (event: Record<string, unknown>): NotificationIte
     : typeof event.messageId === 'string'
       ? event.messageId
       : ''
+  const notificationId = pickFirstText(
+    event.notification_id,
+    event.notificationId,
+    eventContent.notification_id,
+    eventContent.notificationId,
+  )
   const createdAt = parseEventTimestamp(event.created_at ?? event.timestamp)
   const senderName = pickFirstText(
     eventContent.sender_full_name,
@@ -154,7 +160,7 @@ const toRealtimeNotification = (event: Record<string, unknown>): NotificationIte
     conversationId,
     createdAt,
   ].filter(Boolean)
-  const fallbackId = `ws-${idParts.join(':')}`
+  const fallbackId = notificationId || `ws-${idParts.join(':')}`
 
   switch (eventType) {
     case 'new_message':
@@ -467,17 +473,27 @@ export default function WorkspaceLayout() {
   }, [location.pathname, navigate, sessionStore])
 
   const handleMarkNotificationRead = useCallback(async (notificationId: string) => {
+    const target = notifications.find((item) => item.id === notificationId)
+    if (!target || target.isRead) {
+      return
+    }
+
     let snapshot: NotificationItemViewModel[] = []
     setNotifications((prev) => {
       snapshot = prev
       return prev.map((item) => (item.id === notificationId ? { ...item, isRead: true } : item))
     })
+
+    if (notificationId.startsWith('ws-')) {
+      return
+    }
+
     try {
       await notificationController.markAsRead(notificationId)
     } catch {
       setNotifications(snapshot)
     }
-  }, [notificationController])
+  }, [notificationController, notifications])
 
   const handleMarkAllNotificationsRead = useCallback(async () => {
     let snapshot: NotificationItemViewModel[] = []
