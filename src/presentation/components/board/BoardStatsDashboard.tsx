@@ -12,12 +12,40 @@ interface BoardStatsDashboardProps {
 
 const COLORS = ['#1E88E5', '#10B981', '#F59E0B', '#EF4444', '#7C3AED', '#64748B']
 
+const PRIORITY_LABELS: Record<string, string> = {
+  critical: 'Критический',
+  high: 'Высокий',
+  medium: 'Средний',
+  low: 'Низкий',
+}
+
+const ACTION_LABELS: Record<string, string> = {
+  moved: 'Перемещено',
+  assigned: 'Назначено',
+  created: 'Создано',
+  updated: 'Обновлено',
+  unassigned: 'Снято',
+  comment_added: 'Комментарий',
+  attachment_added: 'Файл',
+  deleted: 'Удалено',
+}
+
 export default function BoardStatsDashboard({ stats, onClose }: BoardStatsDashboardProps) {
   const { summary, byStatus, byPriority, byDeadline, employees, activity, worklogs } = stats
   const topEmployees = employees.slice(0, 8)
   const totalWorklogLabel = worklogs.length
     ? worklogs.reduce((sum, item) => sum + item.totalSeconds, 0)
     : 0
+
+  const localizedPriorities = byPriority.map((p) => ({
+    ...p,
+    displayName: PRIORITY_LABELS[p.name] || p.name,
+  }))
+
+  const localizedActivity = activity.map((a) => ({
+    ...a,
+    displayName: ACTION_LABELS[a.action] || a.action,
+  }))
 
   return (
     <div className="fixed inset-0 z-[900] flex items-center justify-center bg-[#091728]/55 p-3 sm:p-6 backdrop-blur-sm">
@@ -96,13 +124,13 @@ export default function BoardStatsDashboard({ stats, onClose }: BoardStatsDashbo
             <ChartCard title="Распределение по приоритетам">
               <div className="h-[300px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={byPriority} layout="vertical" margin={{ left: 20, right: 30, top: 10, bottom: 10 }}>
+                  <BarChart data={localizedPriorities} layout="vertical" margin={{ left: 20, right: 30, top: 10, bottom: 10 }}>
                     <CartesianGrid strokeDasharray="3 3" horizontal={false} />
                     <XAxis type="number" hide />
-                    <YAxis dataKey="name" type="category" width={80} tick={{ fontSize: 12 }} axisLine={false} tickLine={false} />
+                    <YAxis dataKey="displayName" type="category" width={80} tick={{ fontSize: 12 }} axisLine={false} tickLine={false} />
                     <Tooltip cursor={{ fill: '#F1F5F9' }} />
                     <Bar dataKey="count" radius={[0, 4, 4, 0]}>
-                      {byPriority.map((entry, index) => (
+                      {localizedPriorities.map((entry, index) => (
                         <Cell key={`cell-${index}`} fill={entry.name === 'critical' ? '#EF4444' : entry.name === 'high' ? '#F97316' : entry.name === 'medium' ? '#F59E0B' : '#10B981'} />
                       ))}
                     </Bar>
@@ -209,11 +237,11 @@ export default function BoardStatsDashboard({ stats, onClose }: BoardStatsDashbo
             <ChartCard title="Активность (события)" className="lg:col-span-2">
               <div className="h-[240px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={activity} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
+                  <BarChart data={localizedActivity} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                    <XAxis dataKey="action" tick={{ fontSize: 10 }} />
+                    <XAxis dataKey="displayName" tick={{ fontSize: 10 }} />
                     <YAxis tick={{ fontSize: 12 }} axisLine={false} tickLine={false} />
-                    <Tooltip />
+                    <Tooltip formatter={(value, name, props) => [value, `Событие: ${props.payload.displayName}`]} />
                     <Bar dataKey="count" fill="#1E88E5" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
