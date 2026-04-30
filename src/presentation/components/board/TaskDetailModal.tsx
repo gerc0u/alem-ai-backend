@@ -120,7 +120,10 @@ interface TaskDetailModalProps {
 const buildTaskShareUrl = (task: BoardTask): string => {
   const taskRef = task.taskKey || task.id
   const baseUrl = import.meta.env.BASE_URL || '/'
-  const path = `${baseUrl}board?boardId=${encodeURIComponent(task.boardId)}&taskId=${encodeURIComponent(taskRef)}`
+  const normalizedBase = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`
+  const link = task.link?.trim() || `kanban?task=${encodeURIComponent(taskRef)}`
+  const normalizedLink = link.startsWith('/') ? link.slice(1) : link
+  const path = `${normalizedBase}${normalizedLink}`
   return `${window.location.origin}${path}`
 }
 

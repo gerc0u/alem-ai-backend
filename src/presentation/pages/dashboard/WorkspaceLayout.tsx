@@ -327,7 +327,7 @@ export default function WorkspaceLayout() {
               ? 'alemdrive'
               : location.pathname.startsWith('/notes')
                 ? 'notes'
-              : location.pathname.startsWith('/board')
+                : location.pathname.startsWith('/board') || location.pathname.startsWith('/kanban')
                 ? 'board'
                 : location.pathname.startsWith('/workspace')
                   ? 'workspace'

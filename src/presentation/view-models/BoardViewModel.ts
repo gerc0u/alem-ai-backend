@@ -453,12 +453,34 @@ export interface BoardStatsViewModel {
     userId: number
     fullName: string
     assignedTasks: number
+    createdTasks: number
     completedTasks: number
+    activeTasks: number
     overdueTasks: number
+    completionPercent: number
+    overduePercent: number
     productivityScore: number
+    productivityLabel: string
+    productivityClassName: string
+    totalEstimateLabel: string
+    totalSpentLabel: string
     worklogLabel: string
   }>
   activity: Array<{ action: string; count: number }>
+  worklogs: Array<{ date: string; totalSeconds: number; totalLabel: string }>
+}
+
+const productivityMeta = (score: number): { label: string; className: string } => {
+  if (score >= 85) {
+    return { label: 'Отлично', className: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
+  }
+  if (score >= 65) {
+    return { label: 'Хорошо', className: 'bg-sky-50 text-sky-700 border-sky-200' }
+  }
+  if (score >= 40) {
+    return { label: 'Нужно внимание', className: 'bg-amber-50 text-amber-700 border-amber-200' }
+  }
+  return { label: 'Риск', className: 'bg-red-50 text-red-700 border-red-200' }
 }
 
 export const toBoardStatsViewModel = (stats: BoardStats): BoardStatsViewModel => ({
@@ -476,14 +498,32 @@ export const toBoardStatsViewModel = (stats: BoardStats): BoardStatsViewModel =>
   byStatus: stats.byStatus.map((item) => ({ name: item.name, count: item.count, percent: item.percent })),
   byPriority: stats.byPriority.map((item) => ({ name: item.name, count: item.count, percent: item.percent })),
   byDeadline: stats.byDeadline.map((item) => ({ name: item.name, count: item.count, percent: item.percent })),
-  employees: stats.employees.map((item) => ({
-    userId: item.userId,
-    fullName: item.fullName,
-    assignedTasks: item.assignedTasks,
-    completedTasks: item.completedTasks,
-    overdueTasks: item.overdueTasks,
-    productivityScore: item.productivityScore,
-    worklogLabel: secondsToLabel(item.worklogSeconds),
-  })),
+  employees: stats.employees
+    .map((item) => {
+      const meta = productivityMeta(item.productivityScore)
+      return {
+        userId: item.userId,
+        fullName: item.fullName,
+        assignedTasks: item.assignedTasks,
+        createdTasks: item.createdTasks,
+        completedTasks: item.completedTasks,
+        activeTasks: item.activeTasks,
+        overdueTasks: item.overdueTasks,
+        completionPercent: item.completionPercent,
+        overduePercent: item.overduePercent,
+        productivityScore: item.productivityScore,
+        productivityLabel: meta.label,
+        productivityClassName: meta.className,
+        totalEstimateLabel: secondsToLabel(item.totalEstimateSeconds),
+        totalSpentLabel: secondsToLabel(item.totalSpentSeconds),
+        worklogLabel: secondsToLabel(item.worklogSeconds),
+      }
+    })
+    .sort((a, b) => b.productivityScore - a.productivityScore || b.completedTasks - a.completedTasks),
   activity: stats.activity.map((item) => ({ action: item.action, count: item.count })),
+  worklogs: stats.worklogs.map((item) => ({
+    date: item.date,
+    totalSeconds: item.totalSeconds,
+    totalLabel: secondsToLabel(item.totalSeconds),
+  })),
 })

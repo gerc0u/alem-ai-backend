@@ -13,7 +13,11 @@ interface BoardStatsDashboardProps {
 const COLORS = ['#1E88E5', '#10B981', '#F59E0B', '#EF4444', '#7C3AED', '#64748B']
 
 export default function BoardStatsDashboard({ stats, onClose }: BoardStatsDashboardProps) {
-  const { summary, byStatus, byPriority, employees, activity } = stats
+  const { summary, byStatus, byPriority, byDeadline, employees, activity, worklogs } = stats
+  const topEmployees = employees.slice(0, 8)
+  const totalWorklogLabel = worklogs.length
+    ? worklogs.reduce((sum, item) => sum + item.totalSeconds, 0)
+    : 0
 
   return (
     <div className="fixed inset-0 z-[900] flex items-center justify-center bg-[#091728]/55 p-3 sm:p-6 backdrop-blur-sm">
@@ -41,10 +45,28 @@ export default function BoardStatsDashboard({ stats, onClose }: BoardStatsDashbo
             <StatCard label="В работе" value={summary.activeTasks} icon="engineering" color="#F59E0B" />
             <StatCard label="Просрочено" value={summary.overdueTasks} icon="event_busy" color="#EF4444" />
             <StatCard label="Затрачено" value={summary.totalSpentLabel} icon="timer" color="#7C3AED" />
-            <StatCard label="Оценка" value={summary.totalEstimateLabel} icon="schedule" color="#64748B" />
+            <StatCard label="Worklog" value={formatHours(totalWorklogLabel)} icon="schedule" color="#64748B" />
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <ChartCard title="Рейтинг сотрудников" className="lg:col-span-2">
+              <div className="h-[280px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={topEmployees} margin={{ left: 8, right: 24, top: 8, bottom: 16 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                    <XAxis dataKey="fullName" tick={{ fontSize: 10 }} interval={0} angle={-12} textAnchor="end" height={54} />
+                    <YAxis domain={[0, 100]} tick={{ fontSize: 12 }} axisLine={false} tickLine={false} />
+                    <Tooltip formatter={(value) => [`${value}`, 'Оценка']} />
+                    <Bar dataKey="productivityScore" radius={[6, 6, 0, 0]}>
+                      {topEmployees.map((emp) => (
+                        <Cell key={emp.userId} fill={getScoreColor(emp.productivityScore)} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </ChartCard>
+
             {/* Status Distribution */}
             <ChartCard title="Задачи по статусам">
               <div className="h-[300px] w-full">
@@ -89,18 +111,34 @@ export default function BoardStatsDashboard({ stats, onClose }: BoardStatsDashbo
               </div>
             </ChartCard>
 
+            <ChartCard title="Сроки">
+              <div className="h-[300px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={byDeadline} margin={{ left: 0, right: 24, top: 8, bottom: 16 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                    <XAxis dataKey="name" tick={{ fontSize: 10 }} />
+                    <YAxis tick={{ fontSize: 12 }} axisLine={false} tickLine={false} />
+                    <Tooltip cursor={{ fill: '#F1F5F9' }} />
+                    <Bar dataKey="count" fill="#EF4444" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </ChartCard>
+
             {/* Employee Performance */}
-            <ChartCard title="Эффективность сотрудников" className="lg:col-span-2">
+            <ChartCard title="Оценка сотрудников: кто как работает" className="lg:col-span-2">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-[#E2E8F0]">
                       <th className="py-3 px-4 text-xs font-bold text-[#64748B] uppercase">Сотрудник</th>
-                      <th className="py-3 px-4 text-xs font-bold text-[#64748B] uppercase">В работе</th>
+                      <th className="py-3 px-4 text-xs font-bold text-[#64748B] uppercase">Назначено</th>
                       <th className="py-3 px-4 text-xs font-bold text-[#64748B] uppercase">Выполнено</th>
+                      <th className="py-3 px-4 text-xs font-bold text-[#64748B] uppercase">Активно</th>
                       <th className="py-3 px-4 text-xs font-bold text-[#64748B] uppercase">Просрочено</th>
+                      <th className="py-3 px-4 text-xs font-bold text-[#64748B] uppercase">Создал</th>
                       <th className="py-3 px-4 text-xs font-bold text-[#64748B] uppercase">Логи</th>
-                      <th className="py-3 px-4 text-xs font-bold text-[#64748B] uppercase">Продуктивность</th>
+                      <th className="py-3 px-4 text-xs font-bold text-[#64748B] uppercase">Оценка</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -115,24 +153,55 @@ export default function BoardStatsDashboard({ stats, onClose }: BoardStatsDashbo
                           </div>
                         </td>
                         <td className="py-3 px-4 text-sm text-[#0A1628]">{emp.assignedTasks}</td>
-                        <td className="py-3 px-4 text-sm text-[#10B981] font-bold">{emp.completedTasks}</td>
-                        <td className="py-3 px-4 text-sm text-[#EF4444]">{emp.overdueTasks}</td>
+                        <td className="py-3 px-4 text-sm text-[#10B981] font-bold">{emp.completedTasks} <span className="text-[11px] text-[#64748B]">({emp.completionPercent}%)</span></td>
+                        <td className="py-3 px-4 text-sm text-[#0A1628]">{emp.activeTasks}</td>
+                        <td className="py-3 px-4 text-sm text-[#EF4444]">{emp.overdueTasks} <span className="text-[11px] text-[#64748B]">({emp.overduePercent}%)</span></td>
+                        <td className="py-3 px-4 text-sm text-[#64748B]">{emp.createdTasks}</td>
                         <td className="py-3 px-4 text-sm text-[#64748B]">{emp.worklogLabel}</td>
                         <td className="py-3 px-4">
-                          <div className="flex items-center gap-2">
+                          <div className="flex min-w-[180px] items-center gap-2">
                             <div className="w-24 h-1.5 rounded-full bg-[#E2E8F0] overflow-hidden">
                               <div 
-                                className="h-full bg-[#1E88E5]" 
-                                style={{ width: `${Math.min(100, emp.productivityScore)}%` }}
+                                className="h-full"
+                                style={{ width: `${Math.min(100, emp.productivityScore)}%`, backgroundColor: getScoreColor(emp.productivityScore) }}
                               />
                             </div>
                             <span className="text-xs font-bold text-[#1E88E5]">{emp.productivityScore}</span>
+                            <span 
+                              className={`whitespace-nowrap rounded-md border px-2 py-0.5 text-[10px] font-bold ${emp.productivityClassName}`}
+                            >
+                              {emp.productivityLabel}
+                            </span>
+                          </div>
+                          <div className="mt-1 text-[10px] text-[#8A9BB5]">
+                            оценка {emp.totalEstimateLabel} · факт {emp.totalSpentLabel}
                           </div>
                         </td>
                       </tr>
                     ))}
+                    {employees.length === 0 && (
+                      <tr>
+                        <td colSpan={8} className="px-4 py-8 text-center text-sm text-[#8497B4]">
+                          Нет данных по сотрудникам
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
+              </div>
+            </ChartCard>
+
+            <ChartCard title="Worklog по дням" className="lg:col-span-2">
+              <div className="h-[240px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={worklogs} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                    <XAxis dataKey="date" tick={{ fontSize: 10 }} />
+                    <YAxis tick={{ fontSize: 12 }} axisLine={false} tickLine={false} />
+                    <Tooltip formatter={(_, __, item) => [item.payload.totalLabel, 'Время']} />
+                    <Bar dataKey="totalSeconds" fill="#7C3AED" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
               </div>
             </ChartCard>
 
@@ -155,6 +224,20 @@ export default function BoardStatsDashboard({ stats, onClose }: BoardStatsDashbo
       </div>
     </div>
   )
+}
+
+const getScoreColor = (score: number): string => {
+  if (score >= 85) return '#10B981'
+  if (score >= 65) return '#1E88E5'
+  if (score >= 40) return '#F59E0B'
+  return '#EF4444'
+}
+
+const formatHours = (seconds: number): string => {
+  if (!seconds || seconds <= 0) return '0ч'
+  const hours = Math.floor(seconds / 3600)
+  const minutes = Math.floor((seconds % 3600) / 60)
+  return minutes ? `${hours}ч ${minutes}м` : `${hours}ч`
 }
 
 function StatCard({ label, value, subValue, icon, color }: { label: string; value: string | number; subValue?: string; icon: string; color: string }) {

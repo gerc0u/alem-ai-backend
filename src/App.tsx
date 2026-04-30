@@ -31,6 +31,7 @@ export default function App() {
             <Route path="/alemstore" element={<AlemStorePage />} />
             <Route path="/calendar" element={<CalendarPage />} />
             <Route path="/board" element={<BoardPage />} />
+            <Route path="/kanban" element={<BoardPage />} />
             <Route path="/alemai" element={<AlemAiPage />} />
             <Route path="/alem-rag" element={<AlemRagPage />} />
             <Route path="/drive/*" element={<AlemDrivePage />} />

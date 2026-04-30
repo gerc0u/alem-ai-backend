@@ -73,7 +73,7 @@ const buildBoardUrl = (boardId?: string, taskId?: string) => {
   }
 
   if (normalizedTaskId) {
-    params.set('taskId', normalizedTaskId)
+    params.set('task', normalizedTaskId)
   }
 
   const search = params.toString()
@@ -111,6 +111,7 @@ export default function BoardPage() {
     searchParams.get('boardId')?.trim() ||
     (typeof routeState?.boardId === 'string' ? routeState.boardId.trim() : '')
   const requestedTaskId =
+    searchParams.get('task')?.trim() ||
     searchParams.get('taskId')?.trim() ||
     (typeof routeState?.taskId === 'string' ? routeState.taskId.trim() : '')
   const skipBoardPicker = Boolean(requestedBoardId)
@@ -525,6 +526,32 @@ export default function BoardPage() {
   }, [boards, requestedBoardId])
 
   useEffect(() => {
+    if (!requestedTaskId || requestedBoardId || selectedBoardId) {
+      return
+    }
+
+    let isCancelled = false
+
+    void boardController
+      .loadTask(requestedTaskId)
+      .then((task) => {
+        if (isCancelled) return
+        pendingRequestedTaskIdRef.current = task.taskKey || task.id
+        setBoardView('kanban')
+        setSelectedBoardId(task.boardId)
+      })
+      .catch((error) => {
+        if (!isCancelled) {
+          setApiError(error, 'Не удалось открыть задачу по ссылке.')
+        }
+      })
+
+    return () => {
+      isCancelled = true
+    }
+  }, [boardController, requestedBoardId, requestedTaskId, selectedBoardId, setApiError])
+
+  useEffect(() => {
     if (!selectedBoardId) return
 
     void (async () => {
@@ -839,9 +866,20 @@ export default function BoardPage() {
       return
     }
 
-    const pendingTask = boardDetails.columns
-      .flatMap((column) => column.tasks)
-      .find((task) => task.id === pendingTaskId || task.taskKey.toLowerCase() === pendingTaskId.toLowerCase())
+    const findPendingTask = (tasks: BoardDetailsViewModel['columns'][number]['tasks']): BoardDetailsViewModel['columns'][number]['tasks'][number] | null => {
+      for (const task of tasks) {
+        if (task.id === pendingTaskId || task.taskKey.toLowerCase() === pendingTaskId.toLowerCase()) {
+          return task
+        }
+        const nested = findPendingTask(task.subtasks ?? [])
+        if (nested) {
+          return nested
+        }
+      }
+      return null
+    }
+
+    const pendingTask = findPendingTask(boardDetails.columns.flatMap((column) => column.tasks))
 
     if (!pendingTask) {
       return

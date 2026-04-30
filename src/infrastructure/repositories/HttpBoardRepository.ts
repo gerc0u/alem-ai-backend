@@ -312,6 +312,15 @@ const mapAttachment = (value: AttachmentDto): BoardAttachment => ({
   createdAt: value.created_at,
 })
 
+const buildTaskLink = (value: TaskDto): string => {
+  if (value.link?.trim()) {
+    return value.link
+  }
+
+  const taskRef = value.task_key?.trim() || value.id
+  return `/kanban?task=${encodeURIComponent(taskRef)}`
+}
+
 const mapTask = (value: TaskDto): BoardTask => ({
   id: value.id,
   boardId: value.board_id,
@@ -319,7 +328,7 @@ const mapTask = (value: TaskDto): BoardTask => ({
   sprintId: value.sprint_id ?? '',
   taskNumber: Number(value.task_number ?? 0),
   taskKey: value.task_key ?? '',
-  link: value.link ?? '',
+  link: buildTaskLink(value),
   title: value.title,
   description: value.description ?? '',
   priority: value.priority ?? 'medium',
