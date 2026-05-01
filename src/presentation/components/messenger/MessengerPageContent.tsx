@@ -5720,7 +5720,7 @@ export default function MessengerPageContent() {
       <div
         style={{
           width: showFoldersRail ? chatListPanelWidth : '100%',
-          background: '#F9FBFE',
+          background: '#FFFFFF',
           borderRight: !isMobileLayout ? `1px solid ${C.border}` : 'none',
           display: 'flex',
           flexShrink: 0,
@@ -5730,7 +5730,7 @@ export default function MessengerPageContent() {
         <div
           style={{
             width: showFoldersRail ? CHAT_FOLDERS_RAIL_WIDTH : 0,
-            background: C.canvas,
+            background: '#FFFFFF',
             borderRight: showFoldersRail ? `1px solid ${C.borderLight}` : 'none',
             display: showFoldersRail ? 'flex' : 'none',
             flexDirection: 'column',

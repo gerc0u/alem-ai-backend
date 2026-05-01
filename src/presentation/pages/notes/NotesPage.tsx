@@ -370,8 +370,8 @@ export default function NotesPage() {
           fontFamily: "'Inter', sans-serif",
         }}
       >
-        <div style={{ height: '100%', minHeight: 0, display: 'grid', gridTemplateColumns: '240px 320px 1fr', borderTop: `1px solid ${c.border}` }}>
-          <aside style={{ borderRight: `1px solid ${c.border}`, padding: 16, overflowY: 'auto', background: '#FAFBFD' }}>
+        <div style={{ height: '100%', minHeight: 0, display: 'grid', gridTemplateColumns: '240px 320px 1fr' }}>
+          <aside style={{ padding: 16, overflowY: 'auto', background: '#FFFFFF' }}>
             <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: c.text }}>AlemNotes</h1>
             <div style={{ color: c.muted, marginTop: 4, fontSize: 12 }}>
               {loading ? 'Синхронизация...' : `${items.length} записей`}
@@ -483,8 +483,8 @@ export default function NotesPage() {
             </div>}
           </aside>
 
-          <section style={{ borderRight: `1px solid ${c.border}`, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0 }}>
-            <div style={{ padding: 14, borderBottom: `1px solid ${c.border}` }}>
+          <section style={{ display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0 }}>
+            <div style={{ padding: 14 }}>
               <div style={{ position: 'relative', marginBottom: 10 }}>
                 <MaterialSymbol name="search" size={18} color="#94a3b8" style={{ position: 'absolute', left: 12, top: 9 }} />
                 <input className="search-input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Поиск..." />

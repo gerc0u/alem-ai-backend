@@ -1134,7 +1134,7 @@ export default function BoardPage() {
     <main
       ref={mainContainerRef}
       onDragOver={handleGlobalDragOver}
-      className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-[#F3F6FB]"
+      className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-white"
       style={boardSurfaceStyle}
     >
 
