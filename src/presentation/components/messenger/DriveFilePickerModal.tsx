@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react'
+import React, { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { 
   X, 
@@ -14,6 +14,7 @@ import {
   FileCode,
   Archive
 } from 'lucide-react'
+// @ts-ignore
 import { listFiles, listOwnItems, listSharedItems, listRecentFiles } from '../../pages/alemdrive/drive-src/api/files'
 import MS from '../../../shared/ui/MaterialSymbol'
 import { C } from '../../pages/dashboard/model/constants'

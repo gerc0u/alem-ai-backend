@@ -42,6 +42,7 @@ import PinnedIcon from './PinnedIcon'
 import UserProfileModal from './UserProfileModal'
 import VideoMessageRecordingPreview from './VideoMessageRecordingPreview'
 import DriveFilePickerModal from './DriveFilePickerModal'
+// @ts-ignore
 import { grantPermission } from '../../pages/alemdrive/drive-src/api/files'
 import { QrLoginPanel } from '../auth/QrLoginPanel'
 import { useCallManager } from '../../calls/useCallManager'
