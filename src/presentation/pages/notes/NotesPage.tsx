@@ -121,6 +121,8 @@ export default function NotesPage() {
   const [renameFolderName, setRenameFolderName] = useState('')
   const [activeMarks, setActiveMarks] = useState<string[]>([])
   const [shareToast, setShareToast] = useState<{ message: string; variant: 'success' | 'error' | 'info' } | null>(null)
+  const [isMobile, setIsMobile] = useState(false)
+  const [view, setView] = useState<'folders' | 'list' | 'note'>('list')
   const searchParams = useMemo(() => new URLSearchParams(location.search), [location.search])
   const requestedNoteId = searchParams.get('noteId')?.trim() || ''
 
@@ -177,7 +179,24 @@ export default function NotesPage() {
     } finally {
       if (openNoteRequest.current === requestId) openingNoteId.current = ''
     }
-  }, [api, items, note?.id, syncNotesUrl])
+  }, [api, items, note?.id, syncNotesUrl, isMobile])
+
+  useEffect(() => {
+    const handleResize = () => {
+      const mobile = window.innerWidth < 1024
+      setIsMobile(mobile)
+      if (!mobile) setView('list') // Reset to default on desktop
+    }
+    handleResize()
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
+  }, [])
+
+  useEffect(() => {
+    if (note && isMobile && view !== 'note') {
+      setView('note')
+    }
+  }, [note, isMobile])
 
   useEffect(() => { const t = window.setTimeout(() => setQ(query), 450); return () => window.clearTimeout(t) }, [query])
   useEffect(() => { void loadFolders() }, [loadFolders])
@@ -349,7 +368,7 @@ export default function NotesPage() {
         .studio-ui .primary-btn:hover { background: #1976D2; }
         .studio-ui .search-input { width: 100%; padding: 10px 14px 10px 38px; border-radius: 10px; border: 1px solid #e2e8f0; background: #fff; font-size: 14px; outline: none; }
         .studio-ui .search-input:focus { border-color: #1E88E5; box-shadow: 0 0 0 3px rgba(30, 136, 229, 0.18); }
-        .studio-ui .folder-pill { padding: 2px 8px; border-radius: 6px; background: #f1f5f9; font-size: 11px; font-weight: 600; color: #64748b; }
+        .studio-ui .folder-pill { padding: 4px 10px; border-radius: 8px; background: #f3f4f6; font-size: 11px; font-weight: 600; color: #475569; border: 1px solid #e5e7eb; display: inline-flex; align-items: center; gap: 4px; }
         .studio-ui .action-icon { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #64748b; border: none; background: transparent; cursor: pointer; }
         .studio-ui .action-icon:hover { background: #f1f5f9; color: #0f172a; }
         .studio-ui .editor-block { position: relative; padding: 12px 0; border-radius: 8px; background: transparent; }
@@ -370,8 +389,14 @@ export default function NotesPage() {
           fontFamily: "'Inter', sans-serif",
         }}
       >
-        <div style={{ height: '100%', minHeight: 0, display: 'grid', gridTemplateColumns: '240px 320px 1fr' }}>
-          <aside style={{ padding: 16, overflowY: 'auto', background: '#FFFFFF' }}>
+        <div style={{
+          height: '100%',
+          minHeight: 0,
+          display: 'grid',
+          gridTemplateColumns: isMobile ? '1fr' : '240px 320px 1fr'
+        }}>
+          {(!isMobile || view === 'folders') && (
+            <aside style={{ padding: 16, overflowY: 'auto', background: '#FFFFFF', borderRight: isMobile ? 'none' : `1px solid ${c.border}` }}>
             <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: c.text }}>AlemNotes</h1>
             <div style={{ color: c.muted, marginTop: 4, fontSize: 12 }}>
               {loading ? 'Синхронизация...' : `${items.length} записей`}
@@ -409,7 +434,7 @@ export default function NotesPage() {
               </div>
               <div style={{ display: 'grid', gap: 4 }}>
                 <button
-                  onClick={() => setFolderId(null)}
+                  onClick={() => { setFolderId(null); if (isMobile) setView('list') }}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -431,7 +456,7 @@ export default function NotesPage() {
                 {folders.map((f) => (
                   <button
                     key={f.id}
-                    onClick={() => setFolderId(f.id)}
+                    onClick={() => { setFolderId(f.id); if (isMobile) setView('list') }}
                     onContextMenu={(e) => openFolderMenu(e, f)}
                     style={{
                       display: 'flex',
@@ -481,10 +506,33 @@ export default function NotesPage() {
               <div style={{ height: 1, background: c.border, margin: '6px 0' }} />
               <button onClick={() => { const f = folderMenu.folder; setFolderMenu(null); void deleteFolder(f) }} style={{ ...menuBtn, color: '#EF4444' }}><MaterialSymbol name="delete" size={18} />Удалить навсегда</button>
             </div>}
-          </aside>
+            </aside>
+          )}
 
-          <section style={{ display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0 }}>
+          {(!isMobile || view === 'list') && (
+            <section style={{ display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, borderRight: isMobile ? 'none' : `1px solid ${c.border}` }}>
             <div style={{ padding: 14 }}>
+              {isMobile && (
+                <button
+                  onClick={() => setView('folders')}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    marginBottom: 12,
+                    background: 'none',
+                    border: 'none',
+                    color: c.brand,
+                    fontSize: 14,
+                    fontWeight: 600,
+                    padding: 0,
+                    cursor: 'pointer'
+                  }}
+                >
+                  <MaterialSymbol name="chevron_left" size={20} />
+                  Папки
+                </button>
+              )}
               <div style={{ position: 'relative', marginBottom: 10 }}>
                 <MaterialSymbol name="search" size={18} color="#94a3b8" style={{ position: 'absolute', left: 12, top: 9 }} />
                 <input className="search-input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Поиск..." />
@@ -504,15 +552,18 @@ export default function NotesPage() {
                     onClick={() => void openNote(n.id)}
                     style={{
                       width: '100%',
-                      border: `1px solid ${isActive ? '#CFE0F8' : '#E6EDF6'}`,
-                      borderRadius: 10,
-                      padding: '10px 11px',
-                      minHeight: 86,
-                      background: isActive ? '#EBF4FE' : '#FFFFFF',
+                      border: `1px solid ${isActive ? '#1E88E5' : '#E2E8F0'}`,
+                      borderRadius: 14,
+                      padding: '14px 16px',
+                      background: isActive ? '#F0F7FF' : '#FFFFFF',
                       cursor: 'pointer',
                       textAlign: 'left',
-                      display: 'block',
-                      contain: 'layout paint',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 2,
+                      transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+                      boxShadow: isActive ? '0 4px 14px -2px rgba(30, 136, 229, 0.15)' : '0 1px 3px rgba(0,0,0,0.02)',
+                      position: 'relative',
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
@@ -524,9 +575,17 @@ export default function NotesPage() {
                     <div style={{ marginTop: 4, fontSize: 12, lineHeight: '17px', color: c.muted, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', wordBreak: 'break-word' }}>
                       {n.content_text || n.content || textOf(n.content_doc) || 'Пустая заметка'}
                     </div>
-                    <div style={{ marginTop: 7, display: 'flex', alignItems: 'center', gap: 6, minHeight: 20 }}>
-                      <span className="folder-pill">{dateOf(n.updated_at)}</span>
-                      {n.folder_id ? <span className="folder-pill">{folders.find((f) => f.id === n.folder_id)?.name}</span> : null}
+                    <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <span className="folder-pill">
+                        <MaterialSymbol name="schedule" size={13} />
+                        {dateOf(n.updated_at)}
+                      </span>
+                      {n.folder_id ? (
+                        <span className="folder-pill">
+                          <MaterialSymbol name="folder" size={13} />
+                          {folders.find((f) => f.id === n.folder_id)?.name}
+                        </span>
+                      ) : null}
                     </div>
                   </button>
                 )
@@ -536,12 +595,33 @@ export default function NotesPage() {
               {cursor && <button className="editor-btn" onClick={() => void loadNotes(false)}>Загрузить еще</button>}
             </div>
           </section>
+          )}
 
-          <main style={{ minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', background: '#fff' }}>
+          {(!isMobile || view === 'note') && (
+            <main style={{ minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', background: '#fff' }}>
             {note ? (
               <>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '12px 18px', borderBottom: `1px solid ${c.border}` }}>
-                  <div style={{ fontSize: 12, color: c.muted }}>{saving ? 'Сохранение...' : 'Сохранено'}</div>
+                  {isMobile && (
+                    <button
+                      onClick={() => setView('list')}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        width: 36,
+                        height: 36,
+                        borderRadius: 10,
+                        background: '#f1f5f9',
+                        border: 'none',
+                        color: '#64748b',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <MaterialSymbol name="chevron_left" size={24} />
+                    </button>
+                  )}
+                  <div style={{ fontSize: 12, color: c.muted, flex: 1 }}>{saving ? 'Сохранение...' : 'Сохранено'}</div>
                   {mode === 'trash' ? (
                     <div style={{ display: 'flex', gap: 8 }}>
                       <button className="editor-btn" onClick={() => void restore()}>Восстановить</button>
@@ -644,6 +724,7 @@ export default function NotesPage() {
               </div>
             )}
           </main>
+          )}
         </div>
 
         {renameFolderModal && <div style={modalOverlay} onClick={() => setRenameFolderModal(null)}>
