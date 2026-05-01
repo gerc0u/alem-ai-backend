@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import type { CSSProperties, ChangeEvent, MouseEvent as ReactMouseEvent, TouchEvent as ReactTouchEvent } from 'react'
+import type { ChangeEvent, CSSProperties, FormEvent, MouseEvent as ReactMouseEvent, TouchEvent as ReactTouchEvent } from 'react'
 import { useLayoutEffect } from 'react'
 import type { AuthTokens } from '../../../domain/entities/AuthTokens'
 import type { ChatTheme, ChatThemeConfigInput } from '../../../domain/entities/ChatTheme'
@@ -21,6 +21,7 @@ import { IndexedDbKeyStore } from '../../../infrastructure/storage/IndexedDbKeyS
 import { LocalStorageAuthSessionStore } from '../../../infrastructure/storage/LocalStorageAuthSessionStore'
 import { WebDeviceSessionStore } from '../../../infrastructure/storage/WebDeviceSessionStore'
 import { dispatchAuthSessionExpired } from '../../../shared/auth/authSessionEvents'
+import { playOutgoingMessageSound } from '../../../shared/audio/messageNotificationSound'
 import { getErrorMessage } from '../../../shared/utils/getErrorMessage'
 import { encryptChatContent } from '../../../shared/utils/chatCrypto'
 import { HttpSmartAgentRepository } from '../../../infrastructure/repositories/HttpSmartAgentRepository'
@@ -406,6 +407,8 @@ function ThemeSettingsIcon({ color }: { color: string }) {
   )
 }
 
+const MESSAGE_COMPOSER_MAX_HEIGHT_PX = 168
+
 export default function MessengerPageContent() {
   const authRepository = useMemo(() => new HttpAuthRepository(), [])
   const sessionStore = useMemo(() => new LocalStorageAuthSessionStore(), [])
@@ -646,6 +649,10 @@ export default function MessengerPageContent() {
   const chatListResizeStartWidthRef = useRef(DEFAULT_CHAT_LIST_PANEL_WIDTH)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const messageInputRef = useRef<HTMLTextAreaElement | null>(null)
+  /** Зеркало текста поля ввода; DOM — источник правды при наборе, state `input` подтягивается через startTransition. */
+  const messageDraftRef = useRef('')
+  /** Увеличивается при смене чата, чтобы отбрасывать отложенные startTransition от предыдущего диалога. */
+  const composerSyncEpochRef = useRef(0)
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const mediaStreamRef = useRef<MediaStream | null>(null)
   const recordedChunksRef = useRef<Blob[]>([])
@@ -675,6 +682,7 @@ export default function MessengerPageContent() {
   const typingTimeoutsRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
   const outgoingTypingChatRef = useRef<string | null>(null)
   const outgoingTypingStopTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const scheduleTypingStopRafRef = useRef<number | null>(null)
   const recordHoldTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const recordHoldResetTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const recordHoldTriggeredRef = useRef(false)
@@ -921,6 +929,10 @@ export default function MessengerPageContent() {
   }, [chatListContextMenuTarget, folderChatAssignments])
   const activeMentionContext = useMemo(() => {
     if (activeChat?.chat.type !== 'group' || isRecordingUiActive) {
+      return null
+    }
+
+    if (!input.includes('@')) {
       return null
     }
 
@@ -2281,6 +2293,7 @@ export default function MessengerPageContent() {
       if (activeChatId === chatId) {
         setActiveChatId(null)
         setShowInfo(false)
+        messageDraftRef.current = ''
         setInput('')
         setMentionCaretIndex(0)
         setMessages([])
@@ -3805,17 +3818,102 @@ export default function MessengerPageContent() {
     }, 1500)
   }, [sendTypingState])
 
-  const handleInputTyping = useCallback(
-    (nextValue: string, caretIndex?: number) => {
-      setInput(nextValue)
-      setMentionCaretIndex(caretIndex ?? nextValue.length)
+  const adjustMessageComposerHeight = useCallback((el: HTMLTextAreaElement | null) => {
+    if (!el) {
+      return
+    }
+    el.style.height = '0px'
+    el.style.height = `${Math.min(el.scrollHeight, MESSAGE_COMPOSER_MAX_HEIGHT_PX)}px`
+  }, [])
 
+  const clearMessageComposerField = useCallback(() => {
+    messageDraftRef.current = ''
+    const el = messageInputRef.current
+    if (el) {
+      el.value = ''
+      adjustMessageComposerHeight(el)
+    }
+    setMentionCaretIndex(0)
+    setInput('')
+  }, [adjustMessageComposerHeight])
+
+  const handleComposerInput = useCallback(
+    (event: FormEvent<HTMLTextAreaElement>) => {
+      const el = event.currentTarget
+      const v = el.value
+      const c = el.selectionStart ?? v.length
+      messageDraftRef.current = v
+      adjustMessageComposerHeight(el)
+
+      const epoch = composerSyncEpochRef.current
+
+      const flushComposerState = () => {
+        startTransition(() => {
+          if (composerSyncEpochRef.current !== epoch) {
+            return
+          }
+          setInput(v)
+          setMentionCaretIndex(c)
+        })
+      }
+
+      const chatId = activeChatRef.current
+      if (!chatId) {
+        flushComposerState()
+        return
+      }
+
+      if (!v.trim()) {
+        if (scheduleTypingStopRafRef.current !== null) {
+          cancelAnimationFrame(scheduleTypingStopRafRef.current)
+          scheduleTypingStopRafRef.current = null
+        }
+
+        if (outgoingTypingChatRef.current) {
+          sendTypingState(false)
+          outgoingTypingChatRef.current = null
+        }
+
+        if (outgoingTypingStopTimeoutRef.current) {
+          clearTimeout(outgoingTypingStopTimeoutRef.current)
+          outgoingTypingStopTimeoutRef.current = null
+        }
+
+        flushComposerState()
+        return
+      }
+
+      if (outgoingTypingChatRef.current !== chatId) {
+        sendTypingState(true)
+        outgoingTypingChatRef.current = chatId
+      }
+
+      if (scheduleTypingStopRafRef.current !== null) {
+        cancelAnimationFrame(scheduleTypingStopRafRef.current)
+      }
+      scheduleTypingStopRafRef.current = requestAnimationFrame(() => {
+        scheduleTypingStopRafRef.current = null
+        scheduleTypingStop()
+      })
+
+      flushComposerState()
+    },
+    [adjustMessageComposerHeight, scheduleTypingStop, sendTypingState],
+  )
+
+  const handleInputTyping = useCallback(
+    (nextValue: string) => {
       const chatId = activeChatRef.current
       if (!chatId) {
         return
       }
 
       if (!nextValue.trim()) {
+        if (scheduleTypingStopRafRef.current !== null) {
+          cancelAnimationFrame(scheduleTypingStopRafRef.current)
+          scheduleTypingStopRafRef.current = null
+        }
+
         if (outgoingTypingChatRef.current) {
           sendTypingState(false)
           outgoingTypingChatRef.current = null
@@ -3834,51 +3932,89 @@ export default function MessengerPageContent() {
         outgoingTypingChatRef.current = chatId
       }
 
-      scheduleTypingStop()
+      if (scheduleTypingStopRafRef.current !== null) {
+        cancelAnimationFrame(scheduleTypingStopRafRef.current)
+      }
+      scheduleTypingStopRafRef.current = requestAnimationFrame(() => {
+        scheduleTypingStopRafRef.current = null
+        scheduleTypingStop()
+      })
     },
     [scheduleTypingStop, sendTypingState],
   )
 
   const applyMentionSuggestion = useCallback(
     (member: ChatGroupMember) => {
-      const mentionContext = getMentionContext(input, mentionCaretIndex)
+      const el = messageInputRef.current
+      if (!el) {
+        return
+      }
+
+      const raw = el.value
+      const mentionContext = getMentionContext(raw, mentionCaretIndex)
       if (!mentionContext) {
         return
       }
 
       const mentionName = member.username || `user${member.id}`
-      const nextValue = `${input.slice(0, mentionContext.start)}@${mentionName} ${input.slice(mentionContext.end)}`
+      const nextValue = `${raw.slice(0, mentionContext.start)}@${mentionName} ${raw.slice(mentionContext.end)}`
       const nextCaret = mentionContext.start + mentionName.length + 2
 
-      setInput(nextValue)
-      setMentionCaretIndex(nextCaret)
+      el.value = nextValue
+      messageDraftRef.current = nextValue
+      adjustMessageComposerHeight(el)
+      handleInputTyping(nextValue)
+      const epoch = composerSyncEpochRef.current
+      startTransition(() => {
+        if (composerSyncEpochRef.current !== epoch) {
+          return
+        }
+        setInput(nextValue)
+        setMentionCaretIndex(nextCaret)
+      })
 
       requestAnimationFrame(() => {
-        messageInputRef.current?.focus()
-        messageInputRef.current?.setSelectionRange(nextCaret, nextCaret)
+        el.focus()
+        el.setSelectionRange(nextCaret, nextCaret)
       })
     },
-    [input, mentionCaretIndex],
+    [adjustMessageComposerHeight, handleInputTyping, mentionCaretIndex],
   )
 
   const insertEmojiIntoInput = useCallback(
     (emoji: string) => {
-      const fallbackCaret = Math.min(mentionCaretIndex, input.length)
-      const selectionStart = messageInputRef.current?.selectionStart
-      const selectionEnd = messageInputRef.current?.selectionEnd
+      const el = messageInputRef.current
+      if (!el) {
+        return
+      }
+
+      const fallbackCaret = Math.min(mentionCaretIndex, el.value.length)
+      const selectionStart = el.selectionStart
+      const selectionEnd = el.selectionEnd
       const start = typeof selectionStart === 'number' ? selectionStart : fallbackCaret
       const end = typeof selectionEnd === 'number' ? selectionEnd : fallbackCaret
-      const nextValue = `${input.slice(0, start)}${emoji}${input.slice(end)}`
+      const nextValue = `${el.value.slice(0, start)}${emoji}${el.value.slice(end)}`
       const nextCaret = start + emoji.length
 
-      handleInputTyping(nextValue, nextCaret)
+      el.value = nextValue
+      messageDraftRef.current = nextValue
+      adjustMessageComposerHeight(el)
+      handleInputTyping(nextValue)
+      const epoch = composerSyncEpochRef.current
+      startTransition(() => {
+        if (composerSyncEpochRef.current !== epoch) {
+          return
+        }
+        setInput(nextValue)
+        setMentionCaretIndex(nextCaret)
+      })
 
       requestAnimationFrame(() => {
-        messageInputRef.current?.focus()
-        messageInputRef.current?.setSelectionRange(nextCaret, nextCaret)
+        el.focus()
+        el.setSelectionRange(nextCaret, nextCaret)
       })
     },
-    [handleInputTyping, input, mentionCaretIndex],
+    [adjustMessageComposerHeight, handleInputTyping, mentionCaretIndex],
   )
 
   const stopOutgoingTyping = useCallback(() => {
@@ -4313,6 +4449,27 @@ export default function MessengerPageContent() {
   }, [clearTypingIndicator, currentUser, sessionStore, setTypingIndicator, updateChatPreview, updateChatPreviewForEditedMessage, webDeviceStore])
 
   useEffect(() => {
+    return () => {
+      if (scheduleTypingStopRafRef.current !== null) {
+        cancelAnimationFrame(scheduleTypingStopRafRef.current)
+        scheduleTypingStopRafRef.current = null
+      }
+    }
+  }, [])
+
+  useLayoutEffect(() => {
+    composerSyncEpochRef.current += 1
+    messageDraftRef.current = ''
+    setInput('')
+    setMentionCaretIndex(0)
+    const el = messageInputRef.current
+    if (el) {
+      el.value = ''
+      adjustMessageComposerHeight(el)
+    }
+  }, [activeChatId, adjustMessageComposerHeight])
+
+  useEffect(() => {
     stopOutgoingTyping()
   }, [activeChatId, stopOutgoingTyping])
 
@@ -4441,12 +4598,15 @@ export default function MessengerPageContent() {
         }
 
         stopOutgoingTyping()
-        if (payload.clearInput) setInput('')
+        if (payload.clearInput) {
+          clearMessageComposerField()
+        }
         setReplyTarget(null)
 
         const view = await toMessageView(fakeSent, currentUser.id, cryptoRef.current)
         setMessages((prev) => appendMessageViews(prev, [view]))
         await updateChatPreview(fakeSent)
+        playOutgoingMessageSound()
         setIsSending(false)
         return
       }
@@ -4472,26 +4632,27 @@ export default function MessengerPageContent() {
       setMessages((prev) => appendMessageViews(prev, [nextMessage]))
       setPendingNewMessagesCount(0)
       if (payload.clearInput ?? false) {
-        setInput('')
-        setMentionCaretIndex(0)
+        clearMessageComposerField()
       }
       setReplyTarget(null)
       await updateChatPreview(sent)
       clearChatBadges(targetChatId)
+      playOutgoingMessageSound()
     } catch (sendMessageError) {
       setSendError(sendMessageError instanceof Error ? sendMessageError.message : 'Не удалось отправить сообщение')
     } finally {
       setIsSending(false)
     }
-  }, [activeChat, channelRepository, chatRepository, clearChatBadges, clearTypingIndicator, cryptoState, currentUser, isSending, replyTarget, stopOutgoingTyping, updateChatPreview])
+  }, [activeChat, channelRepository, chatRepository, clearChatBadges, clearMessageComposerField, clearTypingIndicator, cryptoState, currentUser, isSending, replyTarget, stopOutgoingTyping, updateChatPreview])
 
 
   const sendSmartAgentMessage = useCallback(async (overrideText?: string) => {
-    const userMessageText = (overrideText ?? input).trim()
+    const composerRaw = overrideText ?? (messageInputRef.current?.value ?? messageDraftRef.current ?? '')
+    const userMessageText = composerRaw.trim()
     if (!userMessageText || isSmartAgentLoading) return
 
     if (!overrideText) {
-      setInput('')
+      clearMessageComposerField()
     }
 
     const formatTime = (iso: string) => {
@@ -4635,10 +4796,11 @@ export default function MessengerPageContent() {
     } finally {
       setIsSmartAgentLoading(false)
     }
-  }, [input, isSmartAgentLoading, smartAgentRepository, smartAgentSessionId, currentUser, setMessages, setSmartAgentMessages])
+  }, [clearMessageComposerField, isSmartAgentLoading, smartAgentRepository, smartAgentSessionId, currentUser, setMessages, setSmartAgentMessages])
 
   const sendMessage = useCallback(async () => {
-    if (!input.trim() && !attachmentToUpload) {
+    const composerRaw = messageInputRef.current?.value ?? messageDraftRef.current ?? ''
+    if (!composerRaw.trim() && !attachmentToUpload) {
       return
     }
 
@@ -4673,7 +4835,7 @@ export default function MessengerPageContent() {
       const memberUsernames = new Set(activeGroupMembers.map((member) => member.username).filter(Boolean))
       const mentions = Array.from(
         new Set(
-          [...input.matchAll(/(^|\s)@([a-zA-Z0-9._-]+)/g)]
+          [...composerRaw.matchAll(/(^|\s)@([a-zA-Z0-9._-]+)/g)]
             .map((match) => match[2])
             .filter((username): username is string => Boolean(username) && memberUsernames.has(username)),
         ),
@@ -4685,7 +4847,7 @@ export default function MessengerPageContent() {
     }
 
     await sendChatPayload({
-        content: input.trim(),
+        content: composerRaw.trim(),
         type: attachmentParams.type || 'text',
         clearInput: true,
         metadata,
@@ -4700,7 +4862,7 @@ export default function MessengerPageContent() {
     } finally {
       setIsSending(false)
     }
-  }, [activeChat, activeChatId, activeGroupMembers, attachmentToUpload, chatRepository, input, sendChatPayload, sendSmartAgentMessage])
+  }, [activeChat, activeChatId, activeGroupMembers, attachmentToUpload, chatRepository, sendChatPayload, sendSmartAgentMessage])
 
   const sendAttachment = useCallback(
     async (file: File) => {
@@ -7571,7 +7733,7 @@ export default function MessengerPageContent() {
               <div
                 style={{
                   display: 'flex',
-                  alignItems: 'center',
+                  alignItems: 'flex-end',
                   gap: isRecordingUiActive ? 0 : 12,
                   background: isRecordingUiActive ? 'transparent' : '#FFFFFF',
                   border: isRecordingUiActive ? 'none' : `1px solid ${C.borderLight}`,
@@ -7905,25 +8067,54 @@ export default function MessengerPageContent() {
                           <MS name="attach_file" size={18} color={C.inkMuted} />
                         </button>
                         <textarea
+                          key={activeChatId ? `composer-${activeChatId}` : 'composer-none'}
                           ref={messageInputRef}
-                          value={input}
-                          onChange={(event) => handleInputTyping(event.target.value, event.target.selectionStart ?? event.target.value.length)}
+                          defaultValue=""
+                          onInput={handleComposerInput}
                           onKeyDown={(event) => {
                             if (event.key === 'Enter' && !event.shiftKey) {
                               event.preventDefault()
                               void sendMessage()
                             }
                           }}
-                          onClick={(event) => setMentionCaretIndex(event.currentTarget.selectionStart ?? input.length)}
-                          onKeyUp={(event) => setMentionCaretIndex(event.currentTarget.selectionStart ?? input.length)}
-                          onSelect={(event) => setMentionCaretIndex(event.currentTarget.selectionStart ?? input.length)}
+                          onClick={(event) => {
+                            const c = event.currentTarget.selectionStart ?? event.currentTarget.value.length
+                            const epoch = composerSyncEpochRef.current
+                            startTransition(() => {
+                              if (composerSyncEpochRef.current !== epoch) {
+                                return
+                              }
+                              setMentionCaretIndex(c)
+                            })
+                          }}
+                          onKeyUp={(event) => {
+                            const c = event.currentTarget.selectionStart ?? event.currentTarget.value.length
+                            const epoch = composerSyncEpochRef.current
+                            startTransition(() => {
+                              if (composerSyncEpochRef.current !== epoch) {
+                                return
+                              }
+                              setMentionCaretIndex(c)
+                            })
+                          }}
+                          onSelect={(event) => {
+                            const c = event.currentTarget.selectionStart ?? event.currentTarget.value.length
+                            const epoch = composerSyncEpochRef.current
+                            startTransition(() => {
+                              if (composerSyncEpochRef.current !== epoch) {
+                                return
+                              }
+                              setMentionCaretIndex(c)
+                            })
+                          }}
                           onBlur={() => stopOutgoingTyping()}
                           onPaste={handlePaste}
                           placeholder={attachmentToUpload ? "Добавить подпись..." : "Написать сообщение..."}
-                          rows={1}
                           disabled={isRecordingAnyMedia}
                           style={{
                             flex: 1,
+                            minWidth: 0,
+                            minHeight: 44,
                             background: 'transparent',
                             border: 'none',
                             outline: 'none',
@@ -7932,9 +8123,10 @@ export default function MessengerPageContent() {
                             fontFamily: 'inherit',
                             resize: 'none',
                             lineHeight: 1.45,
-                            paddingTop: 4,
-                            paddingBottom: 2,
-                            maxHeight: 120,
+                            paddingTop: 8,
+                            paddingBottom: 8,
+                            boxSizing: 'border-box',
+                            maxHeight: MESSAGE_COMPOSER_MAX_HEIGHT_PX,
                             overflowY: 'auto',
                             opacity: isRecordingAnyMedia ? 0.55 : 1,
                           }}

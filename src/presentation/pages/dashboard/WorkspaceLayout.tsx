@@ -19,6 +19,10 @@ import { createHomeDashboardController } from '../../dashboard/createHomeDashboa
 import { getDefaultHomeDashboardViewModel } from '../../view-models/HomeDashboardViewModel'
 import { createNotificationController } from '../../notifications/createNotificationController'
 import type { NotificationItemViewModel } from '../../view-models/NotificationViewModel'
+import {
+  attachMessageNotificationAudioUnlockListeners,
+  playMessageNotificationSound,
+} from '../../../shared/audio/messageNotificationSound'
 
 const MESSENGER_UNREAD_COUNT_EVENT = 'messenger:unread-count-changed'
 const GLOBAL_TOAST_LIMIT = 4
@@ -337,6 +341,10 @@ export default function WorkspaceLayout() {
                     : manualActiveNav
 
   useEffect(() => {
+    return attachMessageNotificationAudioUnlockListeners()
+  }, [])
+
+  useEffect(() => {
     let isCancelled = false
 
     const load = async () => {
@@ -409,6 +417,9 @@ export default function WorkspaceLayout() {
       if (shownRealtimeToastIdsRef.current.has(toast.id)) return
 
       shownRealtimeToastIdsRef.current.add(toast.id)
+      if (mapped.type === 'new_message') {
+        playMessageNotificationSound()
+      }
       setGlobalToasts((prev) => {
         const next = [toast, ...prev.filter((item) => item.id !== toast.id)]
         return next.slice(0, GLOBAL_TOAST_LIMIT)

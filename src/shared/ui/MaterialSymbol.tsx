@@ -111,6 +111,7 @@ import {
   Table,
   GraduationCap,
   Share2,
+  Reply,
 } from 'lucide-react'
 
 interface MaterialSymbolProps {
@@ -184,6 +185,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
   qr_code: QrCode,
   refresh: RefreshCw,
   autorenew: RefreshCcw,
+  reply: Reply,
   send: Send,
   schedule: Clock3,
   search: Search,

@@ -1,4 +1,10 @@
+import { useEffect, useState } from 'react'
 import type { ChatThemeConfigInput } from '../../../domain/entities/ChatTheme'
+import {
+  isMessageNotificationSoundEnabled,
+  playMessageNotificationSound,
+  setMessageNotificationSoundEnabled,
+} from '../../../shared/audio/messageNotificationSound'
 import MS from '../../../shared/ui/MaterialSymbol'
 
 const MESSAGE_COLOR_PRESETS = ['#2E78F6', '#10B981', '#8B5CF6', '#F97316', '#EF4444', '#0EA5E9', '#14B8A6', '#111827']
@@ -93,6 +99,14 @@ export default function MessengerThemePanel({
   onSave,
   onReset,
 }: MessengerThemePanelProps) {
+  const [messageSoundOn, setMessageSoundOn] = useState(() => isMessageNotificationSoundEnabled())
+
+  useEffect(() => {
+    if (open) {
+      setMessageSoundOn(isMessageNotificationSoundEnabled())
+    }
+  }, [open])
+
   if (!open) {
     return null
   }
@@ -185,6 +199,39 @@ export default function MessengerThemePanel({
         </div>
 
         <div style={{ flex: 1, overflowY: 'auto', padding: 18, display: 'flex', flexDirection: 'column', gap: 18 }}>
+          <section style={{ border: '1px solid #E6EDF7', borderRadius: 18, background: '#FAFCFF', padding: 16 }}>
+            <div style={{ fontSize: 13, fontWeight: 800, color: '#28415F', marginBottom: 10 }}>Уведомления</div>
+            <label
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 12,
+                cursor: 'pointer',
+                fontSize: 13,
+                color: '#3D5677',
+                userSelect: 'none',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={messageSoundOn}
+                onChange={(event) => {
+                  const next = event.target.checked
+                  setMessageNotificationSoundEnabled(next)
+                  setMessageSoundOn(next)
+                  if (next) {
+                    playMessageNotificationSound()
+                  }
+                }}
+                style={{ width: 18, height: 18, accentColor: '#2E78F6', cursor: 'pointer' }}
+              />
+              <span>Звук при новом сообщении</span>
+            </label>
+            <div style={{ marginTop: 8, fontSize: 11, lineHeight: 1.45, color: '#8B9DB8' }}>
+              Короткий сигнал при входящем сообщении вне ваших чатов и в фоне. Настройка сохраняется в этом браузере.
+            </div>
+          </section>
+
           <section style={{ border: '1px solid #E6EDF7', borderRadius: 18, background: '#FAFCFF', padding: 16 }}>
             <div style={{ fontSize: 13, fontWeight: 800, color: '#28415F', marginBottom: 12 }}>Цвет ваших сообщений</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 10 }}>

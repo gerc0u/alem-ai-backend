@@ -1661,11 +1661,11 @@ export default function MessageBubble({ msg, showSenderLabel, onOpenImage, onOpe
 
   return (
     <div
-      style={{ display: 'flex', justifyContent: isMe ? 'flex-end' : 'flex-start', marginBottom: 6, alignItems: 'flex-end', gap: 8, position: 'relative' }}
+      style={{ display: 'flex', justifyContent: isMe ? 'flex-end' : 'flex-start', marginBottom: 6, alignItems: 'flex-end', gap: 8 }}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
-      <div style={{ maxWidth: '68%' }}>
+      <div style={{ position: 'relative', maxWidth: '68%' }}>
         {!isMe && showSenderLabel ? (
           <div style={{ fontSize: 11, fontWeight: 500, color: C.blue, marginBottom: 4, paddingLeft: 2, letterSpacing: '-0.006em', fontFamily: CHAT_FONT_STACK }}>{msg.senderLabel}</div>
         ) : null}
@@ -1760,31 +1760,33 @@ export default function MessageBubble({ msg, showSenderLabel, onOpenImage, onOpe
           onUnreact={(emoji) => onUnreact?.(msg.raw.id, emoji)}
           outgoingPalette={outgoingPalette}
         />
+        {isHovered && onReply ? (
+          <button
+            type="button"
+            onClick={onReply}
+            title="Ответить"
+            style={{
+              position: 'absolute',
+              [isMe ? 'left' : 'right']: -34,
+              bottom: 4,
+              width: 28,
+              height: 28,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: '50%',
+              border: 'none',
+              background: 'rgba(10,22,40,0.08)',
+              cursor: 'pointer',
+              transition: 'opacity 0.15s ease',
+              zIndex: 2,
+              boxShadow: '0 2px 8px rgba(10,22,40,0.12)',
+            }}
+          >
+            <MS name="reply" size={16} color={C.inkMuted} />
+          </button>
+        ) : null}
       </div>
-      {isHovered && onReply ? (
-        <button
-          type="button"
-          onClick={onReply}
-          title="Ответить"
-          style={{
-            position: 'absolute',
-            [isMe ? 'left' : 'right']: -36,
-            bottom: 4,
-            width: 28,
-            height: 28,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            borderRadius: '50%',
-            border: 'none',
-            background: 'rgba(10,22,40,0.08)',
-            cursor: 'pointer',
-            transition: 'opacity 0.15s ease',
-          }}
-        >
-          <MS name="reply" size={16} color={C.inkMuted} />
-        </button>
-      ) : null}
     </div>
   )
 }
