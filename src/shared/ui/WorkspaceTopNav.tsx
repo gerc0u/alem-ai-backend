@@ -156,8 +156,8 @@ export default function WorkspaceTopNav({
         <div className="fixed inset-0 z-[490] bg-black/5 lg:hidden" onClick={handleOverlayClick} />
       )}
 
-      <header className="sticky top-0 z-[500] bg-white px-2.5 py-3">
-        <div className="mx-auto flex h-16 max-w-[1780px] items-center rounded-2xl border border-[#E8EDF5] bg-white px-3 shadow-[0_6px_20px_rgba(10,22,40,0.06)]">
+      <header className="sticky top-0 z-[500] bg-white px-2.5 py-2">
+        <div className="mx-auto flex h-20 max-w-[1780px] items-center rounded-2xl border border-[#E8EDF5] bg-white px-3 shadow-[0_6px_20px_rgba(10,22,40,0.06)]">
         <div className="flex items-center gap-2 lg:gap-4 flex-1 lg:flex-initial">
           <button
             onClick={() => { setMobileMenuOpen(!mobileMenuOpen); closeNotifications(); setProfileOpen(false) }}
@@ -177,8 +177,8 @@ export default function WorkspaceTopNav({
           </div>
         </div>
 
-        <nav className="hidden lg:flex flex-1 items-center justify-center px-2">
-          <div className="no-scrollbar flex h-full max-w-full items-center overflow-x-auto bg-transparent px-1 [mask-image:linear-gradient(to_right,transparent,black_10px,black_calc(100%-10px),transparent)]">
+        <nav className="hidden lg:flex flex-1 items-center px-4 h-full">
+          <div className="no-scrollbar mx-auto flex h-full max-w-full items-center overflow-x-auto bg-transparent px-8 py-4">
           {NAV_GROUPS.map((groupIds, groupIndex) => (
             <div key={`group-${groupIndex}`} className="flex items-stretch">
               {groupIds.map((itemId) => {
@@ -192,7 +192,7 @@ export default function WorkspaceTopNav({
                 key={item.id}
                 onClick={() => handleNav(item)}
                 className={[
-                  'group relative flex h-13 min-w-[96px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 xl:px-4 py-1 text-center transition-all duration-150',
+                  'group relative flex h-14 min-w-[92px] flex-col items-center justify-center gap-1 rounded-2xl px-2 xl:px-4 py-1 text-center transition-all duration-150 overflow-visible',
                   'cursor-pointer border-0 font-[inherit]',
                   isAiNav
                     ? [
@@ -205,7 +205,7 @@ export default function WorkspaceTopNav({
                     : [
                         'bg-transparent',
                         isActive
-                          ? 'bg-[#F3F8FF] text-[#0F4EA3] font-bold shadow-[0_0_0_1px_rgba(210,226,248,0.9),0_6px_16px_rgba(30,136,229,0.10)]'
+                          ? 'bg-[#F3F8FF] text-[#0F4EA3] font-bold shadow-[0_0_0_1px_rgba(210,226,248,0.9),0_4px_12px_rgba(30,136,229,0.08)]'
                           : 'text-[#6E819F] hover:bg-[#F8FAFF] hover:text-[#3E5678]',
                       ].join(' '),
                 ].join(' ')}
