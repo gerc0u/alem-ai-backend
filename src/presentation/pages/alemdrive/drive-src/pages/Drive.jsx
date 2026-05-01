@@ -3,7 +3,7 @@ import { listFiles, uploadFile, createFolder, listSharedItems, listOwnItems, lis
 import { getMe } from '../api/auth';
 import FileTableRow from '../components/FileTableRow';
 import { Loader2, UploadCloud, FolderPlus, ArrowLeft, Search, X, Check } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import ShareModal from '../components/ShareModal';
 import { useToast } from '../components/Toast';
@@ -40,11 +40,14 @@ const ALLOWED_UPLOAD_MIME_TYPES = new Set([
 ]);
 
 const Drive = ({ mode = 'my-drive' }) => {
+    const { folderId: urlFolderId } = useParams();
+    const currentFolderId = urlFolderId || 'root';
+    
     const [files, setFiles] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
-    const [currentFolderId, setCurrentFolderId] = useState('root');
-    const [folderHistory, setFolderHistory] = useState([]);
+    // const [currentFolderId, setCurrentFolderId] = useState('root');
+    // const [folderHistory, setFolderHistory] = useState([]);
     const [isCreatingFolder, setIsCreatingFolder] = useState(false);
     const [newFolderName, setNewFolderName] = useState('');
     const [shareModalOpen, setShareModalOpen] = useState(false);
@@ -112,14 +115,11 @@ const Drive = ({ mode = 'my-drive' }) => {
         }
     }, [mode]);
 
-    // Reset folder ID when mode changes
+    // Reset folder items selection when mode or folder changes
     useEffect(() => {
-        setCurrentFolderId('root');
         // loadFiles will be triggered by currentFolderId change in the next effect
         setSelectedItems(new Set());
-        setSortBy('updated_at'); // Reset sort on mode change
-        setSortOrder('desc');
-    }, [mode]);
+    }, [mode, currentFolderId]);
 
     useEffect(() => {
         loadFiles(currentFolderId);
@@ -179,8 +179,8 @@ const Drive = ({ mode = 'my-drive' }) => {
             /\.(mp4|mov|webm|avi|mkv|3gp)$/i.test(file.name);
 
         if (file.type === 'dir' || file.mime_type === 'application/x-directory') {
-            setFolderHistory(prev => [...prev, currentFolderId]);
-            setCurrentFolderId(file.id);
+            const prefix = mode === 'shared' ? '/drive/shared/f' : mode === 'recent' ? '/drive/recent/f' : '/drive/f';
+            navigate(`${prefix}/${file.id}`);
         } else if (isImage || isPdf || isVideo) {
             setFileToPreview(file);
             setPreviewModalOpen(true);
@@ -200,11 +200,7 @@ const Drive = ({ mode = 'my-drive' }) => {
     };
 
     const handleGoBack = () => {
-        if (folderHistory.length > 0) {
-            const previousFolderId = folderHistory[folderHistory.length - 1];
-            setFolderHistory(prev => prev.slice(0, -1));
-            setCurrentFolderId(previousFolderId);
-        }
+        navigate(-1);
     };
 
     const handleToggleSelection = (id) => {

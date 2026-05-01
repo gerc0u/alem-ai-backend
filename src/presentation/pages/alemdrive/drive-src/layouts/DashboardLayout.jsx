@@ -81,7 +81,7 @@ const DashboardLayout = () => {
                         <button
                             type="button"
                             onClick={() => navigate('/drive')}
-                            className={clsx("p-2 rounded-lg", location.pathname === '/drive' ? "bg-blue-50 text-blue-600" : "text-gray-500 hover:bg-gray-100")}
+                            className={clsx("p-2 rounded-lg", (location.pathname === '/drive' || location.pathname.startsWith('/drive/f/')) ? "bg-blue-50 text-blue-600" : "text-gray-500 hover:bg-gray-100")}
                             title="Все файлы"
                         >
                             <Layout className="h-5 w-5" />
@@ -89,7 +89,7 @@ const DashboardLayout = () => {
                         <button
                             type="button"
                             onClick={() => navigate('/drive/shared')}
-                            className={clsx("p-2 rounded-lg", location.pathname === '/drive/shared' ? "bg-blue-50 text-blue-600" : "text-gray-500 hover:bg-gray-100")}
+                            className={clsx("p-2 rounded-lg", location.pathname.startsWith('/drive/shared') ? "bg-blue-50 text-blue-600" : "text-gray-500 hover:bg-gray-100")}
                             title="Доступные мне"
                         >
                             <Users className="h-5 w-5" />
@@ -97,7 +97,7 @@ const DashboardLayout = () => {
                         <button
                             type="button"
                             onClick={() => navigate('/drive/recent')}
-                            className={clsx("p-2 rounded-lg", location.pathname === '/drive/recent' ? "bg-blue-50 text-blue-600" : "text-gray-500 hover:bg-gray-100")}
+                            className={clsx("p-2 rounded-lg", location.pathname.startsWith('/drive/recent') ? "bg-blue-50 text-blue-600" : "text-gray-500 hover:bg-gray-100")}
                             title="Недавние"
                         >
                             <Clock className="h-5 w-5" />
@@ -105,7 +105,7 @@ const DashboardLayout = () => {
                         <button
                             type="button"
                             onClick={() => navigate('/drive/notebook')}
-                            className={clsx("p-2 rounded-lg", location.pathname === '/drive/notebook' ? "bg-blue-50 text-blue-600" : "text-gray-500 hover:bg-gray-100")}
+                            className={clsx("p-2 rounded-lg", location.pathname.startsWith('/drive/notebook') ? "bg-blue-50 text-blue-600" : "text-gray-500 hover:bg-gray-100")}
                             title="Deep Research Assistant"
                         >
                             <MessageCircle className="h-5 w-5" />
@@ -128,10 +128,10 @@ const DashboardLayout = () => {
 
                     <div className="flex-1 px-4 overflow-y-auto">
                         <div className="space-y-1">
-                            <SidebarItem icon={Layout} label="Все файлы" active={location.pathname === '/drive'} onClick={() => navigate('/drive')} />
-                            <SidebarItem icon={Users} label="Доступные мне" active={location.pathname === '/drive/shared'} onClick={() => navigate('/drive/shared')} />
-                            <SidebarItem icon={Clock} label="Недавние" active={location.pathname === '/drive/recent'} onClick={() => navigate('/drive/recent')} />
-                            <SidebarItem icon={MessageCircle} label="Deep Research Assistant" active={location.pathname === '/drive/notebook'} onClick={() => navigate('/drive/notebook')} />
+                            <SidebarItem icon={Layout} label="Все файлы" active={location.pathname === '/drive' || location.pathname.startsWith('/drive/f/')} onClick={() => navigate('/drive')} />
+                            <SidebarItem icon={Users} label="Доступные мне" active={location.pathname.startsWith('/drive/shared')} onClick={() => navigate('/drive/shared')} />
+                            <SidebarItem icon={Clock} label="Недавние" active={location.pathname.startsWith('/drive/recent')} onClick={() => navigate('/drive/recent')} />
+                            <SidebarItem icon={MessageCircle} label="Deep Research Assistant" active={location.pathname.startsWith('/drive/notebook')} onClick={() => navigate('/drive/notebook')} />
                         </div>
                     </div>
 

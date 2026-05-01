@@ -38,8 +38,11 @@ export default function AlemDrivePage() {
         <Route path="/login" element={<Login />} />
         <Route element={<DashboardLayout />}>
           <Route path="/" element={<Drive />} />
+          <Route path="f/:folderId" element={<Drive />} />
           <Route path="shared" element={<Drive mode="shared" />} />
+          <Route path="shared/f/:folderId" element={<Drive mode="shared" />} />
           <Route path="recent" element={<Drive mode="recent" />} />
+          <Route path="recent/f/:folderId" element={<Drive mode="recent" />} />
           <Route path="notebook" element={<Notebook />} />
           <Route path="contact" element={<Contact />} />
         </Route>
