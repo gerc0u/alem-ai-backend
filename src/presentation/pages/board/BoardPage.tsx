@@ -20,6 +20,7 @@ import TaskDetailModal from '../../components/board/TaskDetailModal'
 import BoardPickerGrid from '../../components/board/BoardPickerGrid'
 import BoardToolsMenu from '../../components/board/BoardToolsMenu'
 import BoardStatsDashboard from '../../components/board/BoardStatsDashboard'
+import MultiBoardStatsModal from '../../components/board/MultiBoardStatsModal'
 import { AlemAIUploadModal } from '../../components/board/AlemAIUploadModal'
 import { AlemAIGeneratedTasks } from '../../components/board/AlemAIGeneratedTasks'
 import AppConfirmDialog from '../../../shared/ui/AppConfirmDialog'
@@ -158,6 +159,7 @@ export default function BoardPage() {
   const [showCreateSprintModal, setShowCreateSprintModal] = useState(false)
   const [showMembersModal, setShowMembersModal] = useState(false)
   const [showStatsModal, setShowStatsModal] = useState(false)
+  const [showMultiStatsModal, setShowMultiStatsModal] = useState(false)
   const [boardStats, setBoardStats] = useState<BoardStatsViewModel | null>(null)
   const [showTaskDetailModal, setShowTaskDetailModal] = useState(false)
 
@@ -1291,6 +1293,7 @@ export default function BoardPage() {
                 syncBoardUrl(boardId)
               }}
               onCreateBoard={() => setShowCreateBoardModal(true)}
+              onOpenGlobalStats={() => setShowMultiStatsModal(true)}
             />
           </div>
         ) : null}
@@ -2060,6 +2063,13 @@ export default function BoardPage() {
           onClose={() => setShowStatsModal(false)}
         />
       )}
+
+      <MultiBoardStatsModal
+        open={showMultiStatsModal}
+        onClose={() => setShowMultiStatsModal(false)}
+        boards={boards}
+        boardController={boardController}
+      />
 
       {/* в”Ђв”Ђ Toast / Error strip в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ */}
       {(error || toast) ? (

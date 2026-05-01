@@ -93,4 +93,5 @@ export interface BoardRepository {
   revokeOrgKanbanAccess(stateBodyId: number, userId: number): Promise<void>
 
   getBoardStats(boardId: string, params?: { dateFrom?: string; dateTo?: string }): Promise<BoardStats>
+  getMultiBoardStats(boardIds?: string[], params?: { dateFrom?: string; dateTo?: string }): Promise<BoardStats>
 }

@@ -456,6 +456,11 @@ export class BoardController {
     return toBoardStatsViewModel(stats)
   }
 
+  async loadMultiBoardStats(boardIds?: string[], params?: { dateFrom?: string; dateTo?: string }): Promise<BoardStatsViewModel> {
+    const stats = await this.kanbanAdvancedUseCase.getMultiBoardStats(boardIds, params)
+    return toBoardStatsViewModel(stats)
+  }
+
   async loadTask(taskId: string) {
     return this.manageBoardTasksUseCase.getTask(taskId)
   }

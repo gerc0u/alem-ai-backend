@@ -1041,6 +1041,19 @@ export class HttpBoardRepository implements BoardRepository {
     return mapBoardStats(data)
   }
 
+  async getMultiBoardStats(boardIds?: string[], params?: { dateFrom?: string; dateTo?: string }): Promise<BoardStats> {
+    const query = new URLSearchParams()
+    if (boardIds && boardIds.length > 0) {
+      boardIds.forEach(id => query.append('board_ids', id))
+    }
+    if (params?.dateFrom) query.set('date_from', params.dateFrom)
+    if (params?.dateTo) query.set('date_to', params.dateTo)
+
+    const response = await this.fetchAuthorized(`/api/v1/kanban/stats?${query.toString()}`)
+    const data = (await response.json()) as BoardStatsDto
+    return mapBoardStats(data)
+  }
+
   private async fetchAuthorized(path: string, init: RequestInit = {}): Promise<Response> {
     return authorizedFetch(this.sessionStore, path, init)
   }

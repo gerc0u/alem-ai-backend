@@ -164,4 +164,8 @@ export class KanbanAdvancedUseCase {
   getBoardStats(boardId: string, params?: { dateFrom?: string; dateTo?: string }): Promise<BoardStats> {
     return this.boardRepository.getBoardStats(boardId, params)
   }
+
+  getMultiBoardStats(boardIds?: string[], params?: { dateFrom?: string; dateTo?: string }): Promise<BoardStats> {
+    return this.boardRepository.getMultiBoardStats(boardIds, params)
+  }
 }
