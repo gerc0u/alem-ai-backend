@@ -41,6 +41,8 @@ import MessengerThemePanel from './MessengerThemePanel'
 import PinnedIcon from './PinnedIcon'
 import UserProfileModal from './UserProfileModal'
 import VideoMessageRecordingPreview from './VideoMessageRecordingPreview'
+import DriveFilePickerModal from './DriveFilePickerModal'
+import { grantPermission } from '../../pages/alemdrive/drive-src/api/files'
 import { QrLoginPanel } from '../auth/QrLoginPanel'
 import { useCallManager } from '../../calls/useCallManager'
 import { useQrLogin } from '../../hooks/useQrLogin'
@@ -601,6 +603,7 @@ export default function MessengerPageContent() {
   const [isMessageActionLoading, setIsMessageActionLoading] = useState(false)
   const [messageViewers, setMessageViewers] = useState<MessageViewer[]>([])
   const [isViewersModalOpen, setIsViewersModalOpen] = useState(false)
+  const [isDrivePickerOpen, setIsDrivePickerOpen] = useState(false)
   const [isUserProfileModalOpen, setIsUserProfileModalOpen] = useState(false)
   const [isUserProfileLoading, setIsUserProfileLoading] = useState(false)
   const [userProfileError, setUserProfileError] = useState('')
@@ -4864,6 +4867,42 @@ export default function MessengerPageContent() {
     }
   }, [activeChat, activeChatId, activeGroupMembers, attachmentToUpload, chatRepository, sendChatPayload, sendSmartAgentMessage])
 
+  const handleDriveFileSelect = useCallback(async (file: any) => {
+    setIsDrivePickerOpen(false)
+    setIsSending(true)
+    try {
+      // 1. Grant public access (consistent with SendToMessengerModal.jsx logic)
+      try {
+        await grantPermission(file.id, 'public', 'viewer')
+      } catch (permErr) {
+        console.warn('Failed to grant public access to drive file', permErr)
+      }
+
+      // 2. Prepare the link to the external editor
+      const baseUrl = import.meta.env.BASE_URL || '/'
+      let link
+      if (window.location.origin) {
+        link = `${window.location.origin}${baseUrl}editor-external/${file.id}`
+      } else {
+        link = `http://92.38.48.9:3000${baseUrl}editor-external/${file.id}`
+      }
+      
+      const content = `📄 Вам отправили документ "${file.name}" через Alem Drive\n\nПросмотреть: ${link}`
+
+      // 3. Send message payload
+      await sendChatPayload({
+        content,
+        type: 'text',
+        clearInput: false
+      })
+    } catch (err) {
+      console.error('Failed to share drive file', err)
+      setSendError('Не удалось отправить файл из Alem Drive')
+    } finally {
+      setIsSending(false)
+    }
+  }, [sendChatPayload])
+
   const sendAttachment = useCallback(
     async (file: File) => {
       if (!activeChat || !currentUser || isUploadingImage) {
@@ -8066,6 +8105,29 @@ export default function MessengerPageContent() {
                         >
                           <MS name="attach_file" size={18} color={C.inkMuted} />
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => setIsDrivePickerOpen(true)}
+                          disabled={isUploadingImage || isSending || isRecordingAnyMedia}
+                          style={{
+                            width: 38,
+                            height: 38,
+                            borderRadius: 19,
+                            border: `1px solid ${C.borderLight}`,
+                            background: '#FFFFFF',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            color: C.blue,
+                            cursor: isUploadingImage || isSending || isRecordingAnyMedia ? 'default' : 'pointer',
+                            flexShrink: 0,
+                            opacity: isUploadingImage || isRecordingAnyMedia ? 0.6 : 1,
+                            boxShadow: '0 2px 10px rgba(10,22,40,0.05)',
+                          }}
+                          title="Выбрать из Drive"
+                        >
+                          <MS name="add_to_drive" size={18} color={C.blue} />
+                        </button>
                         <textarea
                           key={activeChatId ? `composer-${activeChatId}` : 'composer-none'}
                           ref={messageInputRef}
@@ -9739,6 +9801,12 @@ export default function MessengerPageContent() {
           </div>
         </div>
       ) : null}
+
+      <DriveFilePickerModal 
+        isOpen={isDrivePickerOpen}
+        onClose={() => setIsDrivePickerOpen(false)}
+        onSelect={handleDriveFileSelect}
+      />
     </div>
   )
 }
