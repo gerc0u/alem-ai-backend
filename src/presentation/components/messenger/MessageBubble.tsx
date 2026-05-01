@@ -5,7 +5,7 @@ import MS from '../../../shared/ui/MaterialSymbol'
 import { C } from '../../pages/dashboard/model/constants'
 import EmojiGlyph from './EmojiGlyph'
 import type { MessageView } from './types'
-import { formatRecordingDuration, hasVoiceMarker } from './utils'
+import { formatRecordingDuration, hasVoiceMarker, getFileExtension, iconByExtension } from './utils'
 import { LocalStorageAuthSessionStore } from '../../../infrastructure/storage/LocalStorageAuthSessionStore'
 import { authorizedFetch } from '../../../infrastructure/http/authorizedFetch'
 import { SmartAgentWidgetRenderer } from './SmartAgentWidgetRenderer'
@@ -1485,6 +1485,10 @@ function DriveFileBubble({ msg, onOpenDriveFile, theme }: { msg: MessageView; on
   const fileSize = metadata.fileSize ? formatAttachmentSize(metadata.fileSize) : null
   const fileId = metadata.fileId
 
+  const extension = getFileExtension(fileName)
+  const iconType = iconByExtension(extension)
+  const iconName = resolveAttachmentIconName(iconType)
+
   return (
     <div style={{ display: 'flex', justifyContent: isMe ? 'flex-end' : 'flex-start', marginBottom: 8, alignItems: 'flex-end', gap: 8 }}>
       <div style={{ maxWidth: '68%' }}>
@@ -1521,7 +1525,7 @@ function DriveFileBubble({ msg, onOpenDriveFile, theme }: { msg: MessageView; on
                 flexShrink: 0,
               }}
             >
-              <MS name="cloud" size={28} color={isMe ? '#FFFFFF' : C.blue} />
+              <MS name={iconName} size={28} color={isMe ? '#FFFFFF' : C.blue} />
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 13, fontWeight: 500, opacity: 0.8, marginBottom: 2 }}>Alem Drive</div>

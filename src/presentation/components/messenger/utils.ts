@@ -297,7 +297,7 @@ const parseJsonRecord = (value: string | null | undefined): Record<string, unkno
   }
 }
 
-const getFileExtension = (value: string | null | undefined): string | undefined => {
+export const getFileExtension = (value: string | null | undefined): string | undefined => {
   if (!value) {
     return undefined
   }
@@ -372,7 +372,7 @@ const getFilenameFromUrl = (value: string | null | undefined): string | undefine
   return undefined
 }
 
-const iconByExtension = (ext?: string): ChatAttachmentViewModel['icon'] => {
+export const iconByExtension = (ext?: string): ChatAttachmentViewModel['icon'] => {
   switch (ext) {
     case '.pdf':
       return 'pdf'

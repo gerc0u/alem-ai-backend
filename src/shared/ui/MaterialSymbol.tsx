@@ -112,6 +112,7 @@ import {
   GraduationCap,
   Share2,
   Reply,
+  Cloud,
 } from 'lucide-react'
 
 interface MaterialSymbolProps {
@@ -254,6 +255,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
   share: Share2,
   workspace_premium: BadgeCheck,
   verified: BadgeCheck,
+  cloud: Cloud,
 }
 
 export default function MaterialSymbol({
