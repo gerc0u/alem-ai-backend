@@ -27,6 +27,7 @@ interface AppSelectProps {
   closeOnSelect?: boolean
   selectedSummaryText?: (options: AppSelectOption[]) => string
   showButtonAvatar?: boolean
+  showOptionAvatar?: boolean
 }
 
 function OptionAvatar({ name, image }: { name: string; image?: string }) {
@@ -69,6 +70,7 @@ export default function AppSelect({
   closeOnSelect,
   selectedSummaryText,
   showButtonAvatar = true,
+  showOptionAvatar = true,
 }: AppSelectProps) {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const [open, setOpen] = useState(false)
@@ -229,7 +231,7 @@ export default function AppSelect({
                       isActive ? 'bg-[#F0F7FF] text-[#1E88E5]' : 'text-[#334155] hover:bg-[#F8FAFC]'
                     } ${option.disabled ? 'cursor-not-allowed opacity-50' : ''}`}
                   >
-                    {!isSpecial && <OptionAvatar name={option.label} image={option.image} />}
+                    {showOptionAvatar && !isSpecial && <OptionAvatar name={option.label} image={option.image} />}
                     <div className="min-w-0 flex-1 py-0.5">
                       <p 
                         className={`text-sm leading-tight break-words line-clamp-2 ${isActive ? 'font-bold' : 'font-medium'}`}

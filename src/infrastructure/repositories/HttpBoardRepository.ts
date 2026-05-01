@@ -586,17 +586,17 @@ export class HttpBoardRepository implements BoardRepository {
     })
   }
 
-  async createColumn(boardId: string, name: string): Promise<void> {
+  async createColumn(boardId: string, name: string, key?: string): Promise<void> {
     await this.fetchAuthorized('/api/v1/kanban/columns', {
       method: 'POST',
-      body: JSON.stringify({ board_id: boardId, name }),
+      body: JSON.stringify({ board_id: boardId, name, key }),
     })
   }
 
-  async updateColumn(columnId: string, name: string): Promise<void> {
+  async updateColumn(columnId: string, name: string, key?: string): Promise<void> {
     await this.fetchAuthorized(`/api/v1/kanban/columns/${columnId}`, {
       method: 'PUT',
-      body: JSON.stringify({ name }),
+      body: JSON.stringify({ name, key }),
     })
   }
 
@@ -623,6 +623,7 @@ export class HttpBoardRepository implements BoardRepository {
         description: payload.description || undefined,
         assignee_ids: payload.assigneeIds,
         priority: payload.priority,
+        status: payload.status,
         original_estimate_sec: payload.originalEstimateSec,
         due_at: payload.dueAt || undefined,
         parent_id: payload.parentId || undefined,

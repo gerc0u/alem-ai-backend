@@ -171,13 +171,13 @@ export class BoardController {
     this.invalidateBootstrap()
   }
 
-  async createColumn(boardId: string, name: string): Promise<void> {
-    await this.manageBoardStructureUseCase.createColumn(boardId, name)
+  async createColumn(boardId: string, name: string, key?: string): Promise<void> {
+    await this.manageBoardStructureUseCase.createColumn(boardId, name, key)
     this.invalidateBoard(boardId)
   }
 
-  async updateColumn(boardId: string, columnId: string, name: string): Promise<void> {
-    await this.manageBoardStructureUseCase.updateColumn(columnId, name)
+  async updateColumn(boardId: string, columnId: string, name: string, key?: string): Promise<void> {
+    await this.manageBoardStructureUseCase.updateColumn(columnId, name, key)
     this.invalidateBoard(boardId)
   }
 
@@ -199,6 +199,7 @@ export class BoardController {
     assigneeIds?: number[]
     dueAt?: string
     columnId?: string
+    status?: string
     originalEstimateSec?: number
     parentId?: string | null
     attachmentFileIds?: string[]
@@ -208,6 +209,7 @@ export class BoardController {
       title: payload.title,
       description: payload.description,
       priority: payload.priority,
+      status: payload.status,
       sprintId: payload.sprintId,
       assigneeIds: payload.assigneeIds,
       dueAt: payload.dueAt,

@@ -17,7 +17,7 @@ interface BoardColumnCardProps {
   onColumnDragEnd: () => void
   onTaskOpen: (taskId: string) => void
   onCreateTask: (columnId: string) => void
-  onRenameColumn: (columnId: string, currentName: string) => void
+  onRenameColumn: (columnId: string, currentName: string, currentKey: string) => void
   onDeleteColumn: (columnId: string) => void
   canManageTasks?: boolean
   canManageColumn?: boolean
@@ -160,7 +160,7 @@ export default function BoardColumnCard({
             <>
               <button
                 type="button"
-                onClick={() => onRenameColumn(column.id, column.name)}
+                onClick={() => onRenameColumn(column.id, column.name, column.key)}
                 className="flex h-7 w-7 items-center justify-center rounded-md text-[#8497B4] transition hover:bg-[#F0F4FA] hover:text-[#374C6B]"
                 aria-label={`Переименовать ${column.name}`}
                 title="Переименовать"

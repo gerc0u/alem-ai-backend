@@ -12,12 +12,12 @@ export class ManageBoardStructureUseCase {
     return this.boardRepository.createBoard(name)
   }
 
-  async createColumn(boardId: string, name: string): Promise<void> {
-    await this.boardRepository.createColumn(boardId, name)
+  async createColumn(boardId: string, name: string, key?: string): Promise<void> {
+    await this.boardRepository.createColumn(boardId, name, key)
   }
 
-  async updateColumn(columnId: string, name: string): Promise<void> {
-    await this.boardRepository.updateColumn(columnId, name)
+  async updateColumn(columnId: string, name: string, key?: string): Promise<void> {
+    await this.boardRepository.updateColumn(columnId, name, key)
   }
 
   async deleteColumn(columnId: string): Promise<void> {

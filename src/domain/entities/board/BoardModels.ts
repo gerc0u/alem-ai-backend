@@ -216,6 +216,7 @@ export interface CreateBoardTaskPayload {
   description?: string
   assigneeIds?: number[]
   priority?: string
+  status?: string
   originalEstimateSec?: number
   dueAt?: string
   parentId?: string | null

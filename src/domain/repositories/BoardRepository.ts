@@ -37,8 +37,8 @@ export interface BoardRepository {
   createBoardLabel(boardId: string, payload: { name: string; color: string }): Promise<BoardLabel>
   deleteBoardLabel(labelId: string): Promise<void>
 
-  createColumn(boardId: string, name: string): Promise<void>
-  updateColumn(columnId: string, name: string): Promise<void>
+  createColumn(boardId: string, name: string, key?: string): Promise<void>
+  updateColumn(columnId: string, name: string, key?: string): Promise<void>
   deleteColumn(columnId: string): Promise<void>
   moveColumn(columnId: string, newPosition: number): Promise<void>
 

@@ -24,6 +24,7 @@ import MultiBoardStatsModal from '../../components/board/MultiBoardStatsModal'
 import { AlemAIUploadModal } from '../../components/board/AlemAIUploadModal'
 import { AlemAIGeneratedTasks } from '../../components/board/AlemAIGeneratedTasks'
 import AppConfirmDialog from '../../../shared/ui/AppConfirmDialog'
+import CreateColumnModal from '../../components/board/CreateColumnModal'
 import AppPromptDialog from '../../../shared/ui/AppPromptDialog'
 import { createAlemAiController } from '../../alem-ai/createAlemAiController'
 import type { TzAiTaskItem } from '../alemai/tzai/types'
@@ -98,6 +99,32 @@ const moveArrayItem = <T,>(array: T[], from: number, to: number): T[] => {
   const [item] = next.splice(from, 1)
   next.splice(to, 0, item)
   return next
+}
+
+const normalizeStatusKey = (key?: string): string => {
+  if (!key) return ''
+  const k = key.toUpperCase().trim()
+  if (['TODO', 'TO DO', 'К ВЫПОЛНЕНИЮ', 'К_ВЫПОЛНЕНИЮ'].includes(k)) return 'TODO'
+  if (['IN_PROGRESS', 'IN PROGRESS', 'В РАБОТЕ', 'В_РАБОТЕ'].includes(k)) return 'IN_PROGRESS'
+  if (['TEST', 'НА ПРОВЕРКЕ', 'НА_ПРОВЕРКЕ'].includes(k)) return 'TEST'
+  if (['DONE', 'ГОТОВО', 'ЗАВЕРШЕНО', 'ЗАВЕРШЕН'].includes(k)) return 'DONE'
+  return k
+}
+
+const statusLabelToKey = (label?: string): string => {
+  if (!label) return ''
+  const l = label.trim()
+  const map: Record<string, string> = {
+    'К выполнению': 'TODO',
+    'В работе': 'IN_PROGRESS',
+    'На проверке': 'TEST',
+    'Готово': 'DONE',
+    'К ВЫПОЛНЕНИЮ': 'TODO',
+    'В РАБОТЕ': 'IN_PROGRESS',
+    'НА ПРОВЕРКЕ': 'TEST',
+    'ГОТОВО': 'DONE',
+  }
+  return map[l] || l
 }
 
 export default function BoardPage() {
@@ -227,9 +254,11 @@ export default function BoardPage() {
     mode: 'create',
     columnId: '',
     initialValue: '',
+    initialKey: '',
     open: false,
   })
   const [columnPromptValue, setColumnPromptValue] = useState('')
+  const [columnPromptKey, setColumnPromptKey] = useState('')
   const [deleteColumnId, setDeleteColumnId] = useState('')
   const [confirmDeleteTaskOpen, setConfirmDeleteTaskOpen] = useState(false)
 
@@ -823,6 +852,14 @@ export default function BoardPage() {
 
     try {
       await boardController.moveTask(task.boardId, task.id, targetColumnId)
+      
+      // If column is linked to a status, update task status as well
+      const normalizedTargetKey = normalizeStatusKey(targetColumn.key)
+      const currentTaskKey = statusLabelToKey(task.status)
+      
+      if (normalizedTargetKey && normalizedTargetKey !== currentTaskKey && ['TODO', 'IN_PROGRESS', 'TEST', 'DONE'].includes(normalizedTargetKey)) {
+        await boardController.updateTaskStatus(task.boardId, task.id, normalizedTargetKey)
+      }
     } catch (error) {
       setBoardDetails(previous)
       setApiError(error, 'Не удалось переместить задачу. Выполнен откат.')
@@ -905,27 +942,43 @@ export default function BoardPage() {
       }
 
       try {
-        await boardController.updateColumn(selectedBoardId, columnPrompt.columnId, value)
+        await boardController.updateColumn(selectedBoardId, columnPrompt.columnId, value, statusKey)
+        
+        // If status link changed, update all tasks in this column
+        const normalizedKey = normalizeStatusKey(statusKey)
+        const initialNormalizedKey = normalizeStatusKey(columnPrompt.initialKey)
+
+        if (normalizedKey && normalizedKey !== initialNormalizedKey && ['TODO', 'IN_PROGRESS', 'TEST', 'DONE'].includes(normalizedKey)) {
+          const column = boardDetails.columns.find((c) => c.id === columnPrompt.columnId)
+          if (column && column.tasks.length > 0) {
+            await Promise.all(
+              column.tasks.map((t) => boardController.updateTaskStatus(selectedBoardId, t.id, normalizedKey))
+            )
+          }
+        }
+
         await loadBoard(selectedBoardId, { force: true, silent: true })
         setToast('Колонка обновлена')
       } catch (error) {
         setApiError(error, 'Не удалось обновить колонку')
       } finally {
-        setColumnPrompt({ mode: 'create', columnId: '', initialValue: '', open: false })
+        setColumnPrompt({ mode: 'create', columnId: '', initialValue: '', initialKey: '', open: false })
         setColumnPromptValue('')
+        setColumnPromptKey('')
       }
       return
     }
 
     try {
-      await boardController.createColumn(selectedBoardId, value)
+      await boardController.createColumn(selectedBoardId, value, columnPromptKey)
       await loadBoard(selectedBoardId, { force: true, silent: true })
       setToast('Колонка создана')
     } catch (error) {
       setApiError(error, 'Не удалось создать колонку')
     } finally {
-      setColumnPrompt({ mode: 'create', columnId: '', initialValue: '', open: false })
+      setColumnPrompt({ mode: 'create', columnId: '', initialValue: '', initialKey: '', open: false })
       setColumnPromptValue('')
+      setColumnPromptKey('')
     }
   }
 
@@ -1240,8 +1293,11 @@ export default function BoardPage() {
                     mode: 'create',
                     columnId: '',
                     initialValue: '',
+                    initialKey: 'TODO',
                     open: true,
                   })
+                  setColumnPromptValue('')
+                  setColumnPromptKey('TODO')
                 }}
                 onOpenCreateSprint={() => setShowCreateSprintModal(true)}
                 onOpenBackground={() => {
@@ -1347,14 +1403,16 @@ export default function BoardPage() {
                     setCreateTaskColumnId(columnId)
                     setShowCreateTaskModal(true)
                   }}
-                  onRenameColumn={(columnId, currentName) => {
+                  onRenameColumn={(columnId, currentName, currentKey) => {
                     setColumnPrompt({
                       mode: 'rename',
                       columnId,
                       initialValue: currentName,
+                      initialKey: currentKey,
                       open: true,
                     })
                     setColumnPromptValue(currentName)
+                    setColumnPromptKey(currentKey || 'TODO')
                   }}
                   onDeleteColumn={(columnId) => {
                     if (!selectedBoardId) return
@@ -1377,9 +1435,11 @@ export default function BoardPage() {
                       mode: 'create',
                       columnId: '',
                       initialValue: '',
+                      initialKey: 'TODO',
                       open: true,
                     })
                     setColumnPromptValue('')
+                    setColumnPromptKey('TODO')
                   }}
                   className="flex h-12 w-full items-center justify-center rounded-2xl border-2 border-dashed border-[#DFE7F2] bg-white/50 text-sm font-bold text-[#8497B4] transition-all hover:border-[#1E88E5] hover:bg-white hover:text-[#1E88E5] hover:shadow-md active:scale-[0.98]"
                 >
@@ -1645,6 +1705,9 @@ export default function BoardPage() {
           void (async () => {
             setIsMutating(true)
             try {
+              const column = boardDetails.columns.find((c) => c.id === createTaskColumnId)
+              const columnStatus = normalizeStatusKey(column?.key)
+
               const newTask = await boardController.createTask(selectedBoardId, {
                 title: createTaskValue.title,
                 description: createTaskValue.description,
@@ -1655,6 +1718,7 @@ export default function BoardPage() {
                 parentId: createTaskValue.parentId || undefined,
                 attachmentFileIds: createTaskValue.attachmentFileIds.length > 0 ? createTaskValue.attachmentFileIds : undefined,
                 columnId: createTaskColumnId || undefined,
+                status: (columnStatus && ['TODO', 'IN_PROGRESS', 'TEST', 'DONE'].includes(columnStatus)) ? columnStatus : undefined,
               })
 
               // Handle labels after task creation
@@ -1968,20 +2032,20 @@ export default function BoardPage() {
         }}
       />
 
-      <AppPromptDialog
+      <CreateColumnModal
         open={columnPrompt.open}
-        title={columnPrompt.mode === 'rename' ? 'Переименовать колонку' : 'Новая колонка'}
-        label="Название"
-        value={columnPromptValue}
-        placeholder="Введите название"
-        confirmText={columnPrompt.mode === 'rename' ? 'Сохранить' : 'Создать'}
-        isLoading={isMutating}
-        onChange={setColumnPromptValue}
-        onCancel={() => {
-          setColumnPrompt({ mode: 'create', columnId: '', initialValue: '', open: false })
+        mode={columnPrompt.mode}
+        name={columnPromptValue}
+        statusKey={columnPromptKey}
+        isSubmitting={isMutating}
+        onNameChange={setColumnPromptValue}
+        onStatusChange={setColumnPromptKey}
+        onClose={() => {
+          setColumnPrompt({ mode: 'create', columnId: '', initialValue: '', initialKey: '', open: false })
           setColumnPromptValue('')
+          setColumnPromptKey('')
         }}
-        onConfirm={() => {
+        onSubmit={() => {
           if (isMutating) return
           setIsMutating(true)
           void handleSubmitColumnPrompt().finally(() => {

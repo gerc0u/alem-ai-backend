@@ -75,9 +75,9 @@ const T = {
 // ─── Business-logic helpers (logic unchanged) ─────────────────────────────────
 const normalizeStatus = (s: string): 'Ожидает' | 'В работе' | 'Проверка' | 'Готово' => {
   const v = s.trim().toLowerCase()
-  if (v === 'в работе' || v === 'in progress' || v === 'in_progress' || v === 'doing') return 'В работе'
-  if (v === 'на проверке' || v === 'review' || v === 'в процессе проверки') return 'Проверка'
-  if (v === 'готово' || v === 'done' || v === 'completed') return 'Готово'
+  if (v === 'в работе' || v === 'in progress' || v === 'in_progress' || v === 'doing' || v === 'в работе') return 'В работе'
+  if (v === 'на проверке' || v === 'review' || v === 'в процессе проверки' || v === 'тест' || v === 'test') return 'Проверка'
+  if (v === 'готово' || v === 'done' || v === 'completed' || v === 'завершено') return 'Готово'
   return 'Ожидает'
 }
 
@@ -394,11 +394,35 @@ export default function DashboardPage() {
     return Math.round((done / total) * 100)
   }, [dashboardData])
 
-  const totalTasks = dashboardData.tasks.length
-  const completedTasks = dashboardData.tasks.filter(t => normalizeStatus(t.status) === 'Готово').length
-  const inProgressTasks = dashboardData.tasks.filter(t => normalizeStatus(t.status) === 'В работе').length
-  const reviewTasks = dashboardData.tasks.filter(t => normalizeStatus(t.status) === 'Проверка').length
-  const pending    = dashboardData.tasks.filter(t => normalizeStatus(t.status) !== 'Готово').length
+  const totalTasks = useMemo(() => {
+    if (dashboardData._extra?.structure) return dashboardData._extra.structure.total_count
+    return dashboardData.tasks.length
+  }, [dashboardData])
+
+  const completedTasks = useMemo(() => {
+    if (dashboardData._extra?.structure) {
+      return dashboardData._extra.structure.stats.find(s => s.label === 'Готово')?.count ?? 0
+    }
+    return dashboardData.tasks.filter(t => normalizeStatus(t.status) === 'Готово').length
+  }, [dashboardData])
+
+  const inProgressTasks = useMemo(() => {
+    if (dashboardData._extra?.structure) {
+      return dashboardData._extra.structure.stats.find(s => s.label === 'В работе')?.count ?? 0
+    }
+    return dashboardData.tasks.filter(t => normalizeStatus(t.status) === 'В работе').length
+  }, [dashboardData])
+
+  const reviewTasks = useMemo(() => {
+    if (dashboardData._extra?.structure) {
+      return dashboardData._extra.structure.stats.find(s => s.label === 'Проверка')?.count ?? 0
+    }
+    return dashboardData.tasks.filter(t => normalizeStatus(t.status) === 'Проверка').length
+  }, [dashboardData])
+
+  const pending = useMemo(() => {
+    return totalTasks - completedTasks
+  }, [totalTasks, completedTasks])
   /** Порядок как в ответе /api/v1/public-apps/favorites (через LoadHomeDashboard → favorites → view model). */
   const services = dashboardData.services
 
