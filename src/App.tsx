@@ -34,7 +34,9 @@ export default function App() {
             <Route path="/kanban" element={<BoardPage />} />
             <Route path="/alemai" element={<AlemAiPage />} />
             <Route path="/alem-rag" element={<AlemRagPage />} />
+            <Route path="/alem-rag/tablet" element={<AlemRagPage />} />
             <Route path="/drive/*" element={<AlemDrivePage />} />
+            <Route path="/drive/tablet/*" element={<AlemDrivePage />} />
             <Route path="/notes" element={<NotesPage />} />
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/messenger" element={<MessengerPage />} />

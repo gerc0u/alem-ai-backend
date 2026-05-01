@@ -48,7 +48,7 @@ export default function AlemDrivePage() {
         <Route path="share/:id" element={<PublicShare />} />
         
         {/* Fallback to drive root if path unknown within /drive/* */}
-        <Route path="*" element={<Navigate to="/drive" replace />} />
+        <Route path="*" element={<Navigate to={(location.pathname.endsWith('/tablet') || location.pathname.includes('/tablet/')) ? "/drive/tablet" : "/drive"} replace />} />
       </Routes>
     </ToastProvider>
   )
