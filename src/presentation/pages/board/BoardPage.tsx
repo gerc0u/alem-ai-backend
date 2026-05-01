@@ -937,7 +937,7 @@ export default function BoardPage() {
 
     if (columnPrompt.mode === 'rename') {
       if (!columnPrompt.columnId || value === columnPrompt.initialValue.trim()) {
-        setColumnPrompt({ mode: 'create', columnId: '', initialValue: '', open: false })
+        setColumnPrompt({ mode: 'create', columnId: '', initialValue: '', initialKey: '', open: false })
         setColumnPromptValue('')
         return
       }
