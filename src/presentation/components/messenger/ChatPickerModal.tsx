@@ -1,14 +1,10 @@
-import React, { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { 
   X, 
   Search, 
   Loader2, 
-  MessageSquare,
-  Users,
-  Hash,
-  ChevronRight,
-  Check
+  ChevronRight
 } from 'lucide-react'
 import { LocalStorageAuthSessionStore } from '../../../infrastructure/storage/LocalStorageAuthSessionStore'
 import { authorizedFetch } from '../../../infrastructure/http/authorizedFetch'
