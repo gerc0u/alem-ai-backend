@@ -1474,6 +1474,89 @@ function FileAttachmentBubble({ msg, showSenderLabel, theme }: { msg: MessageVie
   )
 }
 
+function DriveFileBubble({ msg, onOpenDriveFile, theme }: { msg: MessageView; onOpenDriveFile?: (fileId: string) => void; theme?: MessageBubbleTheme }) {
+  const isMe = msg.from === 'me'
+  const outgoingPalette = buildOutgoingPalette(theme?.outgoingColorHex)
+  const metadata = parseJsonRecord(msg.raw.metadata) as any
+  
+  if (!metadata || metadata.type !== 'drive_file') return null
+
+  const fileName = metadata.fileName || 'Документ'
+  const fileSize = metadata.fileSize ? formatAttachmentSize(metadata.fileSize) : null
+  const fileId = metadata.fileId
+
+  return (
+    <div style={{ display: 'flex', justifyContent: isMe ? 'flex-end' : 'flex-start', marginBottom: 8, alignItems: 'flex-end', gap: 8 }}>
+      <div style={{ maxWidth: '68%' }}>
+        <div
+          role="button"
+          onClick={() => onOpenDriveFile?.(fileId)}
+          style={{
+            display: 'block',
+            minWidth: 260,
+            maxWidth: 360,
+            background: isMe ? `linear-gradient(135deg, ${outgoingPalette.solid} 0%, ${mixHex(outgoingPalette.solid, '#000000', 0.1)} 100%)` : '#FFFFFF',
+            color: isMe ? '#FFFFFF' : C.ink,
+            borderRadius: isMe ? IOS_BUBBLE_RADIUS_OUTGOING : IOS_BUBBLE_RADIUS_INCOMING,
+            padding: '16px',
+            boxShadow: '0 12px 30px rgba(10,22,40,0.08)',
+            border: isMe ? 'none' : `1px solid ${C.borderLight}`,
+            cursor: 'pointer',
+            fontFamily: CHAT_FONT_STACK,
+            transition: 'transform 0.1s ease',
+          }}
+          onMouseDown={(e) => (e.currentTarget.style.transform = 'scale(0.98)')}
+          onMouseUp={(e) => (e.currentTarget.style.transform = 'scale(1)')}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <div
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: 16,
+                background: isMe ? 'rgba(255,255,255,0.18)' : '#F0F7FF',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <MS name="cloud" size={28} color={isMe ? '#FFFFFF' : C.blue} />
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 13, fontWeight: 500, opacity: 0.8, marginBottom: 2 }}>Alem Drive</div>
+              <div style={{ fontSize: 16, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{fileName}</div>
+              {fileSize && <div style={{ fontSize: 12, opacity: 0.7, marginTop: 4 }}>{fileSize}</div>}
+            </div>
+          </div>
+          
+          <div style={{ 
+            marginTop: 16, 
+            padding: '8px 12px', 
+            background: isMe ? 'rgba(255,255,255,0.12)' : '#F8FAFC', 
+            borderRadius: 10,
+            fontSize: 13,
+            fontWeight: 600,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6
+          }}>
+            <MS name="open_in_new" size={16} />
+            Открыть в приложении
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 10, fontSize: 11, opacity: 0.6 }}>
+            {msg.time}
+            {isMe && <MS name={msg.status === 'read' ? 'done_all' : 'done'} size={12} style={{ marginLeft: 4 }} />}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+
 interface MessageBubbleProps {
   msg: MessageView
   showSenderLabel: boolean
@@ -1485,9 +1568,10 @@ interface MessageBubbleProps {
   onReply?: () => void
   onConfirm?: () => void
   onCancel?: () => void
+  onOpenDriveFile?: (fileId: string) => void
 }
 
-export default function MessageBubble({ msg, showSenderLabel, onOpenImage, onOpenVideo, theme, onReact, onUnreact, onReply, onConfirm, onCancel }: MessageBubbleProps) {
+export default function MessageBubble({ msg, showSenderLabel, onOpenImage, onOpenVideo, theme, onReact, onUnreact, onReply, onConfirm, onCancel, onOpenDriveFile }: MessageBubbleProps) {
   const isMe = msg.from === 'me'
   const [isHovered, setIsHovered] = useState(false)
   const outgoingPalette = buildOutgoingPalette(theme?.outgoingColorHex)
@@ -1512,6 +1596,11 @@ export default function MessageBubble({ msg, showSenderLabel, onOpenImage, onOpe
         boxShadow: isMe ? `0 6px 16px ${withAlpha(outgoingPalette.solid, 0.18)}` : '0 2px 8px rgba(10,22,40,0.06)',
         meta: isMe ? outgoingPalette.textMuted : C.inkFaint,
       }
+
+  const metadata = parseJsonRecord(msg.raw.metadata)
+  if (metadata?.type === 'drive_file') {
+    return <DriveFileBubble msg={msg} onOpenDriveFile={onOpenDriveFile} theme={theme} />
+  }
 
 
 

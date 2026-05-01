@@ -4878,22 +4878,24 @@ export default function MessengerPageContent() {
         console.warn('Failed to grant public access to drive file', permErr)
       }
 
-      // 2. Prepare the link to the external editor
-      const baseUrl = import.meta.env.BASE_URL || '/'
-      let link
-      if (window.location.origin) {
-        link = `${window.location.origin}${baseUrl}editor-external/${file.id}`
-      } else {
-        link = `http://92.38.48.9:3000${baseUrl}editor-external/${file.id}`
-      }
+      // 2. Prepare metadata and content
+      const metadata = JSON.stringify({
+        type: 'drive_file',
+        fileId: file.id,
+        fileName: file.name,
+        fileSize: file.size,
+        fileMime: file.mime_type,
+        sharedVia: 'messenger'
+      })
       
-      const content = `📄 Вам отправили документ "${file.name}" через Alem Drive\n\nПросмотреть: ${link}`
+      const content = `📄 Alem Drive: ${file.name}`
 
-      // 3. Send message payload
+      // 3. Send message payload with metadata
       await sendChatPayload({
         content,
         type: 'text',
-        clearInput: false
+        clearInput: false,
+        metadata
       })
     } catch (err) {
       console.error('Failed to share drive file', err)
@@ -4902,6 +4904,10 @@ export default function MessengerPageContent() {
       setIsSending(false)
     }
   }, [sendChatPayload])
+
+  const handleOpenDriveFile = useCallback((fileId: string) => {
+    navigate(`/drive/editor/${fileId}`)
+  }, [navigate])
 
   const sendAttachment = useCallback(
     async (file: File) => {
@@ -7524,6 +7530,7 @@ export default function MessengerPageContent() {
                           onCancel={() => {
                             void sendSmartAgentMessage('Отмена')
                           }}
+                          onOpenDriveFile={handleOpenDriveFile}
                         />
                       </div>
                     </div>

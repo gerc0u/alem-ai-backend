@@ -16,10 +16,11 @@ export const createConversation = async (peerId) => {
     return response.data;
 };
 
-export const sendMessage = async (conversationId, content, type = 'file') => {
+export const sendMessage = async (conversationId, content, type = 'file', metadata = null) => {
     const response = await client.post(`/conversations/${conversationId}/messages`, {
         content,
-        type
+        type,
+        metadata
     });
     return response.data;
 };

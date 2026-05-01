@@ -78,16 +78,17 @@ const SendToMessengerModal = ({ isOpen, onClose, file }) => {
                 console.warn("Failed to grant public access", err);
             }
 
-            // 2. Prepare message content
+            // 2. Prepare message content and metadata
             const type = 'text';
-            const baseUrl = import.meta.env.BASE_URL || '/';
-            let link;
-            if (window.location.origin) {
-                link = `${window.location.origin}${baseUrl}editor-external/${file.id}`;
-            } else {
-                link = `http://92.38.48.9:3000${baseUrl}editor-external/${file.id}`;
-            }
-            const content = `📄 Вам отправили документ "${file.name}" через Alem Drive\n\nПросмотреть: ${link}`;
+            const metadata = JSON.stringify({
+                type: 'drive_file',
+                fileId: file.id,
+                fileName: file.name,
+                fileSize: file.size,
+                fileMime: file.mime_type,
+                sharedVia: 'drive_modal'
+            });
+            const content = `📄 Alem Drive: ${file.name}`;
 
             // 3. Loop through users and send individually
             let successCount = 0;
@@ -97,7 +98,7 @@ const SendToMessengerModal = ({ isOpen, onClose, file }) => {
                     const conversationId = conversation.id || conversation.conversation_id;
                     if (!conversationId) throw new Error(`No conversation ID for user ${user.id}`);
 
-                    await sendMessage(conversationId, content, type);
+                    await sendMessage(conversationId, content, type, metadata);
                     successCount++;
                 } catch (userErr) {
                     console.error(`Failed to send to user ${user.id}`, userErr);
