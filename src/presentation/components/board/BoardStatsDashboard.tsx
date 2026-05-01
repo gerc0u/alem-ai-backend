@@ -12,23 +12,7 @@ interface BoardStatsDashboardProps {
 
 const COLORS = ['#1E88E5', '#10B981', '#F59E0B', '#EF4444', '#7C3AED', '#64748B']
 
-const PRIORITY_LABELS: Record<string, string> = {
-  critical: 'Критический',
-  high: 'Высокий',
-  medium: 'Средний',
-  low: 'Низкий',
-}
 
-const ACTION_LABELS: Record<string, string> = {
-  moved: 'Перемещено',
-  assigned: 'Назначено',
-  created: 'Создано',
-  updated: 'Обновлено',
-  unassigned: 'Снято',
-  comment_added: 'Комментарий',
-  attachment_added: 'Файл',
-  deleted: 'Удалено',
-}
 
 export default function BoardStatsDashboard({ stats, onClose }: BoardStatsDashboardProps) {
   const { summary, byStatus, byPriority, byDeadline, employees, activity, worklogs } = stats
@@ -142,7 +126,7 @@ export default function BoardStatsDashboard({ stats, onClose }: BoardStatsDashbo
                     <CartesianGrid strokeDasharray="3 3" horizontal={false} />
                     <XAxis type="number" hide />
                     <YAxis dataKey="localizedName" type="category" width={80} tick={{ fontSize: 12 }} axisLine={false} tickLine={false} />
-                    <Tooltip cursor={{ fill: '#F1F5F9' }} formatter={(value, name, props) => [value, props.payload.localizedName]} />
+                    <Tooltip cursor={{ fill: '#F1F5F9' }} formatter={(value, _name, props) => [value, props.payload.localizedName]} />
                     <Bar dataKey="count" radius={[0, 4, 4, 0]}>
                       {localizedPriorities.map((entry, index) => (
                         <Cell key={`cell-${index}`} fill={entry.name === 'critical' ? '#EF4444' : entry.name === 'high' ? '#F97316' : entry.name === 'medium' ? '#F59E0B' : '#10B981'} />
@@ -255,7 +239,7 @@ export default function BoardStatsDashboard({ stats, onClose }: BoardStatsDashbo
                     <CartesianGrid strokeDasharray="3 3" vertical={false} />
                     <XAxis dataKey="localizedName" tick={{ fontSize: 10 }} />
                     <YAxis tick={{ fontSize: 12 }} axisLine={false} tickLine={false} />
-                    <Tooltip formatter={(value, name, props) => [value, `Событие: ${props.payload.localizedName}`]} />
+                    <Tooltip formatter={(value, _name, props) => [value, `Событие: ${props.payload.localizedName}`]} />
                     <Bar dataKey="count" fill="#1E88E5" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
