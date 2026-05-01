@@ -12,6 +12,7 @@ import AppToast from '../../../shared/ui/AppToast'
 import MaterialSymbol from '../../../shared/ui/MaterialSymbol'
 import BoardCommentsSection from './advanced/BoardCommentsSection'
 import TaskAttachmentCard from './TaskAttachmentCard'
+import TaskDescriptionMarkdown from './TaskDescriptionMarkdown'
 
 type AttachmentPreviewKind = 'image' | 'video' | 'audio' | 'pdf' | 'text' | 'unsupported'
 
@@ -181,6 +182,7 @@ export default function TaskDetailModal({
   const [newLabelName, setNewLabelName] = useState('')
   const [newLabelColor, setNewLabelColor] = useState('#1E88E5')
   const [shareToast, setShareToast] = useState<{ message: string; variant: 'success' | 'error' } | null>(null)
+  const [descriptionTab, setDescriptionTab] = useState<'edit' | 'preview'>('edit')
   const previewRequestIdRef = useRef(0)
   const descriptionRef = useRef<HTMLTextAreaElement | null>(null)
 
@@ -210,15 +212,17 @@ export default function TaskDetailModal({
       setStatus(task.status || 'К ВЫПОЛНЕНИЮ')
       setShowWorklogForm(false)
       setWorklogComment('')
+      setDescriptionTab('edit')
     }
   }, [task])
 
   useEffect(() => {
+    if (!canEditTask || descriptionTab !== 'edit') return
     const textarea = descriptionRef.current
     if (!textarea) return
     textarea.style.height = 'auto'
     textarea.style.height = `${textarea.scrollHeight}px`
-  }, [description, open, task?.id])
+  }, [description, open, task?.id, canEditTask, descriptionTab])
 
   useEffect(() => {
     return () => {
@@ -495,15 +499,52 @@ export default function TaskDetailModal({
           <div className="flex-1 overflow-y-auto bg-white p-4 [scrollbar-color:#C8D5E8_transparent] [scrollbar-width:thin] sm:p-6">
             <div className="grid grid-cols-1 gap-6">
               <article className="md:col-span-2">
-                <SectionLabel>Описание</SectionLabel>
-                <textarea
-                  ref={descriptionRef}
-                  value={description}
-                  readOnly={!canEditTask}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className={`w-full min-h-[120px] resize-none overflow-hidden rounded-xl border border-[#DDE3EE] bg-[#F8F9FD] p-3 text-sm leading-6 text-[#0A1628] outline-none focus:border-[#3F51B5] ${!canEditTask ? 'cursor-default' : ''}`}
-                  placeholder="Добавьте описание..."
-                />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <SectionLabel className="mb-0">Описание</SectionLabel>
+                  {canEditTask ? (
+                    <div className="flex rounded-lg border border-[#DDE3EE] bg-[#F8F9FD] p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setDescriptionTab('edit')}
+                        className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                          descriptionTab === 'edit'
+                            ? 'bg-white text-[#0A1628] shadow-sm'
+                            : 'text-[#8497B4] hover:text-[#4D6486]'
+                        }`}
+                      >
+                        Текст
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDescriptionTab('preview')}
+                        className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                          descriptionTab === 'preview'
+                            ? 'bg-white text-[#0A1628] shadow-sm'
+                            : 'text-[#8497B4] hover:text-[#4D6486]'
+                        }`}
+                      >
+                        Предпросмотр
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+                {canEditTask && descriptionTab === 'edit' ? (
+                  <textarea
+                    ref={descriptionRef}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    className="mt-2 w-full min-h-[120px] resize-y overflow-hidden rounded-xl border border-[#DDE3EE] bg-[#F8F9FD] p-3 font-mono text-sm leading-relaxed text-[#0A1628] outline-none focus:border-[#3F51B5]"
+                    placeholder="Markdown: **жирный**, `код`, списки, заголовки ##"
+                    spellCheck={false}
+                  />
+                ) : (
+                  <div className="mt-2 min-h-[120px] rounded-xl border border-[#DDE3EE] bg-[#F8F9FD] p-3 max-h-[min(52vh,440px)] overflow-y-auto [scrollbar-color:#C8D5E8_transparent] [scrollbar-width:thin]">
+                    <TaskDescriptionMarkdown
+                      source={description}
+                      emptyLabel="Описание не заполнено."
+                    />
+                  </div>
+                )}
               </article>
 
               <article className="xl:hidden">

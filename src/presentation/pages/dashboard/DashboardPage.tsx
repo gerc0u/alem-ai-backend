@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell,
+  AreaChart, Area, BarChart, Bar, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts'
 import MaterialSymbol from '../../../shared/ui/MaterialSymbol'
@@ -68,6 +68,8 @@ const T = {
   shadowXl: '0 16px 48px rgba(14,27,44,0.18)',
   // Radii — 4 values only
   rSm: '6px', rMd: '10px', rLg: '14px', rXl: '20px',
+  /** Акцент прогресса в духе нативных delivery-UI: сплошное кольцо, без «пончика» из чартов */
+  progressRing: '#14C764',
 } as const
 
 // ─── Business-logic helpers (logic unchanged) ─────────────────────────────────
@@ -112,6 +114,52 @@ const SL = ({ children }: { children: React.ReactNode }) => (
   </p>
 )
 const Div = () => <div style={{ height: 1, background: T.n150, flexShrink: 0 }} />
+
+/** Тонкое кольцо прогресса (линия + скруглённые концы), как в delivery-приложениях */
+function WoltStyleProgressRing({
+  pct,
+  size = 136,
+  stroke = 5.5,
+}: {
+  pct: number
+  size?: number
+  stroke?: number
+}) {
+  const target = Math.min(100, Math.max(0, pct))
+  const [drawn, setDrawn] = useState(0)
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setDrawn(target))
+    return () => cancelAnimationFrame(id)
+  }, [target])
+  const r = (size - stroke) / 2
+  const c = 2 * Math.PI * r
+  const dash = (drawn / 100) * c
+  const cx = size / 2
+  const cy = size / 2
+
+  return (
+    <svg
+      width={size}
+      height={size}
+      className="-rotate-90 shrink-0"
+      aria-hidden
+      style={{ display: 'block' }}
+    >
+      <circle cx={cx} cy={cy} r={r} fill="none" stroke={T.n150} strokeWidth={stroke} />
+      <circle
+        cx={cx}
+        cy={cy}
+        r={r}
+        fill="none"
+        stroke={T.progressRing}
+        strokeWidth={stroke}
+        strokeLinecap="round"
+        strokeDasharray={`${dash} ${c}`}
+        style={{ transition: 'stroke-dasharray 0.88s cubic-bezier(0.33, 1, 0.68, 1)' }}
+      />
+    </svg>
+  )
+}
 
 // ─── Recharts custom tooltips ─────────────────────────────────────────────────
 const AreaTip = ({ active, payload, label }: { active?: boolean; payload?: Array<{ name: string; value: number; color: string }>; label?: string }) => {
@@ -345,11 +393,6 @@ export default function DashboardPage() {
     const done = dashboardData.tasks.filter(t => normalizeStatus(t.status) === 'Готово').length
     return Math.round((done / total) * 100)
   }, [dashboardData])
-
-  const donutData = useMemo(() => [
-    { name: 'Выполнено', value: completionPct,        fill: T.success },
-    { name: 'Остаток',   value: 100 - completionPct,  fill: T.n150    },
-  ], [completionPct])
 
   const totalTasks = dashboardData.tasks.length
   const completedTasks = dashboardData.tasks.filter(t => normalizeStatus(t.status) === 'Готово').length
@@ -793,8 +836,8 @@ export default function DashboardPage() {
                 style={{
                   borderRadius: T.rLg,
                   border: `1px solid ${T.n200}`,
-                  background: `linear-gradient(180deg, ${T.white} 0%, ${T.n50} 100%)`,
-                  boxShadow: T.shadowMd,
+                  background: T.white,
+                  boxShadow: T.shadowSm,
                   overflow: 'hidden',
                 }}
               >
@@ -803,14 +846,14 @@ export default function DashboardPage() {
                   style={{ padding: '20px 24px 18px', borderBottom: `1px solid ${T.n150}` }}
                 >
                   <div>
-                    <p style={{ fontSize: 11, fontWeight: 800, color: T.brand, letterSpacing: '0.09em', textTransform: 'uppercase', margin: 0 }}>
-                      Аналитика недели
+                    <p style={{ fontSize: 11, fontWeight: 650, color: T.n500, letterSpacing: '0.06em', textTransform: 'uppercase', margin: 0 }}>
+                      Неделя
                     </p>
-                    <h2 style={{ fontSize: 22, fontWeight: 800, color: T.n900, margin: '8px 0 0', letterSpacing: '-0.03em' }}>
-                      Графики
+                    <h2 style={{ fontSize: 21, fontWeight: 700, color: T.n900, margin: '6px 0 0', letterSpacing: '-0.02em' }}>
+                      Сводка
                     </h2>
-                    <p style={{ fontSize: 13, color: T.n500, margin: '8px 0 0', lineHeight: 1.5, maxWidth: 680 }}>
-                      Динамика нагрузки, движение задач по статусам и общий процент закрытия в одном обзоре.
+                    <p style={{ fontSize: 13, color: T.n500, margin: '6px 0 0', lineHeight: 1.45, maxWidth: 560 }}>
+                      Нагрузка по дням, статусы и доля закрытых задач.
                     </p>
                   </div>
 
@@ -827,9 +870,8 @@ export default function DashboardPage() {
                           minWidth: 108,
                           borderRadius: T.rMd,
                           border: `1px solid ${T.n150}`,
-                          background: T.white,
+                          background: T.n50,
                           padding: '10px 12px',
-                          boxShadow: T.shadowSm,
                         }}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
@@ -847,9 +889,9 @@ export default function DashboardPage() {
                           >
                             <MaterialSymbol name={item.icon} size={15} color={item.color} />
                           </span>
-                          <span style={{ fontSize: 11, fontWeight: 700, color: T.n500, whiteSpace: 'nowrap' }}>{item.label}</span>
+                          <span style={{ fontSize: 11, fontWeight: 600, color: T.n500, whiteSpace: 'nowrap' }}>{item.label}</span>
                         </div>
-                        <p style={{ fontSize: 24, fontWeight: 850, color: T.n900, margin: '8px 0 0', lineHeight: 1 }}>
+                        <p style={{ fontSize: 22, fontWeight: 700, color: T.n900, margin: '8px 0 0', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
                           {item.value}
                         </p>
                       </div>
@@ -888,15 +930,15 @@ export default function DashboardPage() {
                         Средняя нагрузка: <b style={{ color: T.n700 }}>{avgLoad}</b>
                       </p>
                     </div>
-                    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end', flexShrink: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 700, color: T.n500, padding: '5px 8px', borderRadius: 99, background: T.brandLt }}>
-                        <span style={{ width: 16, height: 4, borderRadius: 3, background: T.brand }} />
+                    <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end', flexShrink: 0 }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 600, color: T.n500 }}>
+                        <span style={{ width: 10, height: 3, borderRadius: 2, background: T.brand }} />
                         Текущая
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 700, color: T.n500, padding: '5px 8px', borderRadius: 99, background: T.n100 }}>
-                        <span style={{ width: 16, borderTop: `2px dashed ${T.n300}`, display: 'inline-block' }} />
+                      </span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 600, color: T.n500 }}>
+                        <span style={{ width: 14, borderTop: `2px dashed ${T.n300}`, display: 'inline-block' }} />
                         Ориентир
-                      </div>
+                      </span>
                     </div>
                   </div>
                   <div style={{ flex: 1, padding: '4px 8px 12px 2px' }}>
@@ -904,8 +946,8 @@ export default function DashboardPage() {
                       <AreaChart data={weeklyData} margin={{ top: 12, right: 18, bottom: 4, left: -22 }}>
                         <defs>
                           <linearGradient id="ag-current" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%"   stopColor={T.brand} stopOpacity={0.24} />
-                            <stop offset="58%"  stopColor={T.brand} stopOpacity={0.08} />
+                            <stop offset="0%"   stopColor={T.brand} stopOpacity={0.14} />
+                            <stop offset="70%"  stopColor={T.brand} stopOpacity={0.04} />
                             <stop offset="100%" stopColor={T.brand} stopOpacity={0} />
                           </linearGradient>
                         </defs>
@@ -932,10 +974,10 @@ export default function DashboardPage() {
                           type="monotone"
                           dataKey="Текущая"
                           stroke={T.brand}
-                          strokeWidth={2.5}
+                          strokeWidth={2}
                           fill="url(#ag-current)"
-                          dot={{ r: 3.5, fill: T.white, stroke: T.brand, strokeWidth: 2 }}
-                          activeDot={{ r: 5, fill: T.brand, stroke: T.white, strokeWidth: 2 }}
+                          dot={{ r: 3, fill: T.white, stroke: T.brand, strokeWidth: 1.5 }}
+                          activeDot={{ r: 4.5, fill: T.brand, stroke: T.white, strokeWidth: 2 }}
                         />
                       </AreaChart>
                     </ResponsiveContainer>
@@ -945,7 +987,7 @@ export default function DashboardPage() {
                 <div className="grid grid-cols-1 gap-4 xl:col-span-5">
                   {/* Donut — completion % */}
                   <div
-                    className="grid grid-cols-1 sm:grid-cols-[minmax(150px,0.9fr)_minmax(0,1fr)]"
+                    className="grid grid-cols-1 sm:grid-cols-[minmax(154px,0.85fr)_minmax(0,1fr)]"
                     style={{
                       background: T.white,
                       border: `1px solid ${T.n200}`,
@@ -955,61 +997,74 @@ export default function DashboardPage() {
                       overflow: 'hidden',
                     }}
                   >
-                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px 4px 16px 12px' }}>
-                      <ResponsiveContainer width="100%" height={164}>
-                        <PieChart margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
-                          <Pie
-                            data={donutData}
-                            cx="50%"
-                            cy="50%"
-                            innerRadius={48}
-                            outerRadius={70}
-                            startAngle={90}
-                            endAngle={-270}
-                            dataKey="value"
-                            strokeWidth={0}
-                            cornerRadius={8}
-                          >
-                            {donutData.map((entry, idx) => (
-                              <Cell key={`donut-${idx}`} fill={entry.fill} />
-                            ))}
-                          </Pie>
-                        </PieChart>
-                      </ResponsiveContainer>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: '20px 8px 20px 16px',
+                        minWidth: 0,
+                      }}
+                    >
                       <div
                         style={{
-                          position: 'absolute',
-                          inset: 0,
-                          display: 'flex',
-                          flexDirection: 'column',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          pointerEvents: 'none',
+                          position: 'relative',
+                          width: 136,
+                          height: 136,
+                          flexShrink: 0,
                         }}
+                        aria-label={`Выполнено ${completionPct} процентов`}
                       >
-                        <span style={{ fontSize: 32, fontWeight: 850, color: T.n900, lineHeight: 1 }}>
-                          {completionPct}%
-                        </span>
-                        <span style={{ fontSize: 11, fontWeight: 700, color: T.success, marginTop: 5 }}>
-                          готово
-                        </span>
+                        <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                          <WoltStyleProgressRing pct={completionPct} size={136} stroke={5.5} />
+                        </div>
+                        <div
+                          style={{
+                            position: 'absolute',
+                            inset: 0,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            pointerEvents: 'none',
+                            paddingBottom: 2,
+                          }}
+                        >
+                          <span
+                            style={{
+                              display: 'flex',
+                              alignItems: 'baseline',
+                              gap: 1,
+                              lineHeight: 1,
+                              color: T.n900,
+                            }}
+                          >
+                            <span style={{ fontSize: 34, fontWeight: 700, letterSpacing: '-0.04em', fontVariantNumeric: 'tabular-nums' }}>
+                              {completionPct}
+                            </span>
+                            <span style={{ fontSize: 15, fontWeight: 600, color: T.n400 }}>%</span>
+                          </span>
+                          <span style={{ fontSize: 12, fontWeight: 500, color: T.n500, marginTop: 5, letterSpacing: '0.01em' }}>
+                            закрыто
+                          </span>
+                        </div>
                       </div>
                     </div>
                     <div style={{ padding: '18px 18px 18px 4px', display: 'flex', flexDirection: 'column', justifyContent: 'center', minWidth: 0 }}>
-                      <p style={{ fontSize: 12, fontWeight: 700, color: T.n500, margin: 0 }}>Прогресс</p>
-                      <h3 style={{ fontSize: 17, fontWeight: 800, color: T.n900, margin: '5px 0 0', letterSpacing: '-0.02em' }}>
+                      <p style={{ fontSize: 12, fontWeight: 600, color: T.n500, margin: 0 }}>Прогресс</p>
+                      <h3 style={{ fontSize: 16, fontWeight: 700, color: T.n900, margin: '4px 0 0', letterSpacing: '-0.02em' }}>
                         Выполнение задач
                       </h3>
-                      <p style={{ fontSize: 12, color: T.n400, margin: '7px 0 0', lineHeight: 1.45 }}>
-                        {completedTasks} из {totalTasks} задач закрыто, {pending} еще требуют внимания.
+                      <p style={{ fontSize: 12, color: T.n500, margin: '6px 0 0', lineHeight: 1.45 }}>
+                        {completedTasks} из {totalTasks} закрыто · {pending} в работе
                       </p>
-                      <div style={{ marginTop: 14, height: 8, borderRadius: 99, background: T.n150, overflow: 'hidden' }}>
+                      <div style={{ marginTop: 14, height: 4, borderRadius: 99, background: T.n150, overflow: 'hidden' }}>
                         <div
                           style={{
                             width: `${completionPct}%`,
                             height: '100%',
                             borderRadius: 99,
-                            background: `linear-gradient(90deg, ${T.successMid}, ${T.brandMid})`,
+                            background: T.progressRing,
                           }}
                         />
                       </div>
@@ -1054,7 +1109,7 @@ export default function DashboardPage() {
                             tickLine={false}
                           />
                           <Tooltip content={<BarTip />} cursor={{ fill: T.n50 }} />
-                          <Bar dataKey="count" radius={[0, 8, 8, 0]} background={{ fill: T.n100, radius: 8 }}>
+                          <Bar dataKey="count" radius={[0, 6, 6, 0]} background={{ fill: T.n100, radius: 6 }}>
                             {taskStatusData.map((entry, idx) => (
                               <Cell key={`bar-${idx}`} fill={entry.color} />
                             ))}
