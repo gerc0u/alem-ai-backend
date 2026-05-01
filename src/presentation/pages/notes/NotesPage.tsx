@@ -7,6 +7,7 @@ import { normalizeBackendAssetUrl } from '../../../infrastructure/http/normalize
 import { LocalStorageAuthSessionStore } from '../../../infrastructure/storage/LocalStorageAuthSessionStore'
 import AppToast from '../../../shared/ui/AppToast'
 import MaterialSymbol from '../../../shared/ui/MaterialSymbol'
+import ChatPickerModal from '../../../presentation/components/messenger/ChatPickerModal'
 
 type Mode = 'notes' | 'trash'
 type Block =
@@ -123,6 +124,7 @@ export default function NotesPage() {
   const [shareToast, setShareToast] = useState<{ message: string; variant: 'success' | 'error' | 'info' } | null>(null)
   const [isMobile, setIsMobile] = useState(false)
   const [view, setView] = useState<'folders' | 'list' | 'note'>('list')
+  const [isChatPickerOpen, setIsChatPickerOpen] = useState(false)
   const searchParams = useMemo(() => new URLSearchParams(location.search), [location.search])
   const requestedNoteId = searchParams.get('noteId')?.trim() || ''
 
@@ -312,6 +314,40 @@ export default function NotesPage() {
       } catch {
         setShareToast({ message: 'Не удалось скопировать ссылку на заметку', variant: 'error' })
       }
+    }
+  }
+
+  const handleShareToChat = async (chat: any) => {
+    if (!note) return
+    setIsChatPickerOpen(false)
+    
+    const shareTitle = titleOf({ ...note, title, content_doc: doc })
+    const shareUrl = buildAbsoluteNoteUrl(note.id)
+    
+    const metadata = JSON.stringify({
+      type: 'note',
+      note_id: note.id,
+      note_title: shareTitle,
+      note_url: shareUrl,
+      note_summary: (note.content_text || note.content || textOf(note.content_doc)).slice(0, 100)
+    })
+
+    const endpoint = chat.type === 'group' || chat.type === 'channel' 
+      ? `/api/v1/${chat.type === 'group' ? 'groups' : 'channels'}/${chat.id}/messages`
+      : `/api/v1/conversations/${chat.id}/messages`
+
+    try {
+      await api(endpoint, {
+        method: 'POST',
+        body: JSON.stringify({
+          content: `Поделился заметкой: ${shareTitle}\n${shareUrl}`,
+          type: 'text',
+          metadata
+        })
+      })
+      setShareToast({ message: 'Заметка отправлена в чат', variant: 'success' })
+    } catch (e) {
+      setShareToast({ message: 'Не удалось отправить заметку', variant: 'error' })
     }
   }
   const patchBlock = (id: string, next: Block) => setDoc((d) => ({ ...d, blocks: d.blocks.map((b) => b.id === id ? next : b) }))
@@ -629,7 +665,8 @@ export default function NotesPage() {
                     </div>
                   ) : (
                     <div style={{ display: 'flex', gap: 4 }}>
-                      <button className="action-icon" title="Поделиться" onClick={() => void shareNote()}><MaterialSymbol name="share" size={18} color={c.muted} /></button>
+                      <button className="action-icon" title="Отправить в чат" onClick={() => setIsChatPickerOpen(true)}><MaterialSymbol name="send" size={18} color={c.muted} /></button>
+                      <button className="action-icon" title="Поделиться ссылкой" onClick={() => void shareNote()}><MaterialSymbol name="share" size={18} color={c.muted} /></button>
                       <button className="action-icon" onClick={() => void pin()}><MaterialSymbol name={note.is_pinned ? 'push_pin' : 'keep'} size={18} color={note.is_pinned ? c.brand : c.muted} /></button>
                       <select
                         value={note.folder_id || ''}
@@ -745,6 +782,12 @@ export default function NotesPage() {
             onClose={() => setShareToast(null)}
           />
         ) : null}
+        <ChatPickerModal 
+          isOpen={isChatPickerOpen} 
+          onClose={() => setIsChatPickerOpen(false)} 
+          onSelect={handleShareToChat}
+          title="Отправить заметку в чат"
+        />
       </div>
     </>
   )

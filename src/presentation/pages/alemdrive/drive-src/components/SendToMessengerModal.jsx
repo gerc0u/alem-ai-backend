@@ -1,85 +1,102 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Search, Check, Send, MessageCircle } from 'lucide-react';
+import { X, Search, Check, Send, MessageCircle, ChevronRight, Users, MessageSquare, Hash } from 'lucide-react';
 import { useToast } from './Toast';
-import { getUsers, createConversation, sendMessage } from '../api/chat';
-import { getDownloadUrl, grantPermission } from '../api/files';
+import { grantPermission } from '../api/files';
 import client from '../api/client';
+import MessengerAvatar from '../../../../components/messenger/MessengerAvatar';
 
 const SendToMessengerModal = ({ isOpen, onClose, file }) => {
     const [query, setQuery] = useState('');
-    const [users, setUsers] = useState([]);
-    const [filteredUsers, setFilteredUsers] = useState([]);
+    const [chats, setChats] = useState([]);
     const [loading, setLoading] = useState(false);
-    const [selectedUsers, setSelectedUsers] = useState([]);
+    const [selectedChats, setSelectedChats] = useState([]);
     const [sending, setSending] = useState(false);
+    const [activeTab, setActiveTab] = useState('all');
     const { addToast } = useToast();
 
     useEffect(() => {
         if (isOpen) {
-            fetchUsers();
+            fetchChats();
             setQuery('');
-            setSelectedUsers([]);
+            setSelectedChats([]);
+            setActiveTab('all');
         }
     }, [isOpen]);
 
-    const fetchUsers = async () => {
+    const fetchChats = async () => {
         setLoading(true);
         try {
-            const data = await getUsers();
-            const userList = Array.isArray(data) ? data : [];
-            setUsers(userList);
-            setFilteredUsers(userList);
+            const response = await client.get('/chats/unified');
+            setChats(response.data || []);
         } catch (err) {
-            console.error("Failed to fetch users", err);
-            addToast("Не удалось загрузить список пользователей", 'error');
+            console.error("Failed to fetch chats", err);
+            addToast("Не удалось загрузить список чатов", 'error');
         } finally {
             setLoading(false);
         }
     };
 
-    const handleSearch = (e) => {
-        const val = e.target.value;
-        setQuery(val);
-        if (!val) {
-            setFilteredUsers(users);
-        } else {
-            const lower = val.toLowerCase();
-            const filtered = users.filter(u =>
-                (u.username && u.username.toLowerCase().includes(lower)) ||
-                (u.full_name && u.full_name.toLowerCase().includes(lower)) ||
-                (u.email && u.email.toLowerCase().includes(lower))
-            );
-            setFilteredUsers(filtered);
+    const getChatName = (chat) => chat.peer_full_name || chat.group_name || chat.channel_name || 'Чат';
+    
+    const getInitials = (name) => {
+        return name
+            .split(' ')
+            .map((n) => n[0])
+            .slice(0, 2)
+            .join('')
+            .toUpperCase();
+    };
+
+    const getChatAvatarProps = (chat) => {
+        const name = getChatName(chat);
+        const initials = getInitials(name);
+        const imageUrl = chat.peer_avatar || chat.group_avatar || chat.channel_avatar;
+        const seed = chat.id.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
+        return { initials, imageUrl, seed };
+    };
+
+    const getChatSubtitle = (chat) => {
+        switch (chat.type) {
+            case 'personal': return 'Личный чат';
+            case 'group': return 'Группа';
+            case 'channel': return 'Канал';
+            default: return 'Чат';
         }
     };
 
-    const toggleUser = (user) => {
-        setSelectedUsers(prev => {
-            const exists = prev.find(u => u.id === user.id);
+    const filteredChats = chats.filter(chat => {
+        if (chat.type === 'channel') return false;
+        const name = getChatName(chat).toLowerCase();
+        const matchesSearch = name.includes(query.toLowerCase());
+        const matchesTab = activeTab === 'all' || chat.type === activeTab;
+        return matchesSearch && matchesTab;
+    });
+
+    const toggleChat = (chat) => {
+        setSelectedChats(prev => {
+            const exists = prev.find(c => c.id === chat.id);
             if (exists) {
-                return prev.filter(u => u.id !== user.id);
+                return prev.filter(c => c.id !== chat.id);
             } else {
-                return [...prev, user];
+                return [...prev, chat];
             }
         });
     };
 
     const handleSend = async () => {
-        if (selectedUsers.length === 0 || !file) return;
+        if (selectedChats.length === 0 || !file) return;
         try {
             setSending(true);
 
-            // 1. Ensure file is public (do this once)
+            // 1. Ensure file is public
             try {
                 await grantPermission(file.id, 'public', 'viewer');
-                console.log("Public access granted for file", file.id);
             } catch (err) {
                 console.warn("Failed to grant public access", err);
             }
 
-            // 2. Prepare message content and metadata
-            const type = 'text';
+            // 2. Prepare message
             const metadata = JSON.stringify({
                 type: 'drive_file',
                 fileId: file.id,
@@ -90,35 +107,44 @@ const SendToMessengerModal = ({ isOpen, onClose, file }) => {
             });
             const content = `📄 Alem Drive: ${file.name}`;
 
-            // 3. Loop through users and send individually
+            // 3. Send to each selected chat
             let successCount = 0;
-            const promises = selectedUsers.map(async (user) => {
+            const promises = selectedChats.map(async (chat) => {
                 try {
-                    const conversation = await createConversation(user.id);
-                    const conversationId = conversation.id || conversation.conversation_id;
-                    if (!conversationId) throw new Error(`No conversation ID for user ${user.id}`);
+                    let endpoint = '';
+                    if (chat.type === 'group') {
+                        endpoint = `/groups/${chat.id}/messages`;
+                    } else if (chat.type === 'channel') {
+                        endpoint = `/channels/${chat.id}/messages`;
+                    } else {
+                        endpoint = `/conversations/${chat.id}/messages`;
+                    }
 
-                    await sendMessage(conversationId, content, type, metadata);
+                    await client.post(endpoint, {
+                        content,
+                        type: 'text',
+                        metadata
+                    });
                     successCount++;
-                } catch (userErr) {
-                    console.error(`Failed to send to user ${user.id}`, userErr);
+                } catch (err) {
+                    console.error(`Failed to send to chat ${chat.id}`, err);
                 }
             });
 
             await Promise.allSettled(promises);
 
-            if (successCount === selectedUsers.length) {
-                addToast(`Файл отправлен ${selectedUsers.length} пользователям`, 'success');
+            if (successCount === selectedChats.length) {
+                addToast(`Файл отправлен в ${selectedChats.length} чатов`, 'success');
             } else if (successCount > 0) {
-                addToast(`Отправлено ${successCount} из ${selectedUsers.length} пользователей`, 'warning');
+                addToast(`Отправлено в ${successCount} из ${selectedChats.length} чатов`, 'warning');
             } else {
-                addToast("Не удалось отправить сообщение никому", 'error');
+                addToast("Не удалось отправить файл", 'error');
             }
 
             onClose();
         } catch (err) {
             console.error("Send failed", err);
-            addToast("Не удалось отправить сообщение", 'error');
+            addToast("Ошибка при отправке", 'error');
         } finally {
             setSending(false);
         }
@@ -128,88 +154,141 @@ const SendToMessengerModal = ({ isOpen, onClose, file }) => {
 
     return (
         <AnimatePresence>
-            <div
-                className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
-                onClick={onClose}
-            >
+            <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm" onClick={onClose}>
                 <motion.div
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.95 }}
+                    initial={{ opacity: 0, scale: 0.95, y: 20 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.95, y: 20 }}
                     onClick={(e) => e.stopPropagation()}
-                    className="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]"
+                    className="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[85vh]"
+                    style={{ fontFamily: '"Inter", "Roboto", sans-serif' }}
                 >
-                    <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
-                        <div>
-                            <h3 className="text-xl font-bold text-gray-900 flex items-center">
-                                <MessageCircle className="w-6 h-6 mr-2 text-indigo-600" />
-                                Отправить в Messenger
-                            </h3>
-                            <p className="text-sm text-gray-500 mt-1">Файл: {file?.name}</p>
+                    {/* Header */}
+                    <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-white">
+                        <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-2xl bg-indigo-50 flex items-center justify-center">
+                                <MessageCircle className="w-6 h-6 text-indigo-600" />
+                            </div>
+                            <div>
+                                <h3 className="text-lg font-bold text-gray-900">Отправить в Messenger</h3>
+                                <p className="text-xs text-gray-500 mt-0.5 truncate max-w-[240px]">Файл: {file?.name}</p>
+                            </div>
                         </div>
-                        <button onClick={onClose} className="text-gray-400 hover:text-gray-600 p-1 bg-white rounded-full shadow-sm">
-                            <X className="h-5 w-5" />
+                        <button onClick={onClose} className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-gray-100 text-gray-400 transition-colors">
+                            <X className="w-6 h-6" />
                         </button>
                     </div>
 
-                    <div className="p-6 space-y-4">
+                    {/* Tabs and Search */}
+                    <div className="px-6 py-4 border-b border-gray-50 bg-gray-50/30 space-y-4">
+                        <div className="flex p-1 bg-gray-100/80 rounded-2xl">
+                            {[
+                                { id: 'all', label: 'Все' },
+                                { id: 'personal', label: 'Чаты' },
+                                { id: 'group', label: 'Группы' }
+                            ].map((tab) => (
+                                <button
+                                    key={tab.id}
+                                    onClick={() => setActiveTab(tab.id)}
+                                    className={`flex-1 py-2 text-sm font-semibold rounded-xl transition-all ${
+                                        activeTab === tab.id 
+                                            ? 'bg-white text-indigo-600 shadow-sm' 
+                                            : 'text-gray-500 hover:text-gray-700'
+                                    }`}
+                                >
+                                    {tab.label}
+                                </button>
+                            ))}
+                        </div>
+
                         <div className="relative">
-                            <Search className="absolute left-3 top-3 h-5 w-5 text-gray-400" />
+                            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
                             <input
                                 type="text"
-                                placeholder="Поиск пользователя..."
+                                placeholder="Поиск чатов..."
                                 value={query}
-                                onChange={handleSearch}
-                                className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
+                                onChange={(e) => setQuery(e.target.value)}
+                                className="w-full pl-12 pr-4 py-3 bg-white border border-gray-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all text-sm"
                             />
                         </div>
+                    </div>
 
-                        <div className="max-h-60 overflow-y-auto space-y-2 border border-gray-100 rounded-xl p-2 bg-gray-50/30">
-                            {loading && filteredUsers.length === 0 ? (
-                                <div className="text-center py-4 text-gray-500 text-sm">Загрузка...</div>
-                            ) : filteredUsers.length === 0 ? (
-                                <div className="text-center py-4 text-gray-500 text-sm">Никого не найдено</div>
-                            ) : (
-                                filteredUsers.map(user => {
-                                    const isSelected = selectedUsers.some(u => u.id === user.id);
+                    {/* Chat List */}
+                    <div className="flex-1 overflow-y-auto p-2 min-h-[300px]">
+                        {loading ? (
+                            <div className="flex flex-col items-center justify-center h-64 text-gray-400 gap-3">
+                                <div className="w-8 h-8 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+                                <span className="text-sm font-medium">Загрузка чатов...</span>
+                            </div>
+                        ) : filteredChats.length === 0 ? (
+                            <div className="flex flex-col items-center justify-center h-64 text-gray-400 gap-2">
+                                <Search className="w-10 h-10 opacity-20" />
+                                <span className="text-sm">Чаты не найдены</span>
+                            </div>
+                        ) : (
+                            <div className="grid grid-cols-1 gap-1">
+                                {filteredChats.map((chat) => {
+                                    const isSelected = selectedChats.some(c => c.id === chat.id);
+                                    const avatarProps = getChatAvatarProps(chat);
                                     return (
-                                        <div
-                                            key={user.id}
-                                            onClick={() => toggleUser(user)}
-                                            className={`flex items-center p-3 rounded-xl cursor-pointer transition-all ${isSelected ? 'bg-indigo-50 ring-2 ring-indigo-500 shadow-sm' : 'hover:bg-white hover:shadow-sm'}`}
+                                        <button
+                                            key={chat.id}
+                                            onClick={() => toggleChat(chat)}
+                                            className={`flex items-center gap-3.5 p-3 px-4 rounded-2xl text-left transition-all group border border-transparent ${
+                                                isSelected ? 'bg-indigo-50 border-indigo-100 shadow-sm' : 'hover:bg-gray-50'
+                                            }`}
                                         >
-                                            <div className="h-10 w-10 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center text-white font-bold text-sm mr-3">
-                                                {user.username?.[0]?.toUpperCase()}
+                                            <MessengerAvatar {...avatarProps} size={44} />
+                                            <div className="flex-1 min-w-0">
+                                                <div className="text-[15px] font-bold text-gray-900 truncate leading-tight">
+                                                    {getChatName(chat)}
+                                                </div>
+                                                <div className="text-[13px] text-gray-500 mt-0.5 truncate font-normal">
+                                                    {getChatSubtitle(chat)}
+                                                </div>
                                             </div>
-                                            <div className="flex-1">
-                                                <div className="font-medium text-gray-900">{user.full_name || user.username}</div>
-                                                <div className="text-xs text-gray-500">{user.email}</div>
+                                            <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all ${
+                                                isSelected ? 'bg-indigo-600 border-indigo-600' : 'border-gray-200 group-hover:border-indigo-300'
+                                            }`}>
+                                                {isSelected && <Check className="w-4 h-4 text-white" />}
                                             </div>
-                                            {isSelected && (
-                                                <Check className="h-5 w-5 text-indigo-600" />
-                                            )}
-                                        </div>
+                                        </button>
                                     );
-                                })
+                                })}
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Footer Actions */}
+                    <div className="p-6 bg-gray-50/50 border-t border-gray-100 flex items-center justify-between gap-4">
+                        <div className="text-xs text-gray-500">
+                            {selectedChats.length > 0 ? (
+                                <span>Выбрано: <b>{selectedChats.length}</b></span>
+                            ) : (
+                                "Выберите чаты для отправки"
                             )}
                         </div>
-
-                        <div className="flex justify-end pt-2 space-x-3">
+                        <div className="flex gap-3">
                             <button
                                 onClick={onClose}
-                                className="px-4 py-2.5 text-gray-700 bg-gray-100 hover:bg-gray-200 font-medium rounded-xl transition-colors"
+                                className="px-5 py-2.5 text-sm font-semibold text-gray-700 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-all"
                             >
                                 Отмена
                             </button>
                             <button
                                 onClick={handleSend}
-                                disabled={selectedUsers.length === 0 || sending}
-                                className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-indigo-200 flex items-center"
+                                disabled={selectedChats.length === 0 || sending}
+                                className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-indigo-100 flex items-center gap-2"
                             >
-                                {sending ? `Отправка ${selectedUsers.length}...` : (
+                                {sending ? (
                                     <>
-                                        <Send className="w-4 h-4 mr-2" />
-                                        Отправить {selectedUsers.length > 0 && `(${selectedUsers.length})`}
+                                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                        Отправка...
+                                    </>
+                                ) : (
+                                    <>
+                                        <Send className="w-4 h-4" />
+                                        Отправить {selectedChats.length > 0 && `(${selectedChats.length})`}
                                     </>
                                 )}
                             </button>
