@@ -8,6 +8,8 @@ interface AppTimePickerProps {
   error?: boolean
   disabled?: boolean
   className?: string
+  /** Merged into the trigger button (after default chrome classes). */
+  buttonClassName?: string
 }
 
 const HOURS = Array.from({ length: 24 }).map((_, i) => String(i).padStart(2, '0'))
@@ -20,6 +22,7 @@ export default function AppTimePicker({
   error,
   disabled,
   className = '',
+  buttonClassName = '',
 }: AppTimePickerProps) {
   const [isOpen, setIsOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -76,7 +79,7 @@ export default function AppTimePicker({
         onClick={() => setIsOpen(!isOpen)}
         className={`flex h-11 w-full items-center justify-between rounded-xl border bg-white px-3 text-sm transition-all focus:border-[#1A73E8] focus:ring-2 focus:ring-[#D9E8FF] ${
           error ? 'border-[#E53935] bg-[#FFEBEE]' : 'border-[#D7E2F3]'
-        } ${disabled ? 'cursor-not-allowed opacity-60' : 'hover:border-[#C5D2E5]'}`}
+        } ${disabled ? 'cursor-not-allowed opacity-60' : 'hover:border-[#C5D2E5]'} ${buttonClassName}`}
       >
         <div className="flex items-center gap-2">
           <MaterialSymbol name="schedule" size={18} color={error ? '#E53935' : '#6F86A8'} />

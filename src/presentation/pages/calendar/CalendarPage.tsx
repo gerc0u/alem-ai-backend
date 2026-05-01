@@ -1419,9 +1419,9 @@ export default function CalendarPage() {
   calendarTimeColumnWidthRef.current = calendarTimeColumnWidth
 
   return (
-    <main className="min-h-0 flex-1 overflow-hidden bg-[#F5F7FB]">
+    <main className="min-h-0 flex-1 overflow-hidden bg-white">
       <div className="flex h-full min-h-0 flex-col">
-        <header className="z-20 border-b border-[#DDE5F2] bg-white/95 px-3 py-2.5 backdrop-blur-sm md:px-5">
+        <header className="z-20 bg-white px-3 py-2.5 md:px-5">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -1522,7 +1522,7 @@ export default function CalendarPage() {
         </header>
 
         <div className="flex min-h-0 min-w-0 flex-1">
-          <aside className="hidden w-[280px] shrink-0 border-r border-[#DDE5F2] bg-white lg:flex lg:flex-col">
+          <aside className="hidden w-[280px] shrink-0 border-r border-[#F0F2F5] bg-white lg:flex lg:flex-col">
             <div className="p-4">
               <button
                 type="button"
@@ -1649,7 +1649,7 @@ export default function CalendarPage() {
 
           {sidebarOpen ? (
             <div className="fixed inset-0 z-[260] lg:hidden">
-              <div className="absolute inset-0 bg-[#0F172A]/40" onClick={() => setSidebarOpen(false)} aria-hidden="true" />
+              <div className="absolute inset-0 bg-black/20" onClick={() => setSidebarOpen(false)} aria-hidden="true" />
               <aside className="absolute inset-y-0 left-0 w-[292px] overflow-y-auto border-r border-[#DDE5F2] bg-white">
                 <div className="flex items-center justify-between border-b border-[#E5ECF7] p-4">
                   <p className="text-sm font-semibold text-[#2A4263]">Календари</p>
@@ -1693,7 +1693,7 @@ export default function CalendarPage() {
             ) : null}
 
             {!isLoading && !hasFullError ? (
-              <div className="h-full min-h-0 min-w-0 overflow-hidden rounded-3xl border border-[#DBE3F1] bg-white shadow-[0_10px_24px_rgba(15,23,42,0.06)]">
+              <div className="h-full min-h-0 min-w-0 overflow-hidden rounded-3xl border-0 bg-white shadow-[0_10px_40px_rgba(15,23,42,0.07)]">
                 {mode === 'month' ? (
                   <div className="h-full min-h-0 overflow-hidden">
                     <CalendarMonthGrid
@@ -1882,7 +1882,7 @@ export default function CalendarPage() {
       {rightSidebarOpen ? (
         <div className={`fixed inset-0 z-[300] ${showDesktopRightSidebar ? 'xl:hidden' : ''}`}>
           <div
-            className="absolute inset-0 bg-[#0F172A]/40"
+            className="absolute inset-0 bg-black/20"
             onClick={() => setRightSidebarOpen(false)}
             aria-hidden="true"
           />
@@ -1911,7 +1911,7 @@ export default function CalendarPage() {
             aria-hidden="true"
           />
           <article
-            className={`z-[361] overflow-hidden rounded-[32px] border border-[#DDE7F5] bg-white p-6 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.25)] transition-all duration-300 ${
+            className={`z-[361] overflow-hidden rounded-[32px] border-0 bg-white p-6 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.18)] transition-all duration-300 ${
               isMobile ? 'fixed bottom-4 left-4 right-4' : 'absolute !w-[440px]'
             }`}
             style={
@@ -2008,22 +2008,23 @@ export default function CalendarPage() {
 
       {isEventEditorOpen ? (
         <div
-          className="fixed inset-0 z-[380] flex items-center justify-center bg-[#0F172A]/45 p-2 sm:p-4 lg:p-6 backdrop-blur-[4px]"
+          className="fixed inset-0 z-[380] overflow-y-auto overscroll-contain bg-black/15 backdrop-blur-sm"
           onClick={handleCloseEventEditor}
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={eventEditorMode === 'create' ? 'Создание события' : 'Редактирование события'}
-            className="flex h-full max-h-[calc(100vh-16px)] w-full max-w-[1320px] flex-col overflow-hidden rounded-[28px] border border-white/70 bg-[#F3F6FB] shadow-[0_28px_80px_rgba(15,23,42,0.28)] sm:max-h-[calc(100vh-32px)]"
-            onClick={(event) => event.stopPropagation()}
-          >
+          <div className="flex min-h-[100dvh] w-full items-center justify-center p-2 sm:p-4 lg:p-6">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={eventEditorMode === 'create' ? 'Создание события' : 'Редактирование события'}
+              className="flex min-h-0 w-full max-w-[1320px] max-h-[min(920px,calc(100dvh-2rem))] flex-col overflow-hidden rounded-[28px] border-0 bg-white shadow-[0_28px_80px_rgba(15,23,42,0.14)] sm:max-h-[min(920px,calc(100dvh-2.5rem))]"
+              onClick={(event) => event.stopPropagation()}
+            >
             <div className="flex min-h-0 flex-1 flex-col">
-              <div className="flex flex-wrap items-center gap-4 border-b border-[#DDE7F5] bg-white/90 px-4 py-4 backdrop-blur-md sm:px-6 sm:py-5">
+              <div className="flex shrink-0 flex-wrap items-center gap-4 bg-white px-4 py-4 sm:px-6 sm:py-5">
               <button
                 type="button"
                 onClick={handleCloseEventEditor}
-                className="group flex h-11 w-11 items-center justify-center rounded-2xl border border-[#DDE7F5] bg-white text-[#4A6282] transition-all hover:border-[#1A73E8] hover:bg-[#F0F7FF] hover:text-[#1A73E8] hover:shadow-[0_4px_12px_rgba(26,115,232,0.1)] active:scale-95"
+                className="group flex h-11 w-11 items-center justify-center rounded-2xl border-0 bg-[#F3F4F6] text-[#4A6282] transition-all hover:bg-[#E8ECF1] hover:text-[#1A73E8] active:scale-95"
                 aria-label="Закрыть редактор"
               >
                 <MaterialSymbol name="close" size={22} color="currentColor" />
@@ -2083,7 +2084,7 @@ export default function CalendarPage() {
                           setEventForm((prev) => ({ ...prev, startAt: `${event.target.value}T${prev.startAt.slice(11, 16) || '09:00'}` }))
                           if (fieldErrors.startAt) setFieldErrors((prev) => ({ ...prev, startAt: false }))
                         }}
-                        className={`h-11 w-full rounded-lg border bg-white px-3 text-sm outline-none focus:border-[#1A73E8] ${fieldErrors.startAt ? 'border-[#E53935] bg-[#FFEBEE]' : 'border-[#D7E2F3]'}`}
+                        className={`h-11 w-full rounded-xl px-3 text-sm outline-none transition focus:bg-white focus:ring-2 focus:ring-[#1A73E8]/25 ${fieldErrors.startAt ? 'border-0 bg-[#FFEBEE] ring-2 ring-[#E53935]/35' : 'border-0 bg-[#F3F4F6]'}`}
                       />
                       <AppTimePicker
                         value={eventForm.startAt.slice(11, 16)}
@@ -2092,6 +2093,11 @@ export default function CalendarPage() {
                           if (fieldErrors.startAt) setFieldErrors((prev) => ({ ...prev, startAt: false }))
                         }}
                         error={fieldErrors.startAt}
+                        buttonClassName={
+                          fieldErrors.startAt
+                            ? ''
+                            : '!border-0 !bg-[#F3F4F6] hover:!border-0 hover:!bg-[#EAECF0] focus:!ring-2 focus:!ring-[#1A73E8]/25'
+                        }
                       />
                     </div>
                   </div>
@@ -2106,7 +2112,7 @@ export default function CalendarPage() {
                           setEventForm((prev) => ({ ...prev, endAt: `${event.target.value}T${prev.endAt.slice(11, 16) || '10:00'}` }))
                           if (fieldErrors.endAt) setFieldErrors((prev) => ({ ...prev, endAt: false }))
                         }}
-                        className={`h-11 w-full rounded-lg border bg-white px-3 text-sm outline-none focus:border-[#1A73E8] ${fieldErrors.endAt ? 'border-[#E53935] bg-[#FFEBEE]' : 'border-[#D7E2F3]'}`}
+                        className={`h-11 w-full rounded-xl px-3 text-sm outline-none transition focus:bg-white focus:ring-2 focus:ring-[#1A73E8]/25 ${fieldErrors.endAt ? 'border-0 bg-[#FFEBEE] ring-2 ring-[#E53935]/35' : 'border-0 bg-[#F3F4F6]'}`}
                       />
                       <AppTimePicker
                         value={eventForm.endAt.slice(11, 16)}
@@ -2115,6 +2121,11 @@ export default function CalendarPage() {
                           if (fieldErrors.endAt) setFieldErrors((prev) => ({ ...prev, endAt: false }))
                         }}
                         error={fieldErrors.endAt}
+                        buttonClassName={
+                          fieldErrors.endAt
+                            ? ''
+                            : '!border-0 !bg-[#F3F4F6] hover:!border-0 hover:!bg-[#EAECF0] focus:!ring-2 focus:!ring-[#1A73E8]/25'
+                        }
                       />
                     </div>
                   </div>
@@ -2122,7 +2133,7 @@ export default function CalendarPage() {
 
 
                 <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
-                  <input value={eventForm.location} onChange={(event) => setEventForm((prev) => ({ ...prev, location: event.target.value }))} placeholder="Укажите место проведения" className="h-11 rounded-lg border border-[#D7E2F3] bg-white px-3 text-sm outline-none focus:border-[#1A73E8]" />
+                  <input value={eventForm.location} onChange={(event) => setEventForm((prev) => ({ ...prev, location: event.target.value }))} placeholder="Укажите место проведения" className="h-11 rounded-xl border-0 bg-[#F3F4F6] px-3 text-sm text-[#1E293B] outline-none transition focus:bg-white focus:ring-2 focus:ring-[#1A73E8]/25" />
                   <div className="space-y-2">
                     <AppSelect
                       value={reminderEditorValue}
@@ -2139,7 +2150,7 @@ export default function CalendarPage() {
                       }}
                       placeholder="Уведомление"
                       ariaLabel="Выбор времени уведомления"
-                      buttonClassName="h-11 rounded-lg border border-[#D7E2F3] bg-white px-3 text-sm"
+                      buttonClassName="h-11 rounded-xl !border-0 !bg-[#F3F4F6] px-3 text-sm hover:!border-0 focus:!ring-2 focus:!ring-[#1A73E8]/25"
                       menuClassName="z-[460]"
                     />
                     {reminderEditorValue === REMINDER_CUSTOM_VALUE ? (
@@ -2150,7 +2161,7 @@ export default function CalendarPage() {
                         value={eventForm.reminderMinutes}
                         onChange={(event) => setEventForm((prev) => ({ ...prev, reminderMinutes: event.target.value.replace(/[^\d]/g, '') }))}
                         placeholder="Свое значение, мин"
-                        className="h-11 w-full rounded-lg border border-[#D7E2F3] bg-white px-3 text-sm outline-none focus:border-[#1A73E8]"
+                        className="h-11 w-full rounded-xl border-0 bg-[#F3F4F6] px-3 text-sm outline-none transition focus:bg-white focus:ring-2 focus:ring-[#1A73E8]/25"
                       />
                     ) : null}
                   </div>
@@ -2162,14 +2173,14 @@ export default function CalendarPage() {
                     }}
                     placeholder="Повторение"
                     ariaLabel="Выбор периодичности события"
-                    buttonClassName="h-11 rounded-lg border border-[#D7E2F3] bg-white px-3 text-sm"
+                    buttonClassName="h-11 rounded-xl !border-0 !bg-[#F3F4F6] px-3 text-sm hover:!border-0 focus:!ring-2 focus:!ring-[#1A73E8]/25"
                     menuClassName="z-[460]"
                   />
                 </div>
 
 
                 <div className="grid grid-cols-1 gap-2">
-                  <div className="rounded-lg border border-[#D7E2F3] bg-white p-2">
+                  <div className="rounded-xl bg-[#F3F4F6]/80 p-2">
                     <AppSelect
                       value=""
                       options={guestSelectOptions}
@@ -2196,15 +2207,15 @@ export default function CalendarPage() {
                       placeholder={calendarUsersLoading ? 'Загрузка гостей...' : 'Выберите гостей'}
                       ariaLabel="Выбор гостя"
                       className="w-full"
-                      buttonClassName="h-11 rounded-lg border border-[#D7E2F3] bg-white px-3 text-sm"
+                      buttonClassName="h-11 rounded-xl !border-0 !bg-white px-3 text-sm hover:!border-0 focus:!ring-2 focus:!ring-[#1A73E8]/25"
                       menuClassName="z-[460]"
                       disabled={calendarUsersLoading}
                     />
-                    <div className="mt-2 min-h-11 rounded-lg bg-[#F8FBFF] px-2 py-1.5">
+                    <div className="mt-2 min-h-11 rounded-lg bg-white/70 px-2 py-1.5">
                       {selectedGuestUsers.length ? (
                         <div className="flex flex-wrap gap-1">
                           {selectedGuestUsers.map((user) => (
-                            <span key={user.id} className="inline-flex items-center gap-1 rounded-full border border-[#D2E0F5] bg-[#EFF5FF] px-2 py-0.5 text-[11px] text-[#2D4C70]">
+                            <span key={user.id} className="inline-flex items-center gap-1 rounded-full bg-[#E8EEF8] px-2 py-0.5 text-[11px] text-[#2D4C70]">
                               {user.fullName}
                               {user.id !== organizerUserId ? (
                                 <button
@@ -2241,19 +2252,19 @@ export default function CalendarPage() {
                   value={eventForm.description}
                   onChange={(event) => setEventForm((prev) => ({ ...prev, description: event.target.value }))}
                   placeholder="Добавьте описание"
-                  className="w-full rounded-2xl border border-[#D7E2F3] bg-white px-4 py-3 text-base text-[#263F60] outline-none focus:border-[#1A73E8]"
+                  className="w-full rounded-2xl border-0 bg-[#F3F4F6] px-4 py-3 text-base text-[#263F60] outline-none transition focus:bg-white focus:ring-2 focus:ring-[#1A73E8]/25"
                 />
               </div>
 
               <aside className="space-y-3 xl:sticky xl:top-0 xl:self-start">
-                <div className="rounded-2xl border border-[#D7E2F3] bg-white p-4">
+                <div className="rounded-2xl bg-[#F6F7F9] p-4">
                   <p className="text-sm font-semibold text-[#2A4467]">Гости</p>
                   <p className="mt-1 text-xs text-[#6D86A8]">
                     {selectedGuestUsers.length ? `Добавлено гостей: ${selectedGuestUsers.length}` : 'Добавьте гостей в поле слева.'}
                   </p>
                 </div>
                 {isEditingOrganizerEvent ? (
-                  <div className="rounded-2xl border border-[#D7E2F3] bg-white p-4">
+                  <div className="rounded-2xl bg-[#F6F7F9] p-4">
                     <p className="text-sm font-semibold text-[#2A4467]">Управление событием</p>
                     <p className="mt-1 text-xs text-[#6D86A8]">Вы организатор. Здесь доступно удаление события.</p>
                     <div className="mt-3 space-y-2">
@@ -2268,7 +2279,7 @@ export default function CalendarPage() {
                   </div>
                 ) : null}
                 {isEditingInviteEvent ? (
-                  <div className="rounded-2xl border border-[#D7E2F3] bg-white p-4">
+                  <div className="rounded-2xl bg-[#F6F7F9] p-4">
                     <p className="text-sm font-semibold text-[#2A4467]">Ответ на приглашение</p>
                     <p className="mt-1 text-xs text-[#6D86A8]">Подтвердите участие или откажитесь от приглашения.</p>
                     <div className="mt-3 space-y-2">
@@ -2290,13 +2301,38 @@ export default function CalendarPage() {
                   </div>
                 ) : null}
                 {!isEditingEvent ? (
-                  <div className="rounded-2xl border border-[#D7E2F3] bg-white p-4">
+                  <div className="rounded-2xl bg-[#F6F7F9] p-4">
                     <p className="text-sm font-semibold text-[#2A4467]">Новое событие</p>
                     <p className="mt-1 text-xs text-[#6D86A8]">Заполните форму слева и сохраните событие, когда всё будет готово.</p>
                   </div>
                 ) : null}
               </aside>
               </div>
+
+              <div className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-[#DDE7F5] bg-white/95 px-4 py-3 backdrop-blur-md sm:px-6 sm:py-4">
+                <button
+                  type="button"
+                  onClick={handleCloseEventEditor}
+                  className="h-11 rounded-2xl border border-[#DDE7F5] bg-white px-6 text-base font-semibold text-[#4A6282] transition-all hover:border-[#1A73E8] hover:bg-[#F0F7FF] hover:text-[#1A73E8] active:scale-95"
+                >
+                  Отмена
+                </button>
+                <button
+                  type="button"
+                  disabled={actionLoading || isReadOnlyExternalCalendar}
+                  onClick={() => {
+                    if (eventEditorMode === 'create') {
+                      void handleCreateEvent()
+                    } else {
+                      void handleUpdateEvent()
+                    }
+                  }}
+                  className="h-11 min-w-[140px] rounded-2xl bg-[#1A73E8] px-8 text-base font-bold text-white shadow-[0_4px_14px_rgba(26,115,232,0.3)] transition-all hover:bg-[#1557B0] hover:shadow-[0_6px_20px_rgba(26,115,232,0.4)] active:scale-95 disabled:opacity-50"
+                >
+                  Сохранить
+                </button>
+              </div>
+            </div>
             </div>
           </div>
         </div>
