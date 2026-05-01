@@ -249,6 +249,7 @@ export default function BoardPage() {
     mode: 'create' | 'rename'
     columnId: string
     initialValue: string
+    initialKey: string
     open: boolean
   }>({
     mode: 'create',
@@ -942,14 +943,14 @@ export default function BoardPage() {
       }
 
       try {
-        await boardController.updateColumn(selectedBoardId, columnPrompt.columnId, value, statusKey)
+        await boardController.updateColumn(selectedBoardId, columnPrompt.columnId, value, columnPromptKey)
         
         // If status link changed, update all tasks in this column
-        const normalizedKey = normalizeStatusKey(statusKey)
+        const normalizedKey = normalizeStatusKey(columnPromptKey)
         const initialNormalizedKey = normalizeStatusKey(columnPrompt.initialKey)
 
         if (normalizedKey && normalizedKey !== initialNormalizedKey && ['TODO', 'IN_PROGRESS', 'TEST', 'DONE'].includes(normalizedKey)) {
-          const column = boardDetails.columns.find((c) => c.id === columnPrompt.columnId)
+          const column = boardDetails?.columns.find((c) => c.id === columnPrompt.columnId)
           if (column && column.tasks.length > 0) {
             await Promise.all(
               column.tasks.map((t) => boardController.updateTaskStatus(selectedBoardId, t.id, normalizedKey))
@@ -1466,7 +1467,7 @@ export default function BoardPage() {
                 type="button"
                 onClick={() => {
                   if (!selectedBoardId) return
-                  setColumnPrompt({ mode: 'create', columnId: '', initialValue: '', open: true })
+                  setColumnPrompt({ mode: 'create', columnId: '', initialValue: '', initialKey: '', open: true })
                   setColumnPromptValue('')
                 }}
                 className="mt-5 inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1E88E5] px-4 text-xs font-semibold text-white transition hover:bg-[#1878CA]"
@@ -1705,7 +1706,7 @@ export default function BoardPage() {
           void (async () => {
             setIsMutating(true)
             try {
-              const column = boardDetails.columns.find((c) => c.id === createTaskColumnId)
+              const column = boardDetails?.columns.find((c) => c.id === createTaskColumnId)
               const columnStatus = normalizeStatusKey(column?.key)
 
               const newTask = await boardController.createTask(selectedBoardId, {
