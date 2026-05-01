@@ -166,7 +166,7 @@ export default function TaskDetailModal({
   const [dueAt, setDueAt] = useState(task?.dueAt ? task.dueAt.slice(0, 10) : '')
   const [assigneeIds, setAssigneeIds] = useState<number[]>(task?.assigneeIds ?? [])
   const [parentId, setParentId] = useState(task?.parentId ?? '')
-  const [status, setStatus] = useState(task?.status ?? 'К ВЫПОЛНЕНИЮ')
+  const [status, setStatus] = useState(task?.status ?? 'TODO')
   const [worklogHours, setWorklogHours] = useState('1')
   const [worklogComment, setWorklogComment] = useState('')
   const [showWorklogForm, setShowWorklogForm] = useState(false)
@@ -209,7 +209,7 @@ export default function TaskDetailModal({
       setDueAt(task.dueAt ? task.dueAt.slice(0, 10) : '')
       setAssigneeIds(task.assigneeIds ?? [])
       setParentId(task.parentId ?? '')
-      setStatus(task.status || 'К ВЫПОЛНЕНИЮ')
+      setStatus(task.status || 'TODO')
       setShowWorklogForm(false)
       setWorklogComment('')
       setDescriptionTab('edit')
@@ -588,10 +588,10 @@ export default function TaskDetailModal({
                         }
                       }}
                     >
-                      <option value="К ВЫПОЛНЕНИЮ">К ВЫПОЛНЕНИЮ</option>
-                      <option value="В РАБОТЕ">В РАБОТЕ</option>
-                      <option value="В ПРОЦЕССЕ ПРОВЕРКИ">ПРОВЕРКА</option>
-                      <option value="ГОТОВО">ГОТОВО</option>
+                      <option value="TODO">К ВЫПОЛНЕНИЮ</option>
+                      <option value="IN_PROGRESS">В РАБОТЕ</option>
+                      <option value="TEST">ПРОВЕРКА</option>
+                      <option value="DONE">ГОТОВО</option>
                     </select>
                     <MaterialSymbol name="expand_more" size={16} color="#6F86A8" />
                   </ItemBox>
@@ -926,10 +926,10 @@ export default function TaskDetailModal({
                     }
                   }}
                 >
-                  <option value="К ВЫПОЛНЕНИЮ">К ВЫПОЛНЕНИЮ</option>
-                  <option value="В РАБОТЕ">В РАБОТЕ</option>
-                  <option value="В ПРОЦЕССЕ ПРОВЕРКИ">ПРОВЕРКА</option>
-                  <option value="ГОТОВО">ГОТОВО</option>
+                  <option value="TODO">К ВЫПОЛНЕНИЮ</option>
+                  <option value="IN_PROGRESS">В РАБОТЕ</option>
+                  <option value="TEST">ПРОВЕРКА</option>
+                  <option value="DONE">ГОТОВО</option>
                 </select>
               </FieldRow>
               <FieldRow label="Исполнитель">
