@@ -1,1 +1,1 @@
-export const MESSENGER_VIDEO_CALLS_ENABLED = true
+export const MESSENGER_VIDEO_CALLS_ENABLED = false
