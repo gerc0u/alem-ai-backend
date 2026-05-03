@@ -85,6 +85,14 @@ const Editor = () => {
     const [isImage, setIsImage] = useState(false);
     const [contentUrl, setContentUrl] = useState(null);
 
+    const handleBack = () => {
+        if (location.state?.fromPublicShare) {
+            navigate(location.state?.backTo || '/drive/shared', { replace: true });
+            return;
+        }
+        navigate(-1);
+    };
+
     useEffect(() => {
         if (file) {
             const name = file.name || '';
@@ -270,7 +278,7 @@ const Editor = () => {
     return (
         <div className="flex flex-col h-full bg-gray-100">
             <div className="h-12 bg-white border-b flex items-center px-4">
-                <button onClick={() => navigate(-1)} className="flex items-center text-gray-600 hover:text-gray-900">
+                <button onClick={handleBack} className="flex items-center text-gray-600 hover:text-gray-900">
                     <ArrowLeft className="h-4 w-4 mr-2" />
                     Назад
                 </button>

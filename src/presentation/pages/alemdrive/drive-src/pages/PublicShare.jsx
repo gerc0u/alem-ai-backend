@@ -59,6 +59,8 @@ const PublicShare = () => {
                             file: accepted.file,
                             mode: accepted.access_role === 'editor' || accepted.access_role === 'owner' ? 'edit' : 'view',
                             role: accepted.access_role,
+                            fromPublicShare: true,
+                            backTo: '/drive/shared',
                         },
                     });
                 }
