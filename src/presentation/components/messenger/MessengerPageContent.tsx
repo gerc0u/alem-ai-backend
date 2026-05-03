@@ -5006,6 +5006,10 @@ export default function MessengerPageContent() {
     navigate(`/drive/editor/${fileId}`)
   }, [navigate])
 
+  const handleOpenNote = useCallback((noteId: string) => {
+    navigate(`/notes?noteId=${noteId}`)
+  }, [navigate])
+
   const sendAttachment = useCallback(
     async (file: File) => {
       if (!activeChat || !currentUser || isUploadingImage) {
@@ -7628,6 +7632,7 @@ export default function MessengerPageContent() {
                             void sendSmartAgentMessage('Отмена')
                           }}
                           onOpenDriveFile={handleOpenDriveFile}
+                          onOpenNote={handleOpenNote}
                         />
                       </div>
                     </div>

@@ -1560,7 +1560,7 @@ function DriveFileBubble({ msg, onOpenDriveFile, theme }: { msg: MessageView; on
   )
 }
 
-function NoteBubble({ msg, theme }: { msg: MessageView; theme?: MessageBubbleTheme }) {
+function NoteBubble({ msg, onOpenNote, theme }: { msg: MessageView; onOpenNote?: (noteId: string) => void; theme?: MessageBubbleTheme }) {
   const isMe = msg.from === 'me'
   const outgoingPalette = buildOutgoingPalette(theme?.outgoingColorHex)
   const metadata = parseJsonRecord(msg.raw.metadata) as any
@@ -1577,7 +1577,14 @@ function NoteBubble({ msg, theme }: { msg: MessageView; theme?: MessageBubbleThe
         {!isMe && <div style={{ fontSize: 11, fontWeight: 500, color: C.blue, marginBottom: 4, paddingLeft: 2, letterSpacing: '-0.006em', fontFamily: CHAT_FONT_STACK }}>{msg.senderLabel}</div>}
         <div
           role="button"
-          onClick={() => window.open(noteUrl, '_blank')}
+          onClick={() => {
+            const noteId = metadata.note_id || metadata.noteId;
+            if (noteId && onOpenNote) {
+              onOpenNote(noteId);
+            } else {
+              window.open(noteUrl, '_blank');
+            }
+          }}
           style={{
             display: 'block',
             minWidth: 260,
@@ -1668,9 +1675,10 @@ interface MessageBubbleProps {
   onConfirm?: () => void
   onCancel?: () => void
   onOpenDriveFile?: (fileId: string) => void
+  onOpenNote?: (noteId: string) => void
 }
 
-export default function MessageBubble({ msg, showSenderLabel, onOpenImage, onOpenVideo, theme, onReact, onUnreact, onReply, onConfirm, onCancel, onOpenDriveFile }: MessageBubbleProps) {
+export default function MessageBubble({ msg, showSenderLabel, onOpenImage, onOpenVideo, theme, onReact, onUnreact, onReply, onConfirm, onCancel, onOpenDriveFile, onOpenNote }: MessageBubbleProps) {
   const isMe = msg.from === 'me'
   const [isHovered, setIsHovered] = useState(false)
   const outgoingPalette = buildOutgoingPalette(theme?.outgoingColorHex)
@@ -1702,7 +1710,7 @@ export default function MessageBubble({ msg, showSenderLabel, onOpenImage, onOpe
   }
   
   if (metadata?.type === 'note') {
-    return <NoteBubble msg={msg} theme={theme} />
+    return <NoteBubble msg={msg} onOpenNote={onOpenNote} theme={theme} />
   }
 
 
