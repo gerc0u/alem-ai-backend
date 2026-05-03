@@ -12,6 +12,7 @@ import { getErrorMessage } from '../../../shared/utils/getErrorMessage'
 import { C } from '../../pages/dashboard/model/constants'
 import MessengerAvatar from './MessengerAvatar'
 import { getInitials, getSeed } from './utils'
+import { MESSENGER_VIDEO_CALLS_ENABLED } from './featureFlags'
 
 interface UserProfileModalProps {
   isOpen: boolean
@@ -24,6 +25,7 @@ interface UserProfileModalProps {
   onOpenChat: () => void
   onOpenUserProfile: (userId: number) => void
   onSubmitReview: (input: CreateUserReviewInput) => Promise<void>
+  onCall?: () => void
   /** Если есть личный чат с пользователем — показать переключатель push (mute API). */
   personalChatMute?: { isMuted: boolean; busy: boolean; onToggle: () => void } | null
 }
@@ -796,6 +798,7 @@ export default function UserProfileModal({
   onOpenChat,
   onOpenUserProfile,
   onSubmitReview,
+  onCall,
   personalChatMute = null,
 }: UserProfileModalProps) {
   const [isReviewSheetOpen, setIsReviewSheetOpen] = useState(false)
@@ -1061,7 +1064,11 @@ export default function UserProfileModal({
                     }}
                   >
                     <ActionCard icon="forum" label="Чат" onClick={onOpenChat} />
-                    <ActionCard icon="videocam" label="Видеозвонок" interactive={false} />
+                    {MESSENGER_VIDEO_CALLS_ENABLED ? (
+                      <ActionCard icon="videocam" label="Видеозвонок" onClick={onCall} interactive={Boolean(onCall)} />
+                    ) : (
+                      <ActionCard icon="videocam" label="Видеозвонок" interactive={false} />
+                    )}
                   </div>
 
                   {personalChatMute ? (

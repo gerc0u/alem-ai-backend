@@ -880,7 +880,8 @@ export default function MessengerPageContent() {
   const canSearchInActiveChat = Boolean(activeChat && !activeChat.isDraft)
   const canStartCallInActiveChat = Boolean(
     activeChat &&
-      (activeChat.chat.type === 'group' || activePeerId !== null),
+      activeChat.chat.id !== 'smart-agent' &&
+      (activeChat.chat.type === 'group' || (activePeerId !== null && activePeerId > 0)),
   )
   const hasDraftMessage = input.trim().length > 0 || attachmentToUpload !== null
   const isRecordingAnyMedia = isRecordingVoice || isRecordingVideoMessage
@@ -971,6 +972,19 @@ export default function MessengerPageContent() {
       setError(getErrorMessage(error, 'Не удалось начать звонок.'))
     }
   }, [activeChat, activePeerId, startDirectCall, startGroupCall, chatRepository])
+
+  const startCallWithUser = useCallback(async (userId: number, fullName: string) => {
+    try {
+      setError('')
+      await startDirectCall({
+        calleeId: userId,
+        displayName: fullName,
+      })
+    } catch (error) {
+      setError(getErrorMessage(error, 'Не удалось начать звонок.'))
+    }
+  }, [startDirectCall])
+
   const themedChatSurfaceBackground = activeThemeConfig.backgroundType === 'default' ? C.surface : 'rgba(255,255,255,0.84)'
   const themedChatSurfaceBorder = activeThemeConfig.backgroundType === 'default' ? C.border : '#D7E3F4'
   const themedChatCanvasStyle = useMemo<CSSProperties>(() => {
@@ -9745,6 +9759,9 @@ export default function MessengerPageContent() {
         onOpenChat={openChatFromProfile}
         onOpenUserProfile={(userId) => void openUserProfile(userId)}
         onSubmitReview={handleSubmitProfileReview}
+        onCall={profileUser && profileUser.id > 0 ? () => {
+          void startCallWithUser(profileUser.id, profileUser.fullName || profileUser.username || `User ${profileUser.id}`)
+        } : undefined}
         personalChatMute={profilePersonalMuteControls}
       />
 
