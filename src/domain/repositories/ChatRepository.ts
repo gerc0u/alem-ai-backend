@@ -70,4 +70,5 @@ export interface ChatRepository {
   executeChatCommand(input: ChatCommandExecuteInput): Promise<ChatCommandExecuteResponse>
   setConversationMute(conversationId: string, mute: boolean): Promise<boolean>
   setGroupMute(groupId: string, mute: boolean): Promise<boolean>
+  setChannelMute(channelId: string, mute: boolean): Promise<boolean>
 }

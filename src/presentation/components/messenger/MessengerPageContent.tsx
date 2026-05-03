@@ -2440,6 +2440,37 @@ export default function MessengerPageContent() {
     [chatRepository, closeChatListContextMenu, loadChats],
   )
 
+  const handleToggleContextChatMute = useCallback(async () => {
+    if (!chatListContextMenuTarget || chatListContextMenuTarget.isDraft) {
+      return
+    }
+
+    const { id, type, isMuted } = chatListContextMenuTarget.chat
+    const nextMute = !isMuted
+
+    closeChatListContextMenu()
+    setIsChatListActionLoading(true)
+    setChatListActionError('')
+
+    try {
+      let resolved = nextMute
+      if (type === 'personal') {
+        resolved = await chatRepository.setConversationMute(id, nextMute)
+      } else if (type === 'group') {
+        resolved = await chatRepository.setGroupMute(id, nextMute)
+      } else if (type === 'channel') {
+        resolved = await chatRepository.setChannelMute(id, nextMute)
+      } else {
+        return
+      }
+      applyMutedToChatId(id, resolved)
+    } catch (chatActionError) {
+      setChatListActionError(chatActionError instanceof Error ? chatActionError.message : 'Не удалось обновить уведомления')
+    } finally {
+      setIsChatListActionLoading(false)
+    }
+  }, [chatListContextMenuTarget, chatRepository, closeChatListContextMenu, applyMutedToChatId])
+
   const handleAssignContextChatToFolder = useCallback(
     async (folderId: string) => {
       if (!chatListContextMenuTarget || chatListContextMenuTarget.isDraft) {
@@ -9100,6 +9131,16 @@ export default function MessengerPageContent() {
               zIndex: 82,
             }}
           >
+            <button
+              type="button"
+              onClick={() => void handleToggleContextChatMute()}
+              disabled={isChatListActionLoading}
+              style={{ width: '100%', height: 42, borderRadius: 12, border: 'none', background: 'transparent', color: '#F4F6FB', display: 'flex', alignItems: 'center', gap: 12, padding: '0 12px', cursor: isChatListActionLoading ? 'default' : 'pointer', textAlign: 'left', fontSize: 14, fontWeight: 600, opacity: isChatListActionLoading ? 0.6 : 1 }}
+            >
+              <MS name={chatListContextMenuTarget.chat.isMuted ? 'notifications' : 'notifications_off'} size={18} color="#F4F6FB" />
+              {chatListContextMenuTarget.chat.isMuted ? 'Включить уведомления' : 'Без звука'}
+            </button>
+
             <button
               type="button"
               onClick={() => void handleToggleChatPin(chatListContextMenuTarget)}
