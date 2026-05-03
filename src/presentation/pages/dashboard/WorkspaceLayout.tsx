@@ -23,6 +23,16 @@ import {
   attachMessageNotificationAudioUnlockListeners,
   playMessageNotificationSound,
 } from '../../../shared/audio/messageNotificationSound'
+import {
+  ALEM_MESSENGER_MUTE_MAP_EVENT,
+  type MessengerMuteMapDetail,
+} from '../../../shared/messenger/muteMapEvents'
+import {
+  getRealtimeContentRecord,
+  isIncomingChatMuted,
+  normalizeConversationIdKey,
+  resolveRealtimeConversationId,
+} from '../../../shared/messenger/realtimeConversationId'
 
 const MESSENGER_UNREAD_COUNT_EVENT = 'messenger:unread-count-changed'
 const GLOBAL_TOAST_LIMIT = 4
@@ -113,12 +123,13 @@ const toRealtimeNotification = (event: Record<string, unknown>): NotificationIte
   const eventType = typeof event.type === 'string' ? event.type : ''
   if (!eventType) return null
 
-  const eventContent = event.content && typeof event.content === 'object' ? (event.content as Record<string, unknown>) : {}
-  const conversationId = typeof event.conversation_id === 'string'
-    ? event.conversation_id
-    : typeof event.conversationId === 'string'
-      ? event.conversationId
-      : ''
+  const parsedEventContent = getRealtimeContentRecord(event)
+  const objectEventContent =
+    event.content && typeof event.content === 'object' && !Array.isArray(event.content)
+      ? (event.content as Record<string, unknown>)
+      : null
+  const eventContent = { ...(parsedEventContent ?? {}), ...(objectEventContent ?? {}) }
+  const conversationId = resolveRealtimeConversationId(event)
   const messageId = typeof event.message_id === 'string'
     ? event.message_id
     : typeof event.messageId === 'string'
@@ -166,17 +177,22 @@ const toRealtimeNotification = (event: Record<string, unknown>): NotificationIte
   ].filter(Boolean)
   const fallbackId = notificationId || `ws-${idParts.join(':')}`
 
-  switch (eventType) {
+  const chatMessagePresentation = (): NotificationItemViewModel => ({
+    id: fallbackId,
+    type: 'new_message',
+    title: 'Новое сообщение',
+    subtitle: `${resolvedSenderName}${roomName ? ` · ${roomName}` : ''} · ${toReadableDate(createdAt)}`,
+    isRead: false,
+    icon: getRealtimeIcon('new_message'),
+    createdAt,
+  })
+
+  const eventTypeKey = eventType.toLowerCase()
+  switch (eventTypeKey) {
     case 'new_message':
-      return {
-        id: fallbackId,
-        type: eventType,
-        title: 'Новое сообщение',
-        subtitle: `${resolvedSenderName}${roomName ? ` · ${roomName}` : ''} · ${toReadableDate(createdAt)}`,
-        isRead: false,
-        icon: getRealtimeIcon(eventType),
-        createdAt,
-      }
+    case 'chat_message':
+    case 'message_created':
+      return chatMessagePresentation()
     case 'incoming_call':
       return {
         id: fallbackId,
@@ -303,6 +319,7 @@ export default function WorkspaceLayout() {
   const [isNotificationsBootstrapped, setIsNotificationsBootstrapped] = useState(false)
   const [, setNotificationSocketStatus] = useState('idle')
   const shownRealtimeToastIdsRef = useRef<Set<string>>(new Set())
+  const messengerMuteMapRef = useRef<MessengerMuteMapDetail>({})
 
   const authRepository = useMemo(() => new HttpAuthRepository(), [])
   const sessionStore = useMemo(() => new LocalStorageAuthSessionStore(), [])
@@ -370,6 +387,15 @@ export default function WorkspaceLayout() {
             .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
         )
         setChatUnreadCount(unifiedChats.reduce((sum, chat) => sum + (chat.unreadCount ?? 0), 0))
+
+        const muteBootstrap: MessengerMuteMapDetail = {}
+        for (const chat of unifiedChats) {
+          muteBootstrap[normalizeConversationIdKey(chat.id)] = chat.isMuted
+          if (chat.type === 'personal' && typeof chat.peerId === 'number') {
+            muteBootstrap[`peer:${chat.peerId}`] = chat.isMuted
+          }
+        }
+        messengerMuteMapRef.current = muteBootstrap
       } catch {
         // silently ignore at layout level
       } finally {
@@ -387,13 +413,51 @@ export default function WorkspaceLayout() {
   }, [authController, chatRepository, homeDashboardController, notificationController])
 
   useEffect(() => {
+    const onMuteMap = (e: Event) => {
+      const detail = (e as CustomEvent<MessengerMuteMapDetail>).detail
+      if (!detail || typeof detail !== 'object') {
+        return
+      }
+      const next: MessengerMuteMapDetail = { ...messengerMuteMapRef.current }
+      for (const [key, value] of Object.entries(detail)) {
+        next[normalizeConversationIdKey(key)] = Boolean(value)
+      }
+      messengerMuteMapRef.current = next
+    }
+    window.addEventListener(ALEM_MESSENGER_MUTE_MAP_EVENT, onMuteMap as EventListener)
+    return () => window.removeEventListener(ALEM_MESSENGER_MUTE_MAP_EVENT, onMuteMap as EventListener)
+  }, [])
+
+  useEffect(() => {
     const unsubscribeStatus = notificationRealtimeClient.subscribeStatus((nextStatus) => {
       setNotificationSocketStatus(nextStatus)
     })
 
     const unsubscribeEvents = notificationRealtimeClient.subscribe((event) => {
       const eventType = typeof event.type === 'string' ? event.type : ''
-      const eventContent = event.content && typeof event.content === 'object' ? (event.content as Record<string, unknown>) : null
+      const eventTypeNorm = eventType.toLowerCase()
+      const parsedContent = getRealtimeContentRecord(event)
+      const eventContent =
+        event.content && typeof event.content === 'object' && !Array.isArray(event.content)
+          ? (event.content as Record<string, unknown>)
+          : parsedContent
+
+      const isChatWsMessage =
+        eventTypeNorm === 'new_message' ||
+        eventTypeNorm === 'chat_message' ||
+        eventTypeNorm === 'message_created'
+
+      if (isChatWsMessage) {
+        const isMention = Boolean(
+          (event as { is_mention?: unknown }).is_mention ??
+            parsedContent?.is_mention ??
+            eventContent?.is_mention,
+        )
+        if (isIncomingChatMuted(event, messengerMuteMapRef.current) && !isMention) {
+          return
+        }
+      }
+
       const senderId = toFiniteNumber(
         eventContent?.sender_id ??
         eventContent?.senderId ??

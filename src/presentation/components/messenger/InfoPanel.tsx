@@ -27,6 +27,9 @@ interface InfoPanelProps {
   onClose: () => void
   isMobile?: boolean
   groupDescription?: string | null
+  isMuted?: boolean
+  muteBusy?: boolean
+  onToggleMute?: () => void
 }
 
 export default function InfoPanel({
@@ -49,6 +52,9 @@ export default function InfoPanel({
   onClose,
   isMobile = false,
   groupDescription = null,
+  isMuted = false,
+  muteBusy = false,
+  onToggleMute,
 }: InfoPanelProps) {
   const [isAddMembersOpen, setIsAddMembersOpen] = useState(false)
   const [memberSearch, setMemberSearch] = useState('')
@@ -146,6 +152,34 @@ export default function InfoPanel({
       </div>
 
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '16px 18px', display: 'grid', gap: 12 }}>
+        {onToggleMute ? (
+          <button
+            type="button"
+            disabled={muteBusy}
+            onClick={onToggleMute}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              padding: '12px 14px',
+              borderRadius: 12,
+              border: `1px solid ${C.borderLight}`,
+              background: '#FFFFFF',
+              cursor: muteBusy ? 'default' : 'pointer',
+              opacity: muteBusy ? 0.75 : 1,
+              textAlign: 'left',
+            }}
+          >
+            <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <MS name={isMuted ? 'notifications_off' : 'notifications'} size={20} color={isMuted ? C.inkMuted : C.blue} />
+              <span style={{ fontSize: 13, fontWeight: 700, color: C.ink }}>
+                {isMuted ? 'Уведомления выкл.' : 'Уведомления вкл.'}
+              </span>
+            </span>
+            <span style={{ fontSize: 11, fontWeight: 700, color: C.inkMuted }}>{isMuted ? 'Вкл.' : 'Выкл.'}</span>
+          </button>
+        ) : null}
         <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: C.inkMuted }}>
           Детали
         </div>

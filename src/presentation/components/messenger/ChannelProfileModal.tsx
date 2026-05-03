@@ -35,6 +35,9 @@ interface ChannelProfileModalProps {
   onUpdateChannel: (input: UpdateChannelInput) => void
   onUpdateAvatar: (file: File) => Promise<void>
   membersError?: string
+  isMuted?: boolean
+  muteBusy?: boolean
+  onToggleMute?: () => void
 }
 
 const MenuRow = ({
@@ -116,6 +119,9 @@ export default function ChannelProfileModal({
   onUpdateChannel,
   onUpdateAvatar,
   membersError,
+  isMuted = false,
+  muteBusy = false,
+  onToggleMute,
 }: ChannelProfileModalProps) {
   const [activeTab, setActiveTab] = useState<'info' | 'admins' | 'subscribers'>('info')
   const [isAddMembersOpen, setIsAddMembersOpen] = useState(false)
@@ -356,6 +362,37 @@ export default function ChannelProfileModal({
             </div>
           )}
         </div>
+
+        {onToggleMute && isSubscribed ? (
+          <div style={{ marginBottom: 20 }}>
+            <button
+              type="button"
+              disabled={muteBusy}
+              onClick={onToggleMute}
+              style={{
+                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '14px 16px',
+                borderRadius: 12,
+                border: `1px solid ${C.borderLight}`,
+                background: '#FFFFFF',
+                cursor: muteBusy ? 'default' : 'pointer',
+                opacity: muteBusy ? 0.75 : 1,
+                boxSizing: 'border-box',
+              }}
+            >
+              <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <MS name={isMuted ? 'notifications_off' : 'notifications'} size={22} color={isMuted ? C.inkMuted : C.blue} />
+                <span style={{ fontSize: 16, fontWeight: 600, color: C.ink }}>
+                  {isMuted ? 'Уведомления выключены' : 'Уведомления включены'}
+                </span>
+              </span>
+              <span style={{ fontSize: 14, fontWeight: 600, color: '#8E8E93' }}>{isMuted ? 'Вкл.' : 'Выкл.'}</span>
+            </button>
+          </div>
+        ) : null}
 
         {/* Info Blocks */}
         <div style={{ display: 'grid', gap: 20 }}>

@@ -24,6 +24,8 @@ interface UserProfileModalProps {
   onOpenChat: () => void
   onOpenUserProfile: (userId: number) => void
   onSubmitReview: (input: CreateUserReviewInput) => Promise<void>
+  /** Если есть личный чат с пользователем — показать переключатель push (mute API). */
+  personalChatMute?: { isMuted: boolean; busy: boolean; onToggle: () => void } | null
 }
 
 type ReviewNoticeTone = 'success' | 'error'
@@ -794,6 +796,7 @@ export default function UserProfileModal({
   onOpenChat,
   onOpenUserProfile,
   onSubmitReview,
+  personalChatMute = null,
 }: UserProfileModalProps) {
   const [isReviewSheetOpen, setIsReviewSheetOpen] = useState(false)
   const [reviewDraft, setReviewDraft] = useState<ReviewDraft>(() => createEmptyReviewDraft())
@@ -1060,6 +1063,49 @@ export default function UserProfileModal({
                     <ActionCard icon="forum" label="Чат" onClick={onOpenChat} />
                     <ActionCard icon="videocam" label="Видеозвонок" interactive={false} />
                   </div>
+
+                  {personalChatMute ? (
+                    <button
+                      type="button"
+                      disabled={personalChatMute.busy}
+                      onClick={personalChatMute.onToggle}
+                      style={{
+                        width: '100%',
+                        maxWidth: 340,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 12,
+                        padding: '14px 16px',
+                        borderRadius: 16,
+                        border: `1px solid ${C.borderLight}`,
+                        background: '#FFFFFF',
+                        cursor: personalChatMute.busy ? 'default' : 'pointer',
+                        opacity: personalChatMute.busy ? 0.75 : 1,
+                        boxShadow: '0 8px 20px rgba(10,22,40,0.04)',
+                        marginTop: 4,
+                      }}
+                    >
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                        <MS
+                          name={personalChatMute.isMuted ? 'notifications_off' : 'notifications'}
+                          size={22}
+                          color={personalChatMute.isMuted ? C.inkMuted : C.blue}
+                        />
+                        <span style={{ textAlign: 'left' }}>
+                          <div style={{ fontSize: 14, fontWeight: 800, color: C.ink }}>
+                            Уведомления в личном чате
+                          </div>
+                          <div style={{ fontSize: 12, color: C.inkMuted, marginTop: 2, fontWeight: 600 }}>
+                            {personalChatMute.isMuted ? 'Push выключены (упоминания @ всё равно придут)' : 'Push включены'}
+                          </div>
+                        </span>
+                      </span>
+                      <span style={{ fontSize: 12, fontWeight: 800, color: C.blue, flexShrink: 0 }}>
+                        {personalChatMute.isMuted ? 'Включить' : 'Выключить'}
+                      </span>
+                    </button>
+                  ) : null}
                 </div>
 
                 <div style={{ padding: '14px 18px 8px', fontSize: 12, fontWeight: 900, letterSpacing: '0.08em', color: C.inkMuted }}>

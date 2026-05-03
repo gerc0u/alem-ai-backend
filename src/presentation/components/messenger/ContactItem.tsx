@@ -1,6 +1,7 @@
 import type { MouseEvent as ReactMouseEvent } from 'react'
 import { C } from '../../pages/dashboard/model/constants'
 import type { ChatListItem } from './types'
+import MS from '../../../shared/ui/MaterialSymbol'
 import EmojiGlyph from './EmojiGlyph'
 import MessengerAvatar from './MessengerAvatar'
 import PinnedIcon from './PinnedIcon'
@@ -133,6 +134,11 @@ export default function ContactItem({ item, isActive, typingLabel, onClick, onCo
             style={{ opacity: isActive ? 0.96 : 0.88 }}
           />
         ) : null}
+        {item.chat.isMuted ? (
+          <span title="Уведомления выключены">
+            <MS name="notifications_off" size={14} color="#94A3B8" />
+          </span>
+        ) : null}
         <div
           style={{
           fontSize: 12,
@@ -162,24 +168,52 @@ export default function ContactItem({ item, isActive, typingLabel, onClick, onCo
       >
         {typingLabel ?? renderPreviewText(item.subtitle)}
       </div>
-      {hasUnread ? (
+      {hasUnread || (item.chat.mentionCount ?? 0) > 0 ? (
         <span
           style={{
             justifySelf: 'end',
             alignSelf: 'center',
-            fontSize: 12,
-            fontWeight: 700,
-            lineHeight: '20px',
-            background: isActive ? '#2E78F6' : C.blue,
-            color: '#fff',
-            borderRadius: 999,
-            padding: '0 8px',
-            minWidth: 22,
-            textAlign: 'center',
-            boxShadow: 'none',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
           }}
         >
-          {item.unread > 99 ? '99+' : item.unread}
+          {(item.chat.mentionCount ?? 0) > 0 ? (
+            <span
+              title="Упоминания"
+              style={{
+                fontSize: 11,
+                fontWeight: 800,
+                lineHeight: '18px',
+                background: '#EEF2FF',
+                color: '#4338CA',
+                borderRadius: 999,
+                padding: '0 7px',
+                minWidth: 20,
+                textAlign: 'center',
+              }}
+            >
+              @{item.chat.mentionCount > 99 ? '99+' : item.chat.mentionCount}
+            </span>
+          ) : null}
+          {hasUnread ? (
+            <span
+              style={{
+                fontSize: 12,
+                fontWeight: 700,
+                lineHeight: '20px',
+                background: isActive ? '#2E78F6' : C.blue,
+                color: '#fff',
+                borderRadius: 999,
+                padding: '0 8px',
+                minWidth: 22,
+                textAlign: 'center',
+                boxShadow: 'none',
+              }}
+            >
+              {item.unread > 99 ? '99+' : item.unread}
+            </span>
+          ) : null}
         </span>
       ) : (
         <span />

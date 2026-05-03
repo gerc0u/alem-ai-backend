@@ -687,7 +687,24 @@ export class HttpChatRepository implements ChatRepository {
     })
   }
 
-  
+  async setConversationMute(conversationId: string, mute: boolean): Promise<boolean> {
+    const response = await authorizedFetch(this.sessionStore, `/api/v1/conversations/${conversationId}/mute`, {
+      method: 'PUT',
+      body: JSON.stringify({ mute }),
+    })
+    const data = (await response.json()) as { is_muted?: boolean }
+    return Boolean(data.is_muted)
+  }
+
+  async setGroupMute(groupId: string, mute: boolean): Promise<boolean> {
+    const response = await authorizedFetch(this.sessionStore, `/api/v1/groups/${groupId}/mute`, {
+      method: 'PUT',
+      body: JSON.stringify({ mute }),
+    })
+    const data = (await response.json()) as { is_muted?: boolean }
+    return Boolean(data.is_muted)
+  }
+
   async listChatCommands(): Promise<ChatCommandDefinition[]> {
     const response = await authorizedFetch(this.sessionStore, '/api/v1/chat-commands')
     const data = (await response.json()) as ChatCommandListDto

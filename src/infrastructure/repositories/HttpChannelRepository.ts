@@ -224,6 +224,15 @@ export class HttpChannelRepository {
     })
   }
 
+  async setMute(channelId: string, mute: boolean): Promise<boolean> {
+    const response = await authorizedFetch(this.sessionStore, `/api/v1/channels/${channelId}/mute`, {
+      method: 'PUT',
+      body: JSON.stringify({ mute }),
+    })
+    const data = (await response.json()) as { muted?: boolean; is_muted?: boolean }
+    return Boolean(data.muted ?? data.is_muted)
+  }
+
   async getPosts(channelId: string, params?: { limit?: number; offset?: number }): Promise<ChannelPostView[]> {
     const limit = params?.limit ?? 30
     const offset = params?.offset ?? 0

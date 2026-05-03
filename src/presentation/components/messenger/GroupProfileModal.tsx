@@ -26,6 +26,9 @@ interface GroupProfileModalProps {
   onUpdateGroupMemberRole: (userId: number, role: 'member' | 'admin') => void
   onLeaveGroup: () => void
   onOpenUserProfile: (userId: number) => void
+  isMuted?: boolean
+  muteBusy?: boolean
+  onToggleMute?: () => void
 }
 
 
@@ -48,6 +51,9 @@ export default function GroupProfileModal({
   onUpdateGroupMemberRole,
   onLeaveGroup,
   onOpenUserProfile,
+  isMuted = false,
+  muteBusy = false,
+  onToggleMute,
 }: GroupProfileModalProps) {
   const [isAddMembersOpen, setIsAddMembersOpen] = useState(false)
   const [memberSearch, setMemberSearch] = useState('')
@@ -176,6 +182,35 @@ export default function GroupProfileModal({
           </div>
 
           <div style={{ padding: '16px 20px', display: 'grid', gap: 24 }}>
+            {onToggleMute ? (
+              <button
+                type="button"
+                disabled={muteBusy}
+                onClick={onToggleMute}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '14px 18px',
+                  borderRadius: 16,
+                  border: `1px solid ${C.borderLight}`,
+                  background: '#FFFFFF',
+                  cursor: muteBusy ? 'default' : 'pointer',
+                  opacity: muteBusy ? 0.75 : 1,
+                  width: '100%',
+                  boxSizing: 'border-box',
+                }}
+              >
+                <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <MS name={isMuted ? 'notifications_off' : 'notifications'} size={22} color={isMuted ? C.inkMuted : C.blue} />
+                  <span style={{ fontSize: 15, fontWeight: 800, color: C.ink }}>
+                    {isMuted ? 'Уведомления выключены' : 'Уведомления включены'}
+                  </span>
+                </span>
+                <span style={{ fontSize: 13, fontWeight: 700, color: C.inkMuted }}>{isMuted ? 'Включить' : 'Отключить'}</span>
+              </button>
+            ) : null}
+
             {/* Members Section */}
             <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, paddingLeft: 6 }}>

@@ -22,6 +22,8 @@ import { LocalStorageAuthSessionStore } from '../../../infrastructure/storage/Lo
 import { WebDeviceSessionStore } from '../../../infrastructure/storage/WebDeviceSessionStore'
 import { dispatchAuthSessionExpired } from '../../../shared/auth/authSessionEvents'
 import { playOutgoingMessageSound } from '../../../shared/audio/messageNotificationSound'
+import { ALEM_MESSENGER_MUTE_MAP_EVENT } from '../../../shared/messenger/muteMapEvents'
+import { normalizeConversationIdKey } from '../../../shared/messenger/realtimeConversationId'
 import { getErrorMessage } from '../../../shared/utils/getErrorMessage'
 import { encryptChatContent } from '../../../shared/utils/chatCrypto'
 import { HttpSmartAgentRepository } from '../../../infrastructure/repositories/HttpSmartAgentRepository'
@@ -535,7 +537,7 @@ export default function MessengerPageContent() {
           unreadCount: 0,
           mentionCount: 0,
           isPinned: false,
-          isMuted: false,
+          isMuted: channel.isMuted,
           createdAt: channel.createdAt,
           updatedAt: channel.updatedAt,
         },
@@ -555,6 +557,7 @@ export default function MessengerPageContent() {
   const [selectedRecorderMode, setSelectedRecorderMode] = useState<'voice' | 'video_message'>('voice')
   const [error, setError] = useState('')
   const [sendError, setSendError] = useState('')
+  const [muteToggleBusy, setMuteToggleBusy] = useState(false)
   const [historyError, setHistoryError] = useState('')
   const [chatTheme, setChatTheme] = useState<ChatTheme | null>(null)
   const [chatThemeDraft, setChatThemeDraft] = useState<ChatThemeConfigInput>(DEFAULT_CHAT_THEME_CONFIG)
@@ -645,6 +648,25 @@ export default function MessengerPageContent() {
   const [replyTarget, setReplyTarget] = useState<ReplyToView | null>(null)
   const [isChatQrAuthorized, setIsChatQrAuthorized] = useState(false)
   const [emptyChatStateMessage] = useState(() => pickRandomItem(EMPTY_CHAT_STATE_MESSAGES))
+
+  useEffect(() => {
+    if (chats.length === 0 && myChannels.length === 0) {
+      return
+    }
+    const map: Record<string, boolean> = {}
+    for (const item of chats) {
+      map[normalizeConversationIdKey(item.chat.id)] = item.chat.isMuted
+      if (item.chat.type === 'personal' && typeof item.chat.peerId === 'number') {
+        map[`peer:${item.chat.peerId}`] = item.chat.isMuted
+      }
+    }
+    for (const ch of myChannels) {
+      map[normalizeConversationIdKey(ch.id)] = ch.isMuted
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(ALEM_MESSENGER_MUTE_MAP_EVENT, { detail: map }))
+    }
+  }, [chats, myChannels])
 
   const bottomRef = useRef<HTMLDivElement | null>(null)
   const messagesScrollerRef = useRef<HTMLDivElement | null>(null)
@@ -787,6 +809,74 @@ export default function MessengerPageContent() {
     () => (activeChat?.chat.type === 'personal' ? activeChat.chat.peerId ?? null : null),
     [activeChat],
   )
+
+  const applyMutedToChatId = useCallback((chatId: string, isMuted: boolean) => {
+    setChats((prev) =>
+      prev.map((item) => (item.chat.id === chatId ? { ...item, chat: { ...item.chat, isMuted } } : item)),
+    )
+    setMyChannels((prev) => prev.map((c) => (c.id === chatId ? { ...c, isMuted } : c)))
+    setGlobalChannelResults((prev) =>
+      prev.map((item) => (item.chat.id === chatId ? { ...item, chat: { ...item.chat, isMuted } } : item)),
+    )
+    setResolvedChannel((prev) => (prev && prev.id === chatId ? { ...prev, isMuted } : prev))
+    setChannelDetails((prev) => (prev && prev.id === chatId ? { ...prev, isMuted } : prev))
+  }, [])
+
+  const toggleActiveChatMute = useCallback(async () => {
+    if (!activeChat || activeChat.isDraft || activeChat.chat.type === 'support') {
+      return
+    }
+    const { id, type } = activeChat.chat
+    const nextMute = !activeChat.chat.isMuted
+    setMuteToggleBusy(true)
+    try {
+      let resolved = nextMute
+      if (type === 'personal') {
+        resolved = await chatRepository.setConversationMute(id, nextMute)
+      } else if (type === 'group') {
+        resolved = await chatRepository.setGroupMute(id, nextMute)
+      } else if (type === 'channel') {
+        resolved = await channelRepository.setMute(id, nextMute)
+      } else {
+        return
+      }
+      applyMutedToChatId(id, resolved)
+    } catch (err) {
+      setSendError(getErrorMessage(err, 'Не удалось изменить уведомления'))
+    } finally {
+      setMuteToggleBusy(false)
+    }
+  }, [activeChat, applyMutedToChatId, chatRepository, channelRepository])
+
+  const toggleMuteForPersonalPeerChat = useCallback(
+    async (peerId: number) => {
+      const item = chats.find((c) => c.chat.type === 'personal' && c.chat.peerId === peerId)
+      if (!item) return
+      const next = !item.chat.isMuted
+      setMuteToggleBusy(true)
+      try {
+        const resolved = await chatRepository.setConversationMute(item.chat.id, next)
+        applyMutedToChatId(item.chat.id, resolved)
+      } catch (err) {
+        setSendError(getErrorMessage(err, 'Не удалось изменить уведомления'))
+      } finally {
+        setMuteToggleBusy(false)
+      }
+    },
+    [chats, chatRepository, applyMutedToChatId],
+  )
+
+  const profilePersonalMuteControls = useMemo(() => {
+    if (!profileUserId) return null
+    const item = chats.find((c) => c.chat.type === 'personal' && c.chat.peerId === profileUserId)
+    if (!item) return null
+    return {
+      isMuted: item.chat.isMuted,
+      busy: muteToggleBusy,
+      onToggle: () => void toggleMuteForPersonalPeerChat(profileUserId),
+    }
+  }, [profileUserId, chats, muteToggleBusy, toggleMuteForPersonalPeerChat])
+
   const canSearchInActiveChat = Boolean(activeChat && !activeChat.isDraft)
   const canStartCallInActiveChat = Boolean(
     activeChat &&
@@ -4848,6 +4938,12 @@ export default function MessengerPageContent() {
       if (mentions.length > 0) {
         metadata = JSON.stringify({ mentions })
       }
+    } else if (activeChat?.chat.type === 'personal' && activeChat.chat.peerUsername) {
+      const peer = activeChat.chat.peerUsername
+      const escaped = peer.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      if (new RegExp(`(^|\\s)@${escaped}(?=[\\s,.!?;:]|$)`, 'i').test(composerRaw)) {
+        metadata = JSON.stringify({ mentions: [peer] })
+      }
     }
 
     await sendChatPayload({
@@ -8359,6 +8455,9 @@ export default function MessengerPageContent() {
                 groupDescription={activeGroupDetails?.description ?? null}
                 onClose={() => setShowInfo(false)}
                 isMobile
+                isMuted={activeChat?.chat?.isMuted ?? false}
+                muteBusy={muteToggleBusy}
+                onToggleMute={() => void toggleActiveChatMute()}
               />
             </div>
           </div>
@@ -8382,6 +8481,9 @@ export default function MessengerPageContent() {
             onOpenUserProfile={(userId) => void openUserProfile(userId)}
             groupDescription={activeGroupDetails?.description ?? null}
             onClose={() => setShowInfo(false)}
+            isMuted={activeChat?.chat?.isMuted ?? false}
+            muteBusy={muteToggleBusy}
+            onToggleMute={() => void toggleActiveChatMute()}
           />
         )
       ) : null}
@@ -8405,6 +8507,9 @@ export default function MessengerPageContent() {
         onUpdateGroupMemberRole={(userId, role) => void updateGroupMemberRole(userId, role)}
         onLeaveGroup={() => void leaveActiveGroup()}
         onOpenUserProfile={(userId) => void openUserProfile(userId)}
+        isMuted={activeChat?.chat?.isMuted ?? false}
+        muteBusy={muteToggleBusy}
+        onToggleMute={() => void toggleActiveChatMute()}
       />
 
       <ChannelProfileModal
@@ -8435,6 +8540,9 @@ export default function MessengerPageContent() {
         isLoadingAdmins={isLoadingChannelAdmins}
         onUpdateChannel={handleUpdateChannel}
         onUpdateAvatar={handleUpdateChannelAvatar || (async () => { console.error('handleUpdateChannelAvatar is undefined'); })}
+        isMuted={channelDetails?.isMuted ?? activeChat?.chat?.isMuted ?? false}
+        muteBusy={muteToggleBusy}
+        onToggleMute={() => void toggleActiveChatMute()}
       />
 
 
@@ -9591,6 +9699,7 @@ export default function MessengerPageContent() {
         onOpenChat={openChatFromProfile}
         onOpenUserProfile={(userId) => void openUserProfile(userId)}
         onSubmitReview={handleSubmitProfileReview}
+        personalChatMute={profilePersonalMuteControls}
       />
 
       <MessengerThemePanel
