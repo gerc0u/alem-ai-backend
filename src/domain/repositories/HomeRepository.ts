@@ -7,6 +7,14 @@ import type {
   HomeUpcomingEvent,
   HomeWeekEventsSummary,
   HomeDashboardSummaryResponse,
+  SLACompliance,
+  CycleTime,
+  ReopenRate,
+  WorkloadDistribution,
+  Capacity,
+  EfficiencyTrend,
+  OverdueTask,
+  StaleTask,
 } from '../entities/HomeDashboard'
 
 export interface HomeRepository {
@@ -30,4 +38,14 @@ export interface HomeRepository {
   reorderFavoriteApp(appId: number, newPosition: number): Promise<void>
   removeFavoriteApp(appId: number): Promise<void>
   searchAll(query: string, limit: number): Promise<unknown>
+
+  // Advanced Metrics
+  getSLACompliance(period: string, boardId?: string): Promise<SLACompliance>
+  getCycleTime(period: string, boardId?: string): Promise<CycleTime>
+  getReopenRate(period: string, boardId?: string): Promise<ReopenRate>
+  getWorkloadDistribution(groupBy: string, boardId?: string): Promise<WorkloadDistribution>
+  getCapacity(boardId?: string): Promise<Capacity>
+  getEfficiencyTrend(period: string, boardId?: string): Promise<EfficiencyTrend>
+  getOverdueTasks(boardId?: string): Promise<OverdueTask[]>
+  getStaleTasks(thresholdDays: number, boardId?: string): Promise<StaleTask[]>
 }

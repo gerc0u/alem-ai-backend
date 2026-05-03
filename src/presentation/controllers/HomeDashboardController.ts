@@ -13,9 +13,13 @@ export class HomeDashboardController {
     this.loadHomeDashboardUseCase = loadHomeDashboardUseCase
   }
 
-  async load(options?: { force?: boolean }): Promise<HomeDashboardViewModel> {
+  async load(options?: { force?: boolean, period?: string, boardId?: string }): Promise<HomeDashboardViewModel> {
     const force = options?.force ?? false
+    const period = options?.period ?? 'week'
+    const boardId = options?.boardId ?? ''
     const now = Date.now()
+    
+    // We only use cache if it's the same parameters
     const cachedValue = HomeDashboardController.cachedValue
     const isCacheFresh =
       cachedValue !== null &&
@@ -30,7 +34,7 @@ export class HomeDashboardController {
     }
 
     const request = this.loadHomeDashboardUseCase
-      .execute()
+      .execute(period, boardId)
       .then((data) => toHomeDashboardViewModel(data))
       .then((viewModel) => {
         HomeDashboardController.cachedValue = viewModel

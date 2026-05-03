@@ -104,6 +104,25 @@ export interface HomeDashboardViewModel {
       total_count: number
       percentage: number
     }
+    // Advanced Metrics
+    sla?: {
+      compliance: number
+      onTime: number
+      overdue: number
+    }
+    cycleTime?: {
+      hours: number
+      days: number
+    }
+    reopenRate?: number
+    workload?: Array<{ name: string; value: number }>
+    capacity?: {
+      usage: number
+      active: number
+    }
+    efficiencyTrend?: Array<{ date: string; value: number }>
+    overdueTasks?: Array<{ id: string; title: string; days: number }>
+    staleTasks?: Array<{ id: string; title: string; days: number }>
   }
 }
 
@@ -226,6 +245,35 @@ export const toHomeDashboardViewModel = (data: HomeDashboardData): HomeDashboard
       dynamics,
       structure,
       progress,
+      sla: data.sla ? {
+        compliance: data.sla.compliance_percent,
+        onTime: data.sla.closed_on_time,
+        overdue: data.sla.closed_overdue,
+      } : undefined,
+      cycleTime: data.cycleTime ? {
+        hours: data.cycleTime.avg_cycle_hours,
+        days: data.cycleTime.avg_cycle_days,
+      } : undefined,
+      reopenRate: data.reopenRate?.reopen_rate_percent,
+      workload: data.workload?.items.map(i => {
+        let name = i.name
+        if (name === 'high') name = 'Высокий'
+        else if (name === 'medium') name = 'Средний'
+        else if (name === 'low') name = 'Низкий'
+        else if (name === 'none') name = 'Без приоритета'
+        else if (name === 'unknown') name = 'Неизвестно'
+        return { name, value: i.count }
+      }),
+      capacity: data.capacity ? {
+        usage: data.capacity.usage_percent,
+        active: data.capacity.active_task_count,
+      } : undefined,
+      efficiencyTrend: data.efficiencyTrend?.data_points.map(p => ({
+        date: toShortDate(p.date),
+        value: p.efficiency_percent,
+      })),
+      overdueTasks: data.overdueTasks?.map(t => ({ id: t.id, title: t.title, days: t.days_overdue })),
+      staleTasks: data.staleTasks?.map(t => ({ id: t.id, title: t.title, days: t.days_since_last_activity })),
     },
   }
 }

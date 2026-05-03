@@ -8,6 +8,14 @@ import type {
   HomeUpcomingEvent,
   HomeWeekEventsSummary,
   HomeDashboardSummaryResponse,
+  SLACompliance,
+  CycleTime,
+  ReopenRate,
+  WorkloadDistribution,
+  Capacity,
+  EfficiencyTrend,
+  OverdueTask,
+  StaleTask,
 } from '../../domain/entities/HomeDashboard'
 import type { HomeRepository } from '../../domain/repositories/HomeRepository'
 import { authorizedFetch } from '../http/authorizedFetch'
@@ -248,6 +256,64 @@ export class HttpHomeRepository implements HomeRepository {
   async searchAll(query: string, limit: number): Promise<unknown> {
     const response = await this.authorizedFetch(`/api/v1/search/all?q=${encodeURIComponent(query)}&limit=${limit}`)
     return response.json()
+  }
+
+  async getSLACompliance(period: string, boardId?: string): Promise<SLACompliance> {
+    const query = new URLSearchParams({ period })
+    if (boardId) query.set('board_id', boardId)
+    const response = await this.authorizedFetch(`/api/v1/metrics/sla-compliance?${query.toString()}`)
+    return response.json() as Promise<SLACompliance>
+  }
+
+  async getCycleTime(period: string, boardId?: string): Promise<CycleTime> {
+    const query = new URLSearchParams({ period })
+    if (boardId) query.set('board_id', boardId)
+    const response = await this.authorizedFetch(`/api/v1/metrics/cycle-time?${query.toString()}`)
+    return response.json() as Promise<CycleTime>
+  }
+
+  async getReopenRate(period: string, boardId?: string): Promise<ReopenRate> {
+    const query = new URLSearchParams({ period })
+    if (boardId) query.set('board_id', boardId)
+    const response = await this.authorizedFetch(`/api/v1/metrics/reopen-rate?${query.toString()}`)
+    return response.json() as Promise<ReopenRate>
+  }
+
+  async getWorkloadDistribution(groupBy: string, boardId?: string): Promise<WorkloadDistribution> {
+    const query = new URLSearchParams({ group_by: groupBy })
+    if (boardId) query.set('board_id', boardId)
+    const response = await this.authorizedFetch(`/api/v1/metrics/workload-distribution?${query.toString()}`)
+    return response.json() as Promise<WorkloadDistribution>
+  }
+
+  async getCapacity(boardId?: string): Promise<Capacity> {
+    const query = new URLSearchParams()
+    if (boardId) query.set('board_id', boardId)
+    const response = await this.authorizedFetch(`/api/v1/metrics/capacity?${query.toString()}`)
+    return response.json() as Promise<Capacity>
+  }
+
+  async getEfficiencyTrend(period: string, boardId?: string): Promise<EfficiencyTrend> {
+    const query = new URLSearchParams({ period })
+    if (boardId) query.set('board_id', boardId)
+    const response = await this.authorizedFetch(`/api/v1/metrics/efficiency-trend?${query.toString()}`)
+    return response.json() as Promise<EfficiencyTrend>
+  }
+
+  async getOverdueTasks(boardId?: string): Promise<OverdueTask[]> {
+    const query = new URLSearchParams()
+    if (boardId) query.set('board_id', boardId)
+    const response = await this.authorizedFetch(`/api/v1/tasks/overdue?${query.toString()}`)
+    const data = await response.json() as { tasks: OverdueTask[] }
+    return data.tasks || []
+  }
+
+  async getStaleTasks(thresholdDays: number, boardId?: string): Promise<StaleTask[]> {
+    const query = new URLSearchParams({ threshold_days: String(thresholdDays) })
+    if (boardId) query.set('board_id', boardId)
+    const response = await this.authorizedFetch(`/api/v1/tasks/stale?${query.toString()}`)
+    const data = await response.json() as { tasks: StaleTask[] }
+    return data.tasks || []
   }
 
   /** Бэкенд может отдать массив или обёртку `{ data: [...] }`. */

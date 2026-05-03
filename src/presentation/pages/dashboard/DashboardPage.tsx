@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   AreaChart, Area, BarChart, Bar, Cell,
+  PieChart, Pie, LineChart, Line,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts'
 import MaterialSymbol from '../../../shared/ui/MaterialSymbol'
@@ -67,7 +68,7 @@ const T = {
   shadowLg: '0 8px 24px rgba(14,27,44,0.12), 0 2px 6px rgba(14,27,44,0.06)',
   shadowXl: '0 16px 48px rgba(14,27,44,0.18)',
   // Radii — 4 values only
-  rSm: '6px', rMd: '10px', rLg: '14px', rXl: '20px',
+  rSm: 6, rMd: 10, rLg: 14, rXl: 20,
   /** Акцент прогресса в духе нативных delivery-UI: сплошное кольцо, без «пончика» из чартов */
   progressRing: '#14C764',
 } as const
@@ -336,6 +337,9 @@ export default function DashboardPage() {
   const [actionTargetId, setActionTargetId] = useState('')
   const [deleteLoading, setDeleteLoading] = useState(false)
   const [servicesMarqueeEnabled, setServicesMarqueeEnabled] = useState(true)
+  const [selectedPeriod, setSelectedPeriod] = useState<'day' | 'week' | 'month'>('week')
+  const [selectedBoardId, setSelectedBoardId] = useState<string>('')
+  const [availableBoards, setAvailableBoards] = useState<{ id: string; name: string }[]>([])
 
   // Date formatting
   const dateShort = new Intl.DateTimeFormat('ru-RU', { day:'numeric', month:'short', year:'numeric' }).format(new Date())
@@ -451,6 +455,13 @@ export default function DashboardPage() {
   )
   const recentEvents  = dashboardData.events.slice(0, 3)
   const dynamics_data = dashboardData._extra?.dynamics
+  const slaData = dashboardData._extra?.sla
+  const cycleTime = dashboardData._extra?.cycleTime
+  const workload = dashboardData._extra?.workload
+  const efficiencyTrend = dashboardData._extra?.efficiencyTrend
+  const capacity = dashboardData._extra?.capacity
+  const overdueTasks = dashboardData._extra?.overdueTasks || []
+  const staleTasks = dashboardData._extra?.staleTasks || []
 
   /** Схлопываем одинаковые заголовки уведомлений в одну строку (меньше «каши» в ленте). */
   const recentNotifsGrouped = useMemo(() => {
@@ -500,13 +511,31 @@ export default function DashboardPage() {
     return () => mq.removeEventListener('change', apply)
   }, [])
 
+  // ── Load Available Boards ──────────────────────────────────────────────────
+  useEffect(() => {
+    let cancelled = false
+    const loadBoards = async () => {
+      try {
+        const result = await boardController.bootstrap()
+        if (!cancelled) setAvailableBoards(result.boards.map(b => ({ id: b.id, name: b.name })))
+      } catch (e) {
+        console.error('Failed to load boards for filters', e)
+      }
+    }
+    void loadBoards()
+    return () => { cancelled = true }
+  }, [boardController])
+
   // ── Effects (unchanged logic) ──────────────────────────────────────────────
   useEffect(() => {
     let cancelled = false
     const load = async () => {
       setIsLoading(true); setError('')
       try {
-        const [dm, am] = await Promise.all([homeDashboardController.load(), authController.bootstrap()])
+        const [dm, am] = await Promise.all([
+          homeDashboardController.load({ force: true, period: selectedPeriod, boardId: selectedBoardId }),
+          authController.bootstrap()
+        ])
         if (cancelled) return
         const statsWithBgs = dm.stats.map(s => ({
           ...s,
@@ -526,7 +555,7 @@ export default function DashboardPage() {
     }
     void load()
     return () => { cancelled = true }
-  }, [authController, homeDashboardController])
+  }, [authController, homeDashboardController, selectedPeriod, selectedBoardId])
 
   useEffect(() => {
     if (!activeMenu) return
@@ -1154,6 +1183,221 @@ export default function DashboardPage() {
                     </div>
                   </div>
                 </div>
+                  </div>
+                </div>
+              </section>
+
+              {/* Блок: Аналитика производительности — углубленные метрики Kanban */}
+              <section
+                aria-label="Аналитика производительности"
+                style={{
+                  borderRadius: T.rLg,
+                  border: `1px solid ${T.n200}`,
+                  background: T.white,
+                  boxShadow: T.shadowSm,
+                  overflow: 'hidden',
+                }}
+              >
+                <div style={{ padding: '16px 22px', borderBottom: `1px solid ${T.n150}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+                  <div>
+                    <h2 style={{ fontSize: 17, fontWeight: 700, color: T.n900, margin: 0, letterSpacing: '-0.02em' }}>Аналитика производительности</h2>
+                    <p style={{ fontSize: 13, color: T.n500, margin: '4px 0 0' }}>SLA, время выполнения и распределение нагрузки.</p>
+                  </div>
+                  
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', background: T.n100, borderRadius: T.rSm, padding: '2px', border: `1px solid ${T.n200}` }}>
+                      <select 
+                        value={selectedBoardId} 
+                        onChange={e => setSelectedBoardId(e.target.value)}
+                        style={{ background: 'transparent', border: 'none', fontSize: 12, fontWeight: 600, color: T.n700, padding: '4px 8px', outline: 'none', cursor: 'pointer', maxWidth: 140 }}
+                      >
+                        <option value="">Все доски</option>
+                        {availableBoards.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+                      </select>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', background: T.n100, borderRadius: T.rSm, padding: '2px', border: `1px solid ${T.n200}` }}>
+                      {(['day', 'week', 'month'] as const).map(p => (
+                        <button
+                          key={p}
+                          onClick={() => setSelectedPeriod(p)}
+                          style={{
+                            padding: '4px 10px',
+                            fontSize: 11,
+                            fontWeight: 700,
+                            borderRadius: T.rSm - 2,
+                            border: 'none',
+                            background: selectedPeriod === p ? T.white : 'transparent',
+                            color: selectedPeriod === p ? T.brand : T.n500,
+                            boxShadow: selectedPeriod === p ? T.shadowSm : 'none',
+                            cursor: 'pointer',
+                            transition: 'all 0.2s'
+                          }}
+                        >
+                          {p === 'day' ? 'День' : p === 'week' ? 'Нед' : 'Мес'}
+                        </button>
+                      ))}
+                    </div>
+                    <div style={{ width: 1, height: 20, background: T.n200, margin: '0 4px' }} />
+                    <MaterialSymbol name="analytics" size={20} color={T.n400} />
+                  </div>
+                </div>
+
+                <div style={{ padding: '20px', background: T.n50 }}>
+                  <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+                    
+                    {/* SLA & Cycle Time */}
+                    <div className="xl:col-span-4 flex flex-col gap-4">
+                      <div style={{ background: T.white, border: `1px solid ${T.n200}`, borderRadius: T.rMd, padding: '16px', boxShadow: T.shadowSm }}>
+                        <SL>Исполнение SLA</SL>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginTop: 12 }}>
+                          <div style={{ position: 'relative', width: 80, height: 80 }}>
+                             <WoltStyleProgressRing pct={slaData?.compliance ?? 0} size={80} stroke={6} />
+                             <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, fontWeight: 800, color: T.n900 }}>
+                               {Math.round(slaData?.compliance ?? 0)}%
+                             </div>
+                          </div>
+                          <div>
+                            <p style={{ fontSize: 13, fontWeight: 600, color: T.n800 }}>Соблюдение сроков</p>
+                            <p style={{ fontSize: 12, color: T.n500, marginTop: 2 }}>
+                              <span style={{ color: T.success, fontWeight: 700 }}>{slaData?.onTime ?? 0}</span> вовремя · <span style={{ color: T.error, fontWeight: 700 }}>{slaData?.overdue ?? 0}</span> просрочено
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div style={{ background: T.white, border: `1px solid ${T.n200}`, borderRadius: T.rMd, padding: '16px', boxShadow: T.shadowSm }}>
+                        <SL>Средний цикл (Cycle Time)</SL>
+                        <div style={{ marginTop: 12 }}>
+                          <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+                            <span style={{ fontSize: 28, fontWeight: 800, color: T.n900 }}>{cycleTime?.days.toFixed(1) ?? '0.0'}</span>
+                            <span style={{ fontSize: 14, fontWeight: 600, color: T.n500 }}>дней</span>
+                          </div>
+                          <p style={{ fontSize: 12, color: T.n400, marginTop: 4 }}>
+                            Среднее время от «В работе» до «Готово».
+                          </p>
+                        </div>
+                      </div>
+
+                      <div style={{ background: T.white, border: `1px solid ${T.n200}`, borderRadius: T.rMd, padding: '16px', boxShadow: T.shadowSm }}>
+                        <SL>Качество (Reopen Rate)</SL>
+                        <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                          <div style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
+                            <span style={{ fontSize: 24, fontWeight: 800, color: (dashboardData._extra?.reopenRate ?? 0) > 15 ? T.error : T.n900 }}>
+                              {Math.round(dashboardData._extra?.reopenRate ?? 0)}%
+                            </span>
+                            <span style={{ fontSize: 12, fontWeight: 600, color: T.n400 }}>возвратов</span>
+                          </div>
+                          <div style={{ height: 6, width: 60, borderRadius: 3, background: T.n150, overflow: 'hidden' }}>
+                            <div style={{ width: `${Math.min(100, (dashboardData._extra?.reopenRate ?? 0) * 2)}%`, height: '100%', background: (dashboardData._extra?.reopenRate ?? 0) > 15 ? T.error : T.brand }} />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Workload Distribution Pie */}
+                    <div className="xl:col-span-4" style={{ background: T.white, border: `1px solid ${T.n200}`, borderRadius: T.rMd, padding: '16px', boxShadow: T.shadowSm, display: 'flex', flexDirection: 'column' }}>
+                      <SL>Распределение нагрузки</SL>
+                      <div style={{ flex: 'none', height: 200, marginTop: 10, position: 'relative' }}>
+                        <ResponsiveContainer width="100%" height="100%" debounce={100}>
+                          <PieChart>
+                            <Pie
+                              data={workload || [{ name: 'Нет данных', value: 1 }]}
+                              cx="50%"
+                              cy="50%"
+                              innerRadius={60}
+                              outerRadius={80}
+                              paddingAngle={5}
+                              dataKey="value"
+                            >
+                              {(workload || [{ name: 'None', value: 1 }]).map((_, index) => (
+                                <Cell key={`cell-${index}`} fill={[T.brand, T.warningMid, T.error, T.success, T.n400][index % 5]} />
+                              ))}
+                            </Pie>
+                            <Tooltip />
+                          </PieChart>
+                        </ResponsiveContainer>
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 12 }}>
+                        {workload?.slice(0, 4).map((item, index) => (
+                          <div key={item.name} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <span style={{ width: 8, height: 8, borderRadius: '50%', background: [T.brand, T.warningMid, T.error, T.success, T.n400][index % 5] }} />
+                            <span style={{ fontSize: 11, color: T.n600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.name}</span>
+                            <span style={{ fontSize: 11, fontWeight: 700, color: T.n900, marginLeft: 'auto' }}>{item.value}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Efficiency Trend Line */}
+                    <div className="xl:col-span-4" style={{ background: T.white, border: `1px solid ${T.n200}`, borderRadius: T.rMd, padding: '16px', boxShadow: T.shadowSm, display: 'flex', flexDirection: 'column' }}>
+                      <SL>Тренд эффективности</SL>
+                      <div style={{ flex: 'none', height: 200, marginTop: 12, position: 'relative' }}>
+                        <ResponsiveContainer width="100%" height="100%" debounce={100}>
+                          <LineChart data={efficiencyTrend} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                            <CartesianGrid vertical={false} stroke={T.n100} strokeDasharray="3 3" />
+                            <XAxis dataKey="date" hide />
+                            <YAxis domain={[0, 100]} hide />
+                            <Tooltip />
+                            <Line type="monotone" dataKey="value" stroke={T.brand} strokeWidth={3} dot={{ r: 4, fill: T.brand, strokeWidth: 2, stroke: T.white }} activeDot={{ r: 6 }} />
+                          </LineChart>
+                        </ResponsiveContainer>
+                      </div>
+                      <div style={{ marginTop: 12, padding: '10px', background: T.n50, borderRadius: T.rSm, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <div>
+                          <p style={{ fontSize: 11, fontWeight: 600, color: T.n500 }}>Загрузка мощностей</p>
+                          <p style={{ fontSize: 15, fontWeight: 800, color: T.n900 }}>{Math.round(capacity?.usage ?? 0)}%</p>
+                        </div>
+                        <div style={{ textAlign: 'right' }}>
+                          <p style={{ fontSize: 11, fontWeight: 600, color: T.n500 }}>Лимит WIP</p>
+                          <p style={{ fontSize: 15, fontWeight: 800, color: T.n900 }}>{capacity?.active ?? 0} активных</p>
+                        </div>
+                      </div>
+                    </div>
+
+                  </div>
+
+                  {/* Overdue & Stale Tasks Grid */}
+                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 mt-4">
+                    <div style={{ background: T.white, border: `1px solid ${T.n200}`, borderRadius: T.rMd, padding: '16px', boxShadow: T.shadowSm }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                        <SL>Просроченные ({overdueTasks.length})</SL>
+                        {overdueTasks.length > 0 && <span style={{ width: 8, height: 8, borderRadius: '50%', background: T.error, animation: 'pulse 2s infinite' }} />}
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                        {overdueTasks.length === 0 ? (
+                          <p style={{ fontSize: 13, color: T.n400, padding: '10px 0' }}>Просроченных задач нет. Отличная работа!</p>
+                        ) : (
+                          overdueTasks.slice(0, 3).map(t => (
+                            <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px', background: T.errorLt, borderRadius: T.rSm, border: `1px solid ${T.errorBd}` }}>
+                              <MaterialSymbol name="warning" size={16} color={T.error} />
+                              <span style={{ fontSize: 13, fontWeight: 600, color: T.error, flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.title}</span>
+                              <span style={{ fontSize: 11, fontWeight: 700, color: T.error }}>+{t.days}д</span>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </div>
+
+                    <div style={{ background: T.white, border: `1px solid ${T.n200}`, borderRadius: T.rMd, padding: '16px', boxShadow: T.shadowSm }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                        <SL>Зависшие ({staleTasks.length})</SL>
+                        {staleTasks.length > 0 && <span style={{ width: 8, height: 8, borderRadius: '50%', background: T.warningMid }} />}
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                        {staleTasks.length === 0 ? (
+                          <p style={{ fontSize: 13, color: T.n400, padding: '10px 0' }}>Все задачи в активном движении.</p>
+                        ) : (
+                          staleTasks.slice(0, 3).map(t => (
+                            <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px', background: T.warningLt, borderRadius: T.rSm, border: `1px solid ${T.warningBd}` }}>
+                              <MaterialSymbol name="hourglass_empty" size={16} color={T.warning} />
+                              <span style={{ fontSize: 13, fontWeight: 600, color: T.warning, flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.title}</span>
+                              <span style={{ fontSize: 11, fontWeight: 700, color: T.warning }}>{t.days}д</span>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </div>
                   </div>
                 </div>
               </section>

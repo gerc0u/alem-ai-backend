@@ -107,6 +107,69 @@ export interface HomeDashboardSummaryResponse {
   completion_progress: DashboardCompletionProgress
 }
 
+export interface SLACompliance {
+  total_closed: number
+  closed_on_time: number
+  closed_overdue: number
+  compliance_percent: number
+}
+
+export interface CycleTime {
+  avg_cycle_hours: number
+  avg_cycle_days: number
+  median_cycle_hours: number
+  sample_size: number
+}
+
+export interface ReopenRate {
+  total_tasks: number
+  reopened_count: number
+  reopen_rate_percent: number
+}
+
+export interface TimeInStatusItem {
+  status: string
+  avg_hours: number
+  avg_days: number
+  task_count: number
+}
+
+export interface WorkloadDistribution {
+  items: Array<{ key: string; name: string; count: number; percent: number }>
+}
+
+export interface Capacity {
+  usage_percent: number
+  active_task_count: number
+  wip_limit: number
+  by_assignee?: Array<{ full_name: string; active_tasks: number; usage_percent: number }>
+}
+
+export interface EfficiencyTrend {
+  data_points: Array<{
+    date: string
+    efficiency_percent: number
+    completed_tasks: number
+    total_active: number
+  }>
+}
+
+export interface OverdueTask {
+  id: string
+  task_key: string
+  title: string
+  due_at: string
+  days_overdue: number
+}
+
+export interface StaleTask {
+  id: string
+  task_key: string
+  title: string
+  last_activity: string
+  days_since_last_activity: number
+}
+
 export interface HomeDashboardData {
   favorites: FavoriteApp[]
   notifications: HomeNotification[]
@@ -116,4 +179,13 @@ export interface HomeDashboardData {
   myTodoTasks: HomeTodoTask[]
   gamification: HomeGamificationStats
   summary?: HomeDashboardSummaryResponse
+  // Advanced metrics
+  sla?: SLACompliance
+  cycleTime?: CycleTime
+  reopenRate?: ReopenRate
+  workload?: WorkloadDistribution
+  capacity?: Capacity
+  efficiencyTrend?: EfficiencyTrend
+  overdueTasks?: OverdueTask[]
+  staleTasks?: StaleTask[]
 }

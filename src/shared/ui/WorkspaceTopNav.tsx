@@ -167,18 +167,18 @@ export default function WorkspaceTopNav({
           </button>
           
           <div
-            className="flex shrink-0 cursor-pointer items-center gap-3 border-r border-[#EDF2F8] pr-6"
+            className="flex shrink-0 cursor-pointer items-center gap-2 lg:gap-3 lg:border-r border-[#EDF2F8] pr-4 lg:pr-6"
             onClick={() => handleNav(NAV_ITEMS[0])}
           >
-            <img src={`${import.meta.env.BASE_URL}logo.png`} alt="Alem logo" className="h-15 w-auto object-contain" />
-            <span className="hidden sm:inline text-[15px] font-bold tracking-[-0.01em] text-[#0A1628]">
+            <img src={`${import.meta.env.BASE_URL}logo.png`} alt="Alem logo" className="h-10 lg:h-12 w-auto object-contain" />
+            <span className="hidden sm:inline text-[14px] lg:text-[15px] font-bold tracking-[-0.01em] text-[#0A1628] whitespace-nowrap">
               Alem Workspace
             </span>
           </div>
         </div>
 
-        <nav className="hidden lg:flex flex-1 items-center px-4 h-full">
-          <div className="no-scrollbar mx-auto flex h-full max-w-full items-center overflow-x-auto bg-transparent px-8 py-4">
+        <nav className="hidden lg:flex flex-1 items-center justify-center px-2 h-full min-w-0">
+          <div className="no-scrollbar flex h-full items-center overflow-x-auto bg-transparent px-4 py-4 gap-1">
           {NAV_GROUPS.map((groupIds, groupIndex) => (
             <div key={`group-${groupIndex}`} className="flex items-stretch">
               {groupIds.map((itemId) => {
@@ -192,7 +192,7 @@ export default function WorkspaceTopNav({
                 key={item.id}
                 onClick={() => handleNav(item)}
                 className={[
-                  'group relative flex h-14 min-w-[92px] flex-col items-center justify-center gap-1 rounded-2xl px-2 xl:px-4 py-1 text-center transition-all duration-150 overflow-visible',
+                  'group relative flex h-14 min-w-[56px] xl:min-w-[92px] flex-col items-center justify-center gap-1 rounded-2xl px-2 xl:px-4 py-1 text-center transition-all duration-150 overflow-visible',
                   'cursor-pointer border-0 font-[inherit]',
                   isAiNav
                     ? [
@@ -278,7 +278,7 @@ export default function WorkspaceTopNav({
           </div>
         </nav>
 
-        <div className="flex shrink-0 items-center gap-3 rounded-xl border border-[#E6ECF5] bg-white p-1.5">
+        <div className="flex shrink-0 items-center gap-2 lg:gap-3 rounded-xl border border-[#E6ECF5] bg-white p-1 lg:p-1.5 ml-auto">
           <div className="relative" ref={notifRef}>
             <button
               onClick={toggleNotifications}
