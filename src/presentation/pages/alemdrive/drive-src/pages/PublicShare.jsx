@@ -1,12 +1,13 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { Download, FileText, AlertCircle, Loader2 } from 'lucide-react';
 import client from '../api/client';
-import { getPublicItem } from '../api/files';
+import { acceptPublicLink, getPublicItem } from '../api/files';
 import { ONLYOFFICE_API_SCRIPT_URL, getOnlyOfficeDocumentType, getOnlyOfficePublicFileDownloadUrl } from '../config/runtime';
 
 const PublicShare = () => {
     const { id } = useParams();
+    const navigate = useNavigate();
     const [file, setFile] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -34,6 +35,44 @@ const PublicShare = () => {
         };
         fetchItem();
     }, [id]);
+
+    useEffect(() => {
+        const token = localStorage.getItem('access_token');
+        if (!id || !token || token === 'undefined') return;
+
+        let cancelled = false;
+
+        const acceptAndRedirect = async () => {
+            try {
+                const accepted = await acceptPublicLink(id);
+                if (cancelled || !accepted) return;
+
+                if (accepted.type === 'folder' && accepted.folder?.id) {
+                    navigate(`/drive/shared/f/${accepted.folder.id}`, { replace: true });
+                    return;
+                }
+
+                if (accepted.file?.id) {
+                    navigate(`/drive/editor/${accepted.file.id}`, {
+                        replace: true,
+                        state: {
+                            file: accepted.file,
+                            mode: accepted.access_role === 'editor' || accepted.access_role === 'owner' ? 'edit' : 'view',
+                            role: accepted.access_role,
+                        },
+                    });
+                }
+            } catch (err) {
+                console.error('Failed to accept public link', err);
+            }
+        };
+
+        acceptAndRedirect();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [id, navigate]);
 
     useEffect(() => {
         if (!file || loading || error) return;

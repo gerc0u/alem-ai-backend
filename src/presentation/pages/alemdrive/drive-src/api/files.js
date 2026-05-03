@@ -279,3 +279,8 @@ export const getPublicItem = async (token) => {
     const response = await client.get(`/public/drive/items/${token}`);
     return response.data;
 };
+
+export const acceptPublicLink = async (token) => {
+    const response = await client.post(`/drive/share/link/${token}/accept`);
+    return response.data;
+};
