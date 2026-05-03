@@ -25,23 +25,23 @@ export default function BoardStatsDashboard({ stats, onClose }: BoardStatsDashbo
     const name = String(p.name || '').toLowerCase().trim()
     let localized = p.name || 'Без приоритета'
     if (name === 'critical') localized = 'КРИТИЧЕСКИЙ'
-    if (name === 'high')     localized = 'ВЫСОКИЙ'
-    if (name === 'medium')   localized = 'СРЕДНИЙ'
-    if (name === 'low')      localized = 'НИЗКИЙ'
+    if (name === 'high') localized = 'ВЫСОКИЙ'
+    if (name === 'medium') localized = 'СРЕДНИЙ'
+    if (name === 'low') localized = 'НИЗКИЙ'
     return { ...p, localizedName: localized }
   })
 
   const localizedActivity = activity.map((a) => {
     const action = String(a.action || '').toLowerCase().trim()
     let localized = a.action || 'Другое'
-    if (action === 'moved')            localized = 'ПЕРЕМЕЩЕНО'
-    if (action === 'assigned')         localized = 'НАЗНАЧЕНО'
-    if (action === 'created')          localized = 'СОЗДАНО'
-    if (action === 'updated')          localized = 'ОБНОВЛЕНО'
-    if (action === 'unassigned')       localized = 'СНЯТО'
-    if (action === 'comment_added')    localized = 'КОММЕНТАРИЙ'
+    if (action === 'moved') localized = 'ПЕРЕМЕЩЕНО'
+    if (action === 'assigned') localized = 'НАЗНАЧЕНО'
+    if (action === 'created') localized = 'СОЗДАНО'
+    if (action === 'updated') localized = 'ОБНОВЛЕНО'
+    if (action === 'unassigned') localized = 'СНЯТО'
+    if (action === 'comment_added') localized = 'КОММЕНТАРИЙ'
     if (action === 'attachment_added') localized = 'ФАЙЛ'
-    if (action === 'deleted')          localized = 'УДАЛЕНО'
+    if (action === 'deleted') localized = 'УДАЛЕНО'
     return { ...a, localizedName: localized }
   })
 
@@ -51,7 +51,7 @@ export default function BoardStatsDashboard({ stats, onClose }: BoardStatsDashbo
         <header className="flex items-center justify-between border-b border-[#E1E7F2] bg-white px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <MaterialSymbol name="analytics" size={24} color="#1E88E5" />
-            <h2 className="text-lg font-bold text-red-600">СТАТИСТИКА ДОСКИ (ЛОКАЛИЗАЦИЯ ВКЛЮЧЕНА)</h2>
+            <h2 className="text-lg font-bold text-red-600">СТАТИСТИКА ДОСКИ</h2>
           </div>
           <button
             type="button"
@@ -187,13 +187,13 @@ export default function BoardStatsDashboard({ stats, onClose }: BoardStatsDashbo
                         <td className="py-3 px-4">
                           <div className="flex min-w-[180px] items-center gap-2">
                             <div className="w-24 h-1.5 rounded-full bg-[#E2E8F0] overflow-hidden">
-                              <div 
+                              <div
                                 className="h-full"
                                 style={{ width: `${Math.min(100, emp.productivityScore)}%`, backgroundColor: getScoreColor(emp.productivityScore) }}
                               />
                             </div>
                             <span className="text-xs font-bold text-[#1E88E5]">{emp.productivityScore}</span>
-                            <span 
+                            <span
                               className={`whitespace-nowrap rounded-md border px-2 py-0.5 text-[10px] font-bold ${emp.productivityClassName}`}
                             >
                               {emp.productivityLabel}
