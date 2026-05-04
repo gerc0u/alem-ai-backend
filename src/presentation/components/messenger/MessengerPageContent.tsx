@@ -883,6 +883,7 @@ export default function MessengerPageContent() {
       activeChat.chat.id !== 'smart-agent' &&
       (activeChat.chat.type === 'group' || (activePeerId !== null && activePeerId > 0)),
   )
+  const isSmartAgentChat = activeChatId === 'smart-agent'
   const hasDraftMessage = input.trim().length > 0 || attachmentToUpload !== null
   const isRecordingAnyMedia = isRecordingVoice || isRecordingVideoMessage
   const isRecordingUiActive = isRecordingAnyMedia || isRecordingLocked
@@ -890,6 +891,20 @@ export default function MessengerPageContent() {
     () => (profileUserId !== null ? onlineUserIds.has(profileUserId) : false),
     [onlineUserIds, profileUserId],
   )
+
+  useEffect(() => {
+    if (!isSmartAgentChat) {
+      return
+    }
+
+    setIsDrivePickerOpen(false)
+    setAttachmentToUpload(null)
+    setAttachmentPreviewUrl(null)
+    if (fileInputRef.current) {
+      fileInputRef.current.value = ''
+    }
+  }, [isSmartAgentChat])
+
   const totalUnreadCount = useMemo(
     () => chats.reduce((sum, item) => sum + Math.max(item.chat.unreadCount ?? item.unread ?? 0, 0), 0),
     [chats],
@@ -5011,6 +5026,12 @@ export default function MessengerPageContent() {
   }, [activeChat, activeChatId, activeGroupMembers, attachmentToUpload, chatRepository, sendChatPayload, sendSmartAgentMessage])
 
   const handleDriveFileSelect = useCallback(async (file: { id: string; name: string; size?: number; mime_type?: string }) => {
+    if (activeChatId === 'smart-agent') {
+      setIsDrivePickerOpen(false)
+      setSendError('Для Smart Agent отправка файлов из Drive недоступна')
+      return
+    }
+
     setIsDrivePickerOpen(false)
     setIsSending(true)
     try {
@@ -5046,7 +5067,7 @@ export default function MessengerPageContent() {
     } finally {
       setIsSending(false)
     }
-  }, [sendChatPayload])
+  }, [activeChatId, sendChatPayload])
 
   const handleOpenDriveFile = useCallback((file: { fileId: string; fileName?: string; fileSize?: number; fileMime?: string }) => {
     const fileId = file.fileId
@@ -5082,6 +5103,14 @@ export default function MessengerPageContent() {
 
   const sendAttachment = useCallback(
     async (file: File) => {
+      if (activeChatId === 'smart-agent') {
+        setSendError('Для Smart Agent отправка вложений недоступна')
+        if (fileInputRef.current) {
+          fileInputRef.current.value = ''
+        }
+        return
+      }
+
       if (!activeChat || !currentUser || isUploadingImage) {
         return
       }
@@ -5117,13 +5146,21 @@ export default function MessengerPageContent() {
         }
       }
     },
-    [activeChat, chatRepository, currentUser, isUploadingImage, sendChatPayload],
+    [activeChat, activeChatId, chatRepository, currentUser, isUploadingImage, sendChatPayload],
   )
 
   const handleAttachmentSelection = useCallback(
     async (event: ChangeEvent<HTMLInputElement>) => {
       const file = event.target.files?.[0]
       if (!file) {
+        return
+      }
+
+      if (activeChatId === 'smart-agent') {
+        setSendError('Для Smart Agent отправка вложений недоступна')
+        if (fileInputRef.current) {
+          fileInputRef.current.value = ''
+        }
         return
       }
 
@@ -5148,11 +5185,15 @@ export default function MessengerPageContent() {
 
       await sendAttachment(file)
     },
-    [activeChat?.chat.type, sendAttachment],
+    [activeChat?.chat.type, activeChatId, sendAttachment],
   )
 
   const handlePaste = useCallback(
     async (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
+      if (activeChatId === 'smart-agent') {
+        return
+      }
+
       const items = event.clipboardData?.items
       if (!items) return
 
@@ -5180,7 +5221,7 @@ export default function MessengerPageContent() {
         }
       }
     },
-    [activeChat?.chat.type, sendAttachment],
+    [activeChat?.chat.type, activeChatId, sendAttachment],
   )
 
 
@@ -8261,52 +8302,56 @@ export default function MessengerPageContent() {
                             </button>
                           </div>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => fileInputRef.current?.click()}
-                          disabled={isUploadingImage || isSending || isRecordingAnyMedia}
-                          style={{
-                            width: 38,
-                            height: 38,
-                            borderRadius: 19,
-                            border: `1px solid ${C.borderLight}`,
-                            background: '#FFFFFF',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            color: C.inkMuted,
-                            cursor: isUploadingImage || isSending || isRecordingAnyMedia ? 'default' : 'pointer',
-                            flexShrink: 0,
-                            opacity: isUploadingImage || isRecordingAnyMedia ? 0.6 : 1,
-                            boxShadow: '0 2px 10px rgba(10,22,40,0.05)',
-                          }}
-                          title="Прикрепить файл"
-                        >
-                          <MS name="attach_file" size={18} color={C.inkMuted} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setIsDrivePickerOpen(true)}
-                          disabled={isUploadingImage || isSending || isRecordingAnyMedia}
-                          style={{
-                            width: 38,
-                            height: 38,
-                            borderRadius: 19,
-                            border: `1px solid ${C.borderLight}`,
-                            background: '#FFFFFF',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            color: C.blue,
-                            cursor: isUploadingImage || isSending || isRecordingAnyMedia ? 'default' : 'pointer',
-                            flexShrink: 0,
-                            opacity: isUploadingImage || isRecordingAnyMedia ? 0.6 : 1,
-                            boxShadow: '0 2px 10px rgba(10,22,40,0.05)',
-                          }}
-                          title="Выбрать из Drive"
-                        >
-                          <MS name="add_to_drive" size={18} color={C.blue} />
-                        </button>
+                        {!isSmartAgentChat ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => fileInputRef.current?.click()}
+                              disabled={isUploadingImage || isSending || isRecordingAnyMedia}
+                              style={{
+                                width: 38,
+                                height: 38,
+                                borderRadius: 19,
+                                border: `1px solid ${C.borderLight}`,
+                                background: '#FFFFFF',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                color: C.inkMuted,
+                                cursor: isUploadingImage || isSending || isRecordingAnyMedia ? 'default' : 'pointer',
+                                flexShrink: 0,
+                                opacity: isUploadingImage || isRecordingAnyMedia ? 0.6 : 1,
+                                boxShadow: '0 2px 10px rgba(10,22,40,0.05)',
+                              }}
+                              title="Прикрепить файл"
+                            >
+                              <MS name="attach_file" size={18} color={C.inkMuted} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setIsDrivePickerOpen(true)}
+                              disabled={isUploadingImage || isSending || isRecordingAnyMedia}
+                              style={{
+                                width: 38,
+                                height: 38,
+                                borderRadius: 19,
+                                border: `1px solid ${C.borderLight}`,
+                                background: '#FFFFFF',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                color: C.blue,
+                                cursor: isUploadingImage || isSending || isRecordingAnyMedia ? 'default' : 'pointer',
+                                flexShrink: 0,
+                                opacity: isUploadingImage || isRecordingAnyMedia ? 0.6 : 1,
+                                boxShadow: '0 2px 10px rgba(10,22,40,0.05)',
+                              }}
+                              title="Выбрать из Drive"
+                            >
+                              <MS name="add_to_drive" size={18} color={C.blue} />
+                            </button>
+                          </>
+                        ) : null}
                         <textarea
                           key={activeChatId ? `composer-${activeChatId}` : 'composer-none'}
                           ref={messageInputRef}
