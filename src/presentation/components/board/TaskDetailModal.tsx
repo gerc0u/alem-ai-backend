@@ -1072,7 +1072,7 @@ export default function TaskDetailModal({
             </div>
           </div>
 
-          <aside className="hidden w-[400px] flex-col border-l border-[#E1E7F2] bg-[#F8FBFF] xl:flex">
+          <aside className="hidden w-[400px] overflow-y-auto border-l border-[#E1E7F2] bg-[#F8FBFF] [scrollbar-color:#C8D5E8_transparent] [scrollbar-width:thin] xl:flex xl:flex-col">
             <header className="border-b border-[#E1E7F2] px-6 py-4">
               <span className="text-xs font-bold uppercase tracking-wider text-[#6F86A8]">Сведения</span>
             </header>
@@ -1251,7 +1251,7 @@ export default function TaskDetailModal({
                 </span>
               </button>
             </header>
-            <div className="flex-1 overflow-y-auto p-5 [scrollbar-color:#C8D5E8_transparent] [scrollbar-width:thin]">
+            <div className="p-5 pb-6">
               <TaskHistoryList items={historyItems} loading={activityLoading} />
             </div>
           </aside>
