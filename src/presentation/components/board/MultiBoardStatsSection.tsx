@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import type { BoardOptionViewModel, BoardStatsViewModel } from '../../view-models/BoardViewModel'
 import type { BoardController } from '../../controllers/BoardController'
 import MaterialSymbol from '../../../shared/ui/MaterialSymbol'
@@ -24,22 +24,23 @@ export default function MultiBoardStatsSection({ boards, boardController }: Mult
   const [error, setError] = useState('')
   const [isExpanded, setIsExpanded] = useState(false)
 
-  const loadStats = async (ids: string[]) => {
+  const loadStats = useCallback(async (ids: string[]) => {
     setIsLoading(true)
     setError('')
     try {
       const data = await boardController.loadMultiBoardStats(ids.length > 0 ? ids : undefined)
       setStats(data)
-    } catch (err: any) {
-      setError(err?.message || 'Не удалось загрузить статистику')
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Не удалось загрузить статистику'
+      setError(msg)
     } finally {
       setIsLoading(false)
     }
-  }
+  }, [boardController])
 
   useEffect(() => {
     void loadStats(selectedBoardIds)
-  }, [selectedBoardIds])
+  }, [selectedBoardIds, loadStats])
 
   const handleToggleBoard = (id: string) => {
     setSelectedBoardIds((prev) =>

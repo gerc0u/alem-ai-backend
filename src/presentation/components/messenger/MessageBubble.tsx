@@ -1313,15 +1313,8 @@ function FileAttachmentBubble({ msg, showSenderLabel, theme }: { msg: MessageVie
   const attachment = msg.attachment
   const [isOpeningAttachment, setIsOpeningAttachment] = useState(false)
 
-  if (!attachment) {
-    return null
-  }
-
-  const metaParts = [attachment.ext ? attachment.ext.replace('.', '').toUpperCase() : null, formatAttachmentSize(attachment.size)].filter(Boolean)
-  const captionText = msg.text?.trim() === attachment.url ? '' : msg.text
-
   const handleOpenAttachment = useCallback(async () => {
-    if (!attachment.url || isOpeningAttachment) {
+    if (!attachment?.url || isOpeningAttachment) {
       return
     }
 
@@ -1333,7 +1326,14 @@ function FileAttachmentBubble({ msg, showSenderLabel, theme }: { msg: MessageVie
     } finally {
       setIsOpeningAttachment(false)
     }
-  }, [attachment.filename, attachment.url, isOpeningAttachment])
+  }, [attachment?.filename, attachment?.url, isOpeningAttachment])
+
+  if (!attachment) {
+    return null
+  }
+
+  const metaParts = [attachment.ext ? attachment.ext.replace('.', '').toUpperCase() : null, formatAttachmentSize(attachment.size)].filter(Boolean)
+  const captionText = msg.text?.trim() === attachment.url ? '' : msg.text
 
   return (
     <div style={{ display: 'flex', justifyContent: isMe ? 'flex-end' : 'flex-start', marginBottom: 8, alignItems: 'flex-end', gap: 8 }}>
@@ -1477,8 +1477,8 @@ function FileAttachmentBubble({ msg, showSenderLabel, theme }: { msg: MessageVie
 function DriveFileBubble({ msg, onOpenDriveFile, theme }: { msg: MessageView; onOpenDriveFile?: (fileId: string) => void; theme?: MessageBubbleTheme }) {
   const isMe = msg.from === 'me'
   const outgoingPalette = buildOutgoingPalette(theme?.outgoingColorHex)
-  const metadata = parseJsonRecord(msg.raw.metadata) as any
-  
+  const metadata = parseJsonRecord(msg.raw.metadata) as { type: string; fileName?: string; fileSize?: number; fileId: string } | null
+
   if (!metadata || metadata.type !== 'drive_file') return null
 
   const fileName = metadata.fileName || 'Документ'
@@ -1563,7 +1563,7 @@ function DriveFileBubble({ msg, onOpenDriveFile, theme }: { msg: MessageView; on
 function NoteBubble({ msg, onOpenNote, theme }: { msg: MessageView; onOpenNote?: (noteId: string) => void; theme?: MessageBubbleTheme }) {
   const isMe = msg.from === 'me'
   const outgoingPalette = buildOutgoingPalette(theme?.outgoingColorHex)
-  const metadata = parseJsonRecord(msg.raw.metadata) as any
+  const metadata = parseJsonRecord(msg.raw.metadata) as { type: string; note_title?: string; note_summary?: string; note_url?: string; note_id?: string; noteId?: string } | null
   
   if (!metadata || metadata.type !== 'note') return null
 

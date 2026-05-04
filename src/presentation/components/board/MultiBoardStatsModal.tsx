@@ -51,8 +51,9 @@ export default function MultiBoardStatsModal({ open, onClose, boards, boardContr
       const data = await boardController.loadMultiBoardStats(selectedBoardIds)
       setStats(data)
       setShowConfig(false)
-    } catch (err: any) {
-      setError(err?.message || 'Не удалось загрузить статистику')
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Не удалось загрузить статистику'
+      setError(msg)
     } finally {
       setIsLoading(false)
     }
