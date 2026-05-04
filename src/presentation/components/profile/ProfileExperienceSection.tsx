@@ -877,10 +877,10 @@ export default function ProfileExperienceSection({
                   <input
                     ref={attachmentInputRef}
                     type="file"
-                    accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                    accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx"
                     className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0] ?? null
+                    onChange={(event) => {
+                      const file = event.target.files?.[0] ?? null
                       setAttachmentFile(file)
                       if (file) {
                         setRemoveAttachment(false)
@@ -893,7 +893,7 @@ export default function ProfileExperienceSection({
                         {visibleAttachmentName || 'Файл не выбран'}
                       </p>
                       <p className="mt-1 text-xs text-[#64748B]">
-                        {visibleAttachmentType || 'PDF, JPG, PNG, DOC, DOCX'}
+                        {visibleAttachmentType || 'PDF, JPG, PNG, WEBP, DOC, DOCX'}
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
