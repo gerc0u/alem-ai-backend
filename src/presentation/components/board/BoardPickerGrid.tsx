@@ -106,8 +106,7 @@ export default function BoardPickerGrid({
   highlightedBoardId,
   onSelectBoard,
   onCreateBoard,
-  onOpenGlobalStats,
-}: BoardPickerGridProps & { onOpenGlobalStats?: () => void }) {
+}: BoardPickerGridProps) {
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState<SortMode>('name')
 
@@ -152,16 +151,6 @@ export default function BoardPickerGrid({
           </p>
         </div>
         <div className="flex items-center gap-3 self-start sm:self-auto">
-          {onOpenGlobalStats && (
-            <button
-              type="button"
-              onClick={onOpenGlobalStats}
-              className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-white border border-[#DDE5F0] px-5 text-[14px] font-bold text-[#374C6B] shadow-[0_2px_8px_rgba(10,22,40,0.05)] transition hover:border-[#1E88E5] hover:text-[#1E88E5]"
-            >
-              <MaterialSymbol name="monitoring" size={20} color="currentColor" />
-              Общая статистика
-            </button>
-          )}
           <button
             type="button"
             onClick={onCreateBoard}

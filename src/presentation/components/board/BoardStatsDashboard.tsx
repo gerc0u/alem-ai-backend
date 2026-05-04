@@ -4,6 +4,9 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend
 } from 'recharts'
+import { StatCard } from './stats/StatCard'
+import { ChartCard } from './stats/ChartCard'
+import { formatHours, getScoreColor } from './stats/StatUtils'
 
 interface BoardStatsDashboardProps {
   stats: BoardStatsViewModel
@@ -11,8 +14,6 @@ interface BoardStatsDashboardProps {
 }
 
 const COLORS = ['#1E88E5', '#10B981', '#F59E0B', '#EF4444', '#7C3AED', '#64748B']
-
-
 
 export default function BoardStatsDashboard({ stats, onClose }: BoardStatsDashboardProps) {
   const { summary, byStatus, byPriority, byDeadline, employees, activity, worklogs } = stats
@@ -47,7 +48,7 @@ export default function BoardStatsDashboard({ stats, onClose }: BoardStatsDashbo
 
   return (
     <div className="fixed inset-0 z-[900] flex items-center justify-center bg-[#091728]/55 p-3 sm:p-6 backdrop-blur-sm">
-      <div className="flex h-full w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-[#DCE4F1] bg-[#F3F6FB] shadow-[0_24px_70px_rgba(10,22,40,0.35)]">
+      <div className="flex h-full w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-[#DCE4F1] bg-[#F3F6FB] shadow-[0_24px_70_rgba(10,22,40,0.35)]">
         <header className="flex items-center justify-between border-b border-[#E1E7F2] bg-white px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <MaterialSymbol name="analytics" size={24} color="#1E88E5" />
@@ -252,42 +253,4 @@ export default function BoardStatsDashboard({ stats, onClose }: BoardStatsDashbo
   )
 }
 
-const getScoreColor = (score: number): string => {
-  if (score >= 85) return '#10B981'
-  if (score >= 65) return '#1E88E5'
-  if (score >= 40) return '#F59E0B'
-  return '#EF4444'
-}
 
-const formatHours = (seconds: number): string => {
-  if (!seconds || seconds <= 0) return '0ч'
-  const hours = Math.floor(seconds / 3600)
-  const minutes = Math.floor((seconds % 3600) / 60)
-  return minutes ? `${hours}ч ${minutes}м` : `${hours}ч`
-}
-
-function StatCard({ label, value, subValue, icon, color }: { label: string; value: string | number; subValue?: string; icon: string; color: string }) {
-  return (
-    <div className="flex flex-col rounded-xl border border-[#DDE3EE] bg-white p-4 shadow-sm">
-      <div className="flex items-center gap-2 mb-2">
-        <MaterialSymbol name={icon} size={16} color={color} />
-        <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">{label}</span>
-      </div>
-      <div className="flex items-baseline gap-2">
-        <span className="text-xl font-extrabold text-[#0A1628]">{value}</span>
-        {subValue && <span className="text-xs font-bold text-[#10B981]">{subValue}</span>}
-      </div>
-    </div>
-  )
-}
-
-function ChartCard({ title, children, className = '' }: { title: string; children: React.ReactNode; className?: string }) {
-  return (
-    <div className={`flex flex-col rounded-2xl border border-[#DDE3EE] bg-white p-5 shadow-sm ${className}`}>
-      <h3 className="mb-4 text-sm font-bold text-[#0A1628] uppercase tracking-tight">{title}</h3>
-      <div className="flex-1">
-        {children}
-      </div>
-    </div>
-  )
-}

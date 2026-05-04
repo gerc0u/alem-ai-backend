@@ -21,6 +21,7 @@ import BoardPickerGrid from '../../components/board/BoardPickerGrid'
 import BoardToolsMenu from '../../components/board/BoardToolsMenu'
 import BoardStatsDashboard from '../../components/board/BoardStatsDashboard'
 import MultiBoardStatsModal from '../../components/board/MultiBoardStatsModal'
+import MultiBoardStatsSection from '../../components/board/MultiBoardStatsSection'
 import { AlemAIUploadModal } from '../../components/board/AlemAIUploadModal'
 import { AlemAIGeneratedTasks } from '../../components/board/AlemAIGeneratedTasks'
 import AppConfirmDialog from '../../../shared/ui/AppConfirmDialog'
@@ -1339,7 +1340,7 @@ export default function BoardPage() {
         ) : null}
 
         {!contentIsLoading && boardView === 'picker' && boards.length > 0 ? (
-          <div>
+          <div className="flex flex-col">
             <BoardPickerGrid
               boards={boards}
               highlightedBoardId={window.localStorage.getItem(LAST_BOARD_KEY) ?? undefined}
@@ -1350,8 +1351,14 @@ export default function BoardPage() {
                 syncBoardUrl(boardId)
               }}
               onCreateBoard={() => setShowCreateBoardModal(true)}
-              onOpenGlobalStats={() => setShowMultiStatsModal(true)}
             />
+
+            <div id="global-stats-section">
+              <MultiBoardStatsSection
+                boards={boards}
+                boardController={boardController}
+              />
+            </div>
           </div>
         ) : null}
 
