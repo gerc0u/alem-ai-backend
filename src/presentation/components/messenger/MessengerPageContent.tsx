@@ -5048,7 +5048,31 @@ export default function MessengerPageContent() {
     }
   }, [sendChatPayload])
 
-  const handleOpenDriveFile = useCallback((fileId: string) => {
+  const handleOpenDriveFile = useCallback((file: { fileId: string; fileName?: string; fileSize?: number; fileMime?: string }) => {
+    const fileId = file.fileId
+    const fileName = file.fileName || 'Документ'
+    const fileMime = file.fileMime || ''
+    const lowerName = fileName.toLowerCase()
+    const isPreviewable = fileMime.startsWith('image/')
+      || fileMime === 'application/pdf'
+      || fileMime.startsWith('video/')
+      || /\.(jpg|jpeg|png|gif|webp|heic|heif|bmp|pdf|mp4|mov|webm|avi|mkv|3gp)$/i.test(lowerName)
+
+    if (isPreviewable) {
+      navigate(`/drive/editor/${fileId}`, {
+        state: {
+          file: {
+            id: fileId,
+            name: fileName,
+            mime_type: fileMime,
+            size: file.fileSize,
+          },
+          mode: 'view',
+        },
+      })
+      return
+    }
+
     navigate(`/drive/editor/${fileId}`)
   }, [navigate])
 

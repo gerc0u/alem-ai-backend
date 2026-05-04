@@ -1488,16 +1488,23 @@ function FileAttachmentBubble({ msg, showSenderLabel, theme }: { msg: MessageVie
   )
 }
 
-function DriveFileBubble({ msg, onOpenDriveFile, theme }: { msg: MessageView; onOpenDriveFile?: (fileId: string) => void; theme?: MessageBubbleTheme }) {
+type DriveFileBubbleMetadata = {
+  type: string
+  fileName?: string
+  fileSize?: number
+  fileId: string
+  fileMime?: string
+}
+
+function DriveFileBubble({ msg, onOpenDriveFile, theme }: { msg: MessageView; onOpenDriveFile?: (file: DriveFileBubbleMetadata) => void; theme?: MessageBubbleTheme }) {
   const isMe = msg.from === 'me'
   const outgoingPalette = buildOutgoingPalette(theme?.outgoingColorHex)
-  const metadata = parseJsonRecord(msg.raw.metadata) as { type: string; fileName?: string; fileSize?: number; fileId: string } | null
+  const metadata = parseJsonRecord(msg.raw.metadata) as DriveFileBubbleMetadata | null
 
   if (!metadata || metadata.type !== 'drive_file') return null
 
   const fileName = metadata.fileName || 'Документ'
   const fileSize = metadata.fileSize ? formatAttachmentSize(metadata.fileSize) : null
-  const fileId = metadata.fileId
 
   const extension = getFileExtension(fileName)
   const iconType = iconByExtension(extension)
@@ -1508,7 +1515,7 @@ function DriveFileBubble({ msg, onOpenDriveFile, theme }: { msg: MessageView; on
       <div style={{ maxWidth: '68%' }}>
         <div
           role="button"
-          onClick={() => onOpenDriveFile?.(fileId)}
+          onClick={() => onOpenDriveFile?.(metadata)}
           style={{
             display: 'block',
             minWidth: 260,
@@ -1688,7 +1695,7 @@ interface MessageBubbleProps {
   onReply?: () => void
   onConfirm?: () => void
   onCancel?: () => void
-  onOpenDriveFile?: (fileId: string) => void
+  onOpenDriveFile?: (file: DriveFileBubbleMetadata) => void
   onOpenNote?: (noteId: string) => void
 }
 
