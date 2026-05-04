@@ -354,13 +354,15 @@ export default function DashboardPage() {
   const weeklyData = useMemo(() => {
     if (dashboardData._extra?.dynamics) {
       const d = dashboardData._extra.dynamics
-      return d.labels.map((day, i) => {
-        const row: Record<string, string | number> = { day }
-        d.datasets.forEach(ds => {
-          row[ds.name] = ds.data[i]
+      if (d.labels && d.datasets) {
+        return d.labels.map((day, i) => {
+          const row: Record<string, string | number> = { day }
+          d.datasets.forEach(ds => {
+            row[ds.name] = ds.data[i]
+          })
+          return row
         })
-        return row
-      })
+      }
     }
     // Fallback Mock
     const c = buildSeries(dashboardData.tasks.length, 1)
@@ -369,7 +371,7 @@ export default function DashboardPage() {
   }, [dashboardData])
 
   const taskStatusData = useMemo(() => {
-    if (dashboardData._extra?.structure) {
+    if (dashboardData._extra?.structure?.stats) {
       return dashboardData._extra.structure.stats.map(s => ({
         label: s.label,
         count: s.count,

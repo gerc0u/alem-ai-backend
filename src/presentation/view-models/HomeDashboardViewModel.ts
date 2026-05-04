@@ -150,33 +150,33 @@ export const toHomeDashboardViewModel = (data: HomeDashboardData): HomeDashboard
   const stats = [
     {
       ...STATS[0],
-      value: summary?.active_tasks.count ?? data.myTodoTasks.length,
+      value: summary?.active_tasks.count ?? (data.myTodoTasks || []).length,
       delta: summary?.active_tasks.trend_percentage ?? 0,
       deltaLabel: toDeltaLabel(summary?.active_tasks.trend_percentage ?? 0),
       sparkline: summary?.active_tasks.sparkline ?? [0, 0, 0, 0, 0, 0, 0],
     },
     {
       ...STATS[1],
-      value: summary?.meetings_today.count ?? data.weekEvents.count,
+      value: summary?.meetings_today.count ?? (data.weekEvents || { count: 0 }).count,
       delta: summary?.meetings_today.trend_percentage ?? 0,
       deltaLabel: toDeltaLabel(summary?.meetings_today.trend_percentage ?? 0),
     },
     {
       ...STATS[2],
-      value: summary?.documents.count ?? data.sharedItems.count,
+      value: summary?.documents.count ?? (data.sharedItems || { count: 0 }).count,
       delta: summary?.documents.trend_percentage ?? 0,
       deltaLabel: 'новых за неделю',
     },
     {
       ...STATS[3],
-      value: summary?.weekly_points.count ?? data.gamification.periodScore,
+      value: summary?.weekly_points.count ?? (data.gamification || { periodScore: 0 }).periodScore,
       delta: summary?.weekly_points.trend_percentage ?? 0,
       deltaLabel: `+${summary?.weekly_points.today_points ?? 0} сегодня`,
     },
   ]
 
   // 2. Tasks
-  const tasks = data.myTodoTasks.map((task) => {
+  const tasks = (data.myTodoTasks || []).map((task) => {
     const status = task.status?.toLowerCase() === 'todo' ? 'К выполнению' : task.status
     return {
       id: task.id,
@@ -190,7 +190,7 @@ export const toHomeDashboardViewModel = (data: HomeDashboardData): HomeDashboard
   })
 
   // 3. Events
-  const events = data.upcomingEvents.slice(0, 3).map((event) => ({
+  const events = (data.upcomingEvents || []).slice(0, 3).map((event) => ({
     id: event.id,
     title: event.title,
     time: toShortTime(event.startTime),
@@ -201,11 +201,11 @@ export const toHomeDashboardViewModel = (data: HomeDashboardData): HomeDashboard
   }))
 
   // 4. Notifications
-  const notifications = data.notifications.map((notification) => ({
+  const notifications = (data.notifications || []).map((notification) => ({
     id: notification.id,
-    icon: notification.type.includes('calendar')
+    icon: notification.type?.includes('calendar')
       ? 'event'
-      : notification.type.includes('task') || notification.metadata?.kind === 'kanban_task'
+      : notification.type?.includes('task') || notification.metadata?.kind === 'kanban_task'
       ? 'task_alt'
       : 'description',
     title: notification.title,
@@ -216,7 +216,7 @@ export const toHomeDashboardViewModel = (data: HomeDashboardData): HomeDashboard
   }))
 
   // 5. Services — из GET /api/v1/public-apps/favorites (см. HttpHomeRepository.getFavorites)
-  const services = data.favorites.map((app) => ({
+  const services = (data.favorites || []).map((app) => ({
     id: app.id,
     link: app.link,
     icon: resolveServiceIcon(app.appName),
@@ -233,10 +233,10 @@ export const toHomeDashboardViewModel = (data: HomeDashboardData): HomeDashboard
     notifications,
     services,
     performance: {
-      periodScore: summary?.weekly_points.count ?? data.gamification.periodScore,
-      totalScore: data.gamification.totalScore,
-      level: data.gamification.level,
-      progressPercent: progress?.percentage ?? Math.min(100, Math.max(0, data.gamification.totalScore)),
+      periodScore: summary?.weekly_points.count ?? (data.gamification || { periodScore: 0 }).periodScore,
+      totalScore: (data.gamification || { totalScore: 0 }).totalScore,
+      level: (data.gamification || { level: 0 }).level,
+      progressPercent: progress?.percentage ?? Math.min(100, Math.max(0, (data.gamification || { totalScore: 0 }).totalScore)),
     },
     // Adding extra fields for the charts if needed, 
     // although DashboardPage uses local derived data for some charts, 

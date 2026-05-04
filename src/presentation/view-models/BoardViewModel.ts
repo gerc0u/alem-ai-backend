@@ -399,14 +399,14 @@ const toTaskViewModel = (task: BoardTask): BoardTaskViewModel => {
 }
 
 export const toBoardOptionsViewModel = (boards: Board[]): BoardOptionViewModel[] =>
-  boards.map((item) => ({
+  (boards || []).map((item) => ({
     id: item.id,
     name: item.name,
     createdAt: item.createdAt,
   }))
 
 export const toBoardUsersViewModel = (users: BoardUser[]): BoardUserViewModel[] =>
-  users.map((item) => ({
+  (users || []).map((item) => ({
     id: item.id,
     fullName: item.fullName,
     email: item.email,
@@ -414,13 +414,13 @@ export const toBoardUsersViewModel = (users: BoardUser[]): BoardUserViewModel[] 
     initials: toInitials(item.fullName),
   }))
 
-export const toBoardTaskListViewModel = (tasks: BoardTask[]): BoardTaskViewModel[] => tasks.map(toTaskViewModel)
+export const toBoardTaskListViewModel = (tasks: BoardTask[]): BoardTaskViewModel[] => (tasks || []).map(toTaskViewModel)
 
 export const toBoardLabelsViewModel = (labels: BoardLabel[]): BoardLabelViewModel[] =>
-  labels.map((item) => ({ id: item.id, name: item.name, color: item.color }))
+  (labels || []).map((item) => ({ id: item.id, name: item.name, color: item.color }))
 
 export const toBoardCommentsViewModel = (comments: BoardComment[]): BoardCommentViewModel[] =>
-  comments.map((item) => ({
+  (comments || []).map((item) => ({
     id: item.id,
     userId: item.userId,
     authorName: item.author?.fullName ?? `User ${item.userId}`,
