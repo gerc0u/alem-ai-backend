@@ -8478,11 +8478,21 @@ export default function MessengerPageContent() {
                               return
                             }
 
+                            if (isSmartAgentChat) {
+                              return
+                            }
+
                             setSelectedRecorderMode((prev) => (prev === 'voice' ? 'video_message' : 'voice'))
                           }}
-                          onMouseDown={(event) => handleRecordButtonPressStart(event.clientY)}
-                          onTouchStart={(event: ReactTouchEvent<HTMLButtonElement>) => handleRecordButtonPressStart(event.touches[0]?.clientY ?? null)}
-                          disabled={isSending || isUploadingImage}
+                          onMouseDown={(event) => {
+                            if (isSmartAgentChat && !hasDraftMessage) return
+                            handleRecordButtonPressStart(event.clientY)
+                          }}
+                          onTouchStart={(event: ReactTouchEvent<HTMLButtonElement>) => {
+                            if (isSmartAgentChat && !hasDraftMessage) return
+                            handleRecordButtonPressStart(event.touches[0]?.clientY ?? null)
+                          }}
+                          disabled={isSending || isUploadingImage || (isSmartAgentChat && !hasDraftMessage)}
                           style={{
                             width: 42,
                             height: 42,
@@ -8515,15 +8525,15 @@ export default function MessengerPageContent() {
                           }
                         >
                           <MS
-                            name={hasDraftMessage ? 'send' : 'mic'}
+                            name={hasDraftMessage || isSmartAgentChat ? 'send' : 'mic'}
                             size={18}
                             color={hasDraftMessage ? '#fff' : C.inkMuted}
                             style={{
-                              display: selectedRecorderMode === 'video_message' && !hasDraftMessage ? 'none' : undefined,
-                              marginLeft: hasDraftMessage ? 2 : 0,
+                              display: selectedRecorderMode === 'video_message' && !hasDraftMessage && !isSmartAgentChat ? 'none' : undefined,
+                              marginLeft: hasDraftMessage || isSmartAgentChat ? 2 : 0,
                             }}
                           />
-                          {selectedRecorderMode === 'video_message' && !hasDraftMessage ? (
+                          {selectedRecorderMode === 'video_message' && !hasDraftMessage && !isSmartAgentChat ? (
                             <VideoMessageModeIcon color="#7B8DA7" />
                           ) : null}
                         </button>
