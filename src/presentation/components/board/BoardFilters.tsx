@@ -327,7 +327,7 @@ export default function BoardFilters({
         </div>
 
         {/* Apply & clear */}
-        <div className="hidden shrink-0 items-center gap-1.5 md:flex">
+        <div className="hidden shrink-0 items-center gap-1.5 lg:flex">
           <button
             type="button"
             onClick={onApplyFilters}
@@ -390,7 +390,7 @@ export default function BoardFilters({
 
       {/* ── Mobile Filters Drawer ────────────────────────────────────── */}
       {drawerOpen && (
-        <div className="fixed inset-0 z-500 md:hidden">
+        <div className="fixed inset-0 z-500 lg:hidden">
           {/* backdrop */}
           <div
             className="absolute inset-0 bg-black/40 backdrop-blur-sm"
