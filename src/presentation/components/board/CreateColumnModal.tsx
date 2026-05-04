@@ -52,6 +52,7 @@ export default function CreateColumnModal({
             <input
               value={name}
               autoFocus
+              maxLength={50}
               onChange={(event) => onNameChange(event.target.value)}
               placeholder="Например, Дизайн"
               className="mt-1 h-11 w-full rounded-xl border border-[#DDE3EE] bg-[#F9FBFE] px-3 text-sm text-[#0A1628] outline-none transition focus:border-[#1E88E5]"
