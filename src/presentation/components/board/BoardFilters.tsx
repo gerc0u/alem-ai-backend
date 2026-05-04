@@ -306,7 +306,7 @@ export default function BoardFilters({
         </div>
 
         {/* Search — always visible */}
-        <div className="flex h-8 flex-1 items-center gap-1.5 rounded-lg border border-[#DDE3EE] bg-white px-2.5 transition focus-within:border-[#1E88E5] focus-within:shadow-[0_0_0_2px_rgba(30,136,229,0.12)]">
+        <div className="flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-lg border border-[#DDE3EE] bg-white px-2.5 transition focus-within:border-[#1E88E5] focus-within:shadow-[0_0_0_2px_rgba(30,136,229,0.12)]">
           <MaterialSymbol name="search" size={14} color="#8497B4" />
           <input
             value={search}
@@ -327,11 +327,11 @@ export default function BoardFilters({
         </div>
 
         {/* Apply & clear */}
-        <div className="hidden items-center gap-1.5 md:flex">
+        <div className="hidden shrink-0 items-center gap-1.5 md:flex">
           <button
             type="button"
             onClick={onApplyFilters}
-            className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#1E88E5] px-3 text-xs font-semibold text-white transition hover:bg-[#1878CA] active:scale-95"
+            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-[#1E88E5] px-3 text-xs font-semibold text-white transition hover:bg-[#1878CA] active:scale-95"
           >
             <MaterialSymbol name="filter_alt" size={13} color="#fff" />
             Применить
@@ -341,7 +341,7 @@ export default function BoardFilters({
             <button
               type="button"
               onClick={onResetFilters}
-              className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#DDE3EE] bg-white px-2.5 text-xs font-semibold text-[#374C6B] transition hover:bg-[#F5F7FA]"
+              className="relative z-[1] inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-[#DDE3EE] bg-white px-2.5 text-xs font-semibold text-[#374C6B] transition hover:bg-[#F5F7FA]"
               title="Сбросить фильтры"
             >
               <MaterialSymbol name="filter_alt_off" size={13} color="#E53935" />
