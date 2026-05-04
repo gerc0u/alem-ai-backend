@@ -1907,52 +1907,56 @@ export default function DashboardPage() {
               </div>
 
               {/* Body */}
-              <div style={{ flex: 1, overflowY: 'auto', padding: '16px 22px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {dashboardData.notifications.length === 0 ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '48px 0' }}>
-                    <div style={{ width: 44, height: 44, borderRadius: T.rLg, background: T.n100, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
-                      <MaterialSymbol name="notifications_none" size={22} color={T.n300} />
+              <div style={{ flex: 1, overflowY: 'auto' }}>
+                <div style={{ padding: '16px 22px 22px', display: 'flex', flexDirection: 'column', gap: 12, boxSizing: 'border-box' }}>
+                  {dashboardData.notifications.length === 0 ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '48px 0' }}>
+                      <div style={{ width: 44, height: 44, borderRadius: T.rLg, background: T.n100, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
+                        <MaterialSymbol name="notifications_none" size={22} color={T.n300} />
+                      </div>
+                      <p style={{ fontSize: 14, fontWeight: 600, color: T.n700 }}>Уведомлений нет</p>
                     </div>
-                    <p style={{ fontSize: 14, fontWeight: 600, color: T.n700 }}>Уведомлений нет</p>
-                  </div>
-                ) : dashboardData.notifications.map((item, i) => {
-                  const nColors = [T.brand, T.success, T.warningMid, T.error]
-                  const nBgs    = [T.brandLt, T.successLt, T.warningLt, T.errorLt]
-                  const timeStr = item.sub.split('·').pop()?.trim() ?? item.sub
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => { setNotifModalOpen(false); setSelectedNotif(item) }}
-                      style={{
-                        display: 'flex', alignItems: 'flex-start', gap: 14,
-                        padding: '12px 14px',
-                        background: item.read ? T.n50 : T.white,
-                        border: `1px solid ${item.read ? T.n100 : T.n200}`,
-                        borderRadius: T.rLg,
-                        textAlign: 'left', cursor: 'pointer',
-                        transition: 'all 0.1s',
-                      }}
-                      onMouseEnter={e => { e.currentTarget.style.background = T.brandLt; e.currentTarget.style.borderColor = T.brandBd }}
-                      onMouseLeave={e => { e.currentTarget.style.background = item.read ? T.n50 : T.white; e.currentTarget.style.borderColor = item.read ? T.n100 : T.n200 }}
-                      onFocus={e => { e.currentTarget.style.outline = `2px solid ${T.brand}`; e.currentTarget.style.outlineOffset = '2px' }}
-                      onBlur={e => { e.currentTarget.style.outline = 'none' }}
-                    >
-                      <div style={{ width: 36, height: 36, borderRadius: T.rMd, background: nBgs[i % nBgs.length], display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                        <MaterialSymbol name={item.icon} size={16} color={nColors[i % nColors.length]} />
-                      </div>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <p style={{ fontSize: 14, fontWeight: item.read ? 500 : 700, color: T.n900 }}>{item.title}</p>
-                        <p style={{ fontSize: 12, color: T.n500, marginTop: 4, lineHeight: 1.5 }}>{item.sub}</p>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 6 }}>
-                          <MaterialSymbol name="schedule" size={11} color={T.n400} />
-                          <span style={{ fontSize: 11, color: T.n400 }}>{timeStr}</span>
+                  ) : dashboardData.notifications.map((item, i) => {
+                    const nColors = [T.brand, T.success, T.warningMid, T.error]
+                    const nBgs    = [T.brandLt, T.successLt, T.warningLt, T.errorLt]
+                    const timeStr = item.sub.split('·').pop()?.trim() ?? item.sub
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => { setNotifModalOpen(false); setSelectedNotif(item) }}
+                        style={{
+                          display: 'flex', alignItems: 'flex-start', gap: 14,
+                          width: '100%',
+                          padding: '16px',
+                          background: item.read ? T.n50 : T.white,
+                          border: `1px solid ${item.read ? T.n100 : T.n200}`,
+                          borderRadius: T.rLg,
+                          textAlign: 'left', cursor: 'pointer',
+                          transition: 'all 0.1s',
+                          boxSizing: 'border-box',
+                        }}
+                        onMouseEnter={e => { e.currentTarget.style.background = T.brandLt; e.currentTarget.style.borderColor = T.brandBd }}
+                        onMouseLeave={e => { e.currentTarget.style.background = item.read ? T.n50 : T.white; e.currentTarget.style.borderColor = item.read ? T.n100 : T.n200 }}
+                        onFocus={e => { e.currentTarget.style.outline = `2px solid ${T.brand}`; e.currentTarget.style.outlineOffset = '2px' }}
+                        onBlur={e => { e.currentTarget.style.outline = 'none' }}
+                      >
+                        <div style={{ width: 36, height: 36, borderRadius: T.rMd, background: nBgs[i % nBgs.length], display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                          <MaterialSymbol name={item.icon} size={16} color={nColors[i % nColors.length]} />
                         </div>
-                      </div>
-                      {!item.read && <span style={{ width: 8, height: 8, borderRadius: '50%', background: T.brand, flexShrink: 0, marginTop: 6 }} aria-label="Непрочитано" />}
-                    </button>
-                  )
-                })}
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <p style={{ fontSize: 14, fontWeight: item.read ? 500 : 700, color: T.n900, lineHeight: 1.35 }}>{item.title}</p>
+                          <p style={{ fontSize: 12, color: T.n500, marginTop: 6, lineHeight: 1.6, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>{item.sub}</p>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 8 }}>
+                            <MaterialSymbol name="schedule" size={11} color={T.n400} />
+                            <span style={{ fontSize: 11, color: T.n400, lineHeight: 1.4 }}>{timeStr}</span>
+                          </div>
+                        </div>
+                        {!item.read && <span style={{ width: 8, height: 8, borderRadius: '50%', background: T.brand, flexShrink: 0, marginTop: 6 }} aria-label="Непрочитано" />}
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
             </div>
           </div>
