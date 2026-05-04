@@ -30,9 +30,11 @@ export default function AppConfirmDialog({
           <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FFF6F6]">
             <MaterialSymbol name="warning" size={18} color="#C53030" />
           </div>
-          <div>
+          <div className="min-w-0">
             <h3 className="text-base font-bold text-[#0A1628]">{title}</h3>
-            <p className="mt-1 text-sm text-[#6B7280]">{message}</p>
+            <p className="mt-1 break-words text-sm text-[#6B7280] [overflow-wrap:anywhere]">
+              {message}
+            </p>
           </div>
         </div>
 
