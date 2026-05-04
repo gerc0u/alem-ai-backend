@@ -225,10 +225,8 @@ export default function BoardFilters({
                   <button
                     type="button"
                     onClick={() => {
-                      onFilterUserChange('')
-                      onFilterStatusChange('')
-                      onFilterDateChange('')
-                      if (onFilterLabelChange) onFilterLabelChange('')
+                      onResetFilters()
+                      setDesktopFilterOpen(false)
                     }}
                     className="text-xs font-semibold text-[#1E88E5] hover:text-[#1878CA]"
                   >

@@ -692,6 +692,15 @@ export default function BoardPage() {
     }))
   }, [boardDetails, search, selectedSprintId, filterLabelId, filterUserId, filterStatus, filterDate])
 
+  const handleResetFilters = useCallback(() => {
+    setSelectedSprintId('')
+    setFilterUserId('')
+    setFilterStatus('')
+    setFilterDate('')
+    setSearch('')
+    setFilterLabelId('')
+  }, [])
+
   const quickActionTasks = useMemo(() => {
     if (!boardDetails) return [] as Array<{ id: string; title: string; columnName: string }>
 
@@ -1267,16 +1276,7 @@ export default function BoardPage() {
                 onApplyFilters={() => {
                   setToast('Фильтры применены')
                 }}
-                onResetFilters={() => {
-                  setFilterUserId('')
-                  setFilterStatus('')
-                  setFilterDate('')
-                  setSearch('')
-                  setFilterLabelId('')
-                  if (selectedBoardId) {
-                    void loadBoard(selectedBoardId, { force: true, silent: true })
-                  }
-                }}
+                onResetFilters={handleResetFilters}
                 boardName={boardDetails?.boardName ?? 'Alem Board'}
                 totalTasks={boardDetails?.totalTasks ?? 0}
                 isRefreshing={isRefreshing}
