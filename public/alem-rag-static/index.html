@@ -19,6 +19,9 @@
       --text-muted: #7e94b4;
       --teal: #1e88e5;
       --teal-dark: #1767cf;
+      --accent-grad-start: #2f8ef2;
+      --accent-grad-end: #1f74d6;
+      --accent-shadow: rgba(30, 136, 229, 0.18);
       --bot-bubble: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
       --bot-bubble-border: #dbe7f3;
       --accent-ring: rgba(30, 136, 229, 0.16);
@@ -480,7 +483,7 @@
       align-items: center;
       justify-content: flex-start;
       gap: 0.55rem;
-      background: linear-gradient(180deg, #2f8ef2 0%, #1f74d6 100%);
+      background: linear-gradient(180deg, var(--accent-grad-start) 0%, var(--accent-grad-end) 100%);
       color: #ffffff;
       border: 1px solid rgba(109, 174, 242, 0.34);
       border-radius: 14px;
@@ -887,11 +890,11 @@
       50% { opacity: 0.65; transform: scale(1.04); }
     }
     .bubble-user {
-      background: linear-gradient(135deg, #2f8ef2 0%, #1b6fd4 100%);
+      background: linear-gradient(135deg, var(--accent-grad-start) 0%, var(--accent-grad-end) 100%);
       color: #fff;
       border: none;
       border-radius: 18px 18px 8px 18px;
-      box-shadow: 0 12px 24px rgba(30, 136, 229, 0.18);
+      box-shadow: 0 12px 24px var(--accent-shadow);
       white-space: pre-wrap;
     }
     .bubble-bot {
@@ -1141,14 +1144,20 @@
       height: 46px;
       border-radius: 14px;
       border: none;
-      background: linear-gradient(135deg, #2f8ef2 0%, #1f74d6 100%);
+      background: linear-gradient(135deg, var(--accent-grad-start) 0%, var(--accent-grad-end) 100%);
       color: #fff;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
       transition: transform 0.12s, opacity 0.12s, box-shadow 0.12s;
-      box-shadow: 0 8px 18px rgba(30,136,229,0.18);
+      box-shadow: 0 8px 18px var(--accent-shadow);
+    }
+    .settings-hint {
+      margin-top: 0.45rem;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      color: #7e94b4;
     }
     .composer-send:hover:not(:disabled) {
       transform: scale(1.04);
@@ -1278,9 +1287,10 @@
         </div>
         <input type="file" id="chatBgFile" style="display:none" accept="image/png,image/jpeg,image/webp,image/gif" />
         <div class="bg-actions">
-          <button type="button" class="btn btn-ghost" id="chatBgUploadBtn">Загрузить фото</button>
+          <button type="button" class="btn btn-ghost" id="chatBgUploadBtn">Выбрать фото</button>
           <button type="button" class="btn btn-ghost" id="chatBgResetBtn">Сбросить фон</button>
         </div>
+        <div class="settings-hint" id="chatBgHint">Для фона можно выбрать сплошной цвет или открыть фото с устройства.</div>
       </div>
       <div class="sidebar-section">
         <div class="section-label">Напоминания</div>
@@ -1543,6 +1553,16 @@
       $("chatAccentColor").addEventListener("input", (e) => applyAccentColor(e.target.value || "#0d9488"));
       $("chatBackgroundType").addEventListener("change", () => {
         syncBackgroundControls();
+        const backgroundType = ($("chatBackgroundType").value || "default").toLowerCase();
+        if (backgroundType === "image") {
+          const currentImage = chatBgFileEl ? String(chatBgFileEl.dataset.bgData || "") : "";
+          if (currentImage.startsWith("data:image/")) {
+            applyChatBackground("image", currentImage);
+            return;
+          }
+          if (chatBgFileEl) chatBgFileEl.click();
+          return;
+        }
         applyChatBackgroundFromInputs();
       });
       $("chatBackgroundColor").addEventListener("input", () => applyChatBackgroundFromInputs());
@@ -1663,15 +1683,38 @@
         return "#" + [r, g, b].map((x) => x.toString(16).padStart(2, "0")).join("");
       }
 
+      function hexToRgba(hex, alpha) {
+        const raw = String(hex || "").trim();
+        if (!/^#[0-9a-fA-F]{6}$/.test(raw)) return "rgba(30, 136, 229, " + alpha + ")";
+        const n = parseInt(raw.slice(1), 16);
+        const r = (n >> 16) & 255;
+        const g = (n >> 8) & 255;
+        const b = n & 255;
+        return "rgba(" + r + ", " + g + ", " + b + ", " + alpha + ")";
+      }
+
       function applyAccentColor(hex) {
         const c = /^#[0-9a-fA-F]{6}$/.test(String(hex || "")) ? String(hex).toLowerCase() : "#0d9488";
+        const dark = darkenHex(c, -30);
+        const light = darkenHex(c, 12);
         document.documentElement.style.setProperty("--teal", c);
-        document.documentElement.style.setProperty("--teal-dark", darkenHex(c, -30));
+        document.documentElement.style.setProperty("--teal-dark", dark);
+        document.documentElement.style.setProperty("--accent-grad-start", light);
+        document.documentElement.style.setProperty("--accent-grad-end", dark);
+        document.documentElement.style.setProperty("--accent-ring", hexToRgba(c, 0.16));
+        document.documentElement.style.setProperty("--accent-shadow", hexToRgba(c, 0.22));
       }
 
       function syncBackgroundControls() {
         const t = (($("chatBackgroundType").value || "default").trim() || "default").toLowerCase();
         $("chatBgColorRow").style.display = t === "color" ? "flex" : "none";
+        if ($("chatBgHint")) {
+          $("chatBgHint").textContent = t === "image"
+            ? "При выборе режима \"Фото\" откроется выбор изображения с устройства."
+            : t === "color"
+              ? "Выбранный цвет будет применён к полотну чата после сохранения стиля."
+              : "Используется стандартный фон чата.";
+        }
       }
 
       function applyChatBackground(type, value) {
@@ -1702,7 +1745,11 @@
 
       function applyChatBackgroundFromInputs() {
         const t = ($("chatBackgroundType").value || "default").toLowerCase();
-        const v = t === "color" ? $("chatBackgroundColor").value : "";
+        const v = t === "color"
+          ? $("chatBackgroundColor").value
+          : t === "image" && chatBgFileEl && String(chatBgFileEl.dataset.bgData || "").startsWith("data:image/")
+            ? String(chatBgFileEl.dataset.bgData || "")
+            : "";
         applyChatBackground(t, v);
       }
 
@@ -1784,7 +1831,7 @@
           body.chat_background_value = $("chatBackgroundColor").value || "#f3f4f6";
         } else if (body.chat_background_type === "image") {
           body.chat_background_value = (chatBgFileEl && chatBgFileEl.dataset.bgData) ? chatBgFileEl.dataset.bgData : "";
-          if (!body.chat_background_value) throw new Error("Сначала загрузи фото для фона");
+          if (!body.chat_background_value) throw new Error("Сначала выбери фото для фона");
         }
         applyAccentColor(body.chat_accent_color);
         applyChatBackground(body.chat_background_type, body.chat_background_value);

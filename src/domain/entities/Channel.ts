@@ -86,6 +86,7 @@ export interface CreateChannelPostInput {
   attachmentUrl?: string
   attachmentType?: string
   attachmentSize?: number
+  metadata?: string | null
 }
 
 export interface UpdateChannelInput {

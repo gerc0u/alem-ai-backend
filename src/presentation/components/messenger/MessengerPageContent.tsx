@@ -3539,7 +3539,7 @@ export default function MessengerPageContent() {
                   attachmentUrl: post.attachmentUrl,
                   attachmentType: post.attachmentType,
                   attachmentSize: post.attachmentSize,
-                  metadata: null,
+                  metadata: post.metadata,
                   isEdited: false,
                   isForwarded: false,
                   originalSenderId: null,
@@ -3675,7 +3675,7 @@ export default function MessengerPageContent() {
                 attachmentUrl: post.attachmentUrl,
                 attachmentType: post.attachmentType,
                 attachmentSize: post.attachmentSize,
-                metadata: null,
+                metadata: post.metadata,
                 isEdited: false,
                 isForwarded: false,
                 originalSenderId: null,
@@ -4456,7 +4456,7 @@ export default function MessengerPageContent() {
               attachmentUrl: post.attachment_url || null,
               attachmentType: post.attachment_type || null,
               attachmentSize: post.attachment_size || null,
-              metadata: null,
+              metadata: post.metadata || null,
               isEdited: false,
               isForwarded: false,
               originalSenderId: null,
@@ -4716,6 +4716,7 @@ export default function MessengerPageContent() {
           attachmentUrl: payload.attachmentUrl || (payload.type !== 'text' ? payload.content : undefined),
           attachmentType: payload.attachmentType || (payload.type !== 'text' ? payload.type : undefined),
           attachmentSize: payload.attachmentSize || undefined,
+          metadata: payload.metadata ?? null,
         })
 
         // Fake the message result for UI update if needed, or better, use the post data
@@ -4731,7 +4732,7 @@ export default function MessengerPageContent() {
           attachmentUrl: sent.attachmentUrl,
           attachmentType: sent.attachmentType,
           attachmentSize: sent.attachmentSize,
-          metadata: null,
+          metadata: sent.metadata,
           isEdited: false,
           isForwarded: false,
           originalSenderId: null,
@@ -7606,7 +7607,9 @@ export default function MessengerPageContent() {
                   flexDirection: 'column',
                   gap: 2,
                   transition: 'padding-right 0.18s ease',
-                  background: 'transparent',
+                  ...themedChatCanvasStyle,
+                  backgroundRepeat: 'no-repeat',
+                  backgroundAttachment: 'local',
                 }}
               >
               <div

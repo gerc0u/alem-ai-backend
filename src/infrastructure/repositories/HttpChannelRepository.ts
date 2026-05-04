@@ -251,6 +251,7 @@ export class HttpChannelRepository {
         attachment_url: input.attachmentUrl ?? null,
         attachment_type: input.attachmentType ?? null,
         attachment_size: input.attachmentSize ?? null,
+        metadata: input.metadata ?? null,
       }),
     })
     return toChannelPostView((await response.json()) as ChannelPostViewDto)

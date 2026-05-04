@@ -324,7 +324,7 @@ export default function MessengerThemePanel({
                       <button
                         key={color}
                         type="button"
-                        onClick={() => onChange({ backgroundColorHex: color })}
+                        onClick={() => onChange({ backgroundType: 'color', backgroundColorHex: color })}
                         style={{
                           height: 42,
                           borderRadius: 14,
@@ -341,12 +341,12 @@ export default function MessengerThemePanel({
                   <input
                     type="color"
                     value={previewBackgroundColor}
-                    onChange={(event) => onChange({ backgroundColorHex: event.target.value })}
+                    onChange={(event) => onChange({ backgroundType: 'color', backgroundColorHex: event.target.value })}
                     style={{ width: 42, height: 42, border: 'none', background: 'transparent', cursor: 'pointer' }}
                   />
                   <input
                     value={normalizeHex(draft.backgroundColorHex) ?? previewBackgroundColor}
-                    onChange={(event) => onChange({ backgroundColorHex: event.target.value })}
+                    onChange={(event) => onChange({ backgroundType: 'color', backgroundColorHex: event.target.value })}
                     placeholder="#F3F7FD"
                     style={{
                       flex: 1,
