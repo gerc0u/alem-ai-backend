@@ -2080,6 +2080,7 @@ export default function CalendarPage() {
                     <div className="grid grid-cols-2 gap-2">
                       <input
                         type="date"
+                        min={new Date().toISOString().split('T')[0]}
                         value={eventForm.startAt.slice(0, 10)}
                         onChange={(event) => {
                           setEventForm((prev) => ({ ...prev, startAt: `${event.target.value}T${prev.startAt.slice(11, 16) || '09:00'}` }))
@@ -2108,6 +2109,7 @@ export default function CalendarPage() {
                     <div className="grid grid-cols-2 gap-2">
                       <input
                         type="date"
+                        min={eventForm.startAt.slice(0, 10) || new Date().toISOString().split('T')[0]}
                         value={eventForm.endAt.slice(0, 10)}
                         onChange={(event) => {
                           setEventForm((prev) => ({ ...prev, endAt: `${event.target.value}T${prev.endAt.slice(11, 16) || '10:00'}` }))
