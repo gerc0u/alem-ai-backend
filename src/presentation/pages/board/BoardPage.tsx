@@ -1104,31 +1104,48 @@ export default function BoardPage() {
     }
   }
 
-  const handleGlobalDragOver = useCallback((e: React.DragEvent) => {
+  useEffect(() => {
     if (!dragTaskState && !dragColumnId) return
 
-    const threshold = 100
-    const scrollSpeed = 20
+    const handleWindowDragOver = (e: DragEvent) => {
+      const threshold = 150
+      const maxSpeed = 35
 
-    // Vertical scroll for main board area
-    if (mainContainerRef.current) {
-      const rect = mainContainerRef.current.getBoundingClientRect()
-      if (e.clientY < rect.top + threshold) {
-        mainContainerRef.current.scrollTop -= scrollSpeed
-      } else if (e.clientY > rect.bottom - threshold) {
-        mainContainerRef.current.scrollTop += scrollSpeed
+      if (mainContainerRef.current) {
+        const rect = mainContainerRef.current.getBoundingClientRect()
+        // Top edge
+        if (e.clientY < rect.top + threshold) {
+          const dist = Math.max(0, rect.top + threshold - e.clientY)
+          const speed = (dist / threshold) * maxSpeed + 5
+          mainContainerRef.current.scrollTop -= speed
+        } 
+        // Bottom edge
+        else if (e.clientY > rect.bottom - threshold) {
+          const dist = Math.max(0, e.clientY - (rect.bottom - threshold))
+          const speed = (dist / threshold) * maxSpeed + 5
+          mainContainerRef.current.scrollTop += speed
+        }
+      }
+
+      if (columnsScrollRef.current) {
+        const rect = columnsScrollRef.current.getBoundingClientRect()
+        // Left edge
+        if (e.clientX < rect.left + threshold) {
+          const dist = Math.max(0, rect.left + threshold - e.clientX)
+          const speed = (dist / threshold) * maxSpeed + 5
+          columnsScrollRef.current.scrollLeft -= speed
+        } 
+        // Right edge
+        else if (e.clientX > rect.right - threshold) {
+          const dist = Math.max(0, e.clientX - (rect.right - threshold))
+          const speed = (dist / threshold) * maxSpeed + 5
+          columnsScrollRef.current.scrollLeft += speed
+        }
       }
     }
 
-    // Horizontal scroll for columns list
-    if (columnsScrollRef.current) {
-      const rect = columnsScrollRef.current.getBoundingClientRect()
-      if (e.clientX < rect.left + threshold) {
-        columnsScrollRef.current.scrollLeft -= scrollSpeed
-      } else if (e.clientX > rect.right - threshold) {
-        columnsScrollRef.current.scrollLeft += scrollSpeed
-      }
-    }
+    window.addEventListener('dragover', handleWindowDragOver)
+    return () => window.removeEventListener('dragover', handleWindowDragOver)
   }, [dragTaskState, dragColumnId])
 
   const runAdvanced = useCallback(async (
@@ -1190,7 +1207,6 @@ export default function BoardPage() {
   return (
     <main
       ref={mainContainerRef}
-      onDragOver={handleGlobalDragOver}
       className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-white"
       style={boardSurfaceStyle}
     >
@@ -1396,6 +1412,7 @@ export default function BoardPage() {
                     setDragTaskState({ taskId, sourceColumnId })
                   }}
                   onTaskDragEnd={() => setDragTaskState(null)}
+                  isTaskDragging={!!dragTaskState}
                   onColumnDragStart={(columnId) => {
                     setDragTaskState(null)
                     setDragColumnId(columnId)

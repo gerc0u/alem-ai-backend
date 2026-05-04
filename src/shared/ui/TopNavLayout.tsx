@@ -22,7 +22,7 @@ export default function TopNavLayout({
           Прокрутка здесь, а не на каждой странице: контент растёт по высоте, область под шапкой
           остаётся с фиксированной высотой (100vh − nav), появляется стандартный вертикальный скролл.
         */}
-        <div className="min-h-0 flex-1 overflow-auto overscroll-y-contain">
+        <div className="flex min-h-0 flex-1 flex-col overflow-auto overscroll-y-contain">
           <Outlet context={outletContext} />
         </div>
       </div>

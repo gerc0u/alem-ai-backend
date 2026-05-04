@@ -3844,8 +3844,11 @@ export default function MessengerPageContent() {
     void loadPinnedMessages(selectedChat.chat.id, selectedChat.chat.type)
 
     void loadMessages(selectedChat.chat.id, selectedChat.chat.type)
+    // We purposely omit 'activeChat' from the dependency array because loadMessages 
+    // updates the 'chats' state, which in turn recalculates 'activeChat' via useMemo.
+    // Including it would create an infinite loop of message loading.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    activeChat,
     activeChatId,
     channelDetails?.isSubscribed,
     clearSelectedMessages,

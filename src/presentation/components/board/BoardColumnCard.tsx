@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import type { BoardColumnViewModel } from '../../view-models/BoardViewModel'
 import MaterialSymbol from '../../../shared/ui/MaterialSymbol'
 
@@ -21,6 +21,7 @@ interface BoardColumnCardProps {
   onDeleteColumn: (columnId: string) => void
   canManageTasks?: boolean
   canManageColumn?: boolean
+  isTaskDragging?: boolean
 }
 
 const PRIORITY_BORDER: Record<string, string> = {
@@ -77,8 +78,11 @@ export default function BoardColumnCard({
   onDeleteColumn,
   canManageTasks = true,
   canManageColumn = true,
+  isTaskDragging = false,
 }: BoardColumnCardProps) {
+  const [isTaskOver, setIsTaskOver] = useState(false)
   const sectionRef = useRef<HTMLElement | null>(null)
+  const taskListRef = useRef<HTMLDivElement | null>(null)
   const isColumnBeingDragged = activeDragColumnId === column.id
   const isColumnDropTarget =
     !!activeDragColumnId && !isColumnBeingDragged && columnDropTargetId === column.id
@@ -91,6 +95,20 @@ export default function BoardColumnCard({
         event.dataTransfer.dropEffect = 'move'
         if (activeDragColumnId && !isColumnBeingDragged) {
           onColumnDragHover(column.id)
+        }
+
+        // Auto-scroll internal task list when dragging a task over the column
+        if (isTaskDragging && taskListRef.current) {
+          const container = taskListRef.current
+          const rect = container.getBoundingClientRect()
+          const threshold = 100 // Increased threshold
+          const scrollSpeed = 25 // Increased speed
+
+          if (event.clientY < rect.top + threshold) {
+            container.scrollTop -= scrollSpeed
+          } else if (event.clientY > rect.bottom - threshold) {
+            container.scrollTop += scrollSpeed
+          }
         }
       }}
       onDragLeave={() => {
@@ -109,6 +127,7 @@ export default function BoardColumnCard({
         isColumnDropTarget
           ? 'border-[#1E88E5] shadow-[0_0_0_3px_rgba(30,136,229,0.20),0_12px_26px_rgba(10,22,40,0.18)] -translate-y-1'
           : '',
+        isTaskOver && isTaskDragging ? 'border-[#1E88E5] bg-[#EBF4FE]/40' : '',
       ].join(' ')}
       style={{ background: 'rgba(247,249,252,0.88)', backdropFilter: 'blur(8px)' }}
     >
@@ -197,27 +216,40 @@ export default function BoardColumnCard({
 
       {/* Task drop zone */}
       <div
+        ref={taskListRef}
         className="flex flex-1 flex-col gap-2 overflow-y-auto p-2.5 [scrollbar-color:#C8D5E8_transparent] [scrollbar-width:thin]"
         style={{ minHeight: '80px' }}
         onDragOver={(e) => { 
           e.preventDefault()
           e.dataTransfer.dropEffect = 'move'
-
-          // Auto-scroll the column task list
-          const container = e.currentTarget
-          const rect = container.getBoundingClientRect()
-          const threshold = 40
-          const scrollSpeed = 10
-
-          if (e.clientY < rect.top + threshold) {
-            container.scrollTop -= scrollSpeed
-          } else if (e.clientY > rect.bottom - threshold) {
-            container.scrollTop += scrollSpeed
-          }
         }}
 
-        onDrop={() => onTaskDrop(column.id)}
+        onDragEnter={(e) => {
+          if (isTaskDragging) {
+            e.preventDefault()
+            setIsTaskOver(true)
+          }
+        }}
+        onDragLeave={(e) => {
+          // Check if we are actually leaving the container, not entering a child
+          const rect = e.currentTarget.getBoundingClientRect()
+          if (
+            e.clientX < rect.left ||
+            e.clientX >= rect.right ||
+            e.clientY < rect.top ||
+            e.clientY >= rect.bottom
+          ) {
+            setIsTaskOver(false)
+          }
+        }}
+        onDrop={() => {
+          setIsTaskOver(false)
+          onTaskDrop(column.id)
+        }}
       >
+        {isTaskOver && isTaskDragging && (
+          <div className="mb-2 h-20 w-full rounded-lg border-2 border-dashed border-[#1E88E5] bg-[#EBF4FE]/60" />
+        )}
         {column.tasks.map((task) => {
           const borderColor = PRIORITY_BORDER[task.priority] ?? '#C8D5E8'
           const isOverdue = task.dueAt ? new Date(task.dueAt) < new Date() : false
@@ -236,6 +268,13 @@ export default function BoardColumnCard({
               onDragStart={(e) => { 
                 e.stopPropagation()
                 e.dataTransfer.effectAllowed = 'move'
+                
+                // Set custom drag image for the task card
+                const target = e.currentTarget as HTMLElement
+                if (target) {
+                  e.dataTransfer.setDragImage(target, 150, 40)
+                }
+                
                 onTaskDragStart(task.id, column.id) 
               }}
               onDragEnd={onTaskDragEnd}
