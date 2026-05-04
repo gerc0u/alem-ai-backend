@@ -312,13 +312,35 @@ const fromLocalDateTimeInputValue = (value: string): string => {
   return Number.isNaN(parsed.valueOf()) ? '' : parsed.toISOString()
 }
 
+const toAllDayRange = (startInputValue: string, endInputValue: string): { startIso: string; endIso: string } | null => {
+  const startDatePart = startInputValue.slice(0, 10)
+  const endDatePart = endInputValue.slice(0, 10) || startDatePart
+
+  if (!startDatePart) return null
+
+  const start = new Date(`${startDatePart}T00:00`)
+  const endBase = new Date(`${endDatePart}T00:00`)
+
+  if (Number.isNaN(start.valueOf()) || Number.isNaN(endBase.valueOf())) {
+    return null
+  }
+
+  const end = new Date(endBase)
+  end.setDate(end.getDate() + 1)
+
+  return {
+    startIso: start.toISOString(),
+    endIso: end.toISOString(),
+  }
+}
+
 const getTimezoneOffsetMinutes = (): number => -new Date().getTimezoneOffset()
 
 const layoutDayEvents = (events: CalendarEventViewModel[]): PositionedEvent[] => {
   const timed = events
     .map((event) => {
       const start = event.isAllDay ? 0 : toMinutesOfDay(event.startTime, 0)
-      const rawEnd = event.isAllDay ? 60 : toMinutesOfDay(event.endTime, start + 60)
+      const rawEnd = event.isAllDay ? 24 * 60 : toMinutesOfDay(event.endTime, start + 60)
       const end = Math.max(start + 15, rawEnd)
 
       return {
@@ -904,8 +926,9 @@ export default function CalendarPage() {
   }, [anchorDate, openEventPreview, searchFocusEvent, searchTitle, selectedDayKey])
 
   const toEventPayload = useCallback((): CreateCalendarEventPayload | UpdateCalendarEventPayload | null => {
-    const startIso = fromLocalDateTimeInputValue(eventForm.startAt)
-    const endIso = fromLocalDateTimeInputValue(eventForm.endAt)
+    const allDayRange = eventForm.isAllDay ? toAllDayRange(eventForm.startAt, eventForm.endAt) : null
+    const startIso = allDayRange?.startIso ?? fromLocalDateTimeInputValue(eventForm.startAt)
+    const endIso = allDayRange?.endIso ?? fromLocalDateTimeInputValue(eventForm.endAt)
 
     const newErrors: Record<string, boolean> = {}
     if (!eventForm.title.trim()) newErrors.title = true
