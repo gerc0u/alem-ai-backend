@@ -17,6 +17,8 @@ import TaskDescriptionMarkdown from './TaskDescriptionMarkdown'
 type AttachmentPreviewKind = 'image' | 'video' | 'audio' | 'pdf' | 'text' | 'unsupported'
 
 interface AttachmentPreviewState {
+  attachmentId?: string
+  sourceUrl?: string
   fileName: string
   mimeType: string
   objectUrl: string
@@ -331,6 +333,7 @@ export default function TaskDetailModal({
   const visibleTaskAttachments = (task?.attachments ?? []).filter(
     (attachment) => !hiddenTaskAttachmentIds.includes(attachment.id),
   )
+  const previewableAttachments = visibleTaskAttachments.filter((attachment) => Boolean(attachment.downloadUrl))
 
   useEffect(() => {
     if (task) {
@@ -446,7 +449,7 @@ export default function TaskDetailModal({
     }
   }, [comments, onLoadAttachment, task])
 
-  const handleOpenAttachment = async (input: { url: string; fileName?: string; mimeType?: string; blob?: Blob }) => {
+  const handleOpenAttachment = async (input: { url: string; fileName?: string; mimeType?: string; blob?: Blob; attachmentId?: string }) => {
     const requestId = previewRequestIdRef.current + 1
     previewRequestIdRef.current = requestId
     setPreviewLoading(true)
@@ -471,6 +474,8 @@ export default function TaskDetailModal({
           URL.revokeObjectURL(current.objectUrl)
         }
         return {
+          attachmentId: input.attachmentId,
+          sourceUrl: input.url,
           fileName,
           mimeType,
           objectUrl,
@@ -489,6 +494,49 @@ export default function TaskDetailModal({
       }
     }
   }
+
+  const currentPreviewIndex = preview
+    ? previewableAttachments.findIndex((attachment) =>
+        (preview.attachmentId && attachment.id === preview.attachmentId) ||
+        (preview.sourceUrl && attachment.downloadUrl === preview.sourceUrl),
+      )
+    : -1
+
+  const canOpenPrevAttachment = currentPreviewIndex > 0
+  const canOpenNextAttachment = currentPreviewIndex >= 0 && currentPreviewIndex < previewableAttachments.length - 1
+
+  const openAttachmentByIndex = (index: number) => {
+    if (index < 0 || index >= previewableAttachments.length) return
+
+    const target = previewableAttachments[index]
+    void handleOpenAttachment({
+      attachmentId: target.id,
+      url: target.downloadUrl,
+      fileName: target.fileName,
+      mimeType: target.mimeType,
+    }).catch(() => {})
+  }
+
+  useEffect(() => {
+    if (!preview && !previewLoading) return
+
+    const handlePreviewNavigation = (event: KeyboardEvent) => {
+      if (event.key === 'ArrowLeft' && canOpenPrevAttachment) {
+        event.preventDefault()
+        openAttachmentByIndex(currentPreviewIndex - 1)
+      }
+
+      if (event.key === 'ArrowRight' && canOpenNextAttachment) {
+        event.preventDefault()
+        openAttachmentByIndex(currentPreviewIndex + 1)
+      }
+    }
+
+    document.addEventListener('keydown', handlePreviewNavigation)
+    return () => {
+      document.removeEventListener('keydown', handlePreviewNavigation)
+    }
+  }, [preview, previewLoading, canOpenPrevAttachment, canOpenNextAttachment, currentPreviewIndex, previewableAttachments])
 
   const handleOpenPreviewInNewTab = () => {
     if (!preview?.objectUrl) return
@@ -1323,9 +1371,34 @@ export default function TaskDetailModal({
             <header className="flex items-center justify-between gap-3 border-b border-[#E1E7F2] bg-[#F8F9FD] px-4 py-3 sm:px-6">
               <div className="min-w-0">
                 <p className="truncate text-sm font-bold text-[#0A1628]">{preview?.fileName || 'Вложение'}</p>
-                <p className="mt-1 text-xs text-[#6F86A8]">{preview?.mimeType || 'Файл'}</p>
+                <p className="mt-1 text-xs text-[#6F86A8]">
+                  {preview?.mimeType || 'Файл'}
+                  {currentPreviewIndex >= 0 ? ` • ${currentPreviewIndex + 1} из ${previewableAttachments.length}` : ''}
+                </p>
               </div>
               <div className="flex items-center gap-2">
+                {preview && previewableAttachments.length > 1 ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => openAttachmentByIndex(currentPreviewIndex - 1)}
+                      disabled={!canOpenPrevAttachment}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#DDE3EE] bg-white px-3 text-xs font-semibold text-[#334E73] transition hover:bg-[#F3F7FE] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <MaterialSymbol name="chevron_left" size={16} color="currentColor" />
+                      <span>Предыдущий</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openAttachmentByIndex(currentPreviewIndex + 1)}
+                      disabled={!canOpenNextAttachment}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#DDE3EE] bg-white px-3 text-xs font-semibold text-[#334E73] transition hover:bg-[#F3F7FE] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <span>Следующий</span>
+                      <MaterialSymbol name="chevron_right" size={16} color="currentColor" />
+                    </button>
+                  </>
+                ) : null}
                 {preview ? (
                   <>
                     <button
@@ -1363,7 +1436,31 @@ export default function TaskDetailModal({
                   <div className="h-8 w-8 animate-spin rounded-full border-[3px] border-[#1E88E5] border-t-transparent" />
                 </div>
               ) : preview ? (
-                <AttachmentPreviewBody preview={preview} />
+                <div className="relative h-full">
+                  {previewableAttachments.length > 1 && canOpenPrevAttachment ? (
+                    <button
+                      type="button"
+                      onClick={() => openAttachmentByIndex(currentPreviewIndex - 1)}
+                      className="absolute left-3 top-1/2 z-10 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/60 bg-[#0F172A]/74 text-white shadow-[0_12px_30px_rgba(10,22,40,0.28)] transition hover:bg-[#163056]"
+                      aria-label="Предыдущее вложение"
+                    >
+                      <MaterialSymbol name="chevron_left" size={22} color="currentColor" />
+                    </button>
+                  ) : null}
+
+                  {previewableAttachments.length > 1 && canOpenNextAttachment ? (
+                    <button
+                      type="button"
+                      onClick={() => openAttachmentByIndex(currentPreviewIndex + 1)}
+                      className="absolute right-3 top-1/2 z-10 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/60 bg-[#0F172A]/74 text-white shadow-[0_12px_30px_rgba(10,22,40,0.28)] transition hover:bg-[#163056]"
+                      aria-label="Следующее вложение"
+                    >
+                      <MaterialSymbol name="chevron_right" size={22} color="currentColor" />
+                    </button>
+                  ) : null}
+
+                  <AttachmentPreviewBody preview={preview} />
+                </div>
               ) : (
                 <div className="flex h-full items-center justify-center rounded-2xl border border-dashed border-[#C8D5E8] bg-white/70 text-sm text-[#6F86A8]">
                   Предпросмотр недоступен
