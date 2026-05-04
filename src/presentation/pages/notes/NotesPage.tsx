@@ -428,12 +428,12 @@ export default function NotesPage() {
     if (!note) return
     setSaving(true)
     try {
-      const ps = await api(`/api/v1/notes/${note.id}/attachments/presign`, { method: 'POST', body: JSON.stringify({ mime_type: file.type, size_bytes: file.size }) })
-      const d = ps?.data ?? ps; const uploadUrl = d?.upload_url ?? d?.uploadUrl; const attachmentId = d?.attachment_id ?? d?.attachmentId
-      if (!uploadUrl || !attachmentId) throw new Error('Не удалось получить ссылку загрузки')
-      const put = await fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file })
-      if (!put.ok) throw new Error('Не удалось загрузить изображение')
-      const n = noteOf(await api(`/api/v1/notes/${note.id}/attachments/${attachmentId}/complete`, { method: 'POST' }))
+      const formData = new FormData()
+      formData.append('file', file)
+      const res = await api(`/api/v1/notes/${note.id}/attachments/upload`, { method: 'POST', body: formData })
+      const data = res?.data ?? res
+      const n = noteOf(data.note)
+      const attachmentId = data.attachment_id
       setNote(n); upsert(n); addBlock({ id: bid('img'), type: 'image', attachmentId, alt: file.name })
     } catch (e) { setErr(e instanceof Error ? e.message : 'Не удалось прикрепить изображение') }
     finally { setSaving(false) }
