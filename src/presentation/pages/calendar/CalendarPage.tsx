@@ -105,6 +105,28 @@ interface CalendarToastItem {
   variant: 'success' | 'error' | 'warning'
 }
 
+const getErrorStatus = (error: unknown): number | null => {
+  if (error && typeof error === 'object' && 'status' in error) {
+    const status = (error as { status?: unknown }).status
+    return typeof status === 'number' ? status : null
+  }
+
+  return null
+}
+
+const rangesOverlap = (startA: string, endA: string, startB: string, endB: string): boolean => {
+  const startATime = new Date(startA).valueOf()
+  const endATime = new Date(endA).valueOf()
+  const startBTime = new Date(startB).valueOf()
+  const endBTime = new Date(endB).valueOf()
+
+  if ([startATime, endATime, startBTime, endBTime].some((value) => Number.isNaN(value))) {
+    return false
+  }
+
+  return startATime < endBTime && endATime > startBTime
+}
+
 
 const isReminderPresetValue = (value: string): boolean =>
   value === '' || REMINDER_PRESET_OPTIONS.some((option) => option.value === value && option.value !== REMINDER_CUSTOM_VALUE)
@@ -927,6 +949,25 @@ export default function CalendarPage() {
 
   }, [eventForm])
 
+  const findConflictingEvent = useCallback((
+    payload: CreateCalendarEventPayload | UpdateCalendarEventPayload,
+    options?: { excludeEventId?: string },
+  ): CalendarEventViewModel | null => {
+    const excludeEventId = options?.excludeEventId ?? ''
+
+    for (const event of viewModel.events) {
+      if (excludeEventId && event.id === excludeEventId) {
+        continue
+      }
+
+      if (rangesOverlap(payload.startTime, payload.endTime, event.startTime, event.endTime)) {
+        return event
+      }
+    }
+
+    return null
+  }, [viewModel.events])
+
 
 
   const filteredEvents = useMemo(() => {
@@ -1032,6 +1073,12 @@ export default function CalendarPage() {
     const payload = toEventPayload()
     if (!payload) return
 
+    const conflictingEvent = findConflictingEvent(payload)
+    if (conflictingEvent) {
+      setActionError(`Это время уже занято: «${conflictingEvent.title}» (${conflictingEvent.timeLabel}).`)
+      return
+    }
+
     setActionLoading(true)
     setActionError('')
     try {
@@ -1040,7 +1087,12 @@ export default function CalendarPage() {
       setIsEventEditorOpen(false)
       await Promise.all([loadCalendar({ force: true }), loadSecondaryData()])
     } catch (error) {
-      setActionError(getErrorMessage(error, 'Не удалось создать событие.'))
+      if (getErrorStatus(error) === 409) {
+        await Promise.all([loadCalendar({ force: true }), loadSecondaryData()])
+        setActionError('Это время уже занято другим событием. Выберите другой интервал.')
+      } else {
+        setActionError(getErrorMessage(error, 'Не удалось создать событие.'))
+      }
     } finally {
       setActionLoading(false)
     }
@@ -1055,6 +1107,12 @@ export default function CalendarPage() {
     const payload = toEventPayload()
     if (!payload) return
 
+    const conflictingEvent = findConflictingEvent(payload, { excludeEventId: selectedEventId })
+    if (conflictingEvent) {
+      setActionError(`Это время уже занято: «${conflictingEvent.title}» (${conflictingEvent.timeLabel}).`)
+      return
+    }
+
     setActionLoading(true)
     setActionError('')
     try {
@@ -1063,7 +1121,12 @@ export default function CalendarPage() {
       setIsEventEditorOpen(false)
       await Promise.all([loadCalendar({ force: true }), loadSecondaryData(), selectEvent(selectedEventId)])
     } catch (error) {
-      setActionError(getErrorMessage(error, 'Не удалось обновить событие.'))
+      if (getErrorStatus(error) === 409) {
+        await Promise.all([loadCalendar({ force: true }), loadSecondaryData(), selectEvent(selectedEventId)])
+        setActionError('Это время уже занято другим событием. Выберите другой интервал.')
+      } else {
+        setActionError(getErrorMessage(error, 'Не удалось обновить событие.'))
+      }
     } finally {
       setActionLoading(false)
     }
