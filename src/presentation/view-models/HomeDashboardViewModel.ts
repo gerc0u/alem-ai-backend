@@ -255,7 +255,7 @@ export const toHomeDashboardViewModel = (data: HomeDashboardData): HomeDashboard
         days: data.cycleTime.avg_cycle_days,
       } : undefined,
       reopenRate: data.reopenRate?.reopen_rate_percent,
-      workload: data.workload?.items.map(i => {
+      workload: data.workload?.items?.map(i => {
         let name = i.name
         if (name === 'high') name = 'Высокий'
         else if (name === 'medium') name = 'Средний'
@@ -263,17 +263,17 @@ export const toHomeDashboardViewModel = (data: HomeDashboardData): HomeDashboard
         else if (name === 'none') name = 'Без приоритета'
         else if (name === 'unknown') name = 'Неизвестно'
         return { name, value: i.count }
-      }),
+      }) || [],
       capacity: data.capacity ? {
         usage: data.capacity.usage_percent,
         active: data.capacity.active_task_count,
       } : undefined,
-      efficiencyTrend: data.efficiencyTrend?.data_points.map(p => ({
+      efficiencyTrend: data.efficiencyTrend?.data_points?.map(p => ({
         date: toShortDate(p.date),
         value: p.efficiency_percent,
-      })),
-      overdueTasks: data.overdueTasks?.map(t => ({ id: t.id, title: t.title, days: t.days_overdue })),
-      staleTasks: data.staleTasks?.map(t => ({ id: t.id, title: t.title, days: t.days_since_last_activity })),
+      })) || [],
+      overdueTasks: (data.overdueTasks || []).map(t => ({ id: t.id, title: t.title, days: t.days_overdue })),
+      staleTasks: (data.staleTasks || []).map(t => ({ id: t.id, title: t.title, days: t.days_since_last_activity })),
     },
   }
 }

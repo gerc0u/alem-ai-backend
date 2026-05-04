@@ -467,7 +467,7 @@ export default function DashboardPage() {
 
   /** Схлопываем одинаковые заголовки уведомлений в одну строку (меньше «каши» в ленте). */
   const recentNotifsGrouped = useMemo(() => {
-    const raw = dashboardData.notifications.slice(0, 12)
+    const raw = (dashboardData.notifications || []).slice(0, 12)
     const order: string[] = []
     const map = new Map<string, { item: HomeDashboardViewModel['notifications'][number]; count: number }>()
     for (const item of raw) {
@@ -485,7 +485,7 @@ export default function DashboardPage() {
     return order.map((k) => map.get(k)!)
   }, [dashboardData.notifications])
   const avgLoad    = dynamics_data ? Math.round(dynamics_data.average_load) : 0
-  const unreadCount = dashboardData.notifications.filter(n => !n.read).length
+  const unreadCount = (dashboardData.notifications || []).filter(n => !n.read).length
 
   const greetingText = useMemo(() => `Добрый день, ${userName}!`, [userName])
   const taglineText = useMemo(
@@ -538,8 +538,8 @@ export default function DashboardPage() {
           homeDashboardController.load({ force: true, period: selectedPeriod, boardId: selectedBoardId }),
           authController.bootstrap()
         ])
-        if (cancelled) return
-        const statsWithBgs = dm.stats.map(s => ({
+        if (cancelled || !dm) return
+        const statsWithBgs = (dm.stats || []).map(s => ({
           ...s,
           backgroundImage:
             s.id === 'tasks'    ? taskcardbg :
@@ -997,7 +997,7 @@ export default function DashboardPage() {
                     </div>
                   </div>
                   <div style={{ flex: 1, padding: '4px 8px 12px 2px' }}>
-                    <ResponsiveContainer width="100%" height={270} minWidth={0}>
+                    <ResponsiveContainer width="100%" height={270} minWidth={0} minHeight={0}>
                       <AreaChart data={weeklyData} margin={{ top: 12, right: 18, bottom: 4, left: -22 }}>
                         <defs>
                           <linearGradient id="ag-current" x1="0" y1="0" x2="0" y2="1">
@@ -1146,7 +1146,7 @@ export default function DashboardPage() {
                       </h3>
                     </div>
                     <div style={{ flex: 1, padding: '8px 8px 6px 0' }}>
-                      <ResponsiveContainer width="100%" height={190} minWidth={0}>
+                      <ResponsiveContainer width="100%" height={190} minWidth={0} minHeight={0}>
                         <BarChart
                           data={taskStatusData}
                           layout="vertical"
@@ -1301,7 +1301,7 @@ export default function DashboardPage() {
                     <div className="xl:col-span-4" style={{ background: T.white, border: `1px solid ${T.n200}`, borderRadius: T.rMd, padding: '16px', boxShadow: T.shadowSm, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                       <SL>Распределение нагрузки</SL>
                       <div style={{ flex: 'none', height: 200, marginTop: 10, position: 'relative', minWidth: 0 }}>
-                        <ResponsiveContainer width="100%" height="100%" debounce={100} minWidth={0}>
+                        <ResponsiveContainer width="100%" height="100%" debounce={100} minWidth={0} minHeight={0}>
                           <PieChart>
                             <Pie
                               data={workload || [{ name: 'Нет данных', value: 1 }]}
@@ -1335,7 +1335,7 @@ export default function DashboardPage() {
                     <div className="xl:col-span-4" style={{ background: T.white, border: `1px solid ${T.n200}`, borderRadius: T.rMd, padding: '16px', boxShadow: T.shadowSm, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                       <SL>Тренд эффективности</SL>
                       <div style={{ flex: 'none', height: 200, marginTop: 12, position: 'relative', minWidth: 0 }}>
-                        <ResponsiveContainer width="100%" height="100%" debounce={100} minWidth={0}>
+                        <ResponsiveContainer width="100%" height="100%" debounce={100} minWidth={0} minHeight={0}>
                           <LineChart data={efficiencyTrend} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                             <CartesianGrid vertical={false} stroke={T.n100} strokeDasharray="3 3" />
                             <XAxis dataKey="date" hide />
@@ -1912,7 +1912,7 @@ export default function DashboardPage() {
               {/* Body */}
               <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', scrollbarGutter: 'stable' }}>
                 <div style={{ padding: '16px 20px 30px 22px', display: 'flex', flexDirection: 'column', gap: 12, boxSizing: 'border-box' }}>
-                  {dashboardData.notifications.length === 0 ? (
+                  {(!dashboardData.notifications || dashboardData.notifications.length === 0) ? (
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '48px 0' }}>
                       <div style={{ width: 44, height: 44, borderRadius: T.rLg, background: T.n100, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
                         <MaterialSymbol name="notifications_none" size={22} color={T.n300} />

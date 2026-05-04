@@ -431,13 +431,13 @@ export const toBoardCommentsViewModel = (comments: BoardComment[]): BoardComment
 
 export const toOrgStatsViewModel = (stats: OrgKanbanStats): OrgStatsViewModel => ({
   stateBodyId: stats.stateBodyId,
-  summary: stats.summary.map((item) => ({ status: item.status, count: item.count })),
-  projects: stats.projects.map((item) => ({
+  summary: (stats.summary || []).map((item) => ({ status: item.status, count: item.count })),
+  projects: (stats.projects || []).map((item) => ({
     boardName: item.boardName,
     totalTasks: item.totalTasks,
-    statuses: item.statuses.map((status) => ({ status: status.status, count: status.count })),
+    statuses: (item.statuses || []).map((status) => ({ status: status.status, count: status.count })),
   })),
-  closedBy: stats.closedBy.map((item) => ({
+  closedBy: (stats.closedBy || []).map((item) => ({
     userId: item.userId,
     fullName: item.fullName,
     closedCount: item.closedCount,
