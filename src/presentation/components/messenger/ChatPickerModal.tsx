@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { 
   X, 
@@ -21,7 +21,7 @@ interface UnifiedChat {
   group_avatar?: string
   channel_name?: string
   channel_avatar?: string
-  last_message?: any
+  last_message?: unknown
 }
 
 interface ChatPickerModalProps {
@@ -38,13 +38,7 @@ export default function ChatPickerModal({ isOpen, onClose, onSelect, title = 'П
   const [activeTab, setActiveTab] = useState<'all' | 'personal' | 'group'>('all')
   const session = useMemo(() => new LocalStorageAuthSessionStore(), [])
 
-  useEffect(() => {
-    if (isOpen) {
-      loadChats()
-    }
-  }, [isOpen])
-
-  const loadChats = async () => {
+  const loadChats = useCallback(async () => {
     try {
       setLoading(true)
       const response = await authorizedFetch(session, '/api/v1/chats/unified')
@@ -55,7 +49,13 @@ export default function ChatPickerModal({ isOpen, onClose, onSelect, title = 'П
     } finally {
       setLoading(false)
     }
-  }
+  }, [session])
+
+  useEffect(() => {
+    if (isOpen) {
+      void loadChats()
+    }
+  }, [isOpen, loadChats])
 
   const filteredChats = chats.filter((chat) => {
     if (chat.type === 'channel') return false
@@ -138,7 +138,7 @@ export default function ChatPickerModal({ isOpen, onClose, onSelect, title = 'П
               ].map((tab) => (
                 <button
                   key={tab.id}
-                  onClick={() => setActiveTab(tab.id as any)}
+                  onClick={() => setActiveTab(tab.id as 'all' | 'personal' | 'group')}
                   className={`flex-1 py-2 text-sm font-semibold rounded-xl transition-all ${
                     activeTab === tab.id 
                       ? 'bg-white text-blue-600 shadow-sm' 

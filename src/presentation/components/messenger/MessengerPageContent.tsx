@@ -44,7 +44,7 @@ import PinnedIcon from './PinnedIcon'
 import UserProfileModal from './UserProfileModal'
 import VideoMessageRecordingPreview from './VideoMessageRecordingPreview'
 import DriveFilePickerModal from './DriveFilePickerModal'
-// @ts-ignore
+// @ts-expect-error: drive-src uses internal legacy logic
 import { grantPermission } from '../../pages/alemdrive/drive-src/api/files'
 import { QrLoginPanel } from '../auth/QrLoginPanel'
 import { useCallManager } from '../../calls/useCallManager'
@@ -3845,10 +3845,8 @@ export default function MessengerPageContent() {
 
     void loadMessages(selectedChat.chat.id, selectedChat.chat.type)
   }, [
+    activeChat,
     activeChatId,
-    activeChat?.chat.id,
-    activeChat?.chat.type,
-    activeChat?.isDraft,
     channelDetails?.isSubscribed,
     clearSelectedMessages,
     loadMessages,
@@ -5009,7 +5007,7 @@ export default function MessengerPageContent() {
     }
   }, [activeChat, activeChatId, activeGroupMembers, attachmentToUpload, chatRepository, sendChatPayload, sendSmartAgentMessage])
 
-  const handleDriveFileSelect = useCallback(async (file: any) => {
+  const handleDriveFileSelect = useCallback(async (file: { id: string; name: string; size?: number; mime_type?: string }) => {
     setIsDrivePickerOpen(false)
     setIsSending(true)
     try {

@@ -10,6 +10,12 @@ import type {
   SmartAgentMeetingCreatedData,
   SmartAgentReminderSetData,
   SmartAgentTaskCreatedData,
+  SmartAgentActionConfirmationData,
+  SmartAgentUsersListData,
+  SmartAgentTaskListData,
+  SmartAgentCalendarEventsData,
+  SmartAgentBoardListData,
+  SmartAgentActionItem,
 } from '../../pages/alemai/smart-agent/types';
 
 interface SmartAgentWidgetRendererProps {
@@ -25,7 +31,7 @@ export const SmartAgentWidgetRenderer: React.FC<SmartAgentWidgetRendererProps> =
 }) => {
   if (!widget || !widget.type) return null;
 
-  const renderActionConfirmation = (data: any) => {
+  const renderActionConfirmation = (data: SmartAgentActionConfirmationData) => {
     const actions = data?.actions || data?.planned_actions || [];
     return (
       <div style={styles.confirmationCard}>
@@ -37,7 +43,7 @@ export const SmartAgentWidgetRenderer: React.FC<SmartAgentWidgetRendererProps> =
           </div>
         </div>
         <div style={styles.confirmationBody}>
-          {actions.map((action: any, index: number) => (
+          {actions.map((action: SmartAgentActionItem | string, index: number) => (
             <div key={index} style={styles.actionItem}>
               <MS name="chevron_right" size={18} color={C.inkMuted} />
               <span>{typeof action === 'string' ? action : action.summary || action.tool}</span>
@@ -71,7 +77,7 @@ export const SmartAgentWidgetRenderer: React.FC<SmartAgentWidgetRendererProps> =
     );
   };
 
-  const renderUserList = (data: any) => {
+  const renderUserList = (data: SmartAgentUsersListData) => {
     const users: SmartAgentUserItem[] = Array.isArray(data) ? data : data?.users || [];
     if (users.length === 0) return null;
 
@@ -104,7 +110,7 @@ export const SmartAgentWidgetRenderer: React.FC<SmartAgentWidgetRendererProps> =
     );
   };
 
-  const renderTaskList = (data: any) => {
+  const renderTaskList = (data: SmartAgentTaskListData) => {
     const tasks: SmartAgentTaskItem[] = Array.isArray(data) ? data : data?.tasks || [];
     if (tasks.length === 0) return null;
 
@@ -136,7 +142,7 @@ export const SmartAgentWidgetRenderer: React.FC<SmartAgentWidgetRendererProps> =
     );
   };
 
-  const renderCalendarEvents = (data: any) => {
+  const renderCalendarEvents = (data: SmartAgentCalendarEventsData) => {
     const events: SmartAgentCalendarEventItem[] = Array.isArray(data) ? data : data?.events || [];
     if (events.length === 0) return null;
 
@@ -236,7 +242,7 @@ export const SmartAgentWidgetRenderer: React.FC<SmartAgentWidgetRendererProps> =
     );
   };
 
-  const renderBoardList = (data: any) => {
+  const renderBoardList = (data: SmartAgentBoardListData) => {
     const boards: SmartAgentBoardItem[] = Array.isArray(data) ? data : data?.boards || [];
     if (boards.length === 0) return null;
 
@@ -261,15 +267,15 @@ export const SmartAgentWidgetRenderer: React.FC<SmartAgentWidgetRendererProps> =
 
   switch (widget.type) {
     case 'action_confirmation':
-      return renderActionConfirmation(widget.data);
+      return renderActionConfirmation(widget.data as SmartAgentActionConfirmationData);
     case 'action_cancelled':
       return renderActionCancelled();
     case 'user_list':
-      return renderUserList(widget.data);
+      return renderUserList(widget.data as SmartAgentUsersListData);
     case 'task_list':
-      return renderTaskList(widget.data);
+      return renderTaskList(widget.data as SmartAgentTaskListData);
     case 'calendar_events':
-      return renderCalendarEvents(widget.data);
+      return renderCalendarEvents(widget.data as SmartAgentCalendarEventsData);
     case 'meeting_created':
       return renderMeetingCreated(widget.data as SmartAgentMeetingCreatedData);
     case 'task_created':
@@ -277,7 +283,7 @@ export const SmartAgentWidgetRenderer: React.FC<SmartAgentWidgetRendererProps> =
     case 'reminder_set':
       return renderReminderSet(widget.data as SmartAgentReminderSetData);
     case 'board_list':
-      return renderBoardList(widget.data);
+      return renderBoardList(widget.data as SmartAgentBoardListData);
     default:
       return (
         <div style={styles.genericWidget}>

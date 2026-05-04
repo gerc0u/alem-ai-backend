@@ -236,7 +236,21 @@ const isDarkColor = (value: string): boolean => {
   return luminance < 0.58
 }
 
-const buildOutgoingPalette = (value: string | null | undefined) => {
+interface MessagePalette {
+  solid: string
+  gradientStart: string
+  soft: string
+  softStrong: string
+  border: string
+  shadow: string
+  text: string
+  textMuted: string
+  badgeBg: string
+  badgeText: string
+  accent: string
+}
+
+function buildOutgoingPalette(value?: string | null): MessagePalette {
   const themed = normalizeHexColor(value)
   const base = themed && !isDarkColor(themed) ? themed : '#0A84FF'
   const isDark = isDarkColor(base)
@@ -271,7 +285,7 @@ const renderTaggedText = (
   text: string,
   msgId: string,
   isMe: boolean,
-  outgoingPalette: any,
+  outgoingPalette: MessagePalette,
   emojiOnlyMessage = false,
 ) => {
   const emojiSize = emojiOnlyMessage ? 30 : 22
@@ -1913,11 +1927,11 @@ export default function MessageBubble({ msg, showSenderLabel, onOpenImage, onOpe
           </div>
           {msg.raw.metadata && !isMe && (
             (() => {
-              const widgetData = parseJsonRecord(msg.raw.metadata) as any
+              const widgetData = parseJsonRecord(msg.raw.metadata) as Record<string, unknown>
               if (widgetData && widgetData.type) {
                 return (
                   <SmartAgentWidgetRenderer 
-                    widget={widgetData as SmartAgentWidget} 
+                    widget={widgetData as unknown as SmartAgentWidget} 
                     onConfirm={onConfirm}
                     onCancel={onCancel}
                   />

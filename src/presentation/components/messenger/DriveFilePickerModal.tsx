@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { 
   X, 
@@ -14,7 +14,7 @@ import {
   FileCode,
   Archive
 } from 'lucide-react'
-// @ts-ignore
+// @ts-expect-error: drive-src uses internal legacy logic
 import { listFiles, listOwnItems, listSharedItems, listRecentFiles } from '../../pages/alemdrive/drive-src/api/files'
 import MS from '../../../shared/ui/MaterialSymbol'
 import { C } from '../../pages/dashboard/model/constants'
@@ -47,22 +47,7 @@ export default function DriveFilePickerModal({ isOpen, onClose, onSelect }: Driv
   const [mode, setMode] = useState<DriveMode>('my-drive')
   const [path, setPath] = useState<{ id: string; name: string }[]>([{ id: 'root', name: 'Мой диск' }])
 
-  useEffect(() => {
-    if (isOpen) {
-      loadFiles('root')
-      setFolderHistory([])
-      setPath([{ id: 'root', name: 'Мой диск' }])
-      setMode('my-drive')
-    }
-  }, [isOpen])
-
-  useEffect(() => {
-    if (isOpen) {
-      loadFiles(currentFolderId)
-    }
-  }, [currentFolderId, mode])
-
-  const loadFiles = async (folderId: string) => {
+  const loadFiles = useCallback(async (folderId: string) => {
     try {
       setLoading(true)
       let data: DriveFile[] = []
@@ -85,7 +70,22 @@ export default function DriveFilePickerModal({ isOpen, onClose, onSelect }: Driv
     } finally {
       setLoading(false)
     }
-  }
+  }, [mode])
+
+  useEffect(() => {
+    if (isOpen) {
+      void loadFiles('root')
+      setFolderHistory([])
+      setPath([{ id: 'root', name: 'Мой диск' }])
+      setMode('my-drive')
+    }
+  }, [isOpen, loadFiles])
+
+  useEffect(() => {
+    if (isOpen) {
+      void loadFiles(currentFolderId)
+    }
+  }, [currentFolderId, mode, isOpen, loadFiles])
 
   const handleFolderClick = (folder: DriveFile) => {
     setFolderHistory((prev) => [...prev, currentFolderId])

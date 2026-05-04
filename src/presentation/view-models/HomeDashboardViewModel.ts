@@ -72,7 +72,7 @@ export interface HomeDashboardViewModel {
     sub: string
     read: boolean
     color: string
-    metadata?: Record<string, any>
+    metadata?: Record<string, unknown>
   }>
   services: Array<{
     id: number

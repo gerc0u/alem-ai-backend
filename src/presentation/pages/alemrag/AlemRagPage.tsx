@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import { LocalStorageAuthSessionStore } from '../../../infrastructure/storage/LocalStorageAuthSessionStore'
 
 const LEGACY_STORAGE = {
@@ -33,8 +33,6 @@ const getIframePath = () => new URL(`${APP_BASE_URL}alem-rag-static/index.html`,
 export default function AlemRagPage() {
   const sessionStore = useMemo(() => new LocalStorageAuthSessionStore(), [])
   const accessToken = sessionStore.getTokens()?.accessToken?.trim() || ''
-  const [iframeSrc, setIframeSrc] = useState(() => getIframePath())
-
   useEffect(() => {
     const ragApiBase = getRagApiBase()
     if (window.sessionStorage.getItem(LEGACY_STORAGE.apiBase)?.trim() !== ragApiBase) {
@@ -55,18 +53,14 @@ export default function AlemRagPage() {
       )
       window.sessionStorage.removeItem(LEGACY_STORAGE.guest)
       window.sessionStorage.setItem(LEGACY_STORAGE.showWelcomeBubble, '1')
-      setIframeSrc(getIframePath())
-      return
     }
-
-    setIframeSrc(getIframePath())
   }, [accessToken])
 
   return (
     <div className="h-full min-h-0 overflow-hidden bg-[#f3f4f6]">
       <iframe
-        key={iframeSrc}
-        src={iframeSrc}
+        key={accessToken}
+        src={getIframePath()}
         title="Alem RAG"
         className="block h-full min-h-0 w-full border-0 bg-transparent"
       />

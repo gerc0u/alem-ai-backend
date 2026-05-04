@@ -23,7 +23,7 @@ export interface HomeNotification {
   type: string
   isRead: boolean
   createdAt: string
-  metadata?: Record<string, any>
+  metadata?: Record<string, unknown>
 }
 
 export interface HomeUpcomingEvent {

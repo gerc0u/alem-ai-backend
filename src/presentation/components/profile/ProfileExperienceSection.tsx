@@ -352,7 +352,6 @@ function LicenseCard({
   )
 }
 
-const buildObjectUrl = (file: File | null): string => (file ? URL.createObjectURL(file) : '')
 
 export default function ProfileExperienceSection({
   educations,
@@ -376,6 +375,7 @@ export default function ProfileExperienceSection({
   const [editingLicenseId, setEditingLicenseId] = useState<number | null>(null)
   const [educationError, setEducationError] = useState('')
   const [licenseError, setLicenseError] = useState('')
+
   const [confirmDeleteEducation, setConfirmDeleteEducation] = useState<ProfileEducationViewModel | null>(null)
   const [confirmDeleteLicense, setConfirmDeleteLicense] = useState<ProfileLicenseCertificationViewModel | null>(null)
 
@@ -407,18 +407,34 @@ export default function ProfileExperienceSection({
   const attachmentInputRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
-    const nextPreview = buildObjectUrl(educationAvatarFile)
-    if (!nextPreview) return undefined
-    setEducationAvatarPreview(nextPreview)
-    return () => URL.revokeObjectURL(nextPreview)
-  }, [educationAvatarFile])
+    if (!educationAvatarFile) {
+      if (educationAvatarPreview !== '') {
+        const t = setTimeout(() => setEducationAvatarPreview(''), 0)
+        return () => clearTimeout(t)
+      }
+      return
+    }
+    const reader = new FileReader()
+    reader.onloadend = () => {
+      setEducationAvatarPreview(reader.result as string)
+    }
+    reader.readAsDataURL(educationAvatarFile)
+  }, [educationAvatarFile, educationAvatarPreview])
 
   useEffect(() => {
-    const nextPreview = buildObjectUrl(licenseAvatarFile)
-    if (!nextPreview) return undefined
-    setLicenseAvatarPreview(nextPreview)
-    return () => URL.revokeObjectURL(nextPreview)
-  }, [licenseAvatarFile])
+    if (!licenseAvatarFile) {
+      if (licenseAvatarPreview !== '') {
+        const t = setTimeout(() => setLicenseAvatarPreview(''), 0)
+        return () => clearTimeout(t)
+      }
+      return
+    }
+    const reader = new FileReader()
+    reader.onloadend = () => {
+      setLicenseAvatarPreview(reader.result as string)
+    }
+    reader.readAsDataURL(licenseAvatarFile)
+  }, [licenseAvatarFile, licenseAvatarPreview])
 
   const visibleEducationAvatar = useMemo(() => {
     if (educationAvatarFile && educationAvatarPreview) return educationAvatarPreview

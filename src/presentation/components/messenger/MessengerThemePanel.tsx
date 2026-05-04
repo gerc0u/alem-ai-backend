@@ -76,7 +76,7 @@ interface MessengerThemePanelProps {
   isSaving: boolean
   isResetting: boolean
   isUploadingImage: boolean
-  error: string
+  error: string | undefined
   onClose: () => void
   onChange: (patch: Partial<ChatThemeConfigInput>) => void
   onUploadImage: (file: File) => void
@@ -102,9 +102,11 @@ export default function MessengerThemePanel({
   const [messageSoundOn, setMessageSoundOn] = useState(() => isMessageNotificationSoundEnabled())
 
   useEffect(() => {
-    if (open) {
-      setMessageSoundOn(isMessageNotificationSoundEnabled())
-    }
+    const enabled = isMessageNotificationSoundEnabled()
+    const t = setTimeout(() => {
+      setMessageSoundOn(prev => prev === enabled ? prev : enabled)
+    }, 0)
+    return () => clearTimeout(t)
   }, [open])
 
   if (!open) {
