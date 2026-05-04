@@ -1904,7 +1904,7 @@ export default function CalendarPage() {
       ) : null}
 
       {eventPreview ? (
-        <div className="fixed inset-0 z-[360]">
+        <div className="fixed inset-0 z-[560]">
           <div
             className="absolute inset-0 bg-black/5"
             onClick={() => setEventPreview(null)}
@@ -2008,7 +2008,7 @@ export default function CalendarPage() {
 
       {isEventEditorOpen ? (
         <div
-          className="fixed inset-0 z-[380] overflow-y-auto overscroll-contain bg-black/15 backdrop-blur-sm"
+          className="fixed inset-0 z-[600] overflow-y-auto overscroll-contain bg-black/20 backdrop-blur-sm"
           onClick={handleCloseEventEditor}
         >
           <div className="flex min-h-[100dvh] w-full items-center justify-center p-2 sm:p-4 lg:p-6">
@@ -2030,15 +2030,16 @@ export default function CalendarPage() {
                 <MaterialSymbol name="close" size={22} color="currentColor" />
               </button>
 
-              <div className="order-3 relative w-full sm:order-none sm:min-w-0 sm:max-w-[640px] sm:flex-1">
+              <div className="order-last relative w-full sm:order-none sm:min-w-0 sm:max-w-[640px] sm:flex-1">
                 <input
                   value={eventForm.title}
+                  autoFocus
                   onChange={(event) => {
                     setEventForm((prev) => ({ ...prev, title: event.target.value }))
                     if (fieldErrors.title) setFieldErrors((prev) => ({ ...prev, title: false }))
                   }}
                   placeholder="Название события"
-                  className={`peer h-12 w-full bg-transparent text-[32px] font-bold tracking-tight outline-none transition-all placeholder:text-[#94A3B8] ${
+                  className={`peer h-12 w-full bg-transparent text-[24px] sm:text-[32px] font-bold tracking-tight outline-none transition-all placeholder:text-[#94A3B8] ${
                     fieldErrors.title ? 'text-[#E53935] placeholder:text-[#EF9A9A]' : 'text-[#1E293B]'
                   }`}
                 />
