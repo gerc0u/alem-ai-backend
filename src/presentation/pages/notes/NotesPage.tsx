@@ -127,6 +127,7 @@ export default function NotesPage() {
   const [isMobile, setIsMobile] = useState(false)
   const [view, setView] = useState<'folders' | 'list' | 'note'>('list')
   const [isChatPickerOpen, setIsChatPickerOpen] = useState(false)
+  const [tablePicker, setTablePicker] = useState<{ x: number, y: number } | null>(null)
   const searchParams = useMemo(() => new URLSearchParams(location.search), [location.search])
   const requestedNoteId = searchParams.get('noteId')?.trim() || ''
 
@@ -793,7 +794,15 @@ export default function NotesPage() {
                     ))}
                     <button onClick={() => addBlock({ id: bid('p'), type: 'paragraph', runs: [{ text: '' }] })} style={{ ...toolBtn, width: 34, height: 34 }}><MaterialSymbol name="notes" size={18} /></button>
                     <button onClick={() => addBlock({ id: bid('c'), type: 'checklist', items: [{ id: bid('i'), text: '', checked: false }] })} style={{ ...toolBtn, width: 34, height: 34 }}><MaterialSymbol name="checklist" size={18} /></button>
-                    <button onClick={() => addBlock({ id: bid('t'), type: 'table', rows: [[{ text: '' }, { text: '' }]] })} style={{ ...toolBtn, width: 34, height: 34 }}><MaterialSymbol name="table_chart" size={18} /></button>
+                    <button 
+                      onClick={(e) => {
+                        const rect = e.currentTarget.getBoundingClientRect()
+                        setTablePicker({ x: rect.left, y: rect.top })
+                      }} 
+                      style={{ ...toolBtn, width: 34, height: 34 }}
+                    >
+                      <MaterialSymbol name="table_chart" size={18} />
+                    </button>
                     <button onClick={() => fileRef.current?.click()} style={{ ...toolBtn, width: 34, height: 34 }}><MaterialSymbol name="image" size={18} /></button>
                     <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = '' }} />
                   </footer>
@@ -833,6 +842,20 @@ export default function NotesPage() {
           onSelect={handleShareToChat}
           title="Отправить заметку в чат"
         />
+        {tablePicker && (
+          <TableDimensionPicker
+            x={tablePicker.x}
+            y={tablePicker.y}
+            onClose={() => setTablePicker(null)}
+            onSelect={(r, c) => {
+              const rows = Array.from({ length: r }, () => 
+                Array.from({ length: c }, () => ({ text: '' }))
+              )
+              addBlock({ id: bid('t'), type: 'table', rows })
+              setTablePicker(null)
+            }}
+          />
+        )}
       </div>
     </>
   )
@@ -919,7 +942,10 @@ function BlockEditor({ block, activeMarks, attachment, onChange, onInsertAfter, 
 }
 
 function TableEditor({ block, onChange, onRemove }: any) {
-  const [menu, setMenu] = useState<{ row: number; col: number; x: number; y: number } | null>(null)
+  const [menu, setMenu] = useState<{ type: 'row' | 'col'; index: number; x: number; y: number } | null>(null)
+  const [hoveredRow, setHoveredRow] = useState<number | null>(null)
+  const [hoveredCol, setHoveredCol] = useState<number | null>(null)
+  const [hoveredLine, setHoveredLine] = useState<{ type: 'row' | 'col'; index: number } | null>(null)
   const colCount = block.rows[0]?.length || 0
 
   const updateCell = (ri: number, ci: number, nextCell: { text: string; html?: string }) => {
@@ -965,98 +991,248 @@ function TableEditor({ block, onChange, onRemove }: any) {
   useEffect(() => {
     if (!menu) return
     const close = () => setMenu(null)
-    const onEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close()
-    }
     window.addEventListener('click', close)
-    window.addEventListener('scroll', close, true)
-    window.addEventListener('keydown', onEsc)
-    return () => {
-      window.removeEventListener('click', close)
-      window.removeEventListener('scroll', close, true)
-      window.removeEventListener('keydown', onEsc)
-    }
+    return () => window.removeEventListener('click', close)
   }, [menu])
 
-  const runAndClose = (fn: () => void) => {
-    fn()
-    setMenu(null)
-  }
-
-  const autoResizeTextarea = (el: HTMLTextAreaElement) => {
-    el.style.height = 'auto'
-    el.style.height = `${Math.max(30, el.scrollHeight)}px`
-  }
-
   return (
-    <div className="editor-block" style={{ overflowX: 'auto' }}>
-      <div style={{ position: 'relative', width: 'fit-content', minWidth: '100%' }}>
-        <table style={{ borderCollapse: 'collapse', width: '100%', marginBottom: 16 }}>
+    <div className="editor-block" style={{ overflowX: 'visible', padding: '32px 64px 48px' }}>
+      <div 
+        style={{ position: 'relative', width: '100%', userSelect: 'none' }}
+        onMouseLeave={() => { setHoveredRow(null); setHoveredCol(null); setHoveredLine(null) }}
+      >
+        {/* Column Handles */}
+        <div style={{ position: 'absolute', top: -18, left: 0, right: 0, display: 'flex', height: 18 }}>
+          {Array.from({ length: colCount }).map((_, ci) => (
+            <div
+              key={`col-h-${ci}`}
+              onMouseEnter={() => setHoveredCol(ci)}
+              style={{
+                flex: 1,
+                position: 'relative',
+                display: 'flex',
+                justifyContent: 'center'
+              }}
+            >
+              <div 
+                onClick={(e) => {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  removeColumn(ci)
+                }}
+                style={{
+                  ...tableHandle,
+                  width: 32,
+                  height: 14,
+                  top: 2,
+                  opacity: hoveredCol === ci ? 1 : 0,
+                  transform: hoveredCol === ci ? 'translateY(0)' : 'translateY(4px)',
+                  background: '#FEF2F2',
+                  color: '#EF4444'
+                }}
+                title="Удалить колонку"
+              >
+                <MaterialSymbol name="delete" size={12} />
+              </div>
+
+              {/* Column Insertion Line */}
+              <div 
+                onMouseEnter={() => setHoveredLine({ type: 'col', index: ci + 1 })}
+                style={{
+                  position: 'absolute',
+                  right: -10,
+                  top: 0,
+                  bottom: 0,
+                  width: 20,
+                  zIndex: 60,
+                  cursor: 'pointer'
+                }}
+              >
+                <div style={{
+                  ...tableInsertionLine,
+                  right: 9,
+                  top: 0,
+                  bottom: 0,
+                  width: 2,
+                  opacity: hoveredLine?.type === 'col' && hoveredLine.index === ci + 1 ? 1 : 0
+                }}>
+                  <div 
+                    onClick={() => insertColumn(ci + 1)}
+                    style={{ ...tableActionBtn, width: 18, height: 18, color: '#3B82F6', border: '1px solid #3B82F6' }}
+                  >
+                    <MaterialSymbol name="add" size={14} />
+                  </div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Row Handles */}
+        <div style={{ position: 'absolute', left: -18, top: 0, bottom: 0, width: 18, display: 'flex', flexDirection: 'column' }}>
+          {block.rows.map((_: any, ri: number) => (
+            <div
+              key={`row-h-${ri}`}
+              onMouseEnter={() => setHoveredRow(ri)}
+              style={{
+                flex: 1,
+                position: 'relative',
+                display: 'flex',
+                alignItems: 'center'
+              }}
+            >
+              <div 
+                onClick={(e) => {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  removeRow(ri)
+                }}
+                style={{
+                  ...tableHandle,
+                  width: 14,
+                  height: 32,
+                  left: 2,
+                  opacity: hoveredRow === ri ? 1 : 0,
+                  transform: hoveredRow === ri ? 'translateX(0)' : 'translateX(4px)',
+                  background: '#FEF2F2',
+                  color: '#EF4444'
+                }}
+                title="Удалить строку"
+              >
+                <MaterialSymbol name="delete" size={12} />
+              </div>
+
+              {/* Row Insertion Line */}
+              <div 
+                onMouseEnter={() => setHoveredLine({ type: 'row', index: ri + 1 })}
+                style={{
+                  position: 'absolute',
+                  bottom: -10,
+                  left: 0,
+                  right: 0,
+                  height: 20,
+                  zIndex: 60,
+                  cursor: 'pointer'
+                }}
+              >
+                <div style={{
+                  ...tableInsertionLine,
+                  bottom: 9,
+                  left: 0,
+                  right: 0,
+                  height: 2,
+                  opacity: hoveredLine?.type === 'row' && hoveredLine.index === ri + 1 ? 1 : 0
+                }}>
+                  <div 
+                    onClick={() => insertRow(ri + 1)}
+                    style={{ ...tableActionBtn, width: 18, height: 18, color: '#3B82F6', border: '1px solid #3B82F6' }}
+                  >
+                    <MaterialSymbol name="add" size={14} />
+                  </div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <table 
+          style={{ 
+            borderCollapse: 'collapse', 
+            tableLayout: 'fixed',
+            width: '100%',
+            border: '1px solid #E2E8F0',
+            borderRadius: 6,
+            background: '#fff',
+            boxShadow: '0 4px 12px rgba(15,23,42,0.03)'
+          }}
+        >
           <tbody>
             {block.rows.map((rowArr: any[], ri: number) => (
-              <tr key={ri}>
+              <tr key={ri} style={{ background: hoveredRow === ri ? '#F8FAFC' : 'transparent' }}>
                 {rowArr.map((cell, ci) => (
                   <td
                     key={`${ri}-${ci}`}
+                    onMouseEnter={() => { setHoveredRow(ri); setHoveredCol(ci) }}
                     onContextMenu={(e) => {
                       e.preventDefault()
-                      setMenu({ row: ri, col: ci, x: e.clientX, y: e.clientY })
+                      e.stopPropagation()
+                      setMenu({ type: 'row', index: ri, x: e.clientX, y: e.clientY })
                     }}
-                    style={{ border: `1px solid ${c.border}`, padding: '6px 8px', minWidth: 120, verticalAlign: 'top' }}
+                    style={{ 
+                      border: '1px solid #E2E8F0',
+                      padding: 0,
+                      verticalAlign: 'top',
+                      background: hoveredCol === ci ? '#F8FAFC' : 'transparent',
+                      transition: 'background 0.1s'
+                    }}
                   >
-                    <TableCellEditor cell={cell} onChange={(next) => updateCell(ri, ci, next)} />
+                    <div style={{ padding: '10px 12px', minHeight: 40, wordBreak: 'break-word' }}>
+                      <TableCellEditor cell={cell} onChange={(next) => updateCell(ri, ci, next)} />
+                    </div>
                   </td>
                 ))}
               </tr>
             ))}
           </tbody>
         </table>
+
+        {/* Global Delete Button (Close to table) */}
+        <div style={{ position: 'absolute', top: 0, right: -48, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <button
+            onClick={onRemove}
+            style={{
+              ...tableActionBtn,
+              position: 'relative',
+              width: 32,
+              height: 32,
+              borderRadius: 8,
+              color: '#EF4444',
+              background: '#FEF2F2',
+              border: '1px solid #FEE2E2'
+            }}
+            title="Удалить таблицу"
+          >
+            <MaterialSymbol name="delete" size={18} />
+          </button>
+        </div>
       </div>
 
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -6 }}>
-        <button
-          className="action-icon"
-          onClick={onRemove}
-          title="Удалить таблицу"
-          style={{
-            width: 34,
-            height: 34,
-            border: '1px solid #E5E7EB',
-            background: '#fff',
-            color: '#DC2626',
-            boxShadow: '0 2px 8px rgba(15,23,42,0.08)',
-          }}
-        >
-          <MaterialSymbol name="delete_outline" size={18} color="#DC2626" />
-        </button>
-      </div>
-
-      {menu ? (
+      {/* Premium Context Menu */}
+      {menu && (
         <div
           onClick={(e) => e.stopPropagation()}
           style={{
             position: 'fixed',
-            left: menu.x,
-            top: menu.y,
-            zIndex: 1300,
-            width: 240,
+            left: Math.min(menu.x, window.innerWidth - 200),
+            top: Math.min(menu.y, window.innerHeight - 300),
+            zIndex: 1000,
+            width: 180,
             background: '#fff',
-            border: '1px solid #E5E7EB',
-            borderRadius: 10,
-            boxShadow: '0 14px 34px rgba(15,23,42,0.18)',
+            border: '1px solid #E2E8F0',
+            borderRadius: 12,
+            boxShadow: '0 10px 25px rgba(0,0,0,0.1)',
             padding: 6,
+            animation: 'fadeIn 0.1s ease-out'
           }}
         >
-          <button style={tableMenuBtn} onClick={() => runAndClose(() => insertRow(menu.row))}>+ Вставить строку выше</button>
-          <button style={tableMenuBtn} onClick={() => runAndClose(() => insertRow(menu.row + 1))}>+ Вставить строку ниже</button>
-          <button style={tableMenuBtn} onClick={() => runAndClose(() => insertColumn(menu.col))}>+ Вставить колонку слева</button>
-          <button style={tableMenuBtn} onClick={() => runAndClose(() => insertColumn(menu.col + 1))}>+ Вставить колонку справа</button>
-          <div style={{ height: 1, background: '#E5E7EB', margin: '6px 0' }} />
-          <button disabled={block.rows.length <= 1} style={{ ...tableMenuBtn, color: block.rows.length <= 1 ? '#94A3B8' : '#B91C1C' }} onClick={() => runAndClose(() => removeRow(menu.row))}>Удалить строку</button>
-          <button disabled={colCount <= 1} style={{ ...tableMenuBtn, color: colCount <= 1 ? '#94A3B8' : '#B91C1C' }} onClick={() => runAndClose(() => removeColumn(menu.col))}>Удалить колонку</button>
-          <button style={{ ...tableMenuBtn, color: '#B91C1C' }} onClick={() => runAndClose(onRemove)}>Удалить таблицу</button>
+          <div style={{ padding: '4px 8px 8px', fontSize: 11, fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase' }}>
+            {menu.type === 'row' ? 'Управление строкой' : 'Управление колонкой'}
+          </div>
+          <button style={tableMenuBtn} onClick={() => { menu.type === 'row' ? insertRow(menu.index) : insertColumn(menu.index); setMenu(null) }}>
+            <MaterialSymbol name="keyboard_arrow_up" size={16} /> Вставить {menu.type === 'row' ? 'выше' : 'слева'}
+          </button>
+          <button style={tableMenuBtn} onClick={() => { menu.type === 'row' ? insertRow(menu.index + 1) : insertColumn(menu.index + 1); setMenu(null) }}>
+            <MaterialSymbol name="keyboard_arrow_down" size={16} /> Вставить {menu.type === 'row' ? 'ниже' : 'справа'}
+          </button>
+          <div style={{ height: 1, background: '#F1F5F9', margin: '4px 0' }} />
+          <button 
+            style={{ ...tableMenuBtn, color: '#EF4444' }} 
+            onClick={() => { menu.type === 'row' ? removeRow(menu.index) : removeColumn(menu.index); setMenu(null) }}
+          >
+            <MaterialSymbol name="delete" size={16} /> Удалить {menu.type === 'row' ? 'строку' : 'колонку'}
+          </button>
         </div>
-      ) : null}
+      )}
     </div>
   )
 }
@@ -1322,4 +1498,95 @@ const noteModalOverlay: React.CSSProperties = { position: 'fixed', inset: 0, zIn
 const noteModalPanel: React.CSSProperties = { background: '#fff', width: 'min(100%, 1100px)', height: 'min(100%, 92vh)', borderRadius: 32, overflow: 'auto', boxShadow: '0 40px 100px -20px rgba(0,0,0,0.2)', position: 'relative' }
 const modalOverlay: React.CSSProperties = { position: 'fixed', inset: 0, zIndex: 1200, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(9, 9, 11, 0.6)', backdropFilter: 'blur(12px)', padding: 20 }
 const modalPanel: React.CSSProperties = { background: '#fff', borderRadius: 32, width: 'min(100%, 480px)', boxShadow: '0 40px 100px -20px rgba(0,0,0,0.2)' }
-const tableMenuBtn: React.CSSProperties = { width: '100%', border: 0, borderRadius: 8, background: 'transparent', color: '#334155', padding: '9px 10px', fontSize: 13, fontWeight: 600, textAlign: 'left', cursor: 'pointer' }
+const tableMenuBtn: React.CSSProperties = { width: '100%', border: 0, borderRadius: 8, background: 'transparent', color: '#334155', padding: '9px 12px', fontSize: 13, fontWeight: 500, textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, transition: 'background 0.1s' }
+const tableActionBtn: React.CSSProperties = {
+  position: 'absolute',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  width: 20,
+  height: 20,
+  borderRadius: 4,
+  background: '#fff',
+  border: '1px solid #E2E8F0',
+  color: '#94A3B8',
+  cursor: 'pointer',
+  boxShadow: '0 2px 4px rgba(0,0,0,0.02)',
+  transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+  zIndex: 100
+}
+const tableHandle: React.CSSProperties = {
+  position: 'absolute',
+  background: '#F1F5F9',
+  borderRadius: 4,
+  cursor: 'pointer',
+  transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  zIndex: 50,
+  color: '#94A3B8'
+}
+const tableInsertionLine: React.CSSProperties = {
+  position: 'absolute',
+  background: '#3B82F6',
+  opacity: 0,
+  transition: 'opacity 0.2s',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  zIndex: 60
+}
+
+function TableDimensionPicker({ x, y, onSelect, onClose }: { x: number, y: number, onSelect: (r: number, c: number) => void, onClose: () => void }) {
+  const [hovered, setHovered] = useState({ r: 0, c: 0 })
+  const grid = Array.from({ length: 10 }, (_, r) => Array.from({ length: 10 }, (_, c) => ({ r: r + 1, c: c + 1 })))
+
+  return (
+    <div 
+      style={{ 
+        position: 'fixed', 
+        left: Math.min(x, window.innerWidth - 220), 
+        bottom: window.innerHeight - y + 10,
+        zIndex: 1400, 
+        background: '#fff', 
+        border: '1px solid #E2E8F0', 
+        borderRadius: 14, 
+        boxShadow: '0 20px 50px rgba(15,23,42,0.2)', 
+        padding: 12 
+      }}
+      onMouseLeave={() => setHovered({ r: 0, c: 0 })}
+    >
+      <div style={{ marginBottom: 10, fontSize: 13, fontWeight: 700, color: '#1E293B', display: 'flex', justifyContent: 'space-between' }}>
+        <span>Вставить таблицу</span>
+        <span style={{ color: '#2563EB' }}>{hovered.r > 0 ? `${hovered.r} x ${hovered.c}` : 'Выберите размер'}</span>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(10, 1fr)', gap: 3 }}>
+        {grid.flat().map((cell) => {
+          const isSelected = cell.r <= hovered.r && cell.c <= hovered.c
+          return (
+            <div
+              key={`${cell.r}-${cell.c}`}
+              onMouseEnter={() => setHovered({ r: cell.r, c: cell.c })}
+              onClick={() => onSelect(cell.r, cell.c)}
+              style={{
+                width: 18,
+                height: 18,
+                border: '1px solid #E2E8F0',
+                borderRadius: 4,
+                background: isSelected ? '#DBEAFE' : '#F8FAFC',
+                borderColor: isSelected ? '#3B82F6' : '#E2E8F0',
+                cursor: 'pointer',
+                transition: 'all 0.1s'
+              }}
+            />
+          )
+        })}
+      </div>
+      <div 
+        onClick={onClose}
+        style={{ position: 'fixed', inset: 0, zIndex: -1 }}
+      />
+    </div>
+  )
+}
