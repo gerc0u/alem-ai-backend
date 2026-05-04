@@ -77,8 +77,8 @@ export default function BoardStatsDashboard({ stats, onClose }: BoardStatsDashbo
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <ChartCard title="Рейтинг сотрудников" className="lg:col-span-2">
-              <div className="h-[280px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
+              <div className="h-[280px] w-full" style={{ minWidth: 0 }}>
+                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                   <BarChart data={topEmployees} margin={{ left: 8, right: 24, top: 8, bottom: 16 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} />
                     <XAxis dataKey="fullName" tick={{ fontSize: 10 }} interval={0} angle={-12} textAnchor="end" height={54} />
@@ -96,8 +96,8 @@ export default function BoardStatsDashboard({ stats, onClose }: BoardStatsDashbo
 
             {/* Status Distribution */}
             <ChartCard title="Задачи по статусам">
-              <div className="h-[300px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
+              <div className="h-[300px] w-full" style={{ minWidth: 0 }}>
+                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                   <PieChart>
                     <Pie
                       data={byStatus}
@@ -121,8 +121,8 @@ export default function BoardStatsDashboard({ stats, onClose }: BoardStatsDashbo
 
             {/* Priority Distribution */}
             <ChartCard title="Распределение по приоритетам">
-              <div className="h-[300px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
+              <div className="h-[300px] w-full" style={{ minWidth: 0 }}>
+                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                   <BarChart data={localizedPriorities} layout="vertical" margin={{ left: 20, right: 30, top: 10, bottom: 10 }}>
                     <CartesianGrid strokeDasharray="3 3" horizontal={false} />
                     <XAxis type="number" hide />
@@ -139,8 +139,8 @@ export default function BoardStatsDashboard({ stats, onClose }: BoardStatsDashbo
             </ChartCard>
 
             <ChartCard title="Сроки">
-              <div className="h-[300px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
+              <div className="h-[300px] w-full" style={{ minWidth: 0 }}>
+                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                   <BarChart data={byDeadline} margin={{ left: 0, right: 24, top: 8, bottom: 16 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} />
                     <XAxis dataKey="name" tick={{ fontSize: 10 }} />
@@ -219,8 +219,8 @@ export default function BoardStatsDashboard({ stats, onClose }: BoardStatsDashbo
             </ChartCard>
 
             <ChartCard title="Worklog по дням" className="lg:col-span-2">
-              <div className="h-[240px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
+              <div className="h-[240px] w-full" style={{ minWidth: 0 }}>
+                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                   <BarChart data={worklogs} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} />
                     <XAxis dataKey="date" tick={{ fontSize: 10 }} />
@@ -234,8 +234,8 @@ export default function BoardStatsDashboard({ stats, onClose }: BoardStatsDashbo
 
             {/* Activity Summary */}
             <ChartCard title="Активность (события)" className="lg:col-span-2">
-              <div className="h-[240px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
+              <div className="h-[240px] w-full" style={{ minWidth: 0 }}>
+                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                   <BarChart data={localizedActivity} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} />
                     <XAxis dataKey="localizedName" tick={{ fontSize: 10 }} />

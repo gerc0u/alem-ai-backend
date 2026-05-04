@@ -198,8 +198,8 @@ export default function MultiBoardStatsSection({ boards, boardController }: Mult
 
             {/* 2. Rating Chart (Full Width) */}
             <ChartCard title="Рейтинг сотрудников">
-              <div className="h-[320px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
+              <div className="h-[320px] w-full" style={{ minWidth: 0 }}>
+                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                   <BarChart data={stats.employees.slice(0, 15)} margin={{ left: 8, right: 24, top: 8, bottom: 20 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
                     <XAxis dataKey="fullName" tick={{ fontSize: 10, fill: '#64748B' }} interval={0} angle={-15} textAnchor="end" height={60} />
@@ -343,8 +343,8 @@ export default function MultiBoardStatsSection({ boards, boardController }: Mult
 
             {/* 5. Activity Summary (Full Width) */}
             <ChartCard title="Активность (события)">
-              <div className="h-[260px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
+              <div className="h-[260px] w-full" style={{ minWidth: 0 }}>
+                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                   <BarChart data={localizedActivity} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
                     <XAxis dataKey="localizedName" tick={{ fontSize: 10, fill: '#64748B' }} />

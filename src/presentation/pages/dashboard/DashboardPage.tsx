@@ -997,7 +997,7 @@ export default function DashboardPage() {
                     </div>
                   </div>
                   <div style={{ flex: 1, padding: '4px 8px 12px 2px' }}>
-                    <ResponsiveContainer width="100%" height={270}>
+                    <ResponsiveContainer width="100%" height={270} minWidth={0}>
                       <AreaChart data={weeklyData} margin={{ top: 12, right: 18, bottom: 4, left: -22 }}>
                         <defs>
                           <linearGradient id="ag-current" x1="0" y1="0" x2="0" y2="1">
@@ -1146,7 +1146,7 @@ export default function DashboardPage() {
                       </h3>
                     </div>
                     <div style={{ flex: 1, padding: '8px 8px 6px 0' }}>
-                      <ResponsiveContainer width="100%" height={190}>
+                      <ResponsiveContainer width="100%" height={190} minWidth={0}>
                         <BarChart
                           data={taskStatusData}
                           layout="vertical"
@@ -1298,10 +1298,10 @@ export default function DashboardPage() {
                     </div>
 
                     {/* Workload Distribution Pie */}
-                    <div className="xl:col-span-4" style={{ background: T.white, border: `1px solid ${T.n200}`, borderRadius: T.rMd, padding: '16px', boxShadow: T.shadowSm, display: 'flex', flexDirection: 'column' }}>
+                    <div className="xl:col-span-4" style={{ background: T.white, border: `1px solid ${T.n200}`, borderRadius: T.rMd, padding: '16px', boxShadow: T.shadowSm, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                       <SL>Распределение нагрузки</SL>
-                      <div style={{ flex: 'none', height: 200, marginTop: 10, position: 'relative' }}>
-                        <ResponsiveContainer width="100%" height="100%" debounce={100}>
+                      <div style={{ flex: 'none', height: 200, marginTop: 10, position: 'relative', minWidth: 0 }}>
+                        <ResponsiveContainer width="100%" height="100%" debounce={100} minWidth={0}>
                           <PieChart>
                             <Pie
                               data={workload || [{ name: 'Нет данных', value: 1 }]}
@@ -1332,10 +1332,10 @@ export default function DashboardPage() {
                     </div>
 
                     {/* Efficiency Trend Line */}
-                    <div className="xl:col-span-4" style={{ background: T.white, border: `1px solid ${T.n200}`, borderRadius: T.rMd, padding: '16px', boxShadow: T.shadowSm, display: 'flex', flexDirection: 'column' }}>
+                    <div className="xl:col-span-4" style={{ background: T.white, border: `1px solid ${T.n200}`, borderRadius: T.rMd, padding: '16px', boxShadow: T.shadowSm, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                       <SL>Тренд эффективности</SL>
-                      <div style={{ flex: 'none', height: 200, marginTop: 12, position: 'relative' }}>
-                        <ResponsiveContainer width="100%" height="100%" debounce={100}>
+                      <div style={{ flex: 'none', height: 200, marginTop: 12, position: 'relative', minWidth: 0 }}>
+                        <ResponsiveContainer width="100%" height="100%" debounce={100} minWidth={0}>
                           <LineChart data={efficiencyTrend} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                             <CartesianGrid vertical={false} stroke={T.n100} strokeDasharray="3 3" />
                             <XAxis dataKey="date" hide />
