@@ -35,6 +35,7 @@ export default function BoardLabelsSection({
       <div className="mt-3 flex flex-wrap gap-2">
         <input
           value={name}
+          maxLength={50}
           onChange={(event) => setName(event.target.value)}
           placeholder="Название метки"
           className="h-10 min-w-[220px] flex-1 rounded-xl border border-[#DDE3EE] bg-[#F9FBFE] px-3 text-sm text-[#0A1628] outline-none focus:border-[#1E88E5]"
