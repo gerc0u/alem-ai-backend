@@ -12,6 +12,7 @@ import AlemAiPage from './presentation/pages/alemai/AlemAiPage'
 import AlemRagPage from './presentation/pages/alemrag'
 import AlemDrivePage from './presentation/pages/alemdrive/AlemDrivePage'
 import NotesPage from './presentation/pages/notes/NotesPage'
+import AlemContactPage from './presentation/pages/alem-contact/AlemContactPage'
 import ProtectedRoute from './presentation/routes/ProtectedRoute'
 import PublicOnlyRoute from './presentation/routes/PublicOnlyRoute'
 
@@ -38,6 +39,7 @@ export default function App() {
             <Route path="/drive/*" element={<AlemDrivePage />} />
             <Route path="/drive/tablet/*" element={<AlemDrivePage />} />
             <Route path="/notes" element={<NotesPage />} />
+            <Route path="/alem-contact" element={<AlemContactPage />} />
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/messenger" element={<MessengerPage />} />
             <Route path="/messenger/:username" element={<MessengerPage />} />

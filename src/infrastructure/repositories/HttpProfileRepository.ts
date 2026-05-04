@@ -22,6 +22,12 @@ import type {
   UserEducationItem,
   UserLicenseCertificationItem,
 } from '../../domain/entities/profile-settings/ProfileSectionsModels'
+import type {
+  AlemContact,
+  AlemContactDirectory,
+  HrFilterField,
+  HrUsersListParams,
+} from '../../domain/entities/AlemContact'
 import type { ProfileRepository } from '../../domain/repositories/ProfileRepository'
 import type { AuthSessionStore } from '../../domain/services/AuthSessionStore'
 import { authorizedFetch } from '../http/authorizedFetch'
@@ -80,6 +86,49 @@ interface HrSearchItemDto {
 
 interface HrSearchResponseDto {
   items?: HrSearchItemDto[]
+}
+
+interface HrProfileListDto {
+  id?: number
+  user_id?: number
+  person_code?: string
+  badge_code?: string
+  iin?: string
+  last_name?: string
+  first_name?: string
+  middle_name?: string
+  doc_type?: string
+  person_status?: string
+  last_order_number?: string
+  last_order_date?: string
+  last_begin_date?: string
+  first_begin_date?: string
+  absence_status?: string
+  absence_order_number?: string
+  card_type?: string
+  bin?: string
+  name_go?: string
+  job_name?: string
+  job_uid?: string
+  sub_name?: string
+  sub_uid?: string
+  created_at?: string
+  updated_at?: string
+}
+
+interface HrListItemDto {
+  user: CurrentProfileDto
+  hr_profile?: HrProfileListDto | null
+}
+
+interface HrListResponseDto {
+  count?: number
+  items?: HrListItemDto[]
+  limit?: number
+  offset?: number
+  pages?: number
+  query?: string
+  total?: number
 }
 
 interface UserEducationItemDto {
@@ -346,6 +395,114 @@ export class HttpProfileRepository implements ProfileRepository {
     const item = Array.isArray(data.items) ? data.items[0] : undefined
     if (!item?.hr_profile) return null
     return toProfileHr(item.hr_profile)
+  }
+
+  private static parseHrFilterResponsePayload(raw: unknown): string[] {
+    if (Array.isArray(raw)) {
+      return raw
+        .map((x) => (x == null ? '' : String(x).trim()))
+        .filter(Boolean)
+        .sort((a, b) => a.localeCompare(b, 'ru'))
+    }
+    if (raw && typeof raw === 'object') {
+      const o = raw as Record<string, unknown>
+      for (const key of ['items', 'values', 'data', 'results'] as const) {
+        const arr = o[key]
+        if (Array.isArray(arr)) return HttpProfileRepository.parseHrFilterResponsePayload(arr)
+      }
+    }
+    return []
+  }
+
+  async listHrFilterValues(field: HrFilterField): Promise<string[]> {
+    const response = await this.authorizedFetch(`/api/v1/users/hr/filters/${field}`)
+    const data = (await response.json()) as unknown
+    return HttpProfileRepository.parseHrFilterResponsePayload(data)
+  }
+
+  async listHrUsers(params?: HrUsersListParams): Promise<AlemContactDirectory> {
+    const limit = params?.limit ?? 20
+    const offset = params?.offset ?? 0
+    const q = params?.q?.trim() ?? ''
+    const qs = new URLSearchParams()
+    qs.set('limit', String(limit))
+    qs.set('offset', String(offset))
+    if (q) qs.set('q', q)
+    const setFilter = (key: string, value: string | undefined) => {
+      const t = value?.trim()
+      if (t) qs.set(key, t)
+    }
+    setFilter('job_name', params?.job_name)
+    setFilter('sub_name', params?.sub_name)
+    setFilter('name_go', params?.name_go)
+    setFilter('person_status', params?.person_status)
+    setFilter('iin', params?.iin)
+    const response = await this.authorizedFetch(`/api/v1/users/hr?${qs.toString()}`)
+    const data = (await response.json()) as HrListResponseDto
+    const items = Array.isArray(data.items) ? data.items : []
+    const contacts = items.map((row) => HttpProfileRepository.mapHrListRow(row))
+    const resLimit = typeof data.limit === 'number' ? data.limit : limit
+    const resOffset = typeof data.offset === 'number' ? data.offset : offset
+    const page = resLimit > 0 ? Math.floor(resOffset / resLimit) : 0
+    return {
+      meta: {
+        source: 'api/v1/users/hr',
+        generated_at: new Date().toISOString(),
+        count: contacts.length,
+        total: typeof data.total === 'number' ? data.total : undefined,
+        page,
+        page_size: resLimit,
+        pages: typeof data.pages === 'number' ? data.pages : undefined,
+        limit: resLimit,
+        offset: resOffset,
+      },
+      contacts,
+    }
+  }
+
+  private static mapHrListRow(item: HrListItemDto): AlemContact {
+    const u = item.user
+    const h = item.hr_profile
+    const fullNameFromHr = [h?.last_name, h?.first_name, h?.middle_name].filter(Boolean).join(' ').trim()
+    const avatarRaw = u.avatar_url ?? null
+    return {
+      id: u.id,
+      keycloak_id: typeof u.keycloak_id === 'string' ? u.keycloak_id : '',
+      iin: u.iin ?? h?.iin ?? null,
+      email: u.email,
+      username: u.username ?? '',
+      full_name: (u.full_name ?? fullNameFromHr).trim(),
+      first_name: u.first_name ?? h?.first_name ?? null,
+      last_name: u.last_name ?? h?.last_name ?? null,
+      middle_name: h?.middle_name ?? null,
+      position: u.position ?? h?.job_name ?? null,
+      avatar_url: normalizeBackendAssetUrl(avatarRaw) ?? avatarRaw,
+      is_active: Boolean(u.is_active),
+      role: u.role ?? 'user',
+      ministry_id: u.ministry_id ?? null,
+      state_body_id: u.state_body_id ?? null,
+      department_id: u.department_id ?? null,
+      division_id: u.division_id ?? null,
+      organization: h?.name_go ?? null,
+      department_unit: h?.sub_name ?? null,
+      job_uid: h?.job_uid ?? null,
+      sub_uid: h?.sub_uid ?? null,
+      job_name: h?.job_name ?? null,
+      person_code: h?.person_code ?? null,
+      person_status: h?.person_status ?? null,
+      absence_status: h?.absence_status || null,
+      card_type: h?.card_type ?? null,
+      bin: h?.bin ?? null,
+      badge_code: h?.badge_code || null,
+      last_order_number: h?.last_order_number || null,
+      last_order_date: h?.last_order_date ?? null,
+      last_begin_date: h?.last_begin_date ?? null,
+      first_begin_date: h?.first_begin_date ?? null,
+      doc_type: h?.doc_type || null,
+      hr_profile_id: typeof h?.id === 'number' ? h.id : null,
+      user_created_at: u.created_at ?? new Date().toISOString(),
+      hr_updated_at: h?.updated_at ?? null,
+    }
   }
 
   async getMyStats(): Promise<ProfileStats> {

@@ -310,6 +310,7 @@ export default function WorkspaceLayout() {
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   const [currentUserId, setCurrentUserId] = useState<number | null>(null)
   const [userName, setUserName] = useState('Пользователь')
+  const [userEmail, setUserEmail] = useState('')
   const [avatarUrl, setAvatarUrl] = useState('')
   const [dashboardData, setDashboardData] = useState(getDefaultHomeDashboardViewModel())
   const [notifications, setNotifications] = useState<NotificationItemViewModel[]>([])
@@ -349,6 +350,8 @@ export default function WorkspaceLayout() {
               ? 'alemdrive'
               : location.pathname.startsWith('/notes')
                 ? 'notes'
+                : location.pathname.startsWith('/alem-contact')
+                  ? 'alem-contact'
                 : location.pathname.startsWith('/board') || location.pathname.startsWith('/kanban')
                 ? 'board'
                 : location.pathname.startsWith('/workspace')
@@ -378,6 +381,7 @@ export default function WorkspaceLayout() {
         }
 
         setUserName(authModel.name || 'Пользователь')
+        setUserEmail(authModel.email || '')
         setCurrentUserId(typeof authModel.userId === 'number' ? authModel.userId : null)
         setAvatarUrl(authModel.avatarUrl || '')
         setDashboardData(homeModel)
@@ -648,6 +652,7 @@ export default function WorkspaceLayout() {
         onMarkNotificationRead={handleMarkNotificationRead}
         onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
         userName={userName}
+        userEmail={userEmail}
         avatarUrl={avatarUrl}
         chatUnreadCount={chatUnreadCount}
         accessToken={sessionStore.getTokens()?.accessToken}
@@ -666,7 +671,13 @@ export default function WorkspaceLayout() {
         <TopNavLayout
           background="#FFFFFF"
           fontFamily="'Inter', sans-serif"
-          outletContext={{ activeNav: routeActiveNav, setActiveNav: setManualActiveNav, dashboardData }}
+          outletContext={{
+            activeNav: routeActiveNav,
+            setActiveNav: setManualActiveNav,
+            dashboardData,
+            userEmail,
+            workspaceBootstrapReady: isNotificationsBootstrapped,
+          }}
           topNav={isTablet ? null : topNav}
         />
         {globalToasts.length > 0 ? (

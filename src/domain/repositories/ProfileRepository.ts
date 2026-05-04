@@ -19,6 +19,7 @@ import type {
   UserEducationItem,
   UserLicenseCertificationItem,
 } from '../entities/profile-settings/ProfileSectionsModels'
+import type { AlemContactDirectory, HrFilterField, HrUsersListParams } from '../entities/AlemContact'
 
 export interface ProfileRepository {
   getMe(): Promise<CurrentProfile>
@@ -39,4 +40,8 @@ export interface ProfileRepository {
   updateStatus(payload: UpdateStatusRequest): Promise<UpdateStatusResponse>
   updateAvatar(payload: UpdateAvatarRequest): Promise<CurrentProfile>
   changePassword(payload: ChangePasswordRequest): Promise<ChangePasswordResponse>
+  /** Справочник сотрудников HR: `GET /api/v1/users/hr` */
+  listHrUsers(params?: HrUsersListParams): Promise<AlemContactDirectory>
+  /** Варианты для фильтров: `GET /api/v1/users/hr/filters/{field}` */
+  listHrFilterValues(field: HrFilterField): Promise<string[]>
 }

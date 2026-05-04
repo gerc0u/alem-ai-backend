@@ -17,8 +17,14 @@ export default function TopNavLayout({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', background, fontFamily, overflow: 'hidden' }}>
       {topNav}
-      <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-        <Outlet context={outletContext} />
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        {/*
+          Прокрутка здесь, а не на каждой странице: контент растёт по высоте, область под шапкой
+          остаётся с фиксированной высотой (100vh − nav), появляется стандартный вертикальный скролл.
+        */}
+        <div className="min-h-0 flex-1 overflow-auto overscroll-y-contain">
+          <Outlet context={outletContext} />
+        </div>
       </div>
     </div>
   )

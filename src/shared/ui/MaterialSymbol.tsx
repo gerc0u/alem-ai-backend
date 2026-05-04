@@ -161,6 +161,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
   folder: Folder,
   folder_open: FolderOpen,
   forum: MessageSquare,
+  contacts: Users,
   group: Users,
   campaign: Megaphone,
   radio: Radio,

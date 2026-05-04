@@ -2,6 +2,7 @@
 // @ts-nocheck
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { canAccessAlemContact } from '../config/alemContactAccess'
 import MaterialSymbol from './MaterialSymbol'
 import GradientAvatar from './GradientAvatar'
 
@@ -23,13 +24,14 @@ const NAV_ITEMS = [
   { id: 'alem-rag', icon: 'auto_awesome', label: 'Alem AI', route: '/alem-rag' },
   { id: 'alemdrive', icon: 'folder_open', label: 'Alem Drive', route: '/drive' },
   { id: 'notes', icon: 'notes', label: 'Заметки', route: '/notes' },
+  { id: 'alem-contact', icon: 'contacts', label: 'AlemContact', route: '/alem-contact' },
   { id: 'chat', icon: 'forum', label: 'Сообщения', route: '/messenger' },
 ]
 
 const NAV_GROUPS: string[][] = [
   ['home', 'workspace', 'board', 'calendar'],
   ['alemstore', 'alem-rag', 'alemdrive'],
-  ['notes', 'chat'],
+  ['notes', 'alem-contact', 'chat'],
 ]
 
 interface WorkspaceTopNavProps {
@@ -41,6 +43,8 @@ interface WorkspaceTopNavProps {
   onMarkNotificationRead?: (notificationId: string) => Promise<void>
   onMarkAllNotificationsRead?: () => Promise<void>
   userName?: string
+  /** Для ограничения раздела AlemContact */
+  userEmail?: string
   avatarUrl?: string
   chatUnreadCount?: number
   accessToken?: string | null
@@ -55,11 +59,13 @@ export default function WorkspaceTopNav({
   onMarkNotificationRead,
   onMarkAllNotificationsRead,
   userName = 'Пользователь',
+  userEmail = '',
   avatarUrl,
   chatUnreadCount = 0,
   accessToken,
 }: WorkspaceTopNavProps) {
   const navigate = useNavigate()
+  const showAlemContact = canAccessAlemContact(userEmail)
   const [notifOpen, setNotifOpen] = useState(false)
   const [notifRender, setNotifRender] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
@@ -181,7 +187,9 @@ export default function WorkspaceTopNav({
           <div className="no-scrollbar flex h-full items-center overflow-x-auto bg-transparent px-4 py-4 gap-1">
           {NAV_GROUPS.map((groupIds, groupIndex) => (
             <div key={`group-${groupIndex}`} className="flex items-stretch">
-              {groupIds.map((itemId) => {
+              {groupIds
+                .filter((itemId) => itemId !== 'alem-contact' || showAlemContact)
+                .map((itemId) => {
                 const item = NAV_ITEMS.find((navItem) => navItem.id === itemId)
                 if (!item) return null
             const isActive = activeNav === item.id
@@ -421,7 +429,7 @@ export default function WorkspaceTopNav({
         ].join(' ')}
       >
         <div className="flex flex-col gap-1 p-3">
-          {NAV_ITEMS.map((item) => {
+          {NAV_ITEMS.filter((item) => item.id !== 'alem-contact' || showAlemContact).map((item) => {
             const isActive = activeNav === item.id
             const isAiNav = Boolean(item.isAi)
             return (
