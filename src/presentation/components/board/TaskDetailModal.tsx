@@ -683,6 +683,7 @@ export default function TaskDetailModal({
                   <input
                     type="date"
                     value={dueAt}
+                    min={new Date().toLocaleDateString('en-CA')}
                     readOnly={!canEditTask}
                     onChange={(e) => setDueAt(e.target.value)}
                     className={`bg-transparent text-sm font-medium text-[#0A1628] outline-none ${!canEditTask ? 'cursor-default' : ''}`}
@@ -989,6 +990,7 @@ export default function TaskDetailModal({
                 <input
                   type="date"
                   value={dueAt}
+                  min={new Date().toLocaleDateString('en-CA')}
                   readOnly={!canEditTask}
                   onChange={(e) => setDueAt(e.target.value)}
                   className="w-full rounded-lg border border-[#DDE3EE] bg-white px-3 py-1.5 text-sm text-[#0A1628] outline-none"

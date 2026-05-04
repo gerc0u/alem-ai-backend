@@ -202,6 +202,7 @@ export default function CreateTaskModal({
             <input
               type="date"
               value={value.dueAt}
+              min={new Date().toLocaleDateString('en-CA')}
               onChange={(event) => onChange({ ...value, dueAt: event.target.value })}
               className="mt-1 h-11 w-full rounded-xl border border-[#DDE3EE] bg-[#F9FBFE] px-3 text-sm text-[#0A1628] outline-none focus:border-[#1E88E5]"
             />
