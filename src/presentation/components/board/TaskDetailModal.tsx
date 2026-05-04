@@ -128,6 +128,137 @@ const buildTaskShareUrl = (task: BoardTask): string => {
   return `${window.location.origin}${path}`
 }
 
+type TaskHistoryEntry = BoardActivityViewModel['history'][number]
+
+const getHistoryEventMeta = (action: string) => {
+  const normalized = action.toLowerCase()
+
+  if (normalized.includes('назнач')) {
+    return {
+      icon: 'person_add',
+      iconColor: '#1E88E5',
+      iconBackground: '#EBF4FE',
+      badgeClassName: 'border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]',
+    }
+  }
+
+  if (normalized.includes('снятие') || normalized.includes('удал')) {
+    return {
+      icon: 'person_remove',
+      iconColor: '#DC2626',
+      iconBackground: '#FEF2F2',
+      badgeClassName: 'border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]',
+    }
+  }
+
+  if (normalized.includes('перемещ')) {
+    return {
+      icon: 'swap_horiz',
+      iconColor: '#7C3AED',
+      iconBackground: '#F3E8FF',
+      badgeClassName: 'border-[#DDD6FE] bg-[#F5F3FF] text-[#6D28D9]',
+    }
+  }
+
+  if (normalized.includes('обновлен')) {
+    return {
+      icon: 'edit',
+      iconColor: '#D97706',
+      iconBackground: '#FFF7ED',
+      badgeClassName: 'border-[#FCD34D] bg-[#FFFBEB] text-[#B45309]',
+    }
+  }
+
+  if (normalized.includes('создан')) {
+    return {
+      icon: 'task_alt',
+      iconColor: '#059669',
+      iconBackground: '#ECFDF5',
+      badgeClassName: 'border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]',
+    }
+  }
+
+  return {
+    icon: 'history',
+    iconColor: '#5B6B82',
+    iconBackground: '#EAEFF8',
+    badgeClassName: 'border-[#D9E4F3] bg-[#F8FBFF] text-[#526581]',
+  }
+}
+
+function TaskHistoryList({
+  items,
+  loading,
+}: {
+  items: TaskHistoryEntry[]
+  loading: boolean
+}) {
+  if (loading) {
+    return (
+      <div className="flex min-h-[180px] items-center justify-center">
+        <div className="h-5 w-5 animate-spin rounded-full border-2 border-[#1E88E5] border-t-transparent" />
+      </div>
+    )
+  }
+
+  if (items.length === 0) {
+    return (
+      <div className="flex min-h-[180px] flex-col items-center justify-center rounded-2xl border border-dashed border-[#D9E4F3] bg-white/80 px-6 py-10 text-center">
+        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EEF4FF] text-[#5C7AB3]">
+          <MaterialSymbol name="history" size={22} color="currentColor" />
+        </div>
+        <p className="mt-4 text-sm font-semibold text-[#1A2D45]">История пока пуста</p>
+        <p className="mt-1 max-w-[260px] text-xs leading-5 text-[#7B8DAA]">
+          Здесь будут появляться изменения статуса, исполнителей, колонок и другие действия по задаче.
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-3">
+      {items.map((item, idx) => {
+        const meta = getHistoryEventMeta(item.action)
+
+        return (
+          <div key={item.id} className="relative pl-14">
+            {idx !== items.length - 1 ? (
+              <div className="absolute left-[19px] top-12 h-[calc(100%+16px)] w-px bg-[#D9E4F3]" />
+            ) : null}
+
+            <div
+              className="absolute left-0 top-1 flex h-10 w-10 items-center justify-center rounded-2xl border border-white shadow-sm"
+              style={{ backgroundColor: meta.iconBackground, color: meta.iconColor }}
+            >
+              <MaterialSymbol name={meta.icon} size={18} color="currentColor" />
+            </div>
+
+            <div className="rounded-2xl border border-[#E1E9F5] bg-white p-4 shadow-[0_6px_24px_rgba(15,23,42,0.04)]">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold text-[#1A2D45]">{item.userName}</p>
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <span className={`inline-flex rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${meta.badgeClassName}`}>
+                      {item.action}
+                    </span>
+                  </div>
+                </div>
+                <span className="shrink-0 rounded-full bg-[#F4F7FB] px-2.5 py-1 text-[11px] font-medium text-[#6B7E99]">
+                  {item.createdAtLabel}
+                </span>
+              </div>
+
+              <p className="mt-3 break-words text-sm leading-6 text-[#415A77]">
+                {item.details || item.action}
+              </p>
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 export default function TaskDetailModal({
   open,
   task,
@@ -451,6 +582,7 @@ export default function TaskDetailModal({
   if (!open || !task) return null
 
   const taskDisplayKey = task.taskKey || `TASK-${task.id.slice(0, 8)}`
+  const historyItems = activity?.history ?? []
 
   return (
     <div className="fixed inset-0 z-[700] flex items-center justify-center bg-[#091728]/45 p-3 sm:p-6 backdrop-blur-sm">
@@ -907,10 +1039,40 @@ export default function TaskDetailModal({
                   onDeleteComment={onDeleteComment}
                 />
               </article>
+
+              <article className="xl:hidden">
+                <div className="rounded-[24px] border border-[#E1E9F5] bg-[linear-gradient(180deg,#F9FBFF_0%,#F3F7FD_100%)] shadow-[0_10px_30px_rgba(15,23,42,0.05)]">
+                  <div className="flex items-center justify-between border-b border-[#E1E9F5] px-4 py-4 sm:px-5">
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#6F86A8]">История</p>
+                      <p className="mt-1 text-sm text-[#6B7E99]">
+                        {historyItems.length > 0 ? `${historyItems.length} событий по задаче` : 'Последние изменения по задаче'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={onRefreshActivity}
+                      disabled={activityLoading}
+                      aria-label="Обновить историю"
+                      className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#D8E3F1] bg-white text-[#6F86A8] transition ${
+                        activityLoading ? 'cursor-not-allowed opacity-60' : 'hover:border-[#1E88E5] hover:text-[#1E88E5]'
+                      }`}
+                    >
+                      <span className={activityLoading ? 'animate-spin' : ''}>
+                        <MaterialSymbol name="refresh" size={18} color="currentColor" />
+                      </span>
+                    </button>
+                  </div>
+
+                  <div className="max-h-[420px] overflow-y-auto p-4 [scrollbar-color:#C8D5E8_transparent] [scrollbar-width:thin] sm:p-5">
+                    <TaskHistoryList items={historyItems} loading={activityLoading} />
+                  </div>
+                </div>
+              </article>
             </div>
           </div>
 
-          <aside className="hidden w-[360px] flex-col border-l border-[#E1E7F2] bg-[#FAFCFF] lg:flex">
+          <aside className="hidden w-[400px] flex-col border-l border-[#E1E7F2] bg-[#F8FBFF] xl:flex">
             <header className="border-b border-[#E1E7F2] px-6 py-4">
               <span className="text-xs font-bold uppercase tracking-wider text-[#6F86A8]">Сведения</span>
             </header>
@@ -1069,7 +1231,12 @@ export default function TaskDetailModal({
               </FieldRow>
             </div>
             <header className="flex items-center justify-between border-b border-[#E1E7F2] px-6 py-4">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#6F86A8]">История</span>
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-[#6F86A8]">История</span>
+                <p className="mt-1 text-xs text-[#7B8DAA]">
+                  {historyItems.length > 0 ? `${historyItems.length} событий по задаче` : 'Изменения статуса, исполнителей и полей'}
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={onRefreshActivity}
@@ -1084,39 +1251,8 @@ export default function TaskDetailModal({
                 </span>
               </button>
             </header>
-            <div className="flex-1 overflow-y-auto p-6 [scrollbar-color:#C8D5E8_transparent] [scrollbar-width:thin]">
-              {activityLoading ? (
-                <div className="flex items-center justify-center py-10">
-                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-[#1E88E5] border-t-transparent" />
-                </div>
-              ) : (
-                <div className="space-y-6">
-                  {(activity?.history ?? []).length > 0 ? (
-                    (activity?.history ?? []).map((item, idx) => (
-                      <div key={item.id} className="relative flex gap-4">
-                        {idx !== activity!.history.length - 1 && (
-                          <div className="absolute left-3.75 top-7.5 h-[calc(100%+20px)] w-0.5 bg-[#DDE3EE]" />
-                        )}
-                        <div className="z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#EAEFF8] text-[#6F86A8]">
-                          <MaterialSymbol name="history" size={16} color="currentColor" />
-                        </div>
-                        <div className="min-w-0 pt-1">
-                          <p className="text-sm font-bold text-[#1A2D45]">{item.userName}</p>
-                          <p className="mt-1 text-[11px] font-semibold uppercase tracking-wide text-[#8EA1BF]">
-                            {item.action}
-                          </p>
-                          <p className="mt-1 break-words text-sm leading-6 text-[#415A77]">
-                            {item.details || item.action}
-                          </p>
-                          <p className="mt-1 text-[11px] font-medium text-[#8EA1BF]">{item.createdAtLabel}</p>
-                        </div>
-                      </div>
-                    ))
-                  ) : (
-                    <p className="py-10 text-center text-sm text-[#8EA1BF]">История пуста</p>
-                  )}
-                </div>
-              )}
+            <div className="flex-1 overflow-y-auto p-5 [scrollbar-color:#C8D5E8_transparent] [scrollbar-width:thin]">
+              <TaskHistoryList items={historyItems} loading={activityLoading} />
             </div>
           </aside>
         </main>

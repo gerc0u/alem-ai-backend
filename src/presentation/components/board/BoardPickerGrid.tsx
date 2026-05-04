@@ -164,9 +164,8 @@ export default function BoardPickerGrid({
 
       {recentBoards.length > 0 ? (
         <section className="mb-10">
-          <div className="mb-3 flex items-center justify-between gap-2">
+          <div className="mb-3">
             <h2 className="text-[16px] font-bold tracking-[-0.02em] text-[#12243D] sm:text-[17px]">Недавние доски</h2>
-            <MaterialSymbol name="chevron_right" size={22} color="#B4C0D4" />
           </div>
           <div className="flex gap-3 overflow-x-auto pb-1 [scrollbar-width:thin] sm:gap-4">
             {recentBoards.map((board) => {
