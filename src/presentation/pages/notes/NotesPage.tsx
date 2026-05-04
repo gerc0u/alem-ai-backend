@@ -97,6 +97,7 @@ export default function NotesPage() {
   const location = useLocation()
   const session = useMemo(() => new LocalStorageAuthSessionStore(), [])
   const fileRef = useRef<HTMLInputElement | null>(null)
+  const isDeleting = useRef(false)
   const hydrating = useRef(false)
   const openingNoteId = useRef('')
   const openNoteRequest = useRef(0)
@@ -172,11 +173,19 @@ export default function NotesPage() {
 
       const initialDoc = docOf(n)
       hydrating.current = true; savedDraft.current = draftKey(n.title || '', initialDoc); setNote(n); setTitle(n.title || ''); setDoc(initialDoc)
+      setErr('') // Clear error on success
       if (n.id && n.id !== id) syncNotesUrl(n.id)
       window.setTimeout(() => { hydrating.current = false }, 0)
     } catch (e) {
       if (openNoteRequest.current === requestId) {
-        setErr(e instanceof Error ? e.message : 'Не удалось открыть заметку')
+        const errorMsg = e instanceof Error ? e.message : 'Не удалось открыть заметку'
+        setErr(errorMsg)
+        
+        // If the note is not found, clear the URL and current note state to prevent infinite loops
+        if (errorMsg.includes('404') || (e && typeof e === 'object' && (e as any).status === 404)) {
+          setNote(null)
+          syncNotesUrl()
+        }
       }
     } finally {
       if (openNoteRequest.current === requestId) openingNoteId.current = ''
@@ -205,7 +214,7 @@ export default function NotesPage() {
   useEffect(() => { setCursor(''); void loadNotes(true) }, [mode, folderId, q])
   useEffect(() => {
     if (!requestedNoteId || note?.id === requestedNoteId) return
-    if (openingNoteId.current) return
+    if (openingNoteId.current || isDeleting.current) return
     void openNote(requestedNoteId)
   }, [note?.id, openNote, requestedNoteId])
   useEffect(() => {
@@ -272,9 +281,41 @@ export default function NotesPage() {
   }
   const pin = async (n = note) => { if (!n) return; const next = noteOf(await api(`/api/v1/notes/${n.id}/${n.is_pinned ? 'unpin' : 'pin'}`, { method: 'POST', body: JSON.stringify({ version: n.version }) })); if (note?.id === next.id) setNote(next); upsert(next) }
   const move = async (nextFolderId: string | null) => { if (!note) return; const n = noteOf(await api(`/api/v1/notes/${note.id}/move`, { method: 'POST', body: JSON.stringify({ folder_id: nextFolderId, version: note.version }) })); setNote(n); upsert(n) }
-  const del = async (n = note) => { if (!n) return; await api(`/api/v1/notes/${n.id}`, { method: 'DELETE', body: JSON.stringify({ version: n.version }) }); setItems((old) => old.filter((x) => x.id !== n.id)); if (note?.id === n.id) { setNote(null); syncNotesUrl() } }
-  const restore = async () => { if (!note) return; await api(`/api/v1/notes/${note.id}/restore`, { method: 'POST', body: JSON.stringify({ version: note.version }) }); setItems((old) => old.filter((x) => x.id !== note.id)); setNote(null); syncNotesUrl() }
-  const hardDelete = async () => { if (!note) return; await api(`/api/v1/notes/${note.id}/hard`, { method: 'DELETE', body: JSON.stringify({ version: note.version }) }); setItems((old) => old.filter((x) => x.id !== note.id)); setNote(null); syncNotesUrl() }
+  const del = async (n = note) => { 
+    if (!n) return; 
+    isDeleting.current = true;
+    try {
+      await api(`/api/v1/notes/${n.id}`, { method: 'DELETE', body: JSON.stringify({ version: n.version }) }); 
+      setItems((old) => old.filter((x) => x.id !== n.id)); 
+      if (note?.id === n.id) { setNote(null); syncNotesUrl() } 
+    } finally {
+      isDeleting.current = false;
+    }
+  }
+  const restore = async () => { 
+    if (!note) return; 
+    isDeleting.current = true;
+    try {
+      await api(`/api/v1/notes/${note.id}/restore`, { method: 'POST', body: JSON.stringify({ version: note.version }) }); 
+      setItems((old) => old.filter((x) => x.id !== note.id)); 
+      setNote(null); 
+      syncNotesUrl() 
+    } finally {
+      isDeleting.current = false;
+    }
+  }
+  const hardDelete = async () => { 
+    if (!note) return; 
+    isDeleting.current = true;
+    try {
+      await api(`/api/v1/notes/${note.id}/hard`, { method: 'DELETE', body: JSON.stringify({ version: note.version }) }); 
+      setItems((old) => old.filter((x) => x.id !== note.id)); 
+      setNote(null); 
+      syncNotesUrl() 
+    } finally {
+      isDeleting.current = false;
+    }
+  }
   const copyShareText = async (value: string) => {
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(value)
