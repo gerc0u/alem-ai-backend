@@ -101,6 +101,7 @@ export default function NotesPage() {
   const hydrating = useRef(false)
   const openingNoteId = useRef('')
   const openNoteRequest = useRef(0)
+  const lastDeletedNoteId = useRef<string | null>(null)
   const saveTimer = useRef<number | null>(null)
   const savedDraft = useRef('')
   const selectedText = useRef<{ blockId: string; start: number; end: number } | null>(null)
@@ -214,7 +215,7 @@ export default function NotesPage() {
   useEffect(() => { setCursor(''); void loadNotes(true) }, [mode, folderId, q])
   useEffect(() => {
     if (!requestedNoteId || note?.id === requestedNoteId) return
-    if (openingNoteId.current || isDeleting.current) return
+    if (openingNoteId.current || isDeleting.current || requestedNoteId === lastDeletedNoteId.current) return
     void openNote(requestedNoteId)
   }, [note?.id, openNote, requestedNoteId])
   useEffect(() => {
@@ -284,12 +285,15 @@ export default function NotesPage() {
   const del = async (n = note) => { 
     if (!n) return; 
     isDeleting.current = true;
+    lastDeletedNoteId.current = n.id;
     try {
       await api(`/api/v1/notes/${n.id}`, { method: 'DELETE', body: JSON.stringify({ version: n.version }) }); 
       setItems((old) => old.filter((x) => x.id !== n.id)); 
       if (note?.id === n.id) { setNote(null); syncNotesUrl() } 
     } finally {
       isDeleting.current = false;
+      // Clear after a short delay to allow URL to sync
+      window.setTimeout(() => { if (lastDeletedNoteId.current === n.id) lastDeletedNoteId.current = null }, 500)
     }
   }
   const restore = async () => { 
