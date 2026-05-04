@@ -207,6 +207,7 @@ export default function BoardPage() {
   const [showEditBoardModal, setShowEditBoardModal] = useState(false)
   const [editBoardValue, setEditBoardValue] = useState('')
   const [showDeleteBoardConfirm, setShowDeleteBoardConfirm] = useState(false)
+  const [showDeleteSprintConfirm, setShowDeleteSprintConfirm] = useState(false)
   
   const [uploadedFilesForNewTask, setUploadedFilesForNewTask] = useState<{ id: string; fileName: string }[]>([])
 
@@ -1017,6 +1018,22 @@ export default function BoardPage() {
       setIsMutating(false)
     }
   }
+
+  const handleDeleteSprint = async () => {
+    if (!selectedBoardId || !selectedSprintId) return
+
+    try {
+      await boardController.deleteSprint(selectedBoardId, selectedSprintId)
+      setSelectedSprintId('')
+      await loadBoard(selectedBoardId, { force: true, silent: true })
+      setShowDeleteSprintConfirm(false)
+      setToast('Спринт удален')
+    } catch (error) {
+      setApiError(error, 'Не удалось удалить спринт')
+    } finally {
+      setIsMutating(false)
+    }
+  }
   const boardSurfaceStyle = useMemo<CSSProperties | undefined>(() => {
     if (!boardDetails?.background || !isBoardOwner) return undefined
 
@@ -1318,6 +1335,7 @@ export default function BoardPage() {
                   setColumnPromptKey('TODO')
                 }}
                 onOpenCreateSprint={() => setShowCreateSprintModal(true)}
+                onOpenDeleteSprint={() => setShowDeleteSprintConfirm(true)}
                 onOpenBackground={() => {
                   setAdvancedPanelSection('background')
                   setShowAdvancedPanel(true)
@@ -1338,6 +1356,7 @@ export default function BoardPage() {
                 onOpenStats={handleOpenStats}
                 isOwner={isBoardOwner}
                 canModifyBoard={currentUserRole !== 'member'}
+                canDeleteSprint={Boolean(selectedSprintId) && currentUserRole !== 'member'}
               />
             </div>
           ) : null}
@@ -2145,6 +2164,24 @@ export default function BoardPage() {
           onCancel={() => setShowDeleteBoardConfirm(false)}
         />
       )}
+
+      <AppConfirmDialog
+        open={showDeleteSprintConfirm}
+        title="Удалить спринт"
+        message={
+          selectedSprintId
+            ? `Удалить спринт "${boardDetails?.sprints.find((sprint) => sprint.id === selectedSprintId)?.name ?? 'Без названия'}"? У задач этого спринта привязка к спринту будет очищена.`
+            : 'Сначала выберите спринт для удаления.'
+        }
+        confirmText="Удалить"
+        isLoading={isMutating}
+        onCancel={() => setShowDeleteSprintConfirm(false)}
+        onConfirm={() => {
+          if (!selectedSprintId || isMutating) return
+          setIsMutating(true)
+          void handleDeleteSprint()
+        }}
+      />
 
       {showStatsModal && boardStats && (
         <BoardStatsDashboard

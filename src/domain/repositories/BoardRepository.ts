@@ -55,6 +55,7 @@ export interface BoardRepository {
   attachExistingFile(taskId: string, fileId: string): Promise<void>
 
   createSprint(boardId: string, payload: { name: string; startDate?: string; endDate?: string }): Promise<BoardSprint>
+  deleteSprint(boardId: string, sprintId: string): Promise<void>
   listSprints(): Promise<BoardSprint[]>
 
   listUsers(): Promise<BoardUser[]>

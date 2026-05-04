@@ -744,6 +744,12 @@ export class HttpBoardRepository implements BoardRepository {
     return mapSprint(data)
   }
 
+  async deleteSprint(boardId: string, sprintId: string): Promise<void> {
+    await this.fetchAuthorized(`/api/v1/kanban/boards/${boardId}/sprints/${sprintId}`, {
+      method: 'DELETE',
+    })
+  }
+
   async listSprints(): Promise<BoardSprint[]> {
     const response = await this.fetchAuthorized('/api/v1/kanban/sprints')
     const data = (await response.json()) as SprintDto[]

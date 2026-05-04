@@ -280,6 +280,11 @@ export class BoardController {
     this.invalidateBoard(boardId)
   }
 
+  async deleteSprint(boardId: string, sprintId: string): Promise<void> {
+    await this.manageBoardStructureUseCase.deleteSprint(boardId, sprintId)
+    this.invalidateBoard(boardId)
+  }
+
   async addMembers(boardId: string, members: Array<{ userId: number; role?: string }>): Promise<void> {
     await this.manageBoardStructureUseCase.addMembers(boardId, members)
     this.invalidateBoard(boardId)

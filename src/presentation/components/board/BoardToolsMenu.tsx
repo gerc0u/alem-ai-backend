@@ -8,6 +8,7 @@ interface BoardToolsMenuProps {
   onOpenCreateBoard: () => void
   onOpenCreateColumn: () => void
   onOpenCreateSprint: () => void
+  onOpenDeleteSprint: () => void
   onOpenBackground: () => void
   onOpenAlemAI: () => void
   onOpenLabels: () => void
@@ -16,6 +17,7 @@ interface BoardToolsMenuProps {
   onOpenStats: () => void
   isOwner: boolean
   canModifyBoard: boolean
+  canDeleteSprint: boolean
 }
 
 export default function BoardToolsMenu({
@@ -25,6 +27,7 @@ export default function BoardToolsMenu({
   onOpenCreateBoard,
   onOpenCreateColumn,
   onOpenCreateSprint,
+  onOpenDeleteSprint,
   onOpenBackground,
   onOpenAlemAI,
   onOpenLabels,
@@ -33,6 +36,7 @@ export default function BoardToolsMenu({
   onOpenStats,
   isOwner,
   canModifyBoard,
+  canDeleteSprint,
 }: BoardToolsMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null)
 
@@ -78,6 +82,8 @@ export default function BoardToolsMenu({
           <Divider />
           <MenuItem icon="timer" label="Создать Спринт" onClick={() => { onOpenCreateSprint(); onClose(); }} />
           <Divider />
+          <MenuItem icon="delete_sweep" label="Удалить выбранный спринт" onClick={() => { onOpenDeleteSprint(); onClose(); }} danger disabled={!canDeleteSprint} />
+          <Divider />
           <MenuItem icon="auto_awesome" label="Создать с Alem AI" onClick={() => { onOpenAlemAI(); onClose(); }} isAI />
           <Divider />
           <MenuItem icon="label" label="Метки" onClick={() => { onOpenLabels(); onClose(); }} />
@@ -103,18 +109,21 @@ function MenuItem({
   onClick,
   isAI = false,
   danger = false,
+  disabled = false,
 }: {
   icon: string
   label: string
   onClick: () => void
   isAI?: boolean
   danger?: boolean
+  disabled?: boolean
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="group flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-[#F3E6DA]"
+      disabled={disabled}
+      className="group flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-[#F3E6DA] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
     >
       <div className={`flex h-8 w-8 items-center justify-center rounded-lg ${isAI ? 'bg-gradient-to-br from-[#FF9D66] to-[#FF5E62] text-white' : danger ? 'bg-red-50 text-red-600' : 'text-[#374C6B]'}`}>
         <MaterialSymbol name={icon} size={20} color="currentColor" />

@@ -32,6 +32,10 @@ export class ManageBoardStructureUseCase {
     return this.boardRepository.createSprint(boardId, payload)
   }
 
+  async deleteSprint(boardId: string, sprintId: string): Promise<void> {
+    await this.boardRepository.deleteSprint(boardId, sprintId)
+  }
+
   async addMembers(boardId: string, members: Array<{ userId: number; role?: string }>): Promise<void> {
     await this.boardRepository.addMembers(boardId, members)
   }
