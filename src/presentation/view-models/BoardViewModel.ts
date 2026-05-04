@@ -222,43 +222,130 @@ const fieldLabels: Record<string, string> = {
   parent_id: 'Родительская задача',
 }
 
+const workflowStatusLabels: Record<string, string> = {
+  TODO: 'К выполнению',
+  'TO DO': 'К выполнению',
+  'К ВЫПОЛНЕНИЮ': 'К выполнению',
+  IN_PROGRESS: 'В работе',
+  'IN PROGRESS': 'В работе',
+  'В РАБОТЕ': 'В работе',
+  TEST: 'На проверке',
+  'НА ПРОВЕРКЕ': 'На проверке',
+  'В ПРОЦЕССЕ ПРОВЕРКИ': 'На проверке',
+  DONE: 'Готово',
+  'ГОТОВО': 'Готово',
+  COMPLETED: 'Готово',
+}
+
+const priorityLabels: Record<string, string> = {
+  low: 'Низкий',
+  medium: 'Средний',
+  high: 'Высокий',
+  urgent: 'Срочный',
+}
+
+const normalizeHistoryToken = (value: string): string =>
+  value
+    .trim()
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .toUpperCase()
+
+const toLocalizedWorkflowLabel = (value: string): string => {
+  const normalized = normalizeHistoryToken(value)
+  return workflowStatusLabels[normalized] ?? value
+}
+
+const toLocalizedPriorityLabel = (value: string): string => {
+  const normalized = value.trim().toLowerCase()
+  return priorityLabels[normalized] ?? value
+}
+
+const toHistoryValueLabel = (
+  fieldName: string | undefined,
+  value: string | undefined,
+  userNamesById?: Map<number, string>,
+): string => {
+  if (!value) return ''
+
+  const trimmedValue = value.trim()
+  if (!trimmedValue) return ''
+
+  if (/^\d+$/.test(trimmedValue) && userNamesById) {
+    const name = userNamesById.get(Number(trimmedValue))
+    if (name) return name
+  }
+
+  if (fieldName === 'due_at') {
+    return toDateLabel(trimmedValue)
+  }
+
+  if (fieldName === 'priority') {
+    return toLocalizedPriorityLabel(trimmedValue)
+  }
+
+  if (fieldName === 'status' || fieldName === 'column_id') {
+    return toLocalizedWorkflowLabel(trimmedValue)
+  }
+
+  return toLocalizedWorkflowLabel(trimmedValue)
+}
+
+const formatHistoryTransition = (
+  fieldName: string | undefined,
+  oldValue: string | undefined,
+  newValue: string | undefined,
+  userNamesById?: Map<number, string>,
+): string => {
+  const from = toHistoryValueLabel(fieldName, oldValue, userNamesById) || '—'
+  const to = toHistoryValueLabel(fieldName, newValue, userNamesById) || '—'
+  return `${from} -> ${to}`
+}
+
+const formatHistoryDetailsText = (
+  details: string | undefined,
+  fieldName: string | undefined,
+  userNamesById?: Map<number, string>,
+): string => {
+  if (!details) return ''
+
+  const parts = details
+    .split(/\s*->\s*/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+
+  if (parts.length === 2) {
+    return formatHistoryTransition(fieldName, parts[0], parts[1], userNamesById)
+  }
+
+  if (parts.length === 3) {
+    const inferredLabel = fieldName ? (fieldLabels[fieldName] ?? fieldName) : parts[0]
+    return `${inferredLabel}: ${formatHistoryTransition(fieldName, parts[1], parts[2], userNamesById)}`
+  }
+
+  return toHistoryValueLabel(fieldName, details, userNamesById)
+}
+
 const toHistoryDetails = (item: BoardHistory, userNamesById?: Map<number, string>): string => {
   const fieldName = item.fieldName ? (fieldLabels[item.fieldName] || item.fieldName) : ''
-  
-  const mapValue = (val: string | undefined): string => {
-    if (!val) return ''
-    const id = parseInt(String(val).trim(), 10)
-    if (!isNaN(id) && userNamesById) {
-      const name = userNamesById.get(id)
-      if (name) return name
-    }
-    return val
-  }
-
-  const oldV = mapValue(item.oldValue)
-  const newV = mapValue(item.newValue)
-
-  // If item.details is just a number, try to map it too
-  let displayDetails = item.details
-  if (displayDetails && /^\d+$/.test(displayDetails.trim()) && userNamesById) {
-    const id = parseInt(displayDetails.trim(), 10)
-    const name = userNamesById.get(id)
-    if (name) {
-      displayDetails = name
-    }
-  }
-
+  const oldV = toHistoryValueLabel(item.fieldName, item.oldValue, userNamesById)
+  const newV = toHistoryValueLabel(item.fieldName, item.newValue, userNamesById)
+  const displayDetails = formatHistoryDetailsText(item.details, item.fieldName, userNamesById)
   const fallback = displayDetails || [fieldName, oldV, newV].filter(Boolean).join(' -> ')
 
   switch (item.action) {
     case 'created':
       return fallback || 'Задача создана'
     case 'updated':
+      if (fieldName && (oldV || newV)) {
+        return `${fieldName}: ${formatHistoryTransition(item.fieldName, item.oldValue, item.newValue, userNamesById)}`
+      }
       return (displayDetails && fieldName) ? `${fieldName}: ${displayDetails}` : (fallback || 'Поля задачи обновлены')
     case 'moved': {
-      const from = oldV || '—'
-      const to = newV || '—'
-      return fallback || `Колонка: ${from} -> ${to}`
+      if (oldV || newV) {
+        return `Колонка: ${formatHistoryTransition(item.fieldName, item.oldValue, item.newValue, userNamesById)}`
+      }
+      return displayDetails ? `Колонка: ${displayDetails}` : 'Колонка изменена'
     }
     case 'assigned':
       return displayDetails ? `Назначен: ${displayDetails}` : (newV ? `Назначен: ${newV}` : 'Назначен исполнитель')

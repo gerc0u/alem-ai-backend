@@ -1100,10 +1100,15 @@ export default function TaskDetailModal({
                         <div className="z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#EAEFF8] text-[#6F86A8]">
                           <MaterialSymbol name="history" size={16} color="currentColor" />
                         </div>
-                        <div className="pt-1">
+                        <div className="min-w-0 pt-1">
                           <p className="text-sm font-bold text-[#1A2D45]">{item.userName}</p>
-                          <p className="mt-1 text-sm text-[#415A77]">{item.details || item.action}</p>
-                          <p className="mt-1 text-[10px] font-semibold uppercase text-[#8EA1BF]">{item.createdAtLabel}</p>
+                          <p className="mt-1 text-[11px] font-semibold uppercase tracking-wide text-[#8EA1BF]">
+                            {item.action}
+                          </p>
+                          <p className="mt-1 break-words text-sm leading-6 text-[#415A77]">
+                            {item.details || item.action}
+                          </p>
+                          <p className="mt-1 text-[11px] font-medium text-[#8EA1BF]">{item.createdAtLabel}</p>
                         </div>
                       </div>
                     ))
