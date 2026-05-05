@@ -115,6 +115,9 @@ const EMPTY_CHAT_STATE_MESSAGES = [
 
 const SMART_ASSISTANT_PROFILE_ID = -1
 
+const isVirtualProfileId = (userId: number | null | undefined): userId is number =>
+  typeof userId === 'number' && userId <= 0
+
 const buildSmartAssistantProfile = (): UserDirectoryUserDetails => ({
   id: SMART_ASSISTANT_PROFILE_ID,
   email: 'smart.ai@alem.local',
@@ -899,7 +902,7 @@ export default function MessengerPageContent() {
   )
 
   const profilePersonalMuteControls = useMemo(() => {
-    if (!profileUserId) return null
+    if (profileUserId === null || isVirtualProfileId(profileUserId)) return null
     const item = chats.find((c) => c.chat.type === 'personal' && c.chat.peerId === profileUserId)
     if (!item) return null
     return {
@@ -920,7 +923,7 @@ export default function MessengerPageContent() {
   const isRecordingAnyMedia = isRecordingVoice || isRecordingVideoMessage
   const isRecordingUiActive = isRecordingAnyMedia || isRecordingLocked
   const profileUserPresence = useMemo(
-    () => (profileUserId !== null ? onlineUserIds.has(profileUserId) : false),
+    () => (profileUserId !== null && profileUserId > 0 ? onlineUserIds.has(profileUserId) : false),
     [onlineUserIds, profileUserId],
   )
 
@@ -6043,9 +6046,10 @@ export default function MessengerPageContent() {
       setProfileUserId(userId)
       setProfileUser(null)
       setUserProfileError('')
+      setIsUserProfileLoading(false)
       setIsUserProfileModalOpen(true)
 
-      if (userId <= 0) {
+      if (isVirtualProfileId(userId)) {
         setProfileUser(buildSmartAssistantProfile())
         setIsUserProfileLoading(false)
         return
@@ -6066,7 +6070,7 @@ export default function MessengerPageContent() {
   )
 
   const retryOpenUserProfile = useCallback(() => {
-    if (!profileUserId) {
+    if (profileUserId === null) {
       return
     }
 
@@ -7304,7 +7308,7 @@ export default function MessengerPageContent() {
                   <MS name="arrow_back" size={18} color={C.inkMuted} />
                 </button>
               ) : null}
-              {activePeerId ? (
+              {activePeerId !== null ? (
                 <button
                   type="button"
                   onClick={() => void openUserProfile(activePeerId)}
@@ -7320,7 +7324,7 @@ export default function MessengerPageContent() {
                     textAlign: 'left',
                     cursor: 'pointer',
                   }}
-                  title="Открыть профиль пользователя"
+                  title={activePeerId > 0 ? 'Открыть профиль пользователя' : 'Открыть профиль Smart AI'}
                 >
                   <MessengerAvatar initials={activeChat.avatar} imageUrl={activeChat.avatarUrl} size={38} seed={activeChat.seed} online={activeChat.online} />
                   <div style={{ minWidth: 0, flex: 1 }}>
