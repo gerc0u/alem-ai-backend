@@ -1,11 +1,27 @@
 import type { CallHistoryItem, NotificationItem } from '../../domain/entities/Notification'
 
 const monthShort = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']
+const technicalCallIdPattern = /\s*[•·]\s*call(?:_group)?_[^\s•·]+/gi
 
 const toShortDate = (iso: string): string => {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return '-'
   return `${date.getDate()} ${monthShort[date.getMonth()]}`
+}
+
+const formatNotificationContent = (item: NotificationItem): string => {
+  const rawContent = (item.content || '').trim()
+  const isCallNotification = item.type.toLowerCase().includes('call')
+  if (!isCallNotification) {
+    return rawContent || 'Без описания'
+  }
+
+  const sanitizedContent = rawContent.replace(technicalCallIdPattern, '').trim()
+  if (sanitizedContent) {
+    return sanitizedContent
+  }
+
+  return item.title?.trim() || 'Входящий звонок'
 }
 
 const getNotificationIcon = (type: string): string => {
@@ -39,7 +55,7 @@ export const toNotificationItemViewModel = (item: NotificationItem): Notificatio
   id: item.id,
   type: item.type,
   title: item.title || 'Уведомление',
-  subtitle: `${item.content || 'Без описания'} · ${toShortDate(item.createdAt)}`,
+  subtitle: `${formatNotificationContent(item)} · ${toShortDate(item.createdAt)}`,
   isRead: item.isRead,
   icon: getNotificationIcon(item.type),
   createdAt: item.createdAt,

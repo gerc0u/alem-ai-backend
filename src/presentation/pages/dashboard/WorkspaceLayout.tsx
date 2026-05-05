@@ -165,7 +165,6 @@ const toRealtimeNotification = (event: Record<string, unknown>): NotificationIte
   const senderId = typeof event.from === 'number' && Number.isFinite(event.from) ? event.from : null
   const resolvedSenderName = senderName || (senderId && senderId > 0 ? `User ${senderId}` : 'Система')
   const roomName = typeof eventContent.room_name === 'string' ? eventContent.room_name : ''
-  const callRoom = typeof eventContent.room_id === 'string' ? eventContent.room_id : ''
   const title = typeof event.title === 'string' && event.title.trim() ? event.title.trim() : ''
   const content = typeof event.content === 'string' && event.content.trim() ? event.content.trim() : ''
   const idParts = [
@@ -198,7 +197,7 @@ const toRealtimeNotification = (event: Record<string, unknown>): NotificationIte
         id: fallbackId,
         type: eventType,
         title: 'Входящий звонок',
-        subtitle: `${resolvedSenderName}${callRoom ? ` · ${callRoom}` : ''} · ${toReadableDate(createdAt)}`,
+        subtitle: `${resolvedSenderName} · ${toReadableDate(createdAt)}`,
         isRead: false,
         icon: getRealtimeIcon(eventType),
         createdAt,
