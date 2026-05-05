@@ -274,7 +274,7 @@ const ShareModal = ({ isOpen, onClose, file }) => {
                                     <div className="animate-pulse space-y-3">
                                         {[1, 2].map(i => <div key={i} className="h-12 bg-gray-100 rounded-lg"></div>)}
                                     </div>
-                                ) : usersWithAccess.length === 0 ? (
+                                ) : usersWithAccess.length <= 1 && usersWithAccess.every(u => u.role === 'owner') ? (
                                     <div className="text-sm text-gray-500 italic">Только у вас</div>
                                 ) : (
                                     usersWithAccess.map(user => {
@@ -317,13 +317,15 @@ const ShareModal = ({ isOpen, onClose, file }) => {
                                                                 <option value="editor">Редактор</option>
                                                                 <option value="owner">Владелец</option>
                                                             </select>
-                                                            <button
-                                                                onClick={() => handleRevoke(user)}
-                                                                className="text-red-500 bg-red-50 hover:bg-red-100 p-2 rounded-lg transition-colors"
-                                                                title="Закрыть доступ"
-                                                            >
-                                                                <UserMinus className="h-4 w-4" />
-                                                            </button>
+                                                            {user.role !== 'owner' && (
+                                                                <button
+                                                                    onClick={() => handleRevoke(user)}
+                                                                    className="text-red-500 bg-red-50 hover:bg-red-100 p-2 rounded-lg transition-colors"
+                                                                    title="Закрыть доступ"
+                                                                >
+                                                                    <UserMinus className="h-4 w-4" />
+                                                                </button>
+                                                            )}
                                                         </>
                                                     ) : (
                                                         <span className="text-xs font-medium text-gray-500">
