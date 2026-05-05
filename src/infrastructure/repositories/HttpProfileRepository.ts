@@ -534,7 +534,7 @@ export class HttpProfileRepository implements ProfileRepository {
       method: 'POST',
       body: JSON.stringify({
         school_name: payload.schoolName,
-        school_avatar_object_name: uploadedAvatar?.object_name,
+        school_avatar_url: uploadedAvatar?.url,
         degree: payload.degree?.trim() || undefined,
         field_of_study: payload.fieldOfStudy,
         start_date: payload.startDate,
@@ -565,7 +565,7 @@ export class HttpProfileRepository implements ProfileRepository {
         name: payload.name,
         issuing_organization: payload.issuingOrganization,
         skill_name: payload.skillName,
-        avatar_object_name: uploadedAvatar?.object_name,
+        avatar_url: uploadedAvatar?.url,
         issue_date: payload.issueDate,
         expiration_date: payload.expirationDate?.trim() || undefined,
         attachment_object_name: uploadedFile?.object_name,
@@ -589,8 +589,7 @@ export class HttpProfileRepository implements ProfileRepository {
       method: 'PUT',
       body: JSON.stringify({
         school_name: payload.schoolName,
-        school_avatar_object_name: uploadedAvatar?.object_name ?? (payload.removeAvatar ? '' : undefined),
-        school_avatar_url: payload.removeAvatar && !uploadedAvatar ? '' : undefined,
+        school_avatar_url: uploadedAvatar?.url ?? (payload.removeAvatar ? '' : undefined),
         degree: payload.degree?.trim() || '',
         field_of_study: payload.fieldOfStudy,
         start_date: payload.startDate,
@@ -622,8 +621,7 @@ export class HttpProfileRepository implements ProfileRepository {
         name: payload.name,
         issuing_organization: payload.issuingOrganization,
         skill_name: payload.skillName,
-        avatar_object_name: uploadedAvatar?.object_name ?? (payload.removeAvatar ? '' : undefined),
-        avatar_url: payload.removeAvatar && !uploadedAvatar ? '' : undefined,
+        avatar_url: uploadedAvatar?.url ?? (payload.removeAvatar ? '' : undefined),
         issue_date: payload.issueDate,
         expiration_date: payload.expirationDate?.trim() || '',
         attachment_object_name:
