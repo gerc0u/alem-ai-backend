@@ -727,6 +727,10 @@ export class HttpProfileRepository implements ProfileRepository {
       body: formData,
     })
 
-    return (await response.json()) as UploadedFileDto
+    const data = (await response.json()) as UploadedFileDto
+    return {
+      ...data,
+      url: normalizeBackendAssetUrl(data.url) ?? data.url,
+    }
   }
 }
