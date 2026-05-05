@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { authorizedFetch } from '../../../infrastructure/http/authorizedFetch'
+import { HttpError } from '../../../infrastructure/http/HttpError'
 import { normalizeBackendAssetUrl } from '../../../infrastructure/http/normalizeBackendAssetUrl'
 import { LocalStorageAuthSessionStore } from '../../../infrastructure/storage/LocalStorageAuthSessionStore'
 import AppToast from '../../../shared/ui/AppToast'
@@ -54,6 +55,8 @@ const buildAbsoluteNoteUrl = (noteId: string) => {
   url.hash = ''
   return url.toString()
 }
+const isNoteNotFoundError = (error: unknown) =>
+  error instanceof HttpError && error.status === 404 && error.code === 'NOTE_NOT_FOUND'
 const isChecklistOnly = (d: Doc) => d.blocks.length === 1 && d.blocks[0]?.type === 'checklist'
 const hasRich = (d: Doc) => d.blocks.some((b) => b.type === 'table' || b.type === 'image' || (b.type === 'paragraph' && b.runs.some((r) => r.marks?.length)))
 const dateOf = (v?: string) => { const d = new Date(v || ''); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('ru-RU', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) }
@@ -169,6 +172,11 @@ export default function NotesPage() {
       }, 0)
     }
 
+    if (mode === 'trash' && cachedNote) {
+      openingNoteId.current = ''
+      return
+    }
+
     try {
       const n = noteOf(await api(`/api/v1/notes/${id}`))
       if (openNoteRequest.current !== requestId) return
@@ -185,6 +193,9 @@ export default function NotesPage() {
         
         // If the note is not found, clear the URL and current note state to prevent infinite loops
         if (errorMsg.includes('404') || (e && typeof e === 'object' && (e as any).status === 404)) {
+          if (mode === 'trash') {
+            setItems((old) => old.filter((item) => item.id !== id))
+          }
           setNote(null)
           syncNotesUrl()
         }
@@ -192,7 +203,7 @@ export default function NotesPage() {
     } finally {
       if (openNoteRequest.current === requestId) openingNoteId.current = ''
     }
-  }, [api, items, note?.id, syncNotesUrl, isMobile])
+  }, [api, items, mode, note?.id, syncNotesUrl, isMobile])
 
   useEffect(() => {
     const handleResize = () => {
@@ -314,9 +325,19 @@ export default function NotesPage() {
     isDeleting.current = true;
     try {
       await api(`/api/v1/notes/${note.id}/hard`, { method: 'DELETE', body: JSON.stringify({ version: note.version }) }); 
+      setErr('')
       setItems((old) => old.filter((x) => x.id !== note.id)); 
       setNote(null); 
       syncNotesUrl() 
+    } catch (e) {
+      if (!isNoteNotFoundError(e)) {
+        throw e
+      }
+
+      setErr('')
+      setItems((old) => old.filter((x) => x.id !== note.id))
+      setNote(null)
+      syncNotesUrl()
     } finally {
       isDeleting.current = false;
     }
