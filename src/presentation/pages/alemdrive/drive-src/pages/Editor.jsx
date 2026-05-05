@@ -114,7 +114,12 @@ const Editor = () => {
         // Handle PDF or Image natively
         if (isPdf || isImage) {
             setLoading(true);
-            const url = getDownloadUrl(fileId);
+            const fallbackDownloadUrl =
+                file?.download_url ||
+                file?.downloadUrl ||
+                file?.download_url?.url ||
+                file?.downloadUrl?.url;
+            const url = fallbackDownloadUrl || getDownloadUrl(fileId);
             fetch(url)
                 .then(res => {
                     if (!res.ok) throw new Error(`Fetch failed: ${res.status}`);

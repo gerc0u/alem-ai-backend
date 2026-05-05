@@ -1494,6 +1494,7 @@ type DriveFileBubbleMetadata = {
   fileSize?: number
   fileId: string
   fileMime?: string
+  fileDownloadUrl?: string
 }
 
 function DriveFileBubble({ msg, onOpenDriveFile, theme }: { msg: MessageView; onOpenDriveFile?: (file: DriveFileBubbleMetadata) => void; theme?: MessageBubbleTheme }) {

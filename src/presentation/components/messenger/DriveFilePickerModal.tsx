@@ -24,6 +24,7 @@ interface DriveFile {
   name: string
   type: 'file' | 'dir'
   mime_type?: string
+  download_url?: string
   size?: number
   updated_at?: string
   created_at?: string

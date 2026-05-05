@@ -20,6 +20,7 @@ import {
 import { IndexedDbKeyStore } from '../../../infrastructure/storage/IndexedDbKeyStore'
 import { LocalStorageAuthSessionStore } from '../../../infrastructure/storage/LocalStorageAuthSessionStore'
 import { WebDeviceSessionStore } from '../../../infrastructure/storage/WebDeviceSessionStore'
+import { normalizeBackendAssetUrl } from '../../../infrastructure/http/normalizeBackendAssetUrl'
 import { dispatchAuthSessionExpired } from '../../../shared/auth/authSessionEvents'
 import { playOutgoingMessageSound } from '../../../shared/audio/messageNotificationSound'
 import { ALEM_MESSENGER_MUTE_MAP_EVENT } from '../../../shared/messenger/muteMapEvents'
@@ -5081,7 +5082,7 @@ export default function MessengerPageContent() {
     }
   }, [activeChat, activeChatId, activeGroupMembers, attachmentToUpload, chatRepository, sendChatPayload, sendSmartAgentMessage])
 
-  const handleDriveFileSelect = useCallback(async (file: { id: string; name: string; size?: number; mime_type?: string }) => {
+  const handleDriveFileSelect = useCallback(async (file: { id: string; name: string; size?: number; mime_type?: string; download_url?: string }) => {
     if (activeChatId === 'smart-agent') {
       setIsDrivePickerOpen(false)
       setSendError('Для Smart Agent отправка файлов из Drive недоступна')
@@ -5105,6 +5106,7 @@ export default function MessengerPageContent() {
         fileName: file.name,
         fileSize: file.size,
         fileMime: file.mime_type,
+        fileDownloadUrl: normalizeBackendAssetUrl(file.download_url) ?? file.download_url,
         sharedVia: 'messenger'
       })
       
@@ -5125,10 +5127,11 @@ export default function MessengerPageContent() {
     }
   }, [activeChatId, sendChatPayload])
 
-  const handleOpenDriveFile = useCallback((file: { fileId: string; fileName?: string; fileSize?: number; fileMime?: string }) => {
+  const handleOpenDriveFile = useCallback((file: { fileId: string; fileName?: string; fileSize?: number; fileMime?: string; fileDownloadUrl?: string }) => {
     const fileId = file.fileId
     const fileName = file.fileName || 'Документ'
     const fileMime = file.fileMime || ''
+    const fileDownloadUrl = normalizeBackendAssetUrl(file.fileDownloadUrl) ?? file.fileDownloadUrl
     const lowerName = fileName.toLowerCase()
     const isPreviewable = fileMime.startsWith('image/')
       || fileMime === 'application/pdf'
@@ -5143,6 +5146,8 @@ export default function MessengerPageContent() {
             name: fileName,
             mime_type: fileMime,
             size: file.fileSize,
+            download_url: fileDownloadUrl,
+            downloadUrl: fileDownloadUrl,
           },
           mode: 'view',
         },
