@@ -252,7 +252,7 @@ interface MessagePalette {
 
 function buildOutgoingPalette(value?: string | null): MessagePalette {
   const themed = normalizeHexColor(value)
-  const base = themed && !isDarkColor(themed) ? themed : '#0A84FF'
+  const base = themed ?? '#0A84FF'
   const isDark = isDarkColor(base)
 
   return {
