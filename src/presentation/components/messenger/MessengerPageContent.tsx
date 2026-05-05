@@ -597,6 +597,7 @@ export default function MessengerPageContent() {
   const [chatTheme, setChatTheme] = useState<ChatTheme | null>(null)
   const [chatThemeDraft, setChatThemeDraft] = useState<ChatThemeConfigInput>(DEFAULT_CHAT_THEME_CONFIG)
   const [chatThemeError, setChatThemeError] = useState('')
+  const chatThemeRequestVersionRef = useRef(0)
   const [isThemeSaving, setIsThemeSaving] = useState(false)
   const [isThemeResetting, setIsThemeResetting] = useState(false)
   const [isThemeImageUploading, setIsThemeImageUploading] = useState(false)
@@ -1239,31 +1240,49 @@ export default function MessengerPageContent() {
   const handleSaveTheme = useCallback(async () => {
     setIsThemeSaving(true)
     setChatThemeError('')
+    const requestVersion = ++chatThemeRequestVersionRef.current
 
     try {
       const savedTheme = await chatThemeRepository.setTheme(normalizeThemeConfig(chatThemeDraft))
+      if (chatThemeRequestVersionRef.current !== requestVersion) {
+        return
+      }
       setChatTheme(savedTheme)
       setChatThemeDraft(toChatThemeDraft(savedTheme))
       setIsThemePanelOpen(false)
     } catch (saveError) {
+      if (chatThemeRequestVersionRef.current !== requestVersion) {
+        return
+      }
       setChatThemeError(getErrorMessage(saveError, 'Не удалось сохранить оформление чатов.'))
     } finally {
-      setIsThemeSaving(false)
+      if (chatThemeRequestVersionRef.current === requestVersion) {
+        setIsThemeSaving(false)
+      }
     }
   }, [chatThemeDraft, chatThemeRepository])
   const handleResetTheme = useCallback(async () => {
     setIsThemeResetting(true)
     setChatThemeError('')
+    const requestVersion = ++chatThemeRequestVersionRef.current
 
     try {
       await chatThemeRepository.deleteTheme()
+      if (chatThemeRequestVersionRef.current !== requestVersion) {
+        return
+      }
       setChatTheme(null)
       setChatThemeDraft(DEFAULT_CHAT_THEME_CONFIG)
       setIsThemePanelOpen(false)
     } catch (resetError) {
+      if (chatThemeRequestVersionRef.current !== requestVersion) {
+        return
+      }
       setChatThemeError(getErrorMessage(resetError, 'Не удалось сбросить оформление чатов.'))
     } finally {
-      setIsThemeResetting(false)
+      if (chatThemeRequestVersionRef.current === requestVersion) {
+        setIsThemeResetting(false)
+      }
     }
   }, [chatThemeRepository])
 
@@ -1276,18 +1295,19 @@ export default function MessengerPageContent() {
   }, [error, isLoadingChats, totalUnreadCount])
   useEffect(() => {
     let cancelled = false
+    const requestVersion = ++chatThemeRequestVersionRef.current
 
     const loadTheme = async () => {
       try {
         const savedTheme = await chatThemeRepository.getTheme()
-        if (cancelled) {
+        if (cancelled || chatThemeRequestVersionRef.current !== requestVersion) {
           return
         }
 
         setChatTheme(savedTheme)
         setChatThemeDraft(toChatThemeDraft(savedTheme))
       } catch (themeError) {
-        if (!cancelled) {
+        if (!cancelled && chatThemeRequestVersionRef.current === requestVersion) {
           setChatTheme(null)
           setChatThemeDraft(DEFAULT_CHAT_THEME_CONFIG)
           setChatThemeError(getErrorMessage(themeError, 'Не удалось загрузить оформление чатов.'))
