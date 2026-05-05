@@ -1878,7 +1878,7 @@ export default function DashboardPage() {
             <div
               style={{
                 width: '100%', maxWidth: 760,
-                maxHeight: '86vh',
+                maxHeight: 'min(86vh, 860px)',
                 minHeight: 0,
                 background: T.white,
                 border: `1px solid ${T.n200}`,
@@ -1910,8 +1910,19 @@ export default function DashboardPage() {
               </div>
 
               {/* Body */}
-              <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', scrollbarGutter: 'stable' }}>
-                <div style={{ padding: '16px 20px 30px 22px', display: 'flex', flexDirection: 'column', gap: 12, boxSizing: 'border-box' }}>
+              <div
+                style={{
+                  flex: 1,
+                  minHeight: 0,
+                  overflowY: 'auto',
+                  overflowX: 'hidden',
+                  scrollbarGutter: 'stable both-edges',
+                  overscrollBehavior: 'contain',
+                  padding: '16px 18px 24px 22px',
+                  boxSizing: 'border-box',
+                }}
+              >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12, boxSizing: 'border-box' }}>
                   {(!dashboardData.notifications || dashboardData.notifications.length === 0) ? (
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '48px 0' }}>
                       <div style={{ width: 44, height: 44, borderRadius: T.rLg, background: T.n100, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
@@ -1931,6 +1942,7 @@ export default function DashboardPage() {
                         style={{
                           display: 'flex', alignItems: 'flex-start', gap: 14,
                           width: '100%',
+                          overflow: 'visible',
                           minHeight: 0,
                           padding: '16px 18px',
                           background: item.read ? T.n50 : T.white,
@@ -1948,15 +1960,29 @@ export default function DashboardPage() {
                         <div style={{ width: 36, height: 36, borderRadius: T.rMd, background: nBgs[i % nBgs.length], display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                           <MaterialSymbol name={item.icon} size={16} color={nColors[i % nColors.length]} />
                         </div>
-                        <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
                           <p style={{ margin: 0, fontSize: 14, fontWeight: item.read ? 500 : 700, color: T.n900, lineHeight: 1.35 }}>{item.title}</p>
-                          <p style={{ margin: '6px 0 0', fontSize: 12, color: T.n500, lineHeight: 1.6, whiteSpace: 'normal', overflowWrap: 'anywhere', wordBreak: 'break-word' }}>{item.sub}</p>
+                          <p
+                            style={{
+                              margin: '6px 0 0',
+                              fontSize: 12,
+                              color: T.n500,
+                              lineHeight: 1.6,
+                              display: 'block',
+                              maxWidth: '100%',
+                              whiteSpace: 'pre-wrap',
+                              overflowWrap: 'anywhere',
+                              wordBreak: 'break-word',
+                            }}
+                          >
+                            {item.sub}
+                          </p>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 8 }}>
                             <MaterialSymbol name="schedule" size={11} color={T.n400} />
                             <span style={{ fontSize: 11, color: T.n400, lineHeight: 1.4 }}>{timeStr}</span>
                           </div>
                         </div>
-                        {!item.read && <span style={{ width: 8, height: 8, borderRadius: '50%', background: T.brand, flexShrink: 0, marginTop: 6 }} aria-label="Непрочитано" />}
+                        {!item.read && <span style={{ width: 8, height: 8, borderRadius: '50%', background: T.brand, flexShrink: 0, marginTop: 6, alignSelf: 'flex-start' }} aria-label="Непрочитано" />}
                       </button>
                     )
                   })}

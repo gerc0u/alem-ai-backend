@@ -113,6 +113,38 @@ const EMPTY_CHAT_STATE_MESSAGES = [
   'С кем хотите связаться сегодня?',
 ]
 
+const SMART_ASSISTANT_PROFILE_ID = -1
+
+const buildSmartAssistantProfile = (): UserDirectoryUserDetails => ({
+  id: SMART_ASSISTANT_PROFILE_ID,
+  email: 'smart.ai@alem.local',
+  username: 'smart_agent',
+  firstName: 'Smart',
+  lastName: 'AI',
+  fullName: 'Smart AI',
+  avatarUrl: null,
+  isActive: true,
+  lastSeenAt: null,
+  keycloakId: 'smart-agent',
+  iin: '',
+  ministryId: null,
+  stateBodyId: null,
+  role: 'assistant',
+  availabilityStatus: 'online',
+  createdAt: null,
+  lastLoginAt: null,
+  isFirstLogin: false,
+  isSupport: true,
+  ministryName: '',
+  stateBodyName: 'Alem Workspace',
+  bossId: null,
+  bossName: '',
+  reviewStats: null,
+  hasReviewedThisMonth: true,
+  educations: [],
+  licenses: [],
+})
+
 const pickRandomItem = <T,>(items: T[]): T => items[Math.floor(Math.random() * items.length)]
 
 type MessengerAttachmentUploadType = 'image' | 'video' | 'document' | 'file'
@@ -725,7 +757,7 @@ export default function MessengerPageContent() {
         chat: {
           id: 'smart-agent',
           type: 'personal' as ChatType,
-          peerId: -1,
+          peerId: SMART_ASSISTANT_PROFILE_ID,
           peerUsername: 'smart_agent',
           peerFullName: 'Smart Agent',
           peerAvatar: null,
@@ -6012,6 +6044,13 @@ export default function MessengerPageContent() {
       setProfileUser(null)
       setUserProfileError('')
       setIsUserProfileModalOpen(true)
+
+      if (userId <= 0) {
+        setProfileUser(buildSmartAssistantProfile())
+        setIsUserProfileLoading(false)
+        return
+      }
+
       setIsUserProfileLoading(true)
 
       try {
@@ -6036,6 +6075,13 @@ export default function MessengerPageContent() {
 
   const openChatFromProfile = useCallback(() => {
     if (!profileUser) {
+      return
+    }
+
+    if (profileUser.id <= 0) {
+      setActiveChatId('smart-agent')
+      setShowInfo(false)
+      setIsUserProfileModalOpen(false)
       return
     }
 

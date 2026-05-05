@@ -575,6 +575,42 @@ export default function CalendarPage() {
   const organizerWarningAtRef = useRef(0)
   const recurringWarningAtRef = useRef(0)
 
+  const openCreateEventEditor = useCallback(() => {
+    if (isReadOnlyExternalCalendar) {
+      setActionError('Можно только просматривать календарь другого пользователя.')
+      return
+    }
+
+    setEventPreview(null)
+    setSelectedEventId('')
+    setSelectedEvent(null)
+    resetEventFormForCreate()
+    setEventEditorMode('create')
+    setIsEventEditorOpen(true)
+    setActionError('')
+  }, [isReadOnlyExternalCalendar, resetEventFormForCreate])
+
+  const openEditEventEditor = useCallback((eventToEdit?: CalendarEventViewModel | null) => {
+    if (isReadOnlyExternalCalendar) {
+      setActionError('Можно только просматривать календарь другого пользователя.')
+      return
+    }
+
+    const sourceEvent = eventToEdit ?? selectedEvent ?? eventPreview?.event ?? null
+    if (!sourceEvent?.id) {
+      setActionError('Не удалось определить событие для редактирования. Выберите событие заново.')
+      return
+    }
+
+    setSelectedEventId(sourceEvent.id)
+    setSelectedEvent(sourceEvent)
+    fillEventFormFromEvent(sourceEvent)
+    setEventEditorMode('edit')
+    setIsEventEditorOpen(true)
+    setEventPreview(null)
+    setActionError('')
+  }, [eventPreview, fillEventFormFromEvent, isReadOnlyExternalCalendar, selectedEvent])
+
   const persistEventTimeChange = useCallback(
     async (calendarEvent: CalendarEventViewModel, startMinutes: number, endMinutes: number, dayKey: string) => {
       const dayDate = parseDayKey(dayKey)
@@ -1126,7 +1162,10 @@ export default function CalendarPage() {
       setActionError('Можно только просматривать календарь другого пользователя.')
       return
     }
-    if (!selectedEventId) return
+    if (!selectedEventId) {
+      setActionError('Не удалось определить событие для сохранения. Откройте его заново и повторите попытку.')
+      return
+    }
     const payload = toEventPayload()
     if (!payload) return
 
@@ -1160,7 +1199,10 @@ export default function CalendarPage() {
       setActionError('Можно только просматривать календарь другого пользователя.')
       return
     }
-    if (!selectedEventId) return
+    if (!selectedEventId) {
+      setActionError('Не удалось определить событие для удаления. Откройте его заново и повторите попытку.')
+      return
+    }
     setActionLoading(true)
     setActionError('')
     try {
@@ -1183,7 +1225,10 @@ export default function CalendarPage() {
       setActionError('Можно только просматривать календарь другого пользователя.')
       return
     }
-    if (!selectedEventId) return
+    if (!selectedEventId) {
+      setActionError('Не удалось определить событие для ответа на приглашение. Откройте его заново и повторите попытку.')
+      return
+    }
     setActionLoading(true)
     setActionError('')
     try {
@@ -1202,7 +1247,10 @@ export default function CalendarPage() {
       setActionError('Можно только просматривать календарь другого пользователя.')
       return
     }
-    if (!selectedEventId) return
+    if (!selectedEventId) {
+      setActionError('Не удалось определить событие для напоминания. Откройте его заново и повторите попытку.')
+      return
+    }
     const minutesBefore = Number(reminderValue)
     if (!Number.isFinite(minutesBefore) || minutesBefore < 0) {
       setActionError('Введите корректное число минут для напоминания.')
@@ -1227,7 +1275,10 @@ export default function CalendarPage() {
       setActionError('Можно только просматривать календарь другого пользователя.')
       return
     }
-    if (!selectedEventId) return
+    if (!selectedEventId) {
+      setActionError('Не удалось определить событие для удаления напоминания. Откройте его заново и повторите попытку.')
+      return
+    }
     setActionLoading(true)
     setActionError('')
     try {
@@ -1362,9 +1413,7 @@ export default function CalendarPage() {
               <button
                 type="button"
                 onClick={() => {
-                  if (isReadOnlyExternalCalendar) return
-                  setEventEditorMode('edit')
-                  setIsEventEditorOpen(true)
+                  openEditEventEditor()
                 }}
                 disabled={isReadOnlyExternalCalendar}
                 className="h-8 rounded-lg border border-[#D5E2F4] bg-white text-xs font-semibold text-[#2D4A6E] hover:bg-[#F4F8FF]"
@@ -1583,11 +1632,7 @@ export default function CalendarPage() {
               <button
                 type="button"
                 onClick={() => {
-                  if (isReadOnlyExternalCalendar) return
-                  resetEventFormForCreate()
-                  setEventEditorMode('create')
-                  setIsEventEditorOpen(true)
-                  setActionError('')
+                  openCreateEventEditor()
                 }}
                 disabled={isReadOnlyExternalCalendar}
                 className="hidden h-10 items-center gap-1 rounded-full border border-[#D2DCEC] bg-white px-3 text-xs font-semibold text-[#2A466B] transition hover:bg-[#F3F7FE] md:inline-flex"
@@ -1613,11 +1658,7 @@ export default function CalendarPage() {
               <button
                 type="button"
                 onClick={() => {
-                  if (isReadOnlyExternalCalendar) return
-                  resetEventFormForCreate()
-                  setEventEditorMode('create')
-                  setIsEventEditorOpen(true)
-                  setActionError('')
+                  openCreateEventEditor()
                 }}
                 disabled={isReadOnlyExternalCalendar}
                 className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-[#D6E2F3] bg-white text-sm font-semibold text-[#244063] shadow-[0_2px_8px_rgba(15,23,42,0.08)] transition hover:bg-[#F6F9FF]"
@@ -2019,10 +2060,7 @@ export default function CalendarPage() {
               <button
                 type="button"
                 onClick={() => {
-                  if (isReadOnlyExternalCalendar) return
-                  setEventEditorMode('edit')
-                  setIsEventEditorOpen(true)
-                  setEventPreview(null)
+                  openEditEventEditor(eventPreview.event)
                 }}
                 disabled={isReadOnlyExternalCalendar}
                 className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#4E647F] transition hover:bg-[#F1F5F9] disabled:cursor-not-allowed disabled:opacity-40"
@@ -2154,7 +2192,7 @@ export default function CalendarPage() {
                 }}
                 className="ml-auto h-11 rounded-2xl bg-[#1A73E8] px-6 text-base font-bold text-white shadow-[0_4px_14px_rgba(26,115,232,0.3)] transition-all hover:bg-[#1557B0] hover:shadow-[0_6px_20px_rgba(26,115,232,0.4)] active:scale-95 disabled:opacity-50 sm:px-8"
               >
-                Сохранить
+                {actionLoading ? 'Сохранение...' : 'Сохранить'}
               </button>
             </div>
 
@@ -2418,7 +2456,7 @@ export default function CalendarPage() {
                   }}
                   className="h-11 min-w-[140px] rounded-2xl bg-[#1A73E8] px-8 text-base font-bold text-white shadow-[0_4px_14px_rgba(26,115,232,0.3)] transition-all hover:bg-[#1557B0] hover:shadow-[0_6px_20px_rgba(26,115,232,0.4)] active:scale-95 disabled:opacity-50"
                 >
-                  Сохранить
+                  {actionLoading ? 'Сохранение...' : 'Сохранить'}
                 </button>
               </div>
             </div>

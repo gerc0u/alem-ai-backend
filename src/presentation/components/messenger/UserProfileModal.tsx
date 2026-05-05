@@ -69,6 +69,7 @@ const ROLE_LABELS: Record<string, string> = {
   state_body_admin: 'Администратор государственного органа',
   ministry_admin: 'Администратор министерства',
   super_admin: 'Суперадминистратор',
+  assistant: 'Smart AI',
 }
 
 const REVIEW_CRITERIA: ReviewCriterion[] = [
@@ -827,6 +828,8 @@ export default function UserProfileModal({
   const title = user?.fullName || user?.username || (user ? `User ${user.id}` : 'Профиль')
   const username = user?.username ? `@${user.username}` : '@username'
   const bossId = user?.bossId ?? null
+  const isVirtualProfile = Boolean(user && user.id <= 0)
+  const canReviewProfile = Boolean(user && user.id > 0 && !user.isSupport)
   const reviewSummary = user?.reviewStats
     ? `${user.reviewStats.reviewCount} отзывов за ${formatReviewPeriod(user.reviewStats.period)}`
     : 'Пока нет агрегированной статистики по отзывам'
@@ -841,7 +844,7 @@ export default function UserProfileModal({
   }
 
   const handleOpenReviewSheet = () => {
-    if (!user || user.hasReviewedThisMonth) {
+    if (!canReviewProfile || !user || user.hasReviewedThisMonth) {
       return
     }
 
@@ -859,7 +862,7 @@ export default function UserProfileModal({
   }
 
   const handleSubmitReview = async () => {
-    if (!user) {
+    if (!user || !canReviewProfile) {
       return
     }
 
@@ -1065,7 +1068,7 @@ export default function UserProfileModal({
                   >
                     <ActionCard icon="forum" label="Чат" onClick={onOpenChat} />
                     {MESSENGER_VIDEO_CALLS_ENABLED ? (
-                      <ActionCard icon="videocam" label="Видеозвонок" onClick={onCall} interactive={Boolean(onCall)} />
+                      <ActionCard icon="videocam" label="Видеозвонок" onClick={onCall} interactive={Boolean(onCall) && !isVirtualProfile} />
                     ) : (
                       <ActionCard icon="videocam" label="Видеозвонок" interactive={false} />
                     )}
@@ -1128,18 +1131,18 @@ export default function UserProfileModal({
                 >
                   <InfoRow label="Email" value={user.email || '-'} />
                   <div style={{ height: 1, background: C.borderLight, margin: '0 18px' }} />
-                  <InfoRow label="ИИН" value={user.iin || '-'} />
+                  <InfoRow label="ИИН" value={isVirtualProfile ? 'Не применяется' : user.iin || '-'} />
                   <div style={{ height: 1, background: C.borderLight, margin: '0 18px' }} />
                   <InfoRow label="Роль" value={formatRoleLabel(user.role)} />
                   <div style={{ height: 1, background: C.borderLight, margin: '0 18px' }} />
                   <InfoRow label="Гос. орган" value={user.stateBodyName || 'Не указано'} />
                   <div style={{ height: 1, background: C.borderLight, margin: '0 18px' }} />
                   <InfoRow
-                    label="Руководитель"
-                    value={user.bossName || 'Не указано'}
-                    accent={bossId !== null}
-                    onClick={bossId !== null ? () => onOpenUserProfile(bossId) : undefined}
-                    showChevron={bossId !== null}
+                    label={isVirtualProfile ? 'Описание' : 'Руководитель'}
+                    value={isVirtualProfile ? 'Виртуальный ассистент Alem Workspace' : user.bossName || 'Не указано'}
+                    accent={!isVirtualProfile && bossId !== null}
+                    onClick={!isVirtualProfile && bossId !== null ? () => onOpenUserProfile(bossId) : undefined}
+                    showChevron={!isVirtualProfile && bossId !== null}
                   />
                 </div>
 
@@ -1161,9 +1164,11 @@ export default function UserProfileModal({
                   <InfoRow label="Создан" value={formatDateTime(user.createdAt)} />
                 </div>
 
-                <div style={{ padding: '18px 18px 8px', fontSize: 12, fontWeight: 900, letterSpacing: '0.08em', color: C.inkMuted }}>
-                  ОТЗЫВЫ
-                </div>
+                {canReviewProfile ? (
+                  <div style={{ padding: '18px 18px 8px', fontSize: 12, fontWeight: 900, letterSpacing: '0.08em', color: C.inkMuted }}>
+                    ОТЗЫВЫ
+                  </div>
+                ) : null}
 
                 <ProfileSectionLabel>ОБРАЗОВАНИЕ</ProfileSectionLabel>
 
@@ -1185,104 +1190,106 @@ export default function UserProfileModal({
                   )}
                 </div>
 
-                <div style={{ padding: '0 18px 18px', display: 'grid', gap: 14 }}>
-                  <div
-                    style={{
-                      borderRadius: 24,
-                      padding: 20,
-                      background: 'linear-gradient(135deg, #FFFFFF 0%, #F4F9FF 52%, #EEF7FF 100%)',
-                      border: `1px solid ${C.borderLight}`,
-                      boxShadow: '0 18px 42px rgba(10,22,40,0.06)',
-                      display: 'grid',
-                      gap: 16,
-                    }}
-                  >
+                {canReviewProfile ? (
+                  <div style={{ padding: '0 18px 18px', display: 'grid', gap: 14 }}>
                     <div
                       style={{
-                        display: 'flex',
-                        alignItems: 'flex-start',
-                        justifyContent: 'space-between',
-                        gap: 16,
-                        flexWrap: 'wrap',
-                      }}
-                    >
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: 12, fontWeight: 900, color: '#7B8CA8', letterSpacing: '0.08em' }}>
-                          ЕЖЕМЕСЯЧНАЯ ОЦЕНКА
-                        </div>
-                        <div style={{ marginTop: 10, display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: 36, fontWeight: 900, color: C.ink }}>
-                            {overallReviewScore === null ? '—' : overallReviewScore.toFixed(1)}
-                          </span>
-                          <span style={{ fontSize: 14, fontWeight: 700, color: C.inkMuted }}>из 5</span>
-                        </div>
-                        <div style={{ marginTop: 8, fontSize: 13, lineHeight: 1.55, color: C.inkMuted }}>
-                          {reviewSummary}
-                        </div>
-                      </div>
-
-                      <div style={{ display: 'grid', gap: 8, minWidth: 210 }}>
-                        <div
-                          style={{
-                            minHeight: 40,
-                            padding: '0 14px',
-                            borderRadius: 14,
-                            background: '#FFFFFF',
-                            border: `1px solid ${C.borderLight}`,
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 8,
-                            color: C.ink,
-                            fontSize: 13,
-                            fontWeight: 700,
-                          }}
-                        >
-                          <MS name="rate_review" size={18} color={C.blue} />
-                          {user.reviewStats?.reviewCount ? `${user.reviewStats.reviewCount} отзывов` : 'Отзывов пока нет'}
-                        </div>
-                        <div
-                          style={{
-                            minHeight: 40,
-                            padding: '0 14px',
-                            borderRadius: 14,
-                            background: user.hasReviewedThisMonth ? '#ECFDF5' : '#FFFFFF',
-                            border: `1px solid ${user.hasReviewedThisMonth ? '#BBF7D0' : C.borderLight}`,
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 8,
-                            color: user.hasReviewedThisMonth ? '#15803D' : C.inkMuted,
-                            fontSize: 13,
-                            fontWeight: 700,
-                          }}
-                        >
-                          <MS
-                            name={user.hasReviewedThisMonth ? 'task_alt' : 'history'}
-                            size={18}
-                            color={user.hasReviewedThisMonth ? '#15803D' : C.inkMuted}
-                          />
-                          {user.hasReviewedThisMonth ? 'Ваш отзыв уже учтен' : 'Можно оставить 1 отзыв в месяц'}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div
-                      style={{
+                        borderRadius: 24,
+                        padding: 20,
+                        background: 'linear-gradient(135deg, #FFFFFF 0%, #F4F9FF 52%, #EEF7FF 100%)',
+                        border: `1px solid ${C.borderLight}`,
+                        boxShadow: '0 18px 42px rgba(10,22,40,0.06)',
                         display: 'grid',
-                        gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
-                        gap: 12,
+                        gap: 16,
                       }}
                     >
-                      {REVIEW_CRITERIA.map((criterion) => (
-                        <ReviewStatCard key={criterion.key} criterion={criterion} stats={user.reviewStats} />
-                      ))}
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'flex-start',
+                          justifyContent: 'space-between',
+                          gap: 16,
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: 12, fontWeight: 900, color: '#7B8CA8', letterSpacing: '0.08em' }}>
+                            ЕЖЕМЕСЯЧНАЯ ОЦЕНКА
+                          </div>
+                          <div style={{ marginTop: 10, display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
+                            <span style={{ fontSize: 36, fontWeight: 900, color: C.ink }}>
+                              {overallReviewScore === null ? '—' : overallReviewScore.toFixed(1)}
+                            </span>
+                            <span style={{ fontSize: 14, fontWeight: 700, color: C.inkMuted }}>из 5</span>
+                          </div>
+                          <div style={{ marginTop: 8, fontSize: 13, lineHeight: 1.55, color: C.inkMuted }}>
+                            {reviewSummary}
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'grid', gap: 8, minWidth: 210 }}>
+                          <div
+                            style={{
+                              minHeight: 40,
+                              padding: '0 14px',
+                              borderRadius: 14,
+                              background: '#FFFFFF',
+                              border: `1px solid ${C.borderLight}`,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 8,
+                              color: C.ink,
+                              fontSize: 13,
+                              fontWeight: 700,
+                            }}
+                          >
+                            <MS name="rate_review" size={18} color={C.blue} />
+                            {user.reviewStats?.reviewCount ? `${user.reviewStats.reviewCount} отзывов` : 'Отзывов пока нет'}
+                          </div>
+                          <div
+                            style={{
+                              minHeight: 40,
+                              padding: '0 14px',
+                              borderRadius: 14,
+                              background: user.hasReviewedThisMonth ? '#ECFDF5' : '#FFFFFF',
+                              border: `1px solid ${user.hasReviewedThisMonth ? '#BBF7D0' : C.borderLight}`,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 8,
+                              color: user.hasReviewedThisMonth ? '#15803D' : C.inkMuted,
+                              fontSize: 13,
+                              fontWeight: 700,
+                            }}
+                          >
+                            <MS
+                              name={user.hasReviewedThisMonth ? 'task_alt' : 'history'}
+                              size={18}
+                              color={user.hasReviewedThisMonth ? '#15803D' : C.inkMuted}
+                            />
+                            {user.hasReviewedThisMonth ? 'Ваш отзыв уже учтен' : 'Можно оставить 1 отзыв в месяц'}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div
+                        style={{
+                          display: 'grid',
+                          gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+                          gap: 12,
+                        }}
+                      >
+                        {REVIEW_CRITERIA.map((criterion) => (
+                          <ReviewStatCard key={criterion.key} criterion={criterion} stats={user.reviewStats} />
+                        ))}
+                      </div>
                     </div>
                   </div>
-                </div>
+                ) : null}
               </>
             ) : null}
           </div>
 
-          {user && !isLoading && !error ? (
+          {user && !isLoading && !error && canReviewProfile ? (
             <div
               style={{
                 flexShrink: 0,

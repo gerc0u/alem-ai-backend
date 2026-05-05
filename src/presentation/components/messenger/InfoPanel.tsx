@@ -202,7 +202,7 @@ export default function InfoPanel({
               {activeChat.chat.type === 'personal' ? 'Поддерживается через linked device' : 'Для групп backend-контракт пока не завершен'}
             </div>
           </div>
-          {activeChat.chat.type === 'personal' && activePeerId ? (
+          {activeChat.chat.type === 'personal' && activePeerId !== null ? (
             <button
               type="button"
               onClick={() => onOpenUserProfile(activePeerId)}
@@ -218,7 +218,7 @@ export default function InfoPanel({
                 boxShadow: '0 8px 18px rgba(10,22,40,0.04)',
               }}
             >
-              Открыть профиль пользователя
+              {activePeerId > 0 ? 'Открыть профиль пользователя' : 'Открыть профиль Smart AI'}
             </button>
           ) : null}
         </div>
