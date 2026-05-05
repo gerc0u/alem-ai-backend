@@ -1918,11 +1918,11 @@ export default function DashboardPage() {
                   overflowX: 'hidden',
                   scrollbarGutter: 'stable both-edges',
                   overscrollBehavior: 'contain',
-                  padding: '16px 18px 24px 22px',
+                  padding: '16px 12px 32px 22px',
                   boxSizing: 'border-box',
                 }}
               >
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12, boxSizing: 'border-box' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12, boxSizing: 'border-box', paddingRight: 6, paddingBottom: 8 }}>
                   {(!dashboardData.notifications || dashboardData.notifications.length === 0) ? (
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '48px 0' }}>
                       <div style={{ width: 44, height: 44, borderRadius: T.rLg, background: T.n100, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
@@ -1960,7 +1960,7 @@ export default function DashboardPage() {
                         <div style={{ width: 36, height: 36, borderRadius: T.rMd, background: nBgs[i % nBgs.length], display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                           <MaterialSymbol name={item.icon} size={16} color={nColors[i % nColors.length]} />
                         </div>
-                        <div style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
+                        <div style={{ flex: 1, minWidth: 0 }}>
                           <p style={{ margin: 0, fontSize: 14, fontWeight: item.read ? 500 : 700, color: T.n900, lineHeight: 1.35 }}>{item.title}</p>
                           <p
                             style={{
@@ -1973,6 +1973,7 @@ export default function DashboardPage() {
                               whiteSpace: 'pre-wrap',
                               overflowWrap: 'anywhere',
                               wordBreak: 'break-word',
+                              paddingRight: 4,
                             }}
                           >
                             {item.sub}
