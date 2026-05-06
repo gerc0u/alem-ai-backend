@@ -244,6 +244,11 @@ export default function LoginPage() {
     setAuthMode('qr')
   }, [resetQrLogin])
 
+  const handleKeycloakLogin = useCallback(() => {
+    const redirect = redirectTo.startsWith('/') ? redirectTo : '/web/'
+    window.location.href = `/api/v1/auth/keycloak/login?redirect=${encodeURIComponent(redirect)}`
+  }, [redirectTo])
+
   return (
     <div className="min-h-screen flex bg-[#f3f4f6]">
       <div className="hidden lg:flex lg:w-[52%] xl:w-[58%] relative flex-col justify-between overflow-hidden px-14 py-12">
@@ -368,14 +373,24 @@ export default function LoginPage() {
                   ) : null}
 
                   {authMode === 'password' ? (
-                    <LoginForm
-                      loading={isLoadingLogin}
-                      loadingLabel={loginProgressLabel}
-                      error={error}
-                      onSubmit={handlePasswordLogin}
-                      onUseFreshKeyFallback={handleUseFreshKeyFallback}
-                      onUseQrFallback={handleUseQrFallback}
-                    />
+                    <div className="space-y-4">
+                      <LoginForm
+                        loading={isLoadingLogin}
+                        loadingLabel={loginProgressLabel}
+                        error={error}
+                        onSubmit={handlePasswordLogin}
+                        onUseFreshKeyFallback={handleUseFreshKeyFallback}
+                        onUseQrFallback={handleUseQrFallback}
+                      />
+                      <button
+                        type="button"
+                        onClick={handleKeycloakLogin}
+                        className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#d8e2f0] bg-white text-sm font-semibold text-[#254463] transition hover:bg-[#f6f9ff]"
+                      >
+                        <MaterialSymbol name="shield" size={18} color="currentColor" />
+                        Войти через Keycloak
+                      </button>
+                    </div>
                   ) : (
                     <QrLoginPanel
                       status={status}

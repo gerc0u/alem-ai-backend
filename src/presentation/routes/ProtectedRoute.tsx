@@ -18,15 +18,20 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
     // Check for token in URL (for mobile/embedded integration)
     const searchParams = new URLSearchParams(location.search)
     const tokenFromUrl = searchParams.get('token') || searchParams.get('accessToken')
+    const refreshTokenFromUrl = searchParams.get('refreshToken') || searchParams.get('refresh_token') || ''
+    const tokenTypeFromUrl = searchParams.get('tokenType') || searchParams.get('token_type') || 'Bearer'
+    const expiresInFromUrl = Number(searchParams.get('expiresIn') || searchParams.get('expires_in') || 86400)
+    const expiresAtFromUrl = searchParams.get('expiresAt') || searchParams.get('expires_at') || ''
 
     if (tokenFromUrl) {
       try {
+        const expiresIn = Number.isFinite(expiresInFromUrl) && expiresInFromUrl > 0 ? expiresInFromUrl : 86400
         const tokens = {
           accessToken: tokenFromUrl,
-          refreshToken: '', 
-          tokenType: 'Bearer',
-          expiresIn: 3600,
-          expiresAt: new Date(Date.now() + 86400 * 1000).toISOString() // 24h fallback
+          refreshToken: refreshTokenFromUrl,
+          tokenType: tokenTypeFromUrl,
+          expiresIn,
+          expiresAt: expiresAtFromUrl || new Date(Date.now() + expiresIn * 1000).toISOString(),
         }
         
         localStorage.setItem('superapp.auth.tokens', JSON.stringify(tokens))
@@ -36,6 +41,14 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
         const params = new URLSearchParams(location.search)
         params.delete('token')
         params.delete('accessToken')
+        params.delete('refreshToken')
+        params.delete('refresh_token')
+        params.delete('tokenType')
+        params.delete('token_type')
+        params.delete('expiresIn')
+        params.delete('expires_in')
+        params.delete('expiresAt')
+        params.delete('expires_at')
         const newSearch = params.toString()
         const newUrl = window.location.pathname + (newSearch ? '?' + newSearch : '')
         window.history.replaceState({}, '', newUrl)
