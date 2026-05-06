@@ -6,8 +6,8 @@ export const login = async (email, password) => {
     if (!access_token) {
         throw new Error("No access token received");
     }
-    localStorage.setItem('access_token', access_token);
-    localStorage.setItem('refresh_token', refresh_token);
+    localStorage.removeItem('access_token');
+    localStorage.removeItem('refresh_token');
     return response.data;
 };
 
@@ -23,9 +23,8 @@ export const logout = async () => {
 
 export const register = async (username, password, full_name) => {
     const response = await client.post('/auth/register', { username, password, full_name });
-    const { access_token, refresh_token } = response.data;
-    localStorage.setItem('access_token', access_token);
-    localStorage.setItem('refresh_token', refresh_token);
+    localStorage.removeItem('access_token');
+    localStorage.removeItem('refresh_token');
     return response.data;
 }
 

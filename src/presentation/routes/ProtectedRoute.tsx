@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
-import type { AuthTokens } from '../../domain/entities/AuthTokens'
+import type { AuthSessionStore } from '../../domain/services/AuthSessionStore'
 import { createAuthController } from '../auth/createAuthController'
 
 interface ProtectedRouteProps {
@@ -15,18 +15,8 @@ interface AuthResponseDto {
   expires_at?: string
 }
 
-const AUTH_TOKENS_STORAGE_KEY = 'superapp.auth.tokens'
-
-function persistAuthTokens(tokens: AuthTokens): void {
-  localStorage.setItem(AUTH_TOKENS_STORAGE_KEY, JSON.stringify(tokens))
-  localStorage.setItem('access_token', tokens.accessToken)
-  if (tokens.refreshToken) {
-    localStorage.setItem('refresh_token', tokens.refreshToken)
-  }
-}
-
-async function restoreSessionFromAuthCookies(): Promise<void> {
-  if (localStorage.getItem(AUTH_TOKENS_STORAGE_KEY)) {
+async function restoreSessionFromAuthCookies(sessionStore: AuthSessionStore): Promise<void> {
+  if (sessionStore.getTokens()) {
     return
   }
 
@@ -48,7 +38,7 @@ async function restoreSessionFromAuthCookies(): Promise<void> {
   }
 
   const expiresIn = data.expires_in && data.expires_in > 0 ? data.expires_in : 86400
-  persistAuthTokens({
+  sessionStore.setTokens({
     accessToken: data.access_token,
     refreshToken: data.refresh_token || '',
     tokenType: data.token_type || 'Bearer',
@@ -59,7 +49,7 @@ async function restoreSessionFromAuthCookies(): Promise<void> {
 
 export default function ProtectedRoute({ children }: ProtectedRouteProps) {
   const location = useLocation()
-  const { authController } = useMemo(() => createAuthController(), [])
+  const { authController, sessionStore } = useMemo(() => createAuthController(), [])
   const [isChecking, setIsChecking] = useState(true)
   const [isAuthenticated, setIsAuthenticated] = useState(false)
 
@@ -85,7 +75,7 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
           expiresAt: expiresAtFromUrl || new Date(Date.now() + expiresIn * 1000).toISOString(),
         }
 
-        persistAuthTokens(tokens)
+        sessionStore.setTokens(tokens)
 
         // Clean up URL
         const params = new URLSearchParams(location.search)
@@ -107,7 +97,7 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
       }
     }
 
-    restoreSessionFromAuthCookies()
+    restoreSessionFromAuthCookies(sessionStore)
       .catch((error: unknown) => {
         console.warn('Failed to restore session from auth cookies', error)
       })
@@ -126,7 +116,7 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
     return () => {
       isCancelled = true
     }
-  }, [authController])
+  }, [authController, sessionStore, location.search])
 
   if (isChecking) {
     return (

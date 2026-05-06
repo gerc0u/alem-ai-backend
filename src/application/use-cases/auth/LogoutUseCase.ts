@@ -11,12 +11,10 @@ export class LogoutUseCase {
   }
 
   async execute(): Promise<void> {
-    const refreshToken = this.sessionStore.getTokens()?.refreshToken
+    const refreshToken = this.sessionStore.getTokens()?.refreshToken ?? ''
 
     try {
-      if (refreshToken) {
-        await this.authRepository.logout(refreshToken)
-      }
+      await this.authRepository.logout(refreshToken)
     } finally {
       this.sessionStore.clearTokens()
     }

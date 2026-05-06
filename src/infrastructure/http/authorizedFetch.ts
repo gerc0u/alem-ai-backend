@@ -33,15 +33,8 @@ const refreshSessionWithLock = async (sessionStore: AuthSessionStore): Promise<v
   }
 
   refreshPromise = (async () => {
-    const refreshToken = sessionStore.getTokens()?.refreshToken
-
-    if (!refreshToken) {
-      dispatchAuthSessionExpired({ reason: 'unauthorized' })
-      throw new HttpError('Требуется повторный вход в систему.', 401)
-    }
-
     const authRepository = new HttpAuthRepository()
-    const refreshedTokens = await authRepository.refresh(refreshToken)
+    const refreshedTokens = await authRepository.refresh(sessionStore.getTokens()?.refreshToken ?? '')
     sessionStore.setTokens(refreshedTokens)
   })()
     .catch((error: unknown) => {
@@ -91,14 +84,16 @@ export const authorizedFetch = async (
   const isRetryableMethod = RETRYABLE_METHODS.has(method)
   const maxAttempts = isRetryableMethod ? 2 : 1
 
-  const requestWithToken = async (accessToken: string): Promise<Response> => {
+  const requestWithToken = async (accessToken?: string | null): Promise<Response> => {
     const headers = new Headers(init.headers)
 
     if (!headers.has('Accept')) {
       headers.set('Accept', 'application/json')
     }
 
-    headers.set('Authorization', `Bearer ${accessToken}`)
+    if (accessToken) {
+      headers.set('Authorization', `Bearer ${accessToken}`)
+    }
 
     const currentDeviceId = webDeviceSessionStore.getCurrentDeviceId()
     if (currentDeviceId && shouldAttachWebDeviceId(path) && !headers.has('X-Web-Device-ID')) {
@@ -117,11 +112,6 @@ export const authorizedFetch = async (
   }
 
   const accessToken = sessionStore.getTokens()?.accessToken
-
-  if (!accessToken) {
-    dispatchAuthSessionExpired({ reason: 'unauthorized' })
-    throw new HttpError('Вы не авторизованы. Войдите в систему.', 401)
-  }
 
   let response: Response | null = null
   let requestError: unknown = null
@@ -157,14 +147,10 @@ export const authorizedFetch = async (
     await refreshSessionWithLock(sessionStore)
 
     const nextAccessToken = sessionStore.getTokens()?.accessToken
-    if (!nextAccessToken) {
-      dispatchAuthSessionExpired({ reason: 'unauthorized' })
-      throw new HttpError('Сессия истекла. Войдите снова.', 401)
-    }
-
     response = await requestWithToken(nextAccessToken)
 
     if (response.status === 401) {
+      dispatchAuthSessionExpired({ reason: 'unauthorized' })
       throw await parseHttpError(response)
     }
   }

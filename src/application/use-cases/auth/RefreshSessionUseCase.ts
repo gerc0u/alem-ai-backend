@@ -13,12 +13,7 @@ export class RefreshSessionUseCase {
 
   async execute(): Promise<AuthTokens> {
     const tokens = this.sessionStore.getTokens()
-
-    if (!tokens?.refreshToken) {
-      throw new Error('No refresh token found')
-    }
-
-    const refreshedTokens = await this.authRepository.refresh(tokens.refreshToken)
+    const refreshedTokens = await this.authRepository.refresh(tokens?.refreshToken ?? '')
     this.sessionStore.setTokens(refreshedTokens)
 
     return refreshedTokens

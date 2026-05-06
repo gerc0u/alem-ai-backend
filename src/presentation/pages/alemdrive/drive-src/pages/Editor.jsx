@@ -4,20 +4,6 @@ import { getDownloadUrl } from '../api/files';
 import { ONLYOFFICE_API_SCRIPT_URL, getOnlyOfficeCallbackUrl, getOnlyOfficeDocumentType, getOnlyOfficeFileDownloadUrl } from '../config/runtime';
 import { Loader2, ArrowLeft } from 'lucide-react';
 
-// Helper to parse JWT
-const parseJwt = (token) => {
-    try {
-        const base64Url = token.split('.')[1];
-        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-        const jsonPayload = decodeURIComponent(window.atob(base64).split('').map(function (c) {
-            return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
-        }).join(''));
-        return JSON.parse(jsonPayload);
-    } catch (e) {
-        return null;
-    }
-};
-
 const Editor = () => {
     const { fileId } = useParams();
     const location = useLocation();
@@ -33,30 +19,8 @@ const Editor = () => {
     // Fetch user info first
     useEffect(() => {
         const fetchUserAndFile = async () => {
-            // 1. Fetch User (from local token if exists)
-            // If external route, ALWAYS act as Guest
-            const isExternal = location.pathname.startsWith('/drive/editor-external');
-            const token = localStorage.getItem('access_token');
-
-            if (token && !isExternal) {
-                const decoded = parseJwt(token);
-                if (decoded) {
-                    // Map JWT fields to our user object structure
-                    const firstName = decoded.first_name || decoded.given_name || '';
-                    const lastName = decoded.last_name || decoded.family_name || '';
-                    const fullName = decoded.name || decoded.full_name || (firstName && lastName ? `${firstName} ${lastName}` : firstName || lastName || decoded.username || decoded.preferred_username || 'User');
-
-                    setCurrentUser({
-                        id: decoded.sub || decoded.user_id || 'user',
-                        username: decoded.preferred_username || decoded.username || 'User',
-                        full_name: fullName
-                    });
-                } else {
-                    setCurrentUser({ id: 'guest', username: 'Guest', full_name: 'Guest User' });
-                }
-            } else {
-                setCurrentUser({ id: 'guest', username: 'Guest', full_name: 'Guest User' });
-            }
+            // Auth is cookie-based here; do not read JWTs from localStorage.
+            setCurrentUser({ id: 'user', username: 'User', full_name: 'User' });
 
             // 2. Fetch File if missing
             if (!file) {
@@ -120,7 +84,7 @@ const Editor = () => {
                 file?.download_url?.url ||
                 file?.downloadUrl?.url;
             const url = fallbackDownloadUrl || getDownloadUrl(fileId);
-            fetch(url)
+            fetch(url, { credentials: 'include' })
                 .then(res => {
                     if (!res.ok) throw new Error(`Fetch failed: ${res.status}`);
                     return res.blob();
@@ -149,7 +113,7 @@ const Editor = () => {
                 return;
             }
 
-            const downloadUrl = getOnlyOfficeFileDownloadUrl(fileId, localStorage.getItem('access_token'));
+            const downloadUrl = getOnlyOfficeFileDownloadUrl(fileId);
 
             let fileType = file?.name.split('.').pop();
             const commonExts = ['docx', 'xlsx', 'pptx', 'txt', 'csv', 'pdf'];

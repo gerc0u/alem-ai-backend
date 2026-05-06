@@ -1,7 +1,7 @@
 /* eslint-disable */
 // @ts-nocheck
-import React, { useEffect } from 'react'
-import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import React from 'react'
+import { Routes, Route, Navigate } from 'react-router-dom'
 import { ToastProvider } from './drive-src/components/Toast'
 import DashboardLayout from './drive-src/layouts/DashboardLayout'
 import Drive from './drive-src/pages/Drive'
@@ -12,26 +12,6 @@ import PublicShare from './drive-src/pages/PublicShare'
 import Login from './drive-src/pages/Login'
 
 export default function AlemDrivePage() {
-  const location = useLocation();
-
-  useEffect(() => {
-    // Sync tokens if needed
-    try {
-      const superAppTokensRaw = localStorage.getItem('superapp.auth.tokens');
-      if (superAppTokensRaw) {
-        const { accessToken, refreshToken } = JSON.parse(superAppTokensRaw);
-        if (accessToken) {
-          localStorage.setItem('access_token', accessToken);
-        }
-        if (refreshToken) {
-          localStorage.setItem('refresh_token', refreshToken);
-        }
-      }
-    } catch (e) {
-      console.error('Failed to sync tokens to drive', e);
-    }
-  }, []);
-
   return (
     <ToastProvider>
       <Routes>

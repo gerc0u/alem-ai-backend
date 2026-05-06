@@ -37,8 +37,7 @@ const PublicShare = () => {
     }, [id]);
 
     useEffect(() => {
-        const token = localStorage.getItem('access_token');
-        if (!id || !token || token === 'undefined') return;
+        if (!id) return;
 
         let cancelled = false;
 

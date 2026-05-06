@@ -20,7 +20,7 @@ interface LoginRequest {
 }
 
 interface RefreshRequest {
-  refresh_token: string
+  refresh_token?: string
 }
 
 interface AuthResponseDto {
@@ -230,7 +230,7 @@ export class HttpAuthRepository implements AuthRepository {
   }
 
   async refresh(refreshToken: string): Promise<AuthTokens> {
-    const body: RefreshRequest = { refresh_token: refreshToken }
+    const body: RefreshRequest = refreshToken ? { refresh_token: refreshToken } : {}
 
     const response = await fetch('/api/v1/auth/refresh', {
       method: 'POST',
@@ -251,6 +251,8 @@ export class HttpAuthRepository implements AuthRepository {
   }
 
   async logout(refreshToken: string): Promise<void> {
+    const body: RefreshRequest = refreshToken ? { refresh_token: refreshToken } : {}
+
     const response = await fetch('/api/v1/auth/logout', {
       method: 'POST',
       headers: {
@@ -258,7 +260,7 @@ export class HttpAuthRepository implements AuthRepository {
         'Content-Type': 'application/json',
       },
       credentials: 'include',
-      body: JSON.stringify({ refresh_token: refreshToken }),
+      body: JSON.stringify(body),
     })
 
     if (!response.ok) {

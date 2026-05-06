@@ -17,14 +17,8 @@ function AuthInterceptor() {
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const token = params.get('token');
-    const refreshToken = params.get('refresh_token');
 
     if (token) {
-      localStorage.setItem('access_token', token);
-      if (refreshToken) {
-        localStorage.setItem('refresh_token', refreshToken);
-      }
-
       // Remove tokens from URL for security and clean UI
       params.delete('token');
       params.delete('refresh_token');

@@ -47,9 +47,8 @@ export const listFiles = async (folderId = 'root', params = {}) => {
     });
 };
 
-export const getFile = async (fileId, token = null) => {
-    const config = token ? { headers: { Authorization: `Bearer ${token}` } } : {};
-    const response = await client.get(`/drive/files/${fileId}`, config);
+export const getFile = async (fileId) => {
+    const response = await client.get(`/drive/files/${fileId}`);
     const actualItem = response.data;
     let type = actualItem.type || 'file';
 
@@ -97,11 +96,10 @@ export const deleteFolder = async (folderId) => {
     return response.data;
 };
 
-export const getDownloadUrl = (fileId, tokenOverride = null) => {
-    const token = tokenOverride || localStorage.getItem('access_token');
+export const getDownloadUrl = (fileId) => {
     // OnlyOffice fetches the document from the backend directly, so this URL must be absolute.
     const baseUrl = `${client.defaults.baseURL}/drive/files/${fileId}/download`;
-    return token ? `${baseUrl}?access_token=${token}` : baseUrl;
+    return baseUrl;
 };
 
 export const createFolder = async (name, parentId = 'root') => {
