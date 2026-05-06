@@ -1,9 +1,60 @@
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
+import type { AuthTokens } from '../../domain/entities/AuthTokens'
 import { createAuthController } from '../auth/createAuthController'
 
 interface ProtectedRouteProps {
   children?: ReactNode
+}
+
+interface AuthResponseDto {
+  access_token: string
+  refresh_token: string
+  token_type?: string
+  expires_in?: number
+  expires_at?: string
+}
+
+const AUTH_TOKENS_STORAGE_KEY = 'superapp.auth.tokens'
+
+function persistAuthTokens(tokens: AuthTokens): void {
+  localStorage.setItem(AUTH_TOKENS_STORAGE_KEY, JSON.stringify(tokens))
+  localStorage.setItem('access_token', tokens.accessToken)
+  if (tokens.refreshToken) {
+    localStorage.setItem('refresh_token', tokens.refreshToken)
+  }
+}
+
+async function restoreSessionFromAuthCookies(): Promise<void> {
+  if (localStorage.getItem(AUTH_TOKENS_STORAGE_KEY)) {
+    return
+  }
+
+  const response = await fetch('/api/v1/auth/refresh', {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+    },
+    credentials: 'include',
+  })
+
+  if (!response.ok) {
+    return
+  }
+
+  const data = (await response.json()) as AuthResponseDto
+  if (!data.access_token) {
+    return
+  }
+
+  const expiresIn = data.expires_in && data.expires_in > 0 ? data.expires_in : 86400
+  persistAuthTokens({
+    accessToken: data.access_token,
+    refreshToken: data.refresh_token || '',
+    tokenType: data.token_type || 'Bearer',
+    expiresIn,
+    expiresAt: data.expires_at || new Date(Date.now() + expiresIn * 1000).toISOString(),
+  })
 }
 
 export default function ProtectedRoute({ children }: ProtectedRouteProps) {
@@ -33,9 +84,8 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
           expiresIn,
           expiresAt: expiresAtFromUrl || new Date(Date.now() + expiresIn * 1000).toISOString(),
         }
-        
-        localStorage.setItem('superapp.auth.tokens', JSON.stringify(tokens))
-        localStorage.setItem('access_token', tokenFromUrl)
+
+        persistAuthTokens(tokens)
 
         // Clean up URL
         const params = new URLSearchParams(location.search)
@@ -57,8 +107,11 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
       }
     }
 
-    authController
-      .bootstrap()
+    restoreSessionFromAuthCookies()
+      .catch((error: unknown) => {
+        console.warn('Failed to restore session from auth cookies', error)
+      })
+      .then(() => authController.bootstrap())
       .then((model) => {
         if (!isCancelled) {
           setIsAuthenticated(model.isAuthenticated)
