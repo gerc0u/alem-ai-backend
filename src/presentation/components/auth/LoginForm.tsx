@@ -10,6 +10,7 @@ interface LoginFormProps {
   loadingLabel?: string
   error: string
   onSubmit: (login: string, password: string, options: PasswordLoginSubmitOptions) => Promise<void>
+  onKeycloakLogin?: (loginHint?: string) => void
   onUseFreshKeyFallback?: () => void
   onUseQrFallback?: () => void
 }
@@ -23,6 +24,7 @@ export function LoginForm({
   loadingLabel,
   error,
   onSubmit,
+  onKeycloakLogin,
   onUseFreshKeyFallback,
   onUseQrFallback,
 }: LoginFormProps) {
@@ -179,6 +181,20 @@ export function LoginForm({
           'Войти'
         )}
       </button>
+
+      {onKeycloakLogin ? (
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => onKeycloakLogin(login.trim() || undefined)}
+          className="h-11 w-full rounded-lg border border-[#d8e2f0] bg-white text-sm font-semibold text-[#254463] transition-colors hover:bg-[#f6f9ff] disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <span className="flex items-center justify-center gap-2">
+            <MaterialSymbol name="shield" size={18} color="currentColor" />
+            Войти через Keycloak
+          </span>
+        </button>
+      ) : null}
     </form>
   )
 }

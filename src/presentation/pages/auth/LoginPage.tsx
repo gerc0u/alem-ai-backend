@@ -244,9 +244,14 @@ export default function LoginPage() {
     setAuthMode('qr')
   }, [resetQrLogin])
 
-  const handleKeycloakLogin = useCallback(() => {
+  const handleKeycloakLogin = useCallback((loginHint?: string) => {
     const redirect = redirectTo.startsWith('/') ? redirectTo : '/web/'
-    window.location.href = `/api/v1/auth/keycloak/login?redirect=${encodeURIComponent(redirect)}`
+    const params = new URLSearchParams({ redirect })
+    const normalizedLoginHint = loginHint?.trim()
+    if (normalizedLoginHint) {
+      params.set('login_hint', normalizedLoginHint)
+    }
+    window.location.href = `/api/v1/auth/keycloak/login?${params.toString()}`
   }, [redirectTo])
 
   return (
@@ -379,17 +384,10 @@ export default function LoginPage() {
                         loadingLabel={loginProgressLabel}
                         error={error}
                         onSubmit={handlePasswordLogin}
+                        onKeycloakLogin={handleKeycloakLogin}
                         onUseFreshKeyFallback={handleUseFreshKeyFallback}
                         onUseQrFallback={handleUseQrFallback}
                       />
-                      <button
-                        type="button"
-                        onClick={handleKeycloakLogin}
-                        className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#d8e2f0] bg-white text-sm font-semibold text-[#254463] transition hover:bg-[#f6f9ff]"
-                      >
-                        <MaterialSymbol name="shield" size={18} color="currentColor" />
-                        Войти через Keycloak
-                      </button>
                     </div>
                   ) : (
                     <QrLoginPanel
