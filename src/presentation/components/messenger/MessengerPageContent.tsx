@@ -645,6 +645,7 @@ export default function MessengerPageContent() {
   const [messageViewers, setMessageViewers] = useState<MessageViewer[]>([])
   const [isViewersModalOpen, setIsViewersModalOpen] = useState(false)
   const [isDrivePickerOpen, setIsDrivePickerOpen] = useState(false)
+  const [isAttachMenuOpen, setIsAttachMenuOpen] = useState(false)
   const [isUserProfileModalOpen, setIsUserProfileModalOpen] = useState(false)
   const [isUserProfileLoading, setIsUserProfileLoading] = useState(false)
   const [userProfileError, setUserProfileError] = useState('')
@@ -685,6 +686,7 @@ export default function MessengerPageContent() {
   const [replyTarget, setReplyTarget] = useState<ReplyToView | null>(null)
   const [isChatQrAuthorized, setIsChatQrAuthorized] = useState(false)
   const [emptyChatStateMessage] = useState(() => pickRandomItem(EMPTY_CHAT_STATE_MESSAGES))
+  const [socketReconnectNonce, setSocketReconnectNonce] = useState(0)
 
   useEffect(() => {
     if (chats.length === 0 && myChannels.length === 0) {
@@ -711,6 +713,7 @@ export default function MessengerPageContent() {
   const chatListResizeStartXRef = useRef(0)
   const chatListResizeStartWidthRef = useRef(DEFAULT_CHAT_LIST_PANEL_WIDTH)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const attachMenuRef = useRef<HTMLDivElement | null>(null)
   const messageInputRef = useRef<HTMLTextAreaElement | null>(null)
   /** Зеркало текста поля ввода; DOM — источник правды при наборе, state `input` подтягивается через startTransition. */
   const messageDraftRef = useRef('')
@@ -742,6 +745,8 @@ export default function MessengerPageContent() {
   const pendingReadSyncFrameRef = useRef<number | null>(null)
   const lastMarkedReadMessageIdByChatRef = useRef<Record<string, string>>({})
   const socketRef = useRef<WebSocket | null>(null)
+  const socketReconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const socketReconnectAttemptsRef = useRef(0)
   const typingTimeoutsRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
   const outgoingTypingChatRef = useRef<string | null>(null)
   const outgoingTypingStopTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -4240,6 +4245,58 @@ export default function MessengerPageContent() {
     }
   }, [sendTypingState])
 
+  const requestSocketReconnect = useCallback((immediate = false) => {
+    if (socketReconnectTimerRef.current) {
+      clearTimeout(socketReconnectTimerRef.current)
+      socketReconnectTimerRef.current = null
+    }
+
+    const runReconnect = () => {
+      socketReconnectTimerRef.current = null
+      setSocketReconnectNonce((prev) => prev + 1)
+    }
+
+    if (immediate) {
+      socketReconnectAttemptsRef.current = 0
+      runReconnect()
+      return
+    }
+
+    socketReconnectAttemptsRef.current += 1
+    const exponent = Math.max(0, socketReconnectAttemptsRef.current - 1)
+    const delayMs = Math.min(1000 * 2 ** exponent, 10000)
+    socketReconnectTimerRef.current = setTimeout(runReconnect, delayMs)
+  }, [])
+
+  useEffect(() => {
+    const recoverSocketIfNeeded = () => {
+      const socket = socketRef.current
+      const isAlive = socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)
+
+      if (isAlive) {
+        return
+      }
+
+      requestSocketReconnect(true)
+    }
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        recoverSocketIfNeeded()
+      }
+    }
+
+    window.addEventListener('online', recoverSocketIfNeeded)
+    window.addEventListener('focus', recoverSocketIfNeeded)
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+
+    return () => {
+      window.removeEventListener('online', recoverSocketIfNeeded)
+      window.removeEventListener('focus', recoverSocketIfNeeded)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+    }
+  }, [requestSocketReconnect])
+
   useEffect(() => {
     const accessToken = sessionStore.getTokens()?.accessToken
 
@@ -4264,6 +4321,13 @@ export default function MessengerPageContent() {
     socket.onopen = () => {
       if (disposed) {
         socket.close()
+        return
+      }
+
+      socketReconnectAttemptsRef.current = 0
+      if (socketReconnectTimerRef.current) {
+        clearTimeout(socketReconnectTimerRef.current)
+        socketReconnectTimerRef.current = null
       }
     }
 
@@ -4641,7 +4705,10 @@ export default function MessengerPageContent() {
           reason: 'device_rotation',
           message: 'Текущая web-сессия была завершена или вытеснена другим входом. Войдите снова.',
         })
+        return
       }
+
+      requestSocketReconnect(document.visibilityState === 'visible')
     }
 
     return () => {
@@ -4657,10 +4724,24 @@ export default function MessengerPageContent() {
         socket.close()
       }
     }
-  }, [clearTypingIndicator, currentUser, sessionStore, setTypingIndicator, updateChatPreview, updateChatPreviewForEditedMessage, webDeviceStore])
+  }, [
+    clearTypingIndicator,
+    currentUser,
+    requestSocketReconnect,
+    sessionStore,
+    setTypingIndicator,
+    socketReconnectNonce,
+    updateChatPreview,
+    updateChatPreviewForEditedMessage,
+    webDeviceStore,
+  ])
 
   useEffect(() => {
     return () => {
+      if (socketReconnectTimerRef.current) {
+        clearTimeout(socketReconnectTimerRef.current)
+        socketReconnectTimerRef.current = null
+      }
       if (scheduleTypingStopRafRef.current !== null) {
         cancelAnimationFrame(scheduleTypingStopRafRef.current)
         scheduleTypingStopRafRef.current = null
@@ -6065,6 +6146,18 @@ export default function MessengerPageContent() {
 
     void loadDirectoryUsers()
   }, [directoryUsers.length, isUserPickerOpen, loadDirectoryUsers])
+
+  useEffect(() => {
+    if (!isAttachMenuOpen) return
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (attachMenuRef.current && !attachMenuRef.current.contains(e.target as Node)) {
+        setIsAttachMenuOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleOutsideClick)
+    return () => document.removeEventListener('mousedown', handleOutsideClick)
+  }, [isAttachMenuOpen])
+
 
   const openUserProfile = useCallback(
     async (userId: number) => {
@@ -8070,7 +8163,7 @@ export default function MessengerPageContent() {
               <div
                 style={{
                   display: 'flex',
-                  alignItems: 'flex-end',
+                  alignItems: 'center',
                   gap: isRecordingUiActive ? 0 : 12,
                   background: isRecordingUiActive ? 'transparent' : '#FFFFFF',
                   border: isRecordingUiActive ? 'none' : `1px solid ${C.borderLight}`,
@@ -8381,54 +8474,111 @@ export default function MessengerPageContent() {
                           </div>
                         )}
                         {!isSmartAgentChat ? (
-                          <>
+                          <div ref={attachMenuRef} style={{ position: 'relative', flexShrink: 0 }}>
                             <button
                               type="button"
-                              onClick={() => fileInputRef.current?.click()}
+                              onClick={() => {
+                                if (!isUploadingImage && !isSending && !isRecordingAnyMedia) {
+                                  setIsAttachMenuOpen((prev) => !prev)
+                                }
+                              }}
                               disabled={isUploadingImage || isSending || isRecordingAnyMedia}
                               style={{
-                                width: 38,
-                                height: 38,
-                                borderRadius: 19,
-                                border: `1px solid ${C.borderLight}`,
-                                background: '#FFFFFF',
+                                width: 42,
+                                height: 42,
+                                borderRadius: 21,
+                                border: `1px solid ${isAttachMenuOpen ? C.blue : C.borderLight}`,
+                                background: isAttachMenuOpen ? '#EFF6FF' : '#FFFFFF',
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
-                                color: C.inkMuted,
+                                color: isAttachMenuOpen ? C.blue : C.inkMuted,
                                 cursor: isUploadingImage || isSending || isRecordingAnyMedia ? 'default' : 'pointer',
                                 flexShrink: 0,
                                 opacity: isUploadingImage || isRecordingAnyMedia ? 0.6 : 1,
                                 boxShadow: '0 2px 10px rgba(10,22,40,0.05)',
+                                transition: 'all 0.15s ease',
                               }}
                               title="Прикрепить файл"
                             >
-                              <MS name="attach_file" size={18} color={C.inkMuted} />
+                              <MS name="attach_file" size={18} color={isAttachMenuOpen ? C.blue : C.inkMuted} style={{ transform: 'translateY(-2px)' }} />
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => setIsDrivePickerOpen(true)}
-                              disabled={isUploadingImage || isSending || isRecordingAnyMedia}
-                              style={{
-                                width: 38,
-                                height: 38,
-                                borderRadius: 19,
-                                border: `1px solid ${C.borderLight}`,
-                                background: '#FFFFFF',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                color: C.blue,
-                                cursor: isUploadingImage || isSending || isRecordingAnyMedia ? 'default' : 'pointer',
-                                flexShrink: 0,
-                                opacity: isUploadingImage || isRecordingAnyMedia ? 0.6 : 1,
-                                boxShadow: '0 2px 10px rgba(10,22,40,0.05)',
-                              }}
-                              title="Выбрать из Drive"
-                            >
-                              <MS name="add_to_drive" size={18} color={C.blue} />
-                            </button>
-                          </>
+
+                            {isAttachMenuOpen && (
+                              <div
+                                style={{
+                                  position: 'absolute',
+                                  bottom: 'calc(100% + 8px)',
+                                  left: 0,
+                                  background: '#FFFFFF',
+                                  border: `1px solid ${C.borderLight}`,
+                                  borderRadius: 16,
+                                  boxShadow: '0 8px 32px rgba(10,22,40,0.14)',
+                                  padding: '6px',
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  gap: 2,
+                                  minWidth: 190,
+                                  zIndex: 100,
+                                }}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setIsAttachMenuOpen(false)
+                                    fileInputRef.current?.click()
+                                  }}
+                                  style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: 10,
+                                    padding: '10px 14px',
+                                    borderRadius: 12,
+                                    border: 'none',
+                                    background: 'transparent',
+                                    cursor: 'pointer',
+                                    color: '#1E293B',
+                                    fontSize: 14,
+                                    fontWeight: 500,
+                                    textAlign: 'left',
+                                    width: '100%',
+                                  }}
+                                  onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = '#F1F5F9' }}
+                                  onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = 'transparent' }}
+                                >
+                                  <MS name="devices" size={18} color={C.inkMuted} />
+                                  С устройства
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setIsAttachMenuOpen(false)
+                                    setIsDrivePickerOpen(true)
+                                  }}
+                                  style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: 10,
+                                    padding: '10px 14px',
+                                    borderRadius: 12,
+                                    border: 'none',
+                                    background: 'transparent',
+                                    cursor: 'pointer',
+                                    color: '#1E293B',
+                                    fontSize: 14,
+                                    fontWeight: 500,
+                                    textAlign: 'left',
+                                    width: '100%',
+                                  }}
+                                  onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = '#EFF6FF' }}
+                                  onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = 'transparent' }}
+                                >
+                                  <MS name="add_to_drive" size={18} color={C.blue} />
+                                  Из Alem Drive
+                                </button>
+                              </div>
+                            )}
+                          </div>
                         ) : null}
                         <textarea
                           key={activeChatId ? `composer-${activeChatId}` : 'composer-none'}
@@ -8478,7 +8628,7 @@ export default function MessengerPageContent() {
                           style={{
                             flex: 1,
                             minWidth: 0,
-                            minHeight: 44,
+                            minHeight: 42,
                             background: 'transparent',
                             border: 'none',
                             outline: 'none',
@@ -8486,8 +8636,8 @@ export default function MessengerPageContent() {
                             color: C.ink,
                             fontFamily: 'inherit',
                             resize: 'none',
-                            lineHeight: 1.45,
-                            paddingTop: 8,
+                            lineHeight: '22px',
+                            paddingTop: 12,
                             paddingBottom: 8,
                             boxSizing: 'border-box',
                             maxHeight: MESSAGE_COMPOSER_MAX_HEIGHT_PX,
@@ -8502,9 +8652,9 @@ export default function MessengerPageContent() {
                             onClick={() => setIsEmojiPickerOpen((prev) => !prev)}
                             disabled={isRecordingAnyMedia}
                             style={{
-                              width: 38,
-                              height: 38,
-                              borderRadius: 19,
+                              width: 42,
+                              height: 42,
+                              borderRadius: 21,
                               border: `1px solid ${isEmojiPickerOpen ? '#D7E8FF' : C.borderLight}`,
                               background: isEmojiPickerOpen ? '#EDF5FF' : '#FFFFFF',
                               display: 'flex',
