@@ -306,6 +306,17 @@ const toLocalDateTimeInputValue = (iso: string): string => {
   return `${year}-${month}-${day}T${hours}:${minutes}`
 }
 
+const toAllDayEditorInputValue = (iso: string, edge: 'start' | 'end'): string => {
+  const date = new Date(iso)
+  if (Number.isNaN(date.valueOf())) return ''
+
+  if (edge === 'end') {
+    date.setMilliseconds(date.getMilliseconds() - 1)
+  }
+
+  return `${toDayKey(date)}T00:00`
+}
+
 const fromLocalDateTimeInputValue = (value: string): string => {
   if (!value) return ''
   const parsed = new Date(value)
@@ -334,13 +345,26 @@ const toAllDayRange = (startInputValue: string, endInputValue: string): { startI
   }
 }
 
+const normalizeFormForAllDay = (form: EventFormState): EventFormState => {
+  const startDate = form.startAt.slice(0, 10) || toDayKey(new Date())
+  const endDate = form.endAt.slice(0, 10) || startDate
+
+  return {
+    ...form,
+    isAllDay: true,
+    startAt: `${startDate}T00:00`,
+    endAt: `${endDate}T00:00`,
+  }
+}
+
 const getTimezoneOffsetMinutes = (): number => -new Date().getTimezoneOffset()
 
 const layoutDayEvents = (events: CalendarEventViewModel[]): PositionedEvent[] => {
   const timed = events
+    .filter((event) => !event.isAllDay)
     .map((event) => {
-      const start = event.isAllDay ? 0 : toMinutesOfDay(event.startTime, 0)
-      const rawEnd = event.isAllDay ? 24 * 60 : toMinutesOfDay(event.endTime, start + 60)
+      const start = toMinutesOfDay(event.startTime, 0)
+      const rawEnd = toMinutesOfDay(event.endTime, start + 60)
       const end = Math.max(start + 15, rawEnd)
 
       return {
@@ -540,8 +564,8 @@ export default function CalendarPage() {
     setEventForm({
       title: event.title,
       description: event.description,
-      startAt: toLocalDateTimeInputValue(event.startTime),
-      endAt: toLocalDateTimeInputValue(event.endTime),
+      startAt: event.isAllDay ? toAllDayEditorInputValue(event.startTime, 'start') : toLocalDateTimeInputValue(event.startTime),
+      endAt: event.isAllDay ? toAllDayEditorInputValue(event.endTime, 'end') : toLocalDateTimeInputValue(event.endTime),
       isAllDay: event.isAllDay,
       isOnline: event.isOnline,
       location: event.location,
@@ -1082,6 +1106,14 @@ export default function CalendarPage() {
     const map: Record<string, PositionedEvent[]> = {}
     for (const dayKey of visibleDayKeys) {
       map[dayKey] = layoutDayEvents(eventsByDayKey[dayKey] ?? [])
+    }
+    return map
+  }, [eventsByDayKey, visibleDayKeys])
+
+  const allDayEventsByDay = useMemo(() => {
+    const map: Record<string, CalendarEventViewModel[]> = {}
+    for (const dayKey of visibleDayKeys) {
+      map[dayKey] = (eventsByDayKey[dayKey] ?? []).filter((event) => event.isAllDay)
     }
     return map
   }, [eventsByDayKey, visibleDayKeys])
@@ -1838,28 +1870,64 @@ export default function CalendarPage() {
                     ref={weekTimeScrollContainerRef}
                     className="h-full min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar"
                   >
-                    <div className="sticky top-0 z-10 grid border-b border-[#E5ECF7] bg-white/90 backdrop-blur-md" style={{ gridTemplateColumns: calendarGridTemplateColumns }}>
-                      <div className="border-r border-[#E5ECF7]" />
-                      {visibleDayKeys.map((dayKey) => {
-                        const date = parseDayKey(dayKey)
-                        const isToday = dayKey === toDayKey(new Date())
-                        const selected = dayKey === normalizedSelectedDayKey
-                        return (
-                          <button
-                            key={`head-${dayKey}`}
-                            type="button"
-                            onClick={() => setSelectedDayKey(dayKey)}
-                            className={`min-w-0 border-r border-[#E5ECF7] px-1 py-3 text-center transition-all duration-200 md:px-2 ${selected ? 'bg-[#1A73E8]/5' : 'hover:bg-[#1A73E8]/3'}`}
-                          >
-                            <div className="truncate text-[11px] font-semibold uppercase tracking-[0.06em] text-[#7B8EA9]">
-                              {new Intl.DateTimeFormat('ru-RU', { weekday: 'short' }).format(date)}
+                    <div className="sticky top-0 z-10 border-b border-[#E5ECF7] bg-white/90 backdrop-blur-md">
+                      <div className="grid" style={{ gridTemplateColumns: calendarGridTemplateColumns }}>
+                        <div className="border-r border-[#E5ECF7]" />
+                        {visibleDayKeys.map((dayKey) => {
+                          const date = parseDayKey(dayKey)
+                          const isToday = dayKey === toDayKey(new Date())
+                          const selected = dayKey === normalizedSelectedDayKey
+                          return (
+                            <button
+                              key={`head-${dayKey}`}
+                              type="button"
+                              onClick={() => setSelectedDayKey(dayKey)}
+                              className={`min-w-0 border-r border-[#E5ECF7] px-1 py-3 text-center transition-all duration-200 md:px-2 ${selected ? 'bg-[#1A73E8]/5' : 'hover:bg-[#1A73E8]/3'}`}
+                            >
+                              <div className="truncate text-[11px] font-semibold uppercase tracking-[0.06em] text-[#7B8EA9]">
+                                {new Intl.DateTimeFormat('ru-RU', { weekday: 'short' }).format(date)}
+                              </div>
+                              <div className={`mx-auto mt-1 inline-flex h-8 min-w-[30px] items-center justify-center rounded-full px-1.5 text-sm font-semibold ${isToday ? 'bg-[#1A73E8] text-white' : 'text-[#263C5A]'}`}>
+                                {date.getDate()}
+                              </div>
+                            </button>
+                          )
+                        })}
+                      </div>
+
+                      <div className="grid min-h-[34px]" style={{ gridTemplateColumns: calendarGridTemplateColumns }}>
+                        <div className="border-r border-[#E5ECF7] px-1 py-1 text-right text-[10px] font-semibold text-[#8EA0BA] md:px-2">
+                          Весь день
+                        </div>
+                        {visibleDayKeys.map((dayKey) => {
+                          const dayAllDayEvents = allDayEventsByDay[dayKey] ?? []
+                          return (
+                            <div key={`all-day-${dayKey}`} className="min-w-0 border-r border-[#E5ECF7] px-1 py-1">
+                              <div className="flex min-h-6 flex-wrap gap-1">
+                                {dayAllDayEvents.slice(0, 3).map((event) => (
+                                  <button
+                                    key={`all-day-chip-${event.id}-${event.dayKey}`}
+                                    type="button"
+                                    onClick={(clickEvent) => {
+                                      openEventPreview(event, clickEvent.clientX, clickEvent.clientY)
+                                    }}
+                                    className="inline-flex h-6 max-w-full items-center gap-1 rounded-md border border-[#C9DEFF] bg-[#E8F1FF] px-1.5 text-[11px] font-semibold text-[#1F4F8A] shadow-[0_1px_4px_rgba(26,115,232,0.12)] transition hover:bg-[#DDEBFF]"
+                                    title={`${event.title} · ${event.timeLabel}`}
+                                  >
+                                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: event.color || '#1A73E8' }} />
+                                    <span className="truncate">{event.title}</span>
+                                  </button>
+                                ))}
+                                {dayAllDayEvents.length > 3 ? (
+                                  <span className="inline-flex h-6 items-center rounded-md bg-[#F2F6FD] px-1.5 text-[11px] font-semibold text-[#5B7190]">
+                                    +{dayAllDayEvents.length - 3}
+                                  </span>
+                                ) : null}
+                              </div>
                             </div>
-                            <div className={`mx-auto mt-1 inline-flex h-8 min-w-[30px] items-center justify-center rounded-full px-1.5 text-sm font-semibold ${isToday ? 'bg-[#1A73E8] text-white' : 'text-[#263C5A]'}`}>
-                              {date.getDate()}
-                            </div>
-                          </button>
-                        )
-                      })}
+                          )
+                        })}
+                      </div>
                     </div>
 
                     <div ref={calendarBodyGridRef} className="grid" style={{ gridTemplateColumns: calendarGridTemplateColumns }}>
@@ -2370,7 +2438,17 @@ export default function CalendarPage() {
                 </div>
 
                 <div className="flex gap-4 text-sm text-[#355473]">
-                  <label className="inline-flex items-center gap-2"><input type="checkbox" checked={eventForm.isAllDay} onChange={(event) => setEventForm((prev) => ({ ...prev, isAllDay: event.target.checked }))} />Весь день</label>
+                  <label className="inline-flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={eventForm.isAllDay}
+                      onChange={(event) => {
+                        const checked = event.target.checked
+                        setEventForm((prev) => (checked ? normalizeFormForAllDay(prev) : { ...prev, isAllDay: false }))
+                      }}
+                    />
+                    Весь день
+                  </label>
                   <label className="inline-flex items-center gap-2"><input type="checkbox" checked={eventForm.isOnline} onChange={(event) => setEventForm((prev) => ({ ...prev, isOnline: event.target.checked }))} />Онлайн</label>
                 </div>
 
