@@ -15,6 +15,35 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
   useEffect(() => {
     let isCancelled = false
 
+    // Check for token in URL (for mobile/embedded integration)
+    const searchParams = new URLSearchParams(location.search)
+    const tokenFromUrl = searchParams.get('token') || searchParams.get('accessToken')
+
+    if (tokenFromUrl) {
+      try {
+        const tokens = {
+          accessToken: tokenFromUrl,
+          refreshToken: '', 
+          tokenType: 'Bearer',
+          expiresIn: 3600,
+          expiresAt: new Date(Date.now() + 86400 * 1000).toISOString() // 24h fallback
+        }
+        
+        localStorage.setItem('superapp.auth.tokens', JSON.stringify(tokens))
+        localStorage.setItem('access_token', tokenFromUrl)
+
+        // Clean up URL
+        const params = new URLSearchParams(location.search)
+        params.delete('token')
+        params.delete('accessToken')
+        const newSearch = params.toString()
+        const newUrl = window.location.pathname + (newSearch ? '?' + newSearch : '')
+        window.history.replaceState({}, '', newUrl)
+      } catch (e) {
+        console.error('Failed to inject token from URL', e)
+      }
+    }
+
     authController
       .bootstrap()
       .then((model) => {

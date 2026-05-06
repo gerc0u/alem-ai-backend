@@ -282,13 +282,15 @@ const Editor = () => {
 
     return (
         <div className="flex flex-col h-full bg-gray-100">
-            <div className="h-12 bg-white border-b flex items-center px-4">
-                <button onClick={handleBack} className="flex items-center text-gray-600 hover:text-gray-900">
-                    <ArrowLeft className="h-4 w-4 mr-2" />
-                    Назад
-                </button>
-                <span className="ml-4 font-semibold text-gray-700">{file?.name}</span>
-            </div>
+            {!location.search.includes('embedded=true') && (
+                <div className="h-12 bg-white border-b flex items-center px-4">
+                    <button onClick={handleBack} className="flex items-center text-gray-600 hover:text-gray-900">
+                        <ArrowLeft className="h-4 w-4 mr-2" />
+                        Назад
+                    </button>
+                    <span className="ml-4 font-semibold text-gray-700">{file?.name}</span>
+                </div>
+            )}
 
             <div className="flex-1 relative">
                 {loading && (

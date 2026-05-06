@@ -306,6 +306,7 @@ export default function WorkspaceLayout() {
   const location = useLocation()
   const [manualActiveNav, setManualActiveNav] = useState('home')
   const isTablet = location.pathname.endsWith('/tablet') || location.pathname.includes('/tablet/')
+  const isEmbedded = location.pathname.includes('/editor') || location.search.includes('embedded=true')
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   const [currentUserId, setCurrentUserId] = useState<number | null>(null)
   const [userName, setUserName] = useState('Пользователь')
@@ -677,7 +678,7 @@ export default function WorkspaceLayout() {
             userEmail,
             workspaceBootstrapReady: isNotificationsBootstrapped,
           }}
-          topNav={isTablet ? null : topNav}
+          topNav={isTablet || isEmbedded ? null : topNav}
         />
         {globalToasts.length > 0 ? (
           <div className="pointer-events-none fixed right-4 top-16 z-[9999] flex w-[min(460px,calc(100vw-2rem))] flex-col gap-2">
