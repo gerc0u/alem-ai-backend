@@ -217,6 +217,7 @@ export class HttpAuthRepository implements AuthRepository {
         Accept: 'application/json',
         'Content-Type': 'application/json',
       },
+      credentials: 'include',
       body: JSON.stringify(body),
     })
 
@@ -237,6 +238,7 @@ export class HttpAuthRepository implements AuthRepository {
         Accept: 'application/json',
         'Content-Type': 'application/json',
       },
+      credentials: 'include',
       body: JSON.stringify(body),
     })
 

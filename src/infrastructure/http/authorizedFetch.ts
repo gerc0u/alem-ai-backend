@@ -112,6 +112,7 @@ export const authorizedFetch = async (
     return fetch(path, {
       ...init,
       headers,
+      credentials: init.credentials ?? 'include',
     })
   }
 

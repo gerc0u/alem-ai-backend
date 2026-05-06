@@ -70,6 +70,7 @@ export class QrAuthApi {
     const response = await fetch('/api/v1/web/pairing/sessions', {
       method: 'POST',
       headers: jsonHeaders,
+      credentials: 'include',
       body: JSON.stringify(payload),
     })
 
