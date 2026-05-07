@@ -599,7 +599,9 @@ export default function WorkspaceLayout() {
       await logoutUseCase.execute()
     } finally {
       setIsLoggingOut(false)
-      navigate('/login', { replace: true })
+      const basename = (import.meta.env.BASE_URL || '/web/').replace(/\/$/, '');
+      navigate(`${basename}/login`, { replace: true });
+
     }
   }, [isLoggingOut, logoutUseCase, navigate, notificationRealtimeClient])
 

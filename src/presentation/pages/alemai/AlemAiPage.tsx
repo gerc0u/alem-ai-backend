@@ -11,7 +11,9 @@ export default function AlemAiPage() {
 
   useEffect(() => {
     if (!accessToken) {
-      navigate('/login', { replace: true })
+      const basename = (import.meta.env.BASE_URL || '/web/').replace(/\/$/, '');
+      navigate(`${basename}/login`, { replace: true });
+
     }
   }, [accessToken, navigate])
 

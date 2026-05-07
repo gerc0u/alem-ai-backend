@@ -109,7 +109,8 @@ export default function ProfilePage() {
 
   const handleSessionExpired = useCallback(() => {
     sessionStore.clearTokens()
-    navigate('/login', { replace: true, state: { from: '/profile' } })
+    const basename = (import.meta.env.BASE_URL || '/web/').replace(/\/$/, '');
+    navigate(`${basename}/login`, { replace: true, state: { from: '/profile' } });
   }, [navigate, sessionStore])
 
   useEffect(() => {

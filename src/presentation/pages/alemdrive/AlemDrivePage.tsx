@@ -49,9 +49,10 @@ export default function AlemDrivePage() {
           <Route path="recent" element={<Drive mode="recent" />} />
           <Route path="recent/f/:folderId" element={<Drive mode="recent" />} />
           <Route path="notebook" element={<Notebook />} />
+          <Route path="tablet" element={<Drive />} />
           <Route path="tablet/notebook" element={<Notebook />} />
-
           <Route path="contact" element={<Contact />} />
+
         </Route>
         <Route path="editor/:fileId" element={<Editor />} />
         <Route path="editor-external/:fileId" element={<Editor />} />
