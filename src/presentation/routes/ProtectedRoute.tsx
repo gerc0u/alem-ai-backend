@@ -132,9 +132,12 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
   }
 
   if (!isAuthenticated) {
-    const basename = (import.meta.env.BASE_URL || '/').replace(/\/$/, '')
+    // Force /web prefix if BASE_URL is missing or just /
+    const rawBase = import.meta.env.BASE_URL || '/web/'
+    const basename = (rawBase === '/' ? '/web' : rawBase).replace(/\/$/, '')
     return <Navigate to={`${basename}/login`} replace state={{ from: location.pathname }} />
   }
+
 
 
   return children ?? <Outlet />

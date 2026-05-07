@@ -17,8 +17,17 @@ import ProtectedRoute from './presentation/routes/ProtectedRoute'
 import PublicOnlyRoute from './presentation/routes/PublicOnlyRoute'
 
 export default function App() {
+  // Global guard: Ensure we are always within the /web/ basename.
+  // This prevents the router from breaking if some code redirects to /login instead of /web/login.
+  if (!window.location.pathname.startsWith('/web') && !window.location.pathname.startsWith('/api')) {
+    const newPath = '/web' + (window.location.pathname === '/' ? '/' : window.location.pathname) + window.location.search + window.location.hash;
+    window.location.href = newPath;
+    return null;
+  }
+
   return (
-    <BrowserRouter basename={import.meta.env.BASE_URL}>
+    <BrowserRouter basename="/web/">
+
       <Routes>
         <Route element={<PublicOnlyRoute />}>
           <Route path="/login" element={<LoginPage />} />
