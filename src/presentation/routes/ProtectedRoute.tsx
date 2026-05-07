@@ -107,9 +107,11 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
 
       .then((model) => {
         if (!isCancelled) {
-          setIsAuthenticated(model.isAuthenticated)
+          // If we just injected tokens from URL, we MUST be authenticated
+          setIsAuthenticated(hasInjectedTokens || model.isAuthenticated)
         }
       })
+
       .finally(() => {
         if (!isCancelled) {
           setIsChecking(false)
