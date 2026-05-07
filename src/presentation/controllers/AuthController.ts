@@ -45,19 +45,20 @@ export class AuthController {
     this.logoutUseCase = logoutUseCase
   }
 
-  async bootstrap(): Promise<AuthViewModel> {
+  async bootstrap(bypassCache = false): Promise<AuthViewModel> {
     const tokens = this.getStoredSessionUseCase.execute()
     const cacheKey = tokens ? `${tokens.accessToken}:${tokens.expiresAt}` : 'guest'
     const cached = AuthController.bootstrapCache
     const now = Date.now()
 
-    if (cached && cached.key === cacheKey && now - cached.at < AuthController.bootstrapCacheTtlMs) {
+    if (!bypassCache && cached && cached.key === cacheKey && now - cached.at < AuthController.bootstrapCacheTtlMs) {
       return cached.model
     }
 
-    if (AuthController.bootstrapInFlight) {
+    if (!bypassCache && AuthController.bootstrapInFlight) {
       return AuthController.bootstrapInFlight
     }
+
 
     const request = (async () => {
       if (!tokens) {

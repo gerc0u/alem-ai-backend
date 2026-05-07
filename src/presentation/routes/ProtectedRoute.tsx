@@ -64,6 +64,8 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
     const expiresInFromUrl = Number(searchParams.get('expiresIn') || searchParams.get('expires_in') || 86400)
     const expiresAtFromUrl = searchParams.get('expiresAt') || searchParams.get('expires_at') || ''
 
+    const hasInjectedTokens = !!tokenFromUrl
+    
     if (tokenFromUrl) {
       try {
         const expiresIn = Number.isFinite(expiresInFromUrl) && expiresInFromUrl > 0 ? expiresInFromUrl : 86400
@@ -96,12 +98,13 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
         console.error('Failed to inject token from URL', e)
       }
     }
-
+    
     restoreSessionFromAuthCookies(sessionStore)
       .catch((error: unknown) => {
         console.warn('Failed to restore session from auth cookies', error)
       })
-      .then(() => authController.bootstrap())
+      .then(() => authController.bootstrap(hasInjectedTokens))
+
       .then((model) => {
         if (!isCancelled) {
           setIsAuthenticated(model.isAuthenticated)
