@@ -1,4 +1,5 @@
-import { type ReactNode, useEffect, useMemo, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useState, useRef } from 'react'
+
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import type { AuthSessionStore } from '../../domain/services/AuthSessionStore'
 import { createAuthController } from '../auth/createAuthController'
@@ -52,6 +53,8 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
   const { authController, sessionStore } = useMemo(() => createAuthController(), [])
   const [isChecking, setIsChecking] = useState(true)
   const [isAuthenticated, setIsAuthenticated] = useState(false)
+  const hasInjectedRef = useRef(false)
+
 
   useEffect(() => {
     let isCancelled = false
@@ -64,9 +67,10 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
     const expiresInFromUrl = Number(searchParams.get('expiresIn') || searchParams.get('expires_in') || 86400)
     const expiresAtFromUrl = searchParams.get('expiresAt') || searchParams.get('expires_at') || ''
 
-    const hasInjectedTokens = !!tokenFromUrl
+    const hasInjectedTokens = !!tokenFromUrl && !hasInjectedRef.current
     
-    if (tokenFromUrl) {
+    if (hasInjectedTokens) {
+      hasInjectedRef.current = true
       try {
         const expiresIn = Number.isFinite(expiresInFromUrl) && expiresInFromUrl > 0 ? expiresInFromUrl : 86400
         const tokens = {
@@ -80,7 +84,7 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
         sessionStore.setTokens(tokens)
 
         // Clean up URL
-        const params = new URLSearchParams(location.search)
+        const params = new URLSearchParams(window.location.search)
         params.delete('token')
         params.delete('accessToken')
         params.delete('refreshToken')
@@ -99,19 +103,21 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
       }
     }
     
-    restoreSessionFromAuthCookies(sessionStore)
+    // Only try to restore from cookies if we don't have injected tokens
+    const restorePromise = hasInjectedTokens 
+      ? Promise.resolve() 
+      : restoreSessionFromAuthCookies(sessionStore)
+
+    restorePromise
       .catch((error: unknown) => {
         console.warn('Failed to restore session from auth cookies', error)
       })
       .then(() => authController.bootstrap(hasInjectedTokens))
-
       .then((model) => {
         if (!isCancelled) {
-          // If we just injected tokens from URL, we MUST be authenticated
           setIsAuthenticated(hasInjectedTokens || model.isAuthenticated)
         }
       })
-
       .finally(() => {
         if (!isCancelled) {
           setIsChecking(false)
@@ -121,7 +127,7 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
     return () => {
       isCancelled = true
     }
-  }, [authController, sessionStore, location.search])
+  }, [authController, sessionStore])
 
   if (isChecking) {
     return (
@@ -134,11 +140,9 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
   }
 
   if (!isAuthenticated) {
-    // Force /web prefix if BASE_URL is missing or just /
-    const rawBase = import.meta.env.BASE_URL || '/web/'
-    const basename = (rawBase === '/' ? '/web' : rawBase).replace(/\/$/, '')
-    return <Navigate to={`${basename}/login`} replace state={{ from: location.pathname }} />
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />
   }
+
 
 
 
