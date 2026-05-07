@@ -34,6 +34,8 @@ const DashboardLayout = () => {
         }
     });
 
+    const isTablet = location.pathname.includes('/tablet');
+
     const toggleSidebar = () => {
         setSidebarCollapsed((prev) => {
             const next = !prev;
@@ -59,6 +61,19 @@ const DashboardLayout = () => {
     const handleLogout = async () => {
         await logout();
     };
+
+    // If it's tablet mode, we don't show the sidebar at all
+    if (isTablet) {
+        return (
+            <div className="flex h-full bg-gray-50 text-gray-900">
+                <div className="flex-1 flex flex-col overflow-hidden bg-gray-50">
+                    <main className="min-w-0 flex-1 overflow-auto p-4 sm:p-8">
+                        <Outlet />
+                    </main>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="flex h-full bg-gray-50 text-gray-900">
@@ -155,3 +170,4 @@ const DashboardLayout = () => {
 };
 
 export default DashboardLayout;
+

@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+
 import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
 import { Loader2, AlertCircle } from 'lucide-react';
@@ -148,6 +150,8 @@ const Notebook = () => {
         }
     };
 
+    const isTablet = location.pathname.includes('/tablet');
+
     if (loading) {
         return (
             <div className="flex h-full w-full min-w-0 items-center justify-center bg-[#f8f9fa]">
@@ -182,8 +186,9 @@ const Notebook = () => {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.2 }}
-            className="flex w-full min-w-0 flex-col h-[calc(100vh-5rem)] min-h-[480px] -m-8 mt-0 bg-[#f8f9fa]"
+            className={`flex w-full min-w-0 flex-col ${isTablet ? 'h-screen -m-4 sm:-m-8' : 'h-[calc(100vh-5rem)] -m-8 mt-0'} bg-[#f8f9fa]`}
         >
+
             <NotebookLlmContent
                 files={files}
                 embedded
