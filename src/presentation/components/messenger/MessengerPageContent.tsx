@@ -28,6 +28,7 @@ import { normalizeConversationIdKey } from '../../../shared/messenger/realtimeCo
 import { getErrorMessage } from '../../../shared/utils/getErrorMessage'
 import { encryptChatContent } from '../../../shared/utils/chatCrypto'
 import { HttpSmartAgentRepository } from '../../../infrastructure/repositories/HttpSmartAgentRepository'
+import { HttpAlemAiRepository } from '../../../infrastructure/repositories/HttpAlemAiRepository'
 import MS from '../../../shared/ui/MaterialSymbol'
 import { C } from '../../pages/dashboard/model/constants'
 import ChatSearchPanel from './ChatSearchPanel'
@@ -601,6 +602,8 @@ export default function MessengerPageContent() {
   const chatThemeRequestVersionRef = useRef(0)
   const [isThemeSaving, setIsThemeSaving] = useState(false)
   const [isThemeResetting, setIsThemeResetting] = useState(false)
+  const [isAiProofreading, setIsAiProofreading] = useState(false)
+  const alemAiRepository = useMemo(() => new HttpAlemAiRepository(sessionStore), [sessionStore])
   const [isThemeImageUploading, setIsThemeImageUploading] = useState(false)
   const [typingByChat, setTypingByChat] = useState<Record<string, TypingIndicatorState>>({})
   const [onlineUserIds, setOnlineUserIds] = useState<Set<number>>(() => new Set<number>())
@@ -5163,6 +5166,23 @@ export default function MessengerPageContent() {
     }
   }, [activeChat, activeChatId, activeGroupMembers, attachmentToUpload, chatRepository, sendChatPayload, sendSmartAgentMessage])
 
+  const handleAiProofreadMessage = useCallback(async () => {
+    const text = messageInputRef.current?.value || ''
+    if (!text.trim()) return
+    setIsAiProofreading(true)
+    try {
+      const res = await alemAiRepository.proofreadNote({ content: text })
+      if (res.corrected_text && messageInputRef.current) {
+        messageInputRef.current.value = res.corrected_text
+        handleComposerInput({ currentTarget: messageInputRef.current } as any)
+      }
+    } catch (e) {
+      console.error('AI Proofread failed', e)
+    } finally {
+      setIsAiProofreading(false)
+    }
+  }, [alemAiRepository, handleComposerInput])
+
   const handleDriveFileSelect = useCallback(async (file: { id: string; name: string; size?: number; mime_type?: string; download_url?: string }) => {
     if (activeChatId === 'smart-agent') {
       setIsDrivePickerOpen(false)
@@ -8645,6 +8665,36 @@ export default function MessengerPageContent() {
                             opacity: isRecordingAnyMedia ? 0.55 : 1,
                           }}
                         />
+                        <div style={{ position: 'relative', flexShrink: 0 }}>
+                          <button
+                            type="button"
+                            onClick={handleAiProofreadMessage}
+                            disabled={isAiProofreading || isRecordingAnyMedia}
+                            style={{
+                              width: 42,
+                              height: 42,
+                              borderRadius: 21,
+                              border: `1px solid ${C.borderLight}`,
+                              background: '#FFFFFF',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              color: C.blue,
+                              cursor: isAiProofreading || isRecordingAnyMedia ? 'default' : 'pointer',
+                              flexShrink: 0,
+                              opacity: isAiProofreading || isRecordingAnyMedia ? 0.6 : 1,
+                              boxShadow: '0 2px 10px rgba(10,22,40,0.05)',
+                              transition: 'all 0.15s ease',
+                            }}
+                            title="Исправить текст (ИИ)"
+                          >
+                            {isAiProofreading ? (
+                              <MS name="progress_activity" size={18} className="animate-spin" />
+                            ) : (
+                              <MS name="auto_fix" size={18} />
+                            )}
+                          </button>
+                        </div>
                         <div style={{ position: 'relative', flexShrink: 0 }}>
                           <button
                             type="button"

@@ -11,6 +11,12 @@ import type {
   MeetingAiTextAnalysisResult,
   MeetingAiTranscriptionResponse,
 } from '../../presentation/pages/alemai/meeting-ai/types'
+import type {
+  KanbanBoardStatsResponse,
+  NotesAiProofreadResponse,
+  NotesAiSummarizeResponse,
+  TzAiTaskAssistResponse,
+} from '../../domain/entities/AiTools'
 
 const RETRYABLE_STATUSES = new Set([502, 503, 504])
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -256,6 +262,31 @@ export class HttpAlemAiRepository {
       method: 'POST',
       body: JSON.stringify({ tasks }),
     })
+  }
+
+  async proofreadNote(params: { content?: string; content_doc?: any; model?: string }): Promise<NotesAiProofreadResponse> {
+    return this.requestJson<NotesAiProofreadResponse>(['/api/tools/notes-ai/proofread'], {
+      method: 'POST',
+      body: JSON.stringify(params),
+    })
+  }
+
+  async summarizeNote(params: { content?: string; content_doc?: any }): Promise<NotesAiSummarizeResponse> {
+    return this.requestJson<NotesAiSummarizeResponse>(['/api/tools/notes-ai/summarize'], {
+      method: 'POST',
+      body: JSON.stringify(params),
+    })
+  }
+
+  async getTaskAssist(params: { text: string; title?: string }): Promise<TzAiTaskAssistResponse> {
+    return this.requestJson<TzAiTaskAssistResponse>(['/api/tools/tzai/task-assist'], {
+      method: 'POST',
+      body: JSON.stringify(params),
+    })
+  }
+
+  async getBoardStats(boardId: string): Promise<KanbanBoardStatsResponse> {
+    return this.requestJson<KanbanBoardStatsResponse>([`/api/tools/kanban/boards/${encodeURIComponent(boardId)}/stats`])
   }
 
   async speechToText(file: File, options: { model?: string; reportLanguage?: MeetingAiLanguage }): Promise<MeetingAiTranscriptionResponse> {

@@ -1,5 +1,6 @@
 import type { BoardSprintViewModel, BoardUserViewModel, BoardLabelViewModel, BoardTaskViewModel } from '../../view-models/BoardViewModel'
 import type { BoardTask } from '../../../domain/entities/board/BoardModels'
+import type { TzAiTaskAssistResponse } from '../../../domain/entities/AiTools'
 import { useState } from 'react'
 import AppSelect from '../../../shared/ui/AppSelect'
 import MaterialSymbol from '../../../shared/ui/MaterialSymbol'
@@ -30,6 +31,8 @@ interface CreateTaskModalProps {
   onRemoveAttachment: (id: string) => void
   onSubmit: () => void
   onCreateBoardLabel: (payload: { name: string; color: string }) => Promise<void>
+  onAiAssist?: () => Promise<void>
+  isAiProcessing?: boolean
 }
 
 export default function CreateTaskModal({
@@ -47,6 +50,8 @@ export default function CreateTaskModal({
   onRemoveAttachment,
   onSubmit,
   onCreateBoardLabel,
+  onAiAssist,
+  isAiProcessing,
 }: CreateTaskModalProps) {
   const [isUploading, setIsUploading] = useState(false)
   const [uploadError, setUploadError] = useState('')
@@ -105,33 +110,50 @@ export default function CreateTaskModal({
           </label>
 
           <label className="md:col-span-2">
-            <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-[#8497B4]">Описание</span>
-              <div className="flex rounded-lg border border-[#DDE3EE] bg-[#F8F9FD] p-0.5">
-                <button
-                  type="button"
-                  onClick={() => setDescriptionTab('edit')}
-                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
-                    descriptionTab === 'edit'
-                      ? 'bg-white text-[#0A1628] shadow-sm'
-                      : 'text-[#8497B4] hover:text-[#4D6486]'
-                  }`}
-                >
-                  Текст
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDescriptionTab('preview')}
-                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
-                    descriptionTab === 'preview'
-                      ? 'bg-white text-[#0A1628] shadow-sm'
-                      : 'text-[#8497B4] hover:text-[#4D6486]'
-                  }`}
-                >
-                  Предпросмотр
-                </button>
+              <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[#8497B4]">Описание</span>
+                <div className="flex items-center gap-2">
+                  {onAiAssist && (
+                    <button
+                      type="button"
+                      onClick={onAiAssist}
+                      disabled={isAiProcessing || !value.title.trim()}
+                      className="flex items-center gap-1.5 rounded-lg border border-[#DDE3EE] bg-white px-2 py-1 text-[11px] font-bold text-[#1E88E5] transition hover:border-[#1E88E5] hover:bg-[#F0F7FF] disabled:opacity-50"
+                    >
+                      {isAiProcessing ? (
+                        <MaterialSymbol name="progress_activity" size={14} className="animate-spin" />
+                      ) : (
+                        <MaterialSymbol name="auto_fix" size={14} />
+                      )}
+                      ИИ помощник
+                    </button>
+                  )}
+                  <div className="flex rounded-lg border border-[#DDE3EE] bg-[#F8F9FD] p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setDescriptionTab('edit')}
+                      className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                        descriptionTab === 'edit'
+                          ? 'bg-white text-[#0A1628] shadow-sm'
+                          : 'text-[#8497B4] hover:text-[#4D6486]'
+                      }`}
+                    >
+                      Текст
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDescriptionTab('preview')}
+                      className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                        descriptionTab === 'preview'
+                          ? 'bg-white text-[#0A1628] shadow-sm'
+                          : 'text-[#8497B4] hover:text-[#4D6486]'
+                      }`}
+                    >
+                      Предпросмотр
+                    </button>
+                  </div>
+                </div>
               </div>
-            </div>
             {descriptionTab === 'edit' ? (
               <textarea
                 value={value.description}

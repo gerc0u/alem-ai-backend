@@ -134,6 +134,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
   arrow_downward: ArrowDown,
   attach_file: Paperclip,
   auto_awesome: Sparkles,
+  auto_fix: Sparkles,
   badge: BadgeCheck,
   calendar_today: CalendarDays,
   calendar_month: Calendar,
@@ -256,6 +257,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
   share: Share2,
   workspace_premium: BadgeCheck,
   verified: BadgeCheck,
+  summarize: NotebookText,
   cloud: Cloud,
 }
 

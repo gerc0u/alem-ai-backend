@@ -9,6 +9,10 @@ import { LocalStorageAuthSessionStore } from '../../../infrastructure/storage/Lo
 import AppToast from '../../../shared/ui/AppToast'
 import MaterialSymbol from '../../../shared/ui/MaterialSymbol'
 import ChatPickerModal from '../../../presentation/components/messenger/ChatPickerModal'
+import { HttpAlemAiRepository } from '../../../infrastructure/repositories/HttpAlemAiRepository'
+import AppModal from '../../../shared/ui/AppModal'
+import AppButton from '../../../shared/ui/AppButton'
+import AppLoader from '../../../shared/ui/AppLoader'
 
 type Mode = 'notes' | 'trash'
 type Block =
@@ -131,6 +135,11 @@ export default function NotesPage() {
   const [view, setView] = useState<'folders' | 'list' | 'note'>('list')
   const [isChatPickerOpen, setIsChatPickerOpen] = useState(false)
   const [tablePicker, setTablePicker] = useState<{ x: number, y: number } | null>(null)
+  const [isProofreading, setIsProofreading] = useState(false)
+  const [isSummarizing, setIsSummarizing] = useState(false)
+  const [aiSelection, setAiSelection] = useState<{ blockId: string; start: number; end: number; originalText: string } | null>(null)
+  const [aiResult, setAiResult] = useState<{ type: 'proofread' | 'summarize', data: any } | null>(null)
+  const alemAiRepository = useMemo(() => new HttpAlemAiRepository(session), [session])
   const searchParams = useMemo(() => new URLSearchParams(location.search), [location.search])
   const requestedNoteId = searchParams.get('noteId')?.trim() || ''
 
@@ -459,6 +468,90 @@ export default function NotesPage() {
       setNote(n); upsert(n); addBlock({ id: bid('img'), type: 'image', attachmentId, alt: file.name })
     } catch (e) { setErr(e instanceof Error ? e.message : 'Не удалось прикрепить изображение') }
     finally { setSaving(false) }
+  }
+
+  const handleAiProofread = async () => {
+    if (!note || isProofreading) return
+    
+    const sel = selectedText.current
+    if (!sel || sel.start === sel.end) {
+      setErr('Пожалуйста, выделите текст для исправления через ИИ')
+      return
+    }
+
+    const block = doc.blocks.find(b => b.id === sel.blockId)
+    if (!block || block.type !== 'paragraph') {
+      setErr('Выделенный блок не поддерживает исправление ИИ')
+      return
+    }
+
+    const fullText = block.runs.map(r => r.text).join('')
+    const content = fullText.slice(sel.start, sel.end)
+
+    if (!content.trim()) {
+      setErr('Выделенный фрагмент пуст')
+      return
+    }
+    
+    setIsProofreading(true)
+    setAiSelection({ ...sel, originalText: content })
+    try {
+      const res = await alemAiRepository.proofreadNote({ content })
+      setAiResult({ type: 'proofread', data: res })
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Ошибка ИИ')
+    } finally {
+      setIsProofreading(false)
+    }
+  }
+
+  const handleAiSummarize = async () => {
+    if (!note || isSummarizing) return
+    setIsSummarizing(true)
+    try {
+      const content = textOf(doc)
+      if (!content.trim()) return
+      const res = await alemAiRepository.summarizeNote({ content })
+      setAiResult({ type: 'summarize', data: res })
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Ошибка ИИ')
+    } finally {
+      setIsSummarizing(false)
+    }
+  }
+
+  const applyAiResult = () => {
+    if (!aiResult || aiResult.type !== 'proofread') return
+    const correctedText = aiResult.data.corrected_text
+    if (!correctedText) return
+    
+    if (aiSelection) {
+      const { blockId, start, end } = aiSelection
+      const block = doc.blocks.find(b => b.id === blockId)
+      if (block && block.type === 'paragraph') {
+        const fullText = block.runs.map(r => r.text).join('')
+        const before = fullText.slice(0, start)
+        const after = fullText.slice(end)
+        const newFullText = before + correctedText + after
+        
+        patchBlock(blockId, { 
+          ...block, 
+          runs: [{ text: newFullText }]
+        })
+      }
+    } else {
+      setDoc({
+        type: 'doc',
+        version: doc.version,
+        blocks: correctedText.split('\n').map((line, i) => ({
+          id: bid('p'),
+          type: 'paragraph',
+          runs: [{ text: line }]
+        }))
+      })
+    }
+    setAiResult(null)
+    setAiSelection(null)
   }
 
   return (
@@ -797,6 +890,37 @@ export default function NotesPage() {
                     <button onMouseDown={(e) => { e.preventDefault(); mark('bold') }} style={{ ...toolBtn, width: 34, height: 34, color: activeMarks.includes('bold') ? c.brand : '#94A3B8' }}><MaterialSymbol name="format_bold" size={18} /></button>
                     <button onMouseDown={(e) => { e.preventDefault(); mark('italic') }} style={{ ...toolBtn, width: 34, height: 34, color: activeMarks.includes('italic') ? c.brand : '#94A3B8' }}><MaterialSymbol name="format_italic" size={18} /></button>
                     <button onMouseDown={(e) => { e.preventDefault(); mark('strike') }} title="Зачеркнутый (Cmd/Ctrl+Shift+X)" style={{ ...toolBtn, width: 34, height: 34, color: activeMarks.includes('strike') ? c.brand : '#94A3B8', fontSize: 14, fontWeight: 700 }}><span style={{ textDecoration: 'line-through' }}>S</span></button>
+                    
+                    <div style={{ width: 1, height: 20, background: c.border, margin: '0 8px' }} />
+                    
+                    <button 
+                      onClick={handleAiProofread} 
+                      disabled={isProofreading || isSummarizing}
+                      title={isProofreading ? 'Выполняется анализ...' : 'Исправить текст (ИИ)'}
+                      style={{ ...toolBtn, width: 34, height: 34, color: c.brand, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                    >
+                      {isProofreading ? (
+                        <div className="animate-spin w-4 h-4 border-2 border-current border-t-transparent rounded-full" />
+                      ) : (
+                        <MaterialSymbol name="auto_fix" size={18} />
+                      )}
+                    </button>
+
+                    <button 
+                      onClick={handleAiSummarize} 
+                      disabled={isProofreading || isSummarizing}
+                      title={isSummarizing ? 'Создание резюме...' : 'Создать резюме (ИИ)'}
+                      style={{ ...toolBtn, width: 34, height: 34, color: c.brand, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                    >
+                      {isSummarizing ? (
+                        <div className="animate-spin w-4 h-4 border-2 border-current border-t-transparent rounded-full" />
+                      ) : (
+                        <MaterialSymbol name="summarize" size={18} />
+                      )}
+                    </button>
+
+                    <div style={{ width: 1, height: 20, background: c.border, margin: '0 8px' }} />
+
                     {['#37352F', '#2563EB', '#DC2626', '#16A34A'].map((color) => (
                       <button
                         key={color}
@@ -857,6 +981,78 @@ export default function NotesPage() {
             onClose={() => setShareToast(null)}
           />
         ) : null}
+        {aiResult && (
+          <AppModal 
+            title={aiResult.type === 'proofread' ? 'Предложение ИИ' : 'Резюме заметки'} 
+            onClose={() => { setAiResult(null); setAiSelection(null); }}
+            maxWidth={600}
+          >
+            {aiResult.type === 'proofread' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                <div style={{ padding: '16px', background: '#F8FAFC', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
+                  <div style={{ fontSize: '12px', fontWeight: 600, color: '#64748B', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Оригинал</div>
+                  <div style={{ color: '#1E293B', lineHeight: '1.6', whiteSpace: 'pre-wrap' }}>
+                    {aiSelection ? aiSelection.originalText : 'Весь текст заметки'}
+                  </div>
+                </div>
+                
+                <div style={{ padding: '16px', background: '#F0F9FF', borderRadius: '12px', border: '1px solid #BAE6FD' }}>
+                  <div style={{ fontSize: '12px', fontWeight: 600, color: '#0369A1', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Предложение ИИ</div>
+                  <div style={{ color: '#0C4A6E', lineHeight: '1.6', fontWeight: 500, whiteSpace: 'pre-wrap' }}>
+                    {aiResult.data.corrected_text}
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: '12px', marginTop: '10px' }}>
+                  <AppButton 
+                    onClick={applyAiResult} 
+                    style={{ flex: 1, height: '44px' }}
+                  >
+                    Применить изменения
+                  </AppButton>
+                  <AppButton 
+                    variant="secondary" 
+                    onClick={() => { setAiResult(null); setAiSelection(null); }}
+                    style={{ flex: 1, height: '44px' }}
+                  >
+                    Оставить как есть
+                  </AppButton>
+                </div>
+              </div>
+            )}
+            
+            {aiResult.type === 'summarize' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <div style={{ 
+                  background: '#F8FAFC', 
+                  padding: 16, 
+                  borderRadius: 12, 
+                  fontSize: 14, 
+                  lineHeight: 1.6,
+                  color: '#334155',
+                  maxHeight: 400,
+                  overflowY: 'auto',
+                  whiteSpace: 'pre-wrap'
+                }}>
+                  {aiResult.data.summary}
+                </div>
+                {aiResult.data.bullets?.length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>Ключевые моменты:</div>
+                    <ul style={{ margin: 0, paddingLeft: 20, fontSize: 13, color: '#475569', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      {aiResult.data.bullets.map((b: string, i: number) => (
+                        <li key={i}>{b}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, marginTop: 8 }}>
+                  <AppButton variant="secondary" onClick={() => setAiResult(null)}>Закрыть</AppButton>
+                </div>
+              </div>
+            )}
+          </AppModal>
+        )}
         <ChatPickerModal 
           isOpen={isChatPickerOpen} 
           onClose={() => setIsChatPickerOpen(false)} 

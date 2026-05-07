@@ -1,4 +1,5 @@
 import type { BoardStatsViewModel } from '../../view-models/BoardViewModel'
+import type { KanbanBoardStatsResponse } from '../../../domain/entities/AiTools'
 import MaterialSymbol from '../../../shared/ui/MaterialSymbol'
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -10,12 +11,13 @@ import { formatHours, getScoreColor } from './stats/StatUtils'
 
 interface BoardStatsDashboardProps {
   stats: BoardStatsViewModel
+  aiStats?: KanbanBoardStatsResponse | null
   onClose: () => void
 }
 
 const COLORS = ['#1E88E5', '#10B981', '#F59E0B', '#EF4444', '#7C3AED', '#64748B']
 
-export default function BoardStatsDashboard({ stats, onClose }: BoardStatsDashboardProps) {
+export default function BoardStatsDashboard({ stats, aiStats, onClose }: BoardStatsDashboardProps) {
   const { summary, byStatus, byPriority, byDeadline, employees, activity, worklogs } = stats
   const topEmployees = employees.slice(0, 8)
   const totalWorklogLabel = worklogs.length
@@ -74,6 +76,33 @@ export default function BoardStatsDashboard({ stats, onClose }: BoardStatsDashbo
             <StatCard label="Затрачено" value={summary.totalSpentLabel} icon="timer" color="#7C3AED" />
             <StatCard label="Worklog" value={formatHours(totalWorklogLabel)} icon="schedule" color="#64748B" />
           </div>
+
+          {aiStats && (
+            <div className="mb-6 rounded-2xl bg-white p-6 shadow-sm border border-[#E1E7F2]">
+              <div className="flex items-center gap-2 mb-4">
+                <MaterialSymbol name="smart_toy" size={20} color="#1E88E5" />
+                <h3 className="text-sm font-bold text-[#0A1628] uppercase tracking-wider">AI Аналитика Доски</h3>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="p-4 rounded-xl bg-[#F0F7FF] border border-[#D0E5FF]">
+                  <div className="text-xs font-bold text-[#1E88E5] uppercase mb-1">Завершено в этом месяце</div>
+                  <div className="text-2xl font-bold text-[#0A1628]">{aiStats.summary.closed_this_month}</div>
+                </div>
+                <div className="p-4 rounded-xl bg-[#F0FDF4] border border-[#DCFCE7]">
+                  <div className="text-xs font-bold text-[#15803D] uppercase mb-1">Метрика таймлайна</div>
+                  <div className="text-sm font-semibold text-[#166534]">{aiStats.timeline_metric === 'closed_tasks' ? 'Закрытые задачи' : 'Обновленные задачи'}</div>
+                </div>
+                <div className="p-4 rounded-xl bg-[#FFF7ED] border border-[#FFEDD5]">
+                  <div className="text-xs font-bold text-[#9A3412] uppercase mb-1">Режим расчета</div>
+                  <div className="text-sm font-semibold text-[#7C2D12]">{aiStats.stats_mode}</div>
+                </div>
+                <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                  <div className="text-xs font-bold text-[#475569] uppercase mb-1">Всего задач (AI)</div>
+                  <div className="text-2xl font-bold text-[#0A1628]">{aiStats.summary.total_tasks}</div>
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <ChartCard title="Рейтинг сотрудников" className="lg:col-span-2">
@@ -203,6 +232,15 @@ export default function BoardStatsDashboard({ stats, onClose }: BoardStatsDashbo
                           <div className="mt-1 text-[10px] text-[#8A9BB5]">
                             оценка {emp.totalEstimateLabel} · факт {emp.totalSpentLabel}
                           </div>
+                          {aiStats && aiStats.users.find(u => u.user_id === emp.userId)?.ai_summary && (
+                            <div className="mt-2 p-2 rounded-lg bg-[#F0F7FF] border border-[#D0E5FF] text-[10px] text-[#1E88E5] italic leading-relaxed">
+                              <div className="flex items-center gap-1 mb-1">
+                                <MaterialSymbol name="auto_awesome" size={12} />
+                                <span className="font-bold uppercase">AI Резюме</span>
+                              </div>
+                              {aiStats.users.find(u => u.user_id === emp.userId)?.ai_summary}
+                            </div>
+                          )}
                         </td>
                       </tr>
                     ))}

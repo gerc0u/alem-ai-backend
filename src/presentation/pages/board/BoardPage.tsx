@@ -16,6 +16,7 @@ import BoardSkeleton from '../../components/board/BoardSkeleton'
 import CreateBoardModal from '../../components/board/CreateBoardModal'
 import CreateSprintModal from '../../components/board/CreateSprintModal'
 import CreateTaskModal from '../../components/board/CreateTaskModal'
+import AiTaskAssistModal from '../../components/board/AiTaskAssistModal'
 import TaskDetailModal from '../../components/board/TaskDetailModal'
 import BoardPickerGrid from '../../components/board/BoardPickerGrid'
 import BoardToolsMenu from '../../components/board/BoardToolsMenu'
@@ -189,6 +190,7 @@ export default function BoardPage() {
   const [showStatsModal, setShowStatsModal] = useState(false)
   const [showMultiStatsModal, setShowMultiStatsModal] = useState(false)
   const [boardStats, setBoardStats] = useState<BoardStatsViewModel | null>(null)
+  const [aiBoardStats, setAiBoardStats] = useState<KanbanBoardStatsResponse | null>(null)
   const [showTaskDetailModal, setShowTaskDetailModal] = useState(false)
 
   const [createBoardValue, setCreateBoardValue] = useState('')
@@ -216,6 +218,7 @@ export default function BoardPage() {
   const [showAlemAiUploadModal, setShowAlemAiUploadModal] = useState(false)
   const [isAlemAiProcessing, setIsAlemAiProcessing] = useState(false)
   const [generatedAiTasks, setGeneratedAiTasks] = useState<TzAiTaskItem[]>([])
+  const [aiTaskAssistResult, setAiTaskAssistResult] = useState<TzAiTaskAssistResponse | null>(null)
   const [aiKanbanContext, setAiKanbanContext] = useState<Record<string, { 
     board: { id: string; name: string }; 
     columns: { column: { id: string; name: string } }[]; 
@@ -729,6 +732,40 @@ export default function BoardPage() {
     }
   }
 
+  const handleTaskAiAssist = async () => {
+    if (!createTaskValue.title.trim()) return
+    setIsAlemAiProcessing(true)
+    setError('')
+    try {
+      const res = await alemAiRepository.getTaskAssist({
+        title: createTaskValue.title,
+        text: createTaskValue.description || createTaskValue.title
+      })
+      setAiTaskAssistResult(res)
+    } catch (err) {
+      setApiError(err, 'Не удалось получить помощь ИИ для задачи')
+    } finally {
+      setIsAlemAiProcessing(false)
+    }
+  }
+
+  const handleApplyAiTaskAssist = () => {
+    if (!aiTaskAssistResult) return
+    const res = aiTaskAssistResult
+    
+    setCreateTaskValue(prev => ({
+      ...prev,
+      title: res.suggested_title || prev.title,
+      description: res.description || prev.description,
+      priority: res.suggested_priority || prev.priority,
+      sprintId: res.suggested_sprint_id || prev.sprintId,
+      assigneeIds: res.suggested_assignee_id ? [res.suggested_assignee_id] : prev.assigneeIds
+    }))
+    
+    setAiTaskAssistResult(null)
+    setToast('Настройки ИИ применены')
+  }
+
   const handleAlemAiConfirm = async (tasks: TzAiTaskItem[]) => {
     setIsMutating(true)
     try {
@@ -1119,16 +1156,29 @@ export default function BoardPage() {
     }
   }
 
-  const handleOpenStats = async () => {
+  const loadAiBoardStats = useCallback(async (boardId: string) => {
+    try {
+      const stats = await alemAiRepository.getBoardStats(boardId)
+      setAiBoardStats(stats)
+    } catch (error) {
+      console.error('Failed to load AI stats', error)
+    }
+  }, [alemAiRepository])
+
+  const handleOpenStats = useCallback(async () => {
     if (!selectedBoardId) return
+    setIsMutating(true)
     try {
       const stats = await boardController.loadBoardStats(selectedBoardId)
       setBoardStats(stats)
       setShowStatsModal(true)
+      void loadAiBoardStats(selectedBoardId)
     } catch (error) {
-      setApiError(error, 'Не удалось загрузить статистику')
+      setApiError(error, 'Не удалось загрузить статистику доски.')
+    } finally {
+      setIsMutating(false)
     }
-  }
+  }, [boardController, selectedBoardId, setApiError, loadAiBoardStats])
 
   useEffect(() => {
     if (!dragTaskState && !dragColumnId) return
@@ -1727,6 +1777,7 @@ export default function BoardPage() {
         onClose={() => {
           setShowCreateTaskModal(false)
           resetTaskCreate()
+          setAiTaskAssistResult(null)
         }}
         onChange={setCreateTaskValue}
         onUpload={async (file) => {
@@ -1776,6 +1827,7 @@ export default function BoardPage() {
               setToast('Задача создана')
               setShowCreateTaskModal(false)
               resetTaskCreate()
+              setAiTaskAssistResult(null)
             } catch (error) {
               setApiError(error, 'Не удалось создать задачу')
             } finally {
@@ -1791,7 +1843,27 @@ export default function BoardPage() {
             setToast('Метка создана')
           }, 'Не удалось создать метку.', setIsLabelsLoading)
         }}
+        onAiAssist={handleTaskAiAssist}
+        isAiProcessing={isAlemAiProcessing}
       />
+
+      {aiTaskAssistResult && (
+        <AiTaskAssistModal
+          open={!!aiTaskAssistResult}
+          onClose={() => setAiTaskAssistResult(null)}
+          onApply={handleApplyAiTaskAssist}
+          original={{
+            title: createTaskValue.title,
+            description: createTaskValue.description,
+            priority: createTaskValue.priority,
+            sprintId: createTaskValue.sprintId,
+            assigneeIds: createTaskValue.assigneeIds
+          }}
+          suggested={aiTaskAssistResult}
+          users={boardMembersAsUsers}
+          sprints={boardDetails?.sprints ?? []}
+        />
+      )}
 
       <CreateSprintModal
         open={showCreateSprintModal}
@@ -2186,7 +2258,11 @@ export default function BoardPage() {
       {showStatsModal && boardStats && (
         <BoardStatsDashboard
           stats={boardStats}
-          onClose={() => setShowStatsModal(false)}
+          aiStats={aiBoardStats}
+          onClose={() => {
+            setShowStatsModal(false)
+            setAiBoardStats(null)
+          }}
         />
       )}
 
