@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import type { BoardTask, BoardUser } from '../../../domain/entities/board/BoardModels'
+import type { TzAiTaskAssistResponse, KanbanBoardStatsResponse } from '../../../domain/entities/AiTools'
+
 import MaterialSymbol from '../../../shared/ui/MaterialSymbol'
 import AppToast from '../../../shared/ui/AppToast'
 import { getErrorMessage } from '../../../shared/utils/getErrorMessage'

@@ -1,6 +1,5 @@
 import type { BoardSprintViewModel, BoardUserViewModel, BoardLabelViewModel, BoardTaskViewModel } from '../../view-models/BoardViewModel'
 import type { BoardTask } from '../../../domain/entities/board/BoardModels'
-import type { TzAiTaskAssistResponse } from '../../../domain/entities/AiTools'
 import { useState } from 'react'
 import AppSelect from '../../../shared/ui/AppSelect'
 import MaterialSymbol from '../../../shared/ui/MaterialSymbol'
