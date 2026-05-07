@@ -15,41 +15,27 @@ import Login from './drive-src/pages/Login'
 export default function AlemDrivePage() {
   const location = useLocation();
 
-  // 1. Synchronously capture tokens from URL before rendering children
-  // This avoids race conditions where children components (like DashboardLayout) 
-  // might try to fetch user data before tokens are saved to localStorage.
-  const params = new URLSearchParams(location.search);
-  const urlAccess = params.get('accessToken');
-  const urlRefresh = params.get('refreshToken');
-
-  if (urlAccess || urlRefresh) {
-    if (urlAccess) localStorage.setItem('access_token', urlAccess);
-    if (urlRefresh) localStorage.setItem('refresh_token', urlRefresh);
-    
-    // Clean up URL to remove sensitive tokens from browser history
-    const newUrl = window.location.pathname + window.location.hash;
-    window.history.replaceState({}, '', newUrl);
+  // Synchronously sync tokens from SuperApp to Drive's localStorage
+  // This is necessary because Drive's JS API clients read directly from localStorage('access_token'),
+  // while the main app stores them in localStorage('superapp.auth.tokens').
+  try {
+    const superAppTokensRaw = localStorage.getItem('superapp.auth.tokens');
+    if (superAppTokensRaw) {
+      const { accessToken: saAccess, refreshToken: saRefresh } = JSON.parse(superAppTokensRaw);
+      const currentAccess = localStorage.getItem('access_token');
+      
+      // Update if missing or different
+      if (saAccess && saAccess !== currentAccess) {
+        localStorage.setItem('access_token', saAccess);
+        if (saRefresh) localStorage.setItem('refresh_token', saRefresh);
+      }
+    }
+  } catch (e) {
+    console.error('Failed to sync tokens to drive', e);
   }
 
-  React.useEffect(() => {
-    // 2. Sync tokens from SuperApp if available (backup logic)
-    try {
-      const superAppTokensRaw = localStorage.getItem('superapp.auth.tokens');
-      if (superAppTokensRaw) {
-        const { accessToken: saAccess, refreshToken: saRefresh } = JSON.parse(superAppTokensRaw);
-        if (saAccess && !localStorage.getItem('access_token')) {
-          localStorage.setItem('access_token', saAccess);
-        }
-        if (saRefresh && !localStorage.getItem('refresh_token')) {
-          localStorage.setItem('refresh_token', saRefresh);
-        }
-      }
-    } catch (e) {
-      console.error('Failed to sync tokens to drive', e);
-    }
-  }, []);
-
   return (
+
 
 
     <ToastProvider>

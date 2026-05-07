@@ -129,8 +129,10 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />
+    const basename = (import.meta.env.BASE_URL || '/').replace(/\/$/, '')
+    return <Navigate to={`${basename}/login`} replace state={{ from: location.pathname }} />
   }
+
 
   return children ?? <Outlet />
 }
