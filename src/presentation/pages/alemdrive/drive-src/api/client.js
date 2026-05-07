@@ -53,7 +53,8 @@ function handleLogout() {
     if (!window.location.pathname.startsWith('/editor/') &&
         !window.location.pathname.startsWith('/editor-external/') &&
         !window.location.pathname.startsWith('/share/')) {
-        window.location.href = (import.meta.env.BASE_URL || '/') + 'login';
+        window.location.href = (import.meta.env.BASE_URL || '/').replace(/\/$/, '') + '/login';
+
 
     }
 }

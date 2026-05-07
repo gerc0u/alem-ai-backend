@@ -17,7 +17,7 @@ export const logout = async () => {
     } finally {
         localStorage.removeItem('access_token');
         localStorage.removeItem('refresh_token');
-        window.location.href = (import.meta.env.BASE_URL || '/') + 'login';
+        window.location.href = (import.meta.env.BASE_URL || '/').replace(/\/$/, '') + '/login';
     }
 };
 
