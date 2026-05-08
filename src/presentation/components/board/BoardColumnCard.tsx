@@ -90,7 +90,6 @@ export default function BoardColumnCard({
   const sectionRef = useRef<HTMLElement | null>(null)
   const taskListRef = useRef<HTMLDivElement | null>(null)
   const observerRef = useRef<IntersectionObserver | null>(null)
-  const loadMoreTriggerRef = useRef<HTMLDivElement | null>(null)
 
   const isColumnBeingDragged = activeDragColumnId === column.id
   const isColumnDropTarget =

@@ -227,17 +227,7 @@ export class BoardController {
   }
 
 
-  async searchTasks(params: {
-    q?: string
-    priorities?: string[]
-    assigneeIds?: number[]
-    columnIds?: string[]
-    columnKeys?: string[]
-    labelIds?: string[]
-    boardId?: string
-    dateFrom?: string
-    dateTo?: string
-  }): Promise<BoardTaskViewModel[]> {
+  async searchTasks(params: import('../../domain/entities/board/BoardModels').KanbanTaskSearchParams): Promise<BoardTaskViewModel[]> {
     const tasks = await this.kanbanAdvancedUseCase.searchTasks(params)
     return toBoardTaskListViewModel(tasks)
   }

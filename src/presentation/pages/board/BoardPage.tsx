@@ -484,8 +484,8 @@ export default function BoardPage() {
       const hasMore: Record<string, boolean> = {}
       const offsets: Record<string, number> = {}
       details.columns.forEach((col) => {
-        hasMore[col.column.id] = col.tasks.length >= 10
-        offsets[col.column.id] = col.tasks.length
+        hasMore[col.id] = col.tasks.length >= 10
+        offsets[col.id] = col.tasks.length
       })
       setColumnHasMore(hasMore)
       setColumnOffsets(offsets)
@@ -518,7 +518,7 @@ export default function BoardPage() {
           return {
             ...prev,
             columns: prev.columns.map((col) => {
-              if (col.column.id === columnId) {
+              if (col.id === columnId) {
                 // Filter out tasks that might already exist (rare but possible with dynamic boards)
                 const existingIds = new Set(col.tasks.map((t) => t.id))
                 const uniqueNewTasks = moreTasks.filter((t) => !existingIds.has(t.id))
