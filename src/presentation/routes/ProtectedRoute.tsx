@@ -48,6 +48,27 @@ async function restoreSessionFromAuthCookies(sessionStore: AuthSessionStore): Pr
   })
 }
 
+/**
+ * Tries a silent Keycloak SSO check (prompt=none).
+ * If Keycloak has a valid session, the backend will redirect with tokens set as cookies,
+ * and we'll end up back on the same URL with valid auth cookies.
+ * Returns true if we initiated a redirect (caller should stop further processing).
+ */
+function trySilentKeycloakSSO(redirectTo: string): boolean {
+  // Only try once per page load to avoid redirect loops
+  const ssoAttemptKey = 'kc_sso_attempted'
+  if (sessionStorage.getItem(ssoAttemptKey)) {
+    return false
+  }
+  sessionStorage.setItem(ssoAttemptKey, '1')
+
+  const currentPath = window.location.pathname + window.location.search
+  const silentUrl = `/api/v1/auth/keycloak/silent?redirect=${encodeURIComponent(redirectTo || currentPath)}`
+  window.location.href = silentUrl
+  return true
+}
+
+
 export default function ProtectedRoute({ children }: ProtectedRouteProps) {
   const location = useLocation()
   const { authController, sessionStore } = useMemo(() => createAuthController(), [])
@@ -115,7 +136,19 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
       .then(() => authController.bootstrap(hasInjectedTokens))
       .then((model) => {
         if (!isCancelled) {
-          setIsAuthenticated(hasInjectedTokens || model.isAuthenticated)
+          const authenticated = hasInjectedTokens || model.isAuthenticated
+          setIsAuthenticated(authenticated)
+
+          // If not authenticated and no injected tokens, try silent Keycloak SSO
+          // This handles the case where the user is logged into Keycloak (from another system)
+          // but doesn't have our app's cookies yet
+          if (!authenticated && !hasInjectedTokens) {
+            const redirectedToSSO = trySilentKeycloakSSO(location.pathname)
+            if (redirectedToSSO) {
+              // Don't set isChecking=false — the page will redirect
+              return
+            }
+          }
         }
       })
       .finally(() => {
@@ -127,7 +160,7 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
     return () => {
       isCancelled = true
     }
-  }, [authController, sessionStore])
+  }, [authController, sessionStore, location.pathname])
 
   if (isChecking) {
     return (
