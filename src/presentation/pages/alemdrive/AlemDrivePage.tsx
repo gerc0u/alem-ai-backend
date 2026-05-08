@@ -15,25 +15,6 @@ import Login from './drive-src/pages/Login'
 export default function AlemDrivePage() {
   const location = useLocation();
 
-  // Synchronously sync tokens from SuperApp to Drive's localStorage
-  // This is necessary because Drive's JS API clients read directly from localStorage('access_token'),
-  // while the main app stores them in localStorage('superapp.auth.tokens').
-  try {
-    const superAppTokensRaw = localStorage.getItem('superapp.auth.tokens');
-    if (superAppTokensRaw) {
-      const { accessToken: saAccess, refreshToken: saRefresh } = JSON.parse(superAppTokensRaw);
-      const currentAccess = localStorage.getItem('access_token');
-      
-      // Update if missing or different
-      if (saAccess && saAccess !== currentAccess) {
-        localStorage.setItem('access_token', saAccess);
-        if (saRefresh) localStorage.setItem('refresh_token', saRefresh);
-      }
-    }
-  } catch (e) {
-    console.error('Failed to sync tokens to drive', e);
-  }
-
   return (
 
 
