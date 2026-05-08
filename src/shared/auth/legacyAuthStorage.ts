@@ -1,5 +1,6 @@
-const LOCAL_AUTH_KEYS = ['superapp.auth.tokens', 'access_token', 'refresh_token'] as const
+const LOCAL_AUTH_KEYS = ['superapp.auth.tokens', 'access_token', 'refresh_token', 'recentRealms', 'pageSize'] as const
 const SESSION_AUTH_KEYS = ['rag_api_token', 'rag_token_auto'] as const
+const LOCAL_AUTH_KEY_PREFIXES = ['kc-callback-'] as const
 
 const safeRemove = (storage: Storage | undefined, key: string): void => {
   try {
@@ -16,6 +17,15 @@ export function clearLegacyAuthStorage(): void {
 
   for (const key of LOCAL_AUTH_KEYS) {
     safeRemove(window.localStorage, key)
+  }
+  try {
+    for (const key of Object.keys(window.localStorage)) {
+      if (LOCAL_AUTH_KEY_PREFIXES.some((prefix) => key.startsWith(prefix))) {
+        safeRemove(window.localStorage, key)
+      }
+    }
+  } catch {
+    // Ignore storage enumeration errors.
   }
   for (const key of SESSION_AUTH_KEYS) {
     safeRemove(window.sessionStorage, key)
