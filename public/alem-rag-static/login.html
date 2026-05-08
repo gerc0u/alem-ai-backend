@@ -326,6 +326,100 @@
 
   <script>
     (function () {
+      function bootstrapSharedAuth() {
+        try {
+          var token = "";
+          var payload = {};
+          var rawTokens = window.localStorage.getItem("superapp.auth.tokens") || "";
+          if (rawTokens) {
+            try {
+              var parsed = JSON.parse(rawTokens);
+              if (parsed && parsed.accessToken) token = String(parsed.accessToken);
+              if (parsed && typeof parsed === "object") payload = parsed;
+            } catch {}
+          }
+          if (!token) {
+            token = window.localStorage.getItem("access_token") || "";
+          }
+          if (!token) return false;
+
+          payload.access_token = token;
+          payload.accessToken = token;
+          sessionStorage.setItem("rag_auth_payload", JSON.stringify(payload));
+          sessionStorage.setItem("rag_api_token", token);
+          sessionStorage.setItem("rag_token_auto", "true");
+          sessionStorage.removeItem("rag_guest");
+          return true;
+        } catch {
+          return false;
+        }
+      }
+
+      function cleanAuthParams() {
+        try {
+          var url = new URL(window.location.href);
+          [
+            "access_token",
+            "token",
+            "api_base",
+            "apiBase",
+            "welcome",
+            "email",
+            "user_id",
+            "assistant_name"
+          ].forEach(function (key) {
+            url.searchParams.delete(key);
+          });
+          if (url.href !== window.location.href) {
+            window.history.replaceState({}, "", url.toString());
+          }
+        } catch {}
+      }
+
+      function bootstrapUrlAuth() {
+        try {
+          var url = new URL(window.location.href);
+          var token = url.searchParams.get("access_token") || url.searchParams.get("token") || "";
+          var apiBase = url.searchParams.get("api_base") || url.searchParams.get("apiBase") || "";
+          var welcome = url.searchParams.get("welcome") || "Добро пожаловать!";
+          var email = url.searchParams.get("email") || "";
+          var userId = url.searchParams.get("user_id") || "";
+          var assistantName = url.searchParams.get("assistant_name") || "";
+          if (!token) return false;
+
+          var payload = {};
+          try {
+            payload = JSON.parse(sessionStorage.getItem("rag_auth_payload") || "{}");
+          } catch {}
+          payload.access_token = token;
+          payload.accessToken = token;
+          if (email) payload.email = email;
+          if (userId) payload.user_id = userId;
+          if (assistantName) payload.assistant_name = assistantName;
+
+          sessionStorage.setItem("rag_auth_payload", JSON.stringify(payload));
+          sessionStorage.setItem("rag_api_token", token);
+          sessionStorage.setItem("rag_token_auto", "true");
+          sessionStorage.setItem("rag_welcome", welcome);
+          if (apiBase) sessionStorage.setItem("rag_api_base", apiBase.replace(/\/$/, ""));
+          sessionStorage.removeItem("rag_guest");
+          cleanAuthParams();
+          return true;
+        } catch {
+          return false;
+        }
+      }
+
+      if (bootstrapUrlAuth()) {
+        window.location.replace("index.html");
+        return;
+      }
+
+      if (bootstrapSharedAuth()) {
+        window.location.replace("index.html");
+        return;
+      }
+
       if (sessionStorage.getItem("rag_welcome")) {
         window.location.replace("index.html");
         return;

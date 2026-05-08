@@ -1701,9 +1701,90 @@
 <body>
   <script>
     (function () {
+      function bootstrapSharedAuth() {
+        try {
+          var token = "";
+          var payload = {};
+          var rawTokens = window.localStorage.getItem("superapp.auth.tokens") || "";
+          if (rawTokens) {
+            try {
+              var parsed = JSON.parse(rawTokens);
+              if (parsed && parsed.accessToken) token = String(parsed.accessToken);
+              if (parsed && typeof parsed === "object") payload = parsed;
+            } catch {}
+          }
+          if (!token) {
+            token = window.localStorage.getItem("access_token") || "";
+          }
+          if (!token) return false;
+
+          payload.access_token = token;
+          payload.accessToken = token;
+          sessionStorage.setItem("rag_auth_payload", JSON.stringify(payload));
+          sessionStorage.setItem("rag_api_token", token);
+          sessionStorage.setItem("rag_token_auto", "true");
+          sessionStorage.removeItem("rag_guest");
+          return true;
+        } catch {
+          return false;
+        }
+      }
+
+      function cleanAuthParams() {
+        try {
+          var url = new URL(window.location.href);
+          [
+            "access_token",
+            "token",
+            "api_base",
+            "apiBase",
+            "welcome",
+            "email",
+            "user_id",
+            "assistant_name"
+          ].forEach(function (key) {
+            url.searchParams.delete(key);
+          });
+          if (url.href !== window.location.href) {
+            window.history.replaceState({}, "", url.toString());
+          }
+        } catch {}
+      }
+
+      function bootstrapUrlAuth() {
+        try {
+          var url = new URL(window.location.href);
+          var token = url.searchParams.get("access_token") || url.searchParams.get("token") || "";
+          var apiBase = url.searchParams.get("api_base") || url.searchParams.get("apiBase") || "";
+          var welcome = url.searchParams.get("welcome") || "";
+          var email = url.searchParams.get("email") || "";
+          var userId = url.searchParams.get("user_id") || "";
+          var assistantName = url.searchParams.get("assistant_name") || "";
+          if (!token) return;
+
+          var payload = {};
+          try {
+            payload = JSON.parse(sessionStorage.getItem("rag_auth_payload") || "{}");
+          } catch {}
+          payload.access_token = token;
+          payload.accessToken = token;
+          if (email) payload.email = email;
+          if (userId) payload.user_id = userId;
+          if (assistantName) payload.assistant_name = assistantName;
+
+          sessionStorage.setItem("rag_auth_payload", JSON.stringify(payload));
+          sessionStorage.setItem("rag_api_token", token);
+          sessionStorage.setItem("rag_token_auto", "true");
+          if (apiBase) sessionStorage.setItem("rag_api_base", apiBase.replace(/\/$/, ""));
+          if (welcome) sessionStorage.setItem("rag_welcome", welcome);
+          sessionStorage.removeItem("rag_guest");
+          cleanAuthParams();
+        } catch {}
+      }
+
+      bootstrapUrlAuth();
+      bootstrapSharedAuth();
       const hasAuthPayload = !!sessionStorage.getItem("rag_auth_payload");
-      sessionStorage.removeItem("rag_api_token");
-      sessionStorage.removeItem("rag_token_auto");
       if (!sessionStorage.getItem("rag_welcome") && !sessionStorage.getItem("rag_guest") && !hasAuthPayload) {
         window.location.replace("login.html");
       }
@@ -2094,6 +2175,16 @@
 
       function authHeaders() {
         const h = { "X-Chat-User": chatUserId(), "X-Session-Id": sessionId() };
+        try {
+          const raw = sessionStorage.getItem("rag_auth_payload");
+          const payload = raw ? JSON.parse(raw) : {};
+          const token =
+            (payload && payload.access_token) ||
+            (payload && payload.accessToken) ||
+            sessionStorage.getItem("rag_api_token") ||
+            "";
+          if (token) h.Authorization = "Bearer " + token;
+        } catch {}
         return h;
       }
 
