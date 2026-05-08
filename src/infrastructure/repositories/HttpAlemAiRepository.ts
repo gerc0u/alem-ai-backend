@@ -278,7 +278,16 @@ export class HttpAlemAiRepository {
     })
   }
 
-  async getTaskAssist(params: { text: string; title?: string }): Promise<TzAiTaskAssistResponse> {
+  async getTaskAssist(params: {
+    text: string
+    title?: string
+    board_id?: string
+    current_priority?: 'low' | 'medium' | 'high' | 'critical'
+    current_sprint_id?: string
+    current_assignee_id?: number
+    current_due_at?: string
+    model?: string
+  }): Promise<TzAiTaskAssistResponse> {
     return this.requestJson<TzAiTaskAssistResponse>(['/api/tools/tzai/task-assist'], {
       method: 'POST',
       body: JSON.stringify(params),

@@ -116,7 +116,7 @@ export default function CreateTaskModal({
                     <button
                       type="button"
                       onClick={onAiAssist}
-                      disabled={isAiProcessing || !value.title.trim()}
+                      disabled={isAiProcessing || (!value.title.trim() && !value.description.trim())}
                       className="flex items-center gap-1.5 rounded-lg border border-[#DDE3EE] bg-white px-2 py-1 text-[11px] font-bold text-[#1E88E5] transition hover:border-[#1E88E5] hover:bg-[#F0F7FF] disabled:opacity-50"
                     >
                       {isAiProcessing ? (

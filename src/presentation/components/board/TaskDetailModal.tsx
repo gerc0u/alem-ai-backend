@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import type { BoardTask, BoardUser } from '../../../domain/entities/board/BoardModels'
+import type { BoardTask } from '../../../domain/entities/board/BoardModels'
 import type {
   BoardActivityViewModel,
   BoardCommentViewModel,
   BoardLabelViewModel,
   BoardTaskViewModel,
+  BoardUserViewModel,
 } from '../../view-models/BoardViewModel'
 import AppConfirmDialog from '../../../shared/ui/AppConfirmDialog'
 import AppSelect from '../../../shared/ui/AppSelect'
@@ -79,7 +80,7 @@ const resolveAttachmentPreviewKind = (mimeType: string, fileName: string): Attac
 interface TaskDetailModalProps {
   open: boolean
   task: BoardTask | null
-  users: BoardUser[]
+  users: BoardUserViewModel[]
   activity: BoardActivityViewModel | null
   activityLoading: boolean
   labels: BoardLabelViewModel[]
@@ -118,6 +119,8 @@ interface TaskDetailModalProps {
   onRefreshComments: () => void
   onRefreshActivity: () => void
   onUpdateStatus?: (status: string) => Promise<void>
+  onAiAssist?: () => Promise<void>
+  isAiProcessing?: boolean
 }
 
 const buildTaskShareUrl = (task: BoardTask): string => {
@@ -292,6 +295,8 @@ export default function TaskDetailModal({
   onRefreshComments,
   onRefreshActivity,
   onUpdateStatus,
+  onAiAssist,
+  isAiProcessing,
 }: TaskDetailModalProps) {
   const [title, setTitle] = useState(task?.title ?? '')
   const [description, setDescription] = useState(task?.description ?? '')
@@ -681,7 +686,23 @@ export default function TaskDetailModal({
               <article className="md:col-span-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <SectionLabel className="mb-0">Описание</SectionLabel>
-                  {canEditTask ? (
+                  <div className="flex items-center gap-2">
+                    {onAiAssist && (
+                      <button
+                        type="button"
+                        onClick={onAiAssist}
+                        disabled={isAiProcessing || (!title.trim() && !description.trim())}
+                        className="flex items-center gap-1.5 rounded-lg border border-[#DDE3EE] bg-white px-2 py-1 text-[11px] font-bold text-[#1E88E5] transition hover:border-[#1E88E5] hover:bg-[#F0F7FF] disabled:opacity-50"
+                      >
+                        {isAiProcessing ? (
+                          <MaterialSymbol name="progress_activity" size={14} className="animate-spin" />
+                        ) : (
+                          <MaterialSymbol name="auto_fix" size={14} />
+                        )}
+                        ИИ помощник
+                      </button>
+                    )}
+                    {canEditTask ? (
                     <div className="flex rounded-lg border border-[#DDE3EE] bg-[#F8F9FD] p-0.5">
                       <button
                         type="button"
@@ -708,7 +729,8 @@ export default function TaskDetailModal({
                     </div>
                   ) : null}
                 </div>
-                {canEditTask && descriptionTab === 'edit' ? (
+              </div>
+              {canEditTask && descriptionTab === 'edit' ? (
                   <textarea
                     ref={descriptionRef}
                     value={description}
@@ -733,6 +755,16 @@ export default function TaskDetailModal({
                   <button
                     type="button"
                     disabled={!canEditTask}
+                    onClick={() => setPriority('critical')}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-semibold transition ${
+                      priority === 'critical' ? 'border-[#F8D7D7] bg-[#7C2D12] text-white' : 'border-[#DDE3EE] bg-white text-[#6F86A8]'
+                    } ${!canEditTask ? 'opacity-70 cursor-default' : ''}`}
+                  >
+                    Критичный
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canEditTask}
                     onClick={() => setPriority('high')}
                     className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-semibold transition ${
                       priority === 'high' ? 'border-[#F8D7D7] bg-[#FFF5F5] text-[#C53030]' : 'border-[#DDE3EE] bg-white text-[#6F86A8]'
@@ -749,6 +781,16 @@ export default function TaskDetailModal({
                     } ${!canEditTask ? 'opacity-70 cursor-default' : ''}`}
                   >
                     Средний
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canEditTask}
+                    onClick={() => setPriority('low')}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-semibold transition ${
+                      priority === 'low' ? 'border-[#D1FAE5] bg-[#F0FDF4] text-[#166534]' : 'border-[#DDE3EE] bg-white text-[#6F86A8]'
+                    } ${!canEditTask ? 'opacity-70 cursor-default' : ''}`}
+                  >
+                    Низкий
                   </button>
                 </div>
               </article>
@@ -1173,26 +1215,50 @@ export default function TaskDetailModal({
                   <button
                     type="button"
                     disabled={!canEditTask}
-                    onClick={() => setPriority('high')}
-                    className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
-                      priority === 'high'
-                        ? 'border-[#F8D7D7] bg-[#FFF5F5] text-[#C53030]'
-                        : 'border-[#DDE3EE] bg-white text-[#6F86A8]'
+                    onClick={() => setPriority('critical')}
+                    className={`rounded-full border px-2.5 py-1 text-[10px] font-bold transition ${
+                      priority === 'critical'
+                        ? 'border-transparent bg-[#7C2D12] text-white shadow-sm'
+                        : 'border-[#DDE3EE] bg-white text-[#6F86A8] hover:border-[#94A3B8]'
                     }`}
                   >
-                    Высокий
+                    КРИТ
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canEditTask}
+                    onClick={() => setPriority('high')}
+                    className={`rounded-full border px-2.5 py-1 text-[10px] font-bold transition ${
+                      priority === 'high'
+                        ? 'border-[#F8D7D7] bg-[#FFF5F5] text-[#C53030] shadow-sm'
+                        : 'border-[#DDE3EE] bg-white text-[#6F86A8] hover:border-[#94A3B8]'
+                    }`}
+                  >
+                    ВЫС
                   </button>
                   <button
                     type="button"
                     disabled={!canEditTask}
                     onClick={() => setPriority('medium')}
-                    className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                    className={`rounded-full border px-2.5 py-1 text-[10px] font-bold transition ${
                       priority === 'medium'
-                        ? 'border-[#FAEFCF] bg-[#FFFDF5] text-[#916A00]'
-                        : 'border-[#DDE3EE] bg-white text-[#6F86A8]'
+                        ? 'border-[#FAEFCF] bg-[#FFFDF5] text-[#916A00] shadow-sm'
+                        : 'border-[#DDE3EE] bg-white text-[#6F86A8] hover:border-[#94A3B8]'
                     }`}
                   >
-                    Средний
+                    СРЕД
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canEditTask}
+                    onClick={() => setPriority('low')}
+                    className={`rounded-full border px-2.5 py-1 text-[10px] font-bold transition ${
+                      priority === 'low'
+                        ? 'border-[#D1FAE5] bg-[#F0FDF4] text-[#166534] shadow-sm'
+                        : 'border-[#DDE3EE] bg-white text-[#6F86A8] hover:border-[#94A3B8]'
+                    }`}
+                  >
+                    НИЗ
                   </button>
                 </div>
               </FieldRow>

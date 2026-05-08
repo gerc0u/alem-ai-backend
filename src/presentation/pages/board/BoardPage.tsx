@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import type { BoardTask, BoardUser } from '../../../domain/entities/board/BoardModels'
+import type { BoardTask } from '../../../domain/entities/board/BoardModels'
 import type { TzAiTaskAssistResponse, KanbanBoardStatsResponse } from '../../../domain/entities/AiTools'
 
 import MaterialSymbol from '../../../shared/ui/MaterialSymbol'
@@ -411,7 +411,7 @@ export default function BoardPage() {
     }) ?? []
   }, [boardDetails, users])
 
-  const modalUsers = useMemo<BoardUser[]>(() => {
+  const modalUsers = useMemo<BoardUserViewModel[]>(() => {
     if (!boardDetails) return []
 
     return boardDetails.members.map((member) => {
@@ -426,6 +426,7 @@ export default function BoardPage() {
         avatarUrl: u?.avatarUrl || '',
         role: member.role,
         availabilityStatus: '',
+        initials: member.initials || u?.initials || '??',
       }
     })
   }, [boardDetails, users])
@@ -805,13 +806,47 @@ export default function BoardPage() {
   }
 
   const handleTaskAiAssist = async () => {
-    if (!createTaskValue.title.trim()) return
+    const hasTitle = createTaskValue.title.trim()
+    const hasDesc = createTaskValue.description.trim()
+    if (!hasTitle && !hasDesc) return
+
     setIsAlemAiProcessing(true)
     setError('')
     try {
       const res = await alemAiRepository.getTaskAssist({
-        title: createTaskValue.title,
-        text: createTaskValue.description || createTaskValue.title
+        title: hasTitle || hasDesc.slice(0, 60),
+        text: hasDesc || hasTitle,
+        board_id: selectedBoardId || undefined,
+        current_priority: createTaskValue.priority as any,
+        current_sprint_id: createTaskValue.sprintId || undefined,
+        current_assignee_id: createTaskValue.assigneeIds[0] || undefined,
+        current_due_at: createTaskValue.dueAt || undefined,
+      })
+      setAiTaskAssistResult(res)
+    } catch (err) {
+      setApiError(err, 'Не удалось получить помощь ИИ для задачи')
+    } finally {
+      setIsAlemAiProcessing(false)
+    }
+  }
+
+  const handleEditTaskAiAssist = async () => {
+    if (!selectedTaskEntity) return
+    const hasTitle = selectedTaskEntity.title?.trim()
+    const hasDesc = selectedTaskEntity.description?.trim()
+    if (!hasTitle && !hasDesc) return
+
+    setIsAlemAiProcessing(true)
+    setError('')
+    try {
+      const res = await alemAiRepository.getTaskAssist({
+        title: hasTitle || hasDesc?.slice(0, 60) || 'Задача',
+        text: hasDesc || hasTitle || '',
+        board_id: selectedTaskEntity.boardId,
+        current_priority: selectedTaskEntity.priority,
+        current_sprint_id: selectedTaskEntity.sprintId,
+        current_assignee_id: selectedTaskEntity.assigneeIds[0],
+        current_due_at: selectedTaskEntity.dueAt,
       })
       setAiTaskAssistResult(res)
     } catch (err) {
@@ -824,15 +859,32 @@ export default function BoardPage() {
   const handleApplyAiTaskAssist = () => {
     if (!aiTaskAssistResult) return
     const res = aiTaskAssistResult
+    const sug = res.ai_suggestion
     
-    setCreateTaskValue(prev => ({
-      ...prev,
-      title: res.suggested_title || prev.title,
-      description: res.description || prev.description,
-      priority: res.suggested_priority || prev.priority,
-      sprintId: res.suggested_sprint_id || prev.sprintId,
-      assigneeIds: res.suggested_assignee_id ? [res.suggested_assignee_id] : prev.assigneeIds
-    }))
+    if (showCreateTaskModal) {
+      setCreateTaskValue(prev => ({
+        ...prev,
+        title: res.suggested_title || prev.title,
+        description: res.description || prev.description,
+        priority: (sug?.priority as any) || prev.priority,
+        sprintId: sug?.sprint_id || prev.sprintId,
+        assigneeIds: sug?.assignee_id ? [sug.assignee_id] : prev.assigneeIds,
+        dueAt: sug?.due_at || prev.dueAt,
+      }))
+    } else if (selectedTaskEntity) {
+      setSelectedTaskDetails(prev => {
+        if (!prev) return prev
+        return {
+          ...prev,
+          title: res.suggested_title || prev.title,
+          description: res.description || prev.description,
+          priority: (sug?.priority as any) || prev.priority,
+          sprintId: sug?.sprint_id || prev.sprintId,
+          assigneeIds: sug?.assignee_id ? [sug.assignee_id] : prev.assigneeIds,
+          dueAt: sug?.due_at || prev.dueAt,
+        }
+      })
+    }
     
     setAiTaskAssistResult(null)
     setToast('Настройки ИИ применены')
@@ -1928,15 +1980,16 @@ export default function BoardPage() {
           onClose={() => setAiTaskAssistResult(null)}
           onApply={handleApplyAiTaskAssist}
           original={{
-            title: createTaskValue.title,
-            description: createTaskValue.description,
-            priority: createTaskValue.priority,
-            sprintId: createTaskValue.sprintId,
-            assigneeIds: createTaskValue.assigneeIds
+            title: showCreateTaskModal ? createTaskValue.title : (selectedTaskEntity?.title || ''),
+            description: showCreateTaskModal ? createTaskValue.description : (selectedTaskEntity?.description || ''),
+            priority: (showCreateTaskModal ? createTaskValue.priority : selectedTaskEntity?.priority) as any,
+            sprintId: showCreateTaskModal ? createTaskValue.sprintId : (selectedTaskEntity?.sprintId || ''),
+            assigneeIds: showCreateTaskModal ? createTaskValue.assigneeIds : (selectedTaskEntity?.assigneeIds || []),
+            dueAt: showCreateTaskModal ? createTaskValue.dueAt : (selectedTaskEntity?.dueAt ? selectedTaskEntity.dueAt.slice(0, 10) : ''),
           }}
           suggested={aiTaskAssistResult}
-          users={boardMembersAsUsers}
-          sprints={boardDetails?.sprints ?? []}
+          sprints={boardDetails?.sprints || []}
+          users={modalUsers}
         />
       )}
 
@@ -2097,6 +2150,8 @@ export default function BoardPage() {
           if (!selectedBoardId || !selectedTaskId) return
           setConfirmDeleteTaskOpen(true)
         }}
+        onAiAssist={handleEditTaskAiAssist}
+        isAiProcessing={isAlemAiProcessing}
         onUpload={async (file) => {
           if (!selectedBoardId || !selectedTaskId || !selectedTaskEntity) return
           setIsMutating(true)

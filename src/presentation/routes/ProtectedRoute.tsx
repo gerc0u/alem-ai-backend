@@ -57,7 +57,7 @@ async function restoreSessionFromAuthCookies(sessionStore: AuthSessionStore): Pr
 function trySilentKeycloakSSO(redirectTo: string): boolean {
   // Only try once per page load to avoid redirect loops
   const ssoAttemptKey = 'kc_sso_attempted'
-  if (sessionStorage.getItem(ssoAttemptKey)) {
+  if (sessionStorage.getItem(ssoAttemptKey) || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
     return false
   }
   sessionStorage.setItem(ssoAttemptKey, '1')

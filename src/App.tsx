@@ -20,8 +20,9 @@ export default function App() {
   // Global guard: Ensure we are always within the /web/ basename.
   // This prevents the router from breaking if some code redirects to /login instead of /web/login.
   if (!window.location.pathname.startsWith('/web') && !window.location.pathname.startsWith('/api')) {
-    const newPath = '/web' + (window.location.pathname === '/' ? '/' : window.location.pathname) + window.location.search + window.location.hash;
-    window.location.href = newPath;
+    const currentPath = window.location.pathname === '/' ? '' : window.location.pathname;
+    const newPath = '/web' + currentPath + '/' + window.location.search + window.location.hash;
+    window.location.assign(newPath.replace(/\/+$/, '/').replace(/\/\//g, '/'));
     return null;
   }
 

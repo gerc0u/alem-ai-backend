@@ -13,6 +13,7 @@ interface AiTaskAssistModalProps {
     priority: BoardTask['priority']
     sprintId: string
     assigneeIds: number[]
+    dueAt: string
   }
   suggested: TzAiTaskAssistResponse
   users: BoardUserViewModel[]
@@ -30,18 +31,21 @@ export default function AiTaskAssistModal({
 }: AiTaskAssistModalProps) {
   if (!open) return null
 
-  const getPriorityLabel = (p: BoardTask['priority']) => {
+  const getPriorityLabel = (p: string | undefined | null) => {
     switch (p) {
       case 'low': return 'Низкий'
       case 'medium': return 'Средний'
       case 'high': return 'Высокий'
       case 'critical': return 'Критичный'
-      default: return p
+      default: return p || 'Не указан'
     }
   }
 
-  const getSprintName = (id: string) => sprints.find((s) => s.id === id)?.name || 'Без спринта'
+  const getSprintName = (id: string | undefined | null) => sprints.find((s) => s.id === id)?.name || 'Без спринта'
   const getUserNames = (ids: number[]) => ids.map((id) => users.find((u) => u.id === id)?.fullName).filter(Boolean).join(', ') || 'Не назначен'
+  const formatDueAt = (date: string | undefined | null) => date ? new Date(date).toLocaleDateString('ru-RU') : 'Не указан'
+
+  const sug = suggested.ai_suggestion
 
   const DiffRow = ({ label, oldVal, newVal, changed }: { label: string; oldVal: string; newVal: string; changed: boolean }) => (
     <div className={`grid grid-cols-2 gap-4 border-b border-[#F1F4F9] py-3 last:border-0 ${changed ? 'bg-[#F0F9FF]/30' : ''}`}>
@@ -95,28 +99,34 @@ export default function AiTaskAssistModal({
             <DiffRow 
               label="Приоритет" 
               oldVal={getPriorityLabel(original.priority)} 
-              newVal={getPriorityLabel(suggested.suggested_priority || original.priority)} 
-              changed={!!suggested.suggested_priority && suggested.suggested_priority !== original.priority} 
+              newVal={getPriorityLabel(sug?.priority || original.priority)} 
+              changed={!!sug?.priority && sug.priority !== original.priority} 
             />
             <DiffRow 
               label="Спринт" 
               oldVal={getSprintName(original.sprintId)} 
-              newVal={getSprintName(suggested.suggested_sprint_id || original.sprintId)} 
-              changed={!!suggested.suggested_sprint_id && suggested.suggested_sprint_id !== original.sprintId} 
+              newVal={getSprintName(sug?.sprint_id || original.sprintId)} 
+              changed={!!sug?.sprint_id && sug.sprint_id !== original.sprintId} 
             />
             <DiffRow 
               label="Исполнитель" 
               oldVal={getUserNames(original.assigneeIds)} 
-              newVal={suggested.suggested_assignee_id ? (users.find(u => u.id === suggested.suggested_assignee_id)?.fullName || 'Предложен') : getUserNames(original.assigneeIds)} 
-              changed={!!suggested.suggested_assignee_id && !original.assigneeIds.includes(suggested.suggested_assignee_id)} 
+              newVal={sug?.assignee_id ? (users.find(u => u.id === sug.assignee_id)?.fullName || 'Предложен') : getUserNames(original.assigneeIds)} 
+              changed={!!sug?.assignee_id && !original.assigneeIds.includes(sug.assignee_id)} 
             />
-            {suggested.workload_commentary && (
+            <DiffRow 
+              label="Срок" 
+              oldVal={formatDueAt(original.dueAt)} 
+              newVal={formatDueAt(sug?.due_at || original.dueAt)} 
+              changed={!!sug?.due_at && sug.due_at !== original.dueAt} 
+            />
+            {suggested.confirmation_message && (
               <div className="mt-4 rounded-xl bg-[#F0F9FF] p-4 border border-[#BAE6FD]">
                 <div className="flex gap-2 items-start text-[#0369A1]">
                   <MaterialSymbol name="info" size={18} />
                   <div className="flex-1">
-                    <div className="text-xs font-bold uppercase tracking-wider mb-1">Комментарий ИИ по нагрузке</div>
-                    <div className="text-sm leading-relaxed">{suggested.workload_commentary}</div>
+                    <div className="text-xs font-bold uppercase tracking-wider mb-1">Рекомендация ИИ</div>
+                    <div className="text-sm leading-relaxed">{suggested.confirmation_message}</div>
                   </div>
                 </div>
               </div>

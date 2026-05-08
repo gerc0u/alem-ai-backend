@@ -3,6 +3,8 @@ export interface NotesAiProofreadResponse {
   original_text: string
   corrected_text: string
   change_summary: string[]
+  used_fallback: boolean
+  fallback_reason?: string | null
 }
 
 export interface NotesAiSummarizeResponse {
@@ -10,6 +12,7 @@ export interface NotesAiSummarizeResponse {
   source_text: string
   summary: string
   bullets: string[]
+  used_fallback: boolean
 }
 
 export interface TzAiTaskAssistResponse {
@@ -17,10 +20,15 @@ export interface TzAiTaskAssistResponse {
   suggested_title: string
   description: string
   acceptance_criteria: string[]
-  suggested_sprint_id?: string
-  suggested_priority?: 'low' | 'medium' | 'high' | 'critical'
-  suggested_assignee_id?: number
-  workload_commentary?: string
+  ai_suggestion: {
+    priority?: 'low' | 'medium' | 'high' | 'critical'
+    sprint_id?: string
+    assignee_id?: number
+    due_at?: string
+    changed_fields?: string[]
+  } | null
+  confirmation_required: boolean
+  confirmation_message: string | null
 }
 
 export interface KanbanBoardStatsResponse {
