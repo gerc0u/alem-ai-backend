@@ -190,7 +190,7 @@ export default function BoardCommentsSection({
                   className="mt-1 h-8 w-full rounded-lg border border-[#DDE3EE] bg-white px-2 text-xs"
                 />
               ) : comment.content ? (
-                <p className="mt-1 text-sm text-[#30496A]">{comment.content}</p>
+                <p className="mt-1 break-words whitespace-pre-wrap text-sm text-[#30496A]">{comment.content}</p>
               ) : null}
 
               {comment.attachmentUrl ? (

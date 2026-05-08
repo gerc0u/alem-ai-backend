@@ -19,7 +19,7 @@ const markdownComponents: Components = {
     </h3>
   ),
   p: ({ children, ...props }) => (
-    <p className="mt-2 text-sm leading-6 text-[#0A1628] first:mt-0" {...props}>
+    <p className="mt-2 break-words whitespace-pre-wrap text-sm leading-6 text-[#0A1628] first:mt-0" {...props}>
       {children}
     </p>
   ),
