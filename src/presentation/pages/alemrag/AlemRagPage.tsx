@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { clearLegacyAuthStorage } from '../../../shared/auth/legacyAuthStorage'
+
 
 const LEGACY_STORAGE = {
   apiBase: 'rag_api_base',
@@ -32,8 +32,6 @@ const getIframePath = () => new URL(`${APP_BASE_URL}alem-rag-static/index.html`,
 
 export default function AlemRagPage() {
   useEffect(() => {
-    clearLegacyAuthStorage()
-
     const ragApiBase = getRagApiBase()
     if (window.sessionStorage.getItem(LEGACY_STORAGE.apiBase)?.trim() !== ragApiBase) {
       window.sessionStorage.setItem(LEGACY_STORAGE.apiBase, ragApiBase)
