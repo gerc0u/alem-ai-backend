@@ -22,6 +22,7 @@ import { LocalStorageAuthSessionStore } from '../../../infrastructure/storage/Lo
 import { WebDeviceSessionStore } from '../../../infrastructure/storage/WebDeviceSessionStore'
 import { normalizeBackendAssetUrl } from '../../../infrastructure/http/normalizeBackendAssetUrl'
 import { dispatchAuthSessionExpired } from '../../../shared/auth/authSessionEvents'
+import { refreshSessionWithLock } from '../../../infrastructure/http/authorizedFetch'
 import { playOutgoingMessageSound } from '../../../shared/audio/messageNotificationSound'
 import { ALEM_MESSENGER_MUTE_MAP_EVENT } from '../../../shared/messenger/muteMapEvents'
 import { normalizeConversationIdKey } from '../../../shared/messenger/realtimeConversationId'
@@ -4345,6 +4346,13 @@ export default function MessengerPageContent() {
       if (socketReconnectTimerRef.current) {
         clearTimeout(socketReconnectTimerRef.current)
         socketReconnectTimerRef.current = null
+      }
+    }
+
+    socket.onerror = () => {
+      // In case of connection error (potentially 401), try to refresh session
+      if (socketReconnectAttemptsRef.current === 0) {
+        void refreshSessionWithLock(sessionStore).catch(() => undefined)
       }
     }
 
@@ -8932,6 +8940,7 @@ export default function MessengerPageContent() {
         isMuted={activeChat?.chat?.isMuted ?? false}
         muteBusy={muteToggleBusy}
         onToggleMute={() => void toggleActiveChatMute()}
+        onCall={() => void handleStartActiveChatCall()}
       />
 
       <ChannelProfileModal
@@ -9528,6 +9537,75 @@ export default function MessengerPageContent() {
               <MS name={chatListContextMenuTarget.chat.isMuted ? 'notifications' : 'notifications_off'} size={18} color="#F4F6FB" />
               {chatListContextMenuTarget.chat.isMuted ? 'Включить уведомления' : 'Без звука'}
             </button>
+
+            {MESSENGER_VIDEO_CALLS_ENABLED && chatListContextMenuTarget.chat.id !== 'smart-agent' && (chatListContextMenuTarget.chat.type === 'group' || chatListContextMenuTarget.chat.type === 'direct') ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const target = chatListContextMenuTarget
+                  setChatListContextMenu(null)
+                  void (async () => {
+                    try {
+                      setIsCallBusy(true)
+                      if (target.chat.type === 'group') {
+                        await startGroupCall({
+                          groupId: target.chat.id,
+                          displayName: target.title,
+                        })
+                        try {
+                          await chatRepository.sendMessage({
+                            chatId: target.chat.id,
+                            chatType: 'group',
+                            content: 'Видеозвонок',
+                            type: 'text',
+                            metadata: JSON.stringify({
+                              type: 'video_call',
+                              status: 'initiated',
+                              direction: 'outgoing',
+                              call_start_at: new Date().toISOString()
+                            })
+                          })
+                        } catch {}
+                      } else {
+                        const peerId = Number(target.chat.id)
+                        if (peerId > 0) {
+                          await startDirectCall({
+                            calleeId: peerId,
+                            chatId: target.chat.id,
+                            displayName: target.title,
+                          })
+
+                          // send system message for direct call from context menu
+                          try {
+                            await chatRepository.sendMessage({
+                              chatId: target.chat.id,
+                              chatType: 'personal',
+                              content: 'Видеозвонок',
+                              type: 'text',
+                              metadata: JSON.stringify({
+                                type: 'video_call',
+                                status: 'initiated',
+                                direction: 'outgoing',
+                                call_start_at: new Date().toISOString()
+                              })
+                            })
+                          } catch {}
+                        }
+                      }
+                    } catch (e) {
+                      setError(getErrorMessage(e))
+                    } finally {
+                      setIsCallBusy(false)
+                    }
+                  })()
+                }}
+                disabled={isChatListActionLoading || isCallBusy}
+                style={{ width: '100%', height: 42, borderRadius: 12, border: 'none', background: 'transparent', color: '#F4F6FB', display: 'flex', alignItems: 'center', gap: 12, padding: '0 12px', cursor: isChatListActionLoading || isCallBusy ? 'default' : 'pointer', textAlign: 'left', fontSize: 14, fontWeight: 600, opacity: isChatListActionLoading || isCallBusy ? 0.6 : 1 }}
+              >
+                <MS name="videocam" size={18} color="#F4F6FB" />
+                Видеозвонок
+              </button>
+            ) : null}
 
             <button
               type="button"

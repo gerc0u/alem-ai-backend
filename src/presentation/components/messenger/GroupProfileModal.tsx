@@ -6,6 +6,7 @@ import { C } from '../../pages/dashboard/model/constants'
 import MessengerAvatar from './MessengerAvatar'
 import type { ChatListItem } from './types'
 import { getInitials, getSeed } from './utils'
+import { MESSENGER_VIDEO_CALLS_ENABLED } from './featureFlags'
 
 interface GroupProfileModalProps {
   isOpen: boolean
@@ -29,6 +30,7 @@ interface GroupProfileModalProps {
   isMuted?: boolean
   muteBusy?: boolean
   onToggleMute?: () => void
+  onCall?: () => void
 }
 
 
@@ -54,6 +56,7 @@ export default function GroupProfileModal({
   isMuted = false,
   muteBusy = false,
   onToggleMute,
+  onCall,
 }: GroupProfileModalProps) {
   const [isAddMembersOpen, setIsAddMembersOpen] = useState(false)
   const [memberSearch, setMemberSearch] = useState('')
@@ -208,6 +211,34 @@ export default function GroupProfileModal({
                   </span>
                 </span>
                 <span style={{ fontSize: 13, fontWeight: 700, color: C.inkMuted }}>{isMuted ? 'Включить' : 'Отключить'}</span>
+              </button>
+            ) : null}
+
+            {MESSENGER_VIDEO_CALLS_ENABLED && onCall ? (
+              <button
+                type="button"
+                onClick={onCall}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '14px 18px',
+                  borderRadius: 16,
+                  border: `1px solid ${C.blue}33`,
+                  background: '#EEF5FF',
+                  cursor: 'pointer',
+                  width: '100%',
+                  boxSizing: 'border-box',
+                  boxShadow: '0 8px 18px rgba(30,136,229,0.08)',
+                }}
+              >
+                <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <MS name="videocam" size={22} color={C.blue} />
+                  <span style={{ fontSize: 15, fontWeight: 800, color: C.ink }}>
+                    Видеозвонок
+                  </span>
+                </span>
+                <span style={{ fontSize: 13, fontWeight: 700, color: C.blue }}>Начать</span>
               </button>
             ) : null}
 

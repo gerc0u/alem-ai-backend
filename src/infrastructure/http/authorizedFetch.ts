@@ -27,7 +27,7 @@ const RETRYABLE_STATUSES = new Set([502, 503, 504])
 const RETRYABLE_METHODS = new Set(['GET', 'HEAD'])
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-const refreshSessionWithLock = async (sessionStore: AuthSessionStore): Promise<void> => {
+export const refreshSessionWithLock = async (sessionStore: AuthSessionStore): Promise<void> => {
   if (refreshPromise) {
     return refreshPromise
   }
