@@ -59,8 +59,12 @@ const buildAbsoluteNoteUrl = (noteId: string) => {
   url.hash = ''
   return url.toString()
 }
-const isNoteNotFoundError = (error: unknown) =>
-  error instanceof HttpError && error.status === 404 && error.code === 'NOTE_NOT_FOUND'
+const isNoteNotFoundError = (error: unknown) => {
+  if (!error || typeof error !== 'object') return false;
+  const status = (error as any).status || (error as any).response?.status;
+  const code = (error as any).code || (error as any).error?.code;
+  return status === 404 || code === 'NOTE_NOT_FOUND';
+}
 const isChecklistOnly = (d: Doc) => d.blocks.length === 1 && d.blocks[0]?.type === 'checklist'
 const hasRich = (d: Doc) => d.blocks.some((b) => b.type === 'table' || b.type === 'image' || (b.type === 'paragraph' && b.runs.some((r) => r.marks?.length)))
 const dateOf = (v?: string) => { const d = new Date(v || ''); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('ru-RU', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) }
@@ -201,7 +205,7 @@ export default function NotesPage() {
         setErr(errorMsg)
         
         // If the note is not found, clear the URL and current note state to prevent infinite loops
-        if (errorMsg.includes('404') || (e && typeof e === 'object' && (e as any).status === 404)) {
+        if (errorMsg.includes('404') || (e && typeof e === 'object' && (e as any).status === 404) || (e && typeof e === 'object' && (e as any).error?.code === 'NOTE_NOT_FOUND')) {
           if (mode === 'trash') {
             setItems((old) => old.filter((item) => item.id !== id))
           }
@@ -332,21 +336,23 @@ export default function NotesPage() {
   const hardDelete = async () => { 
     if (!note) return; 
     isDeleting.current = true;
+    const noteId = note.id;
     try {
-      await api(`/api/v1/notes/${note.id}/hard`, { method: 'DELETE', body: JSON.stringify({ version: note.version }) }); 
+      await api(`/api/v1/notes/${noteId}/hard`, { method: 'DELETE', body: JSON.stringify({ version: note.version }) }); 
       setErr('')
-      setItems((old) => old.filter((x) => x.id !== note.id)); 
+      setItems((old) => old.filter((x) => x.id !== noteId)); 
       setNote(null); 
       syncNotesUrl() 
     } catch (e) {
-      if (!isNoteNotFoundError(e)) {
-        throw e
+      if (isNoteNotFoundError(e)) {
+        setErr('')
+        setItems((old) => old.filter((x) => x.id !== noteId))
+        setNote(null)
+        syncNotesUrl()
+      } else {
+        toast.error('Ошибка при удалении заметки');
+        console.error(e);
       }
-
-      setErr('')
-      setItems((old) => old.filter((x) => x.id !== note.id))
-      setNote(null)
-      syncNotesUrl()
     } finally {
       isDeleting.current = false;
     }
