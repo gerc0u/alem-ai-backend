@@ -2458,12 +2458,19 @@ export default function MessengerPageContent() {
     event.preventDefault()
     event.stopPropagation()
     const menuWidth = 236
-    const menuHeight = 252
+    const menuHeight = 320
     setChatListActionError('')
+
+    const x = Math.max(12, Math.min(event.clientX, window.innerWidth - menuWidth - 12))
+    let y = event.clientY
+    if (y + menuHeight > window.innerHeight - 12) {
+      y = Math.max(12, event.clientY - menuHeight)
+    }
+
     setChatListContextMenu({
       chatId,
-      x: Math.max(12, Math.min(event.clientX, window.innerWidth - menuWidth - 12)),
-      y: Math.max(12, Math.min(event.clientY, window.innerHeight - menuHeight - 12)),
+      x,
+      y,
       isFolderMenuOpen: false,
     })
   }, [])
@@ -3122,11 +3129,18 @@ export default function MessengerPageContent() {
     event.stopPropagation()
     setMessageActionError('')
     const menuWidth = 220
-    const menuHeight = 250
+    const menuHeight = 440
+
+    const x = Math.max(12, Math.min(event.clientX, window.innerWidth - menuWidth - 12))
+    let y = event.clientY
+    if (y + menuHeight > window.innerHeight - 12) {
+      y = Math.max(12, event.clientY - menuHeight)
+    }
+
     setMessageContextMenu({
       messageId,
-      x: Math.max(12, Math.min(event.clientX, window.innerWidth - menuWidth - 12)),
-      y: Math.max(12, Math.min(event.clientY, window.innerHeight - menuHeight - 12)),
+      x,
+      y,
     })
   }, [])
 
@@ -9500,7 +9514,9 @@ export default function MessengerPageContent() {
               borderRadius: 16,
               boxShadow: '0 20px 40px rgba(0,0,0,0.28)',
               padding: 8,
-              zIndex: 82,
+              zIndex: 1100,
+              maxHeight: 'calc(100vh - 24px)',
+              overflowY: 'auto',
             }}
           >
             <button
@@ -9588,7 +9604,9 @@ export default function MessengerPageContent() {
                 borderRadius: 16,
                 boxShadow: '0 20px 40px rgba(0,0,0,0.28)',
                 padding: 8,
-                zIndex: 83,
+                zIndex: 1110,
+                maxHeight: 'min(320px, calc(100vh - 24px))',
+                overflowY: 'auto',
               }}
             >
               {folders.length === 0 ? (
@@ -9675,7 +9693,9 @@ export default function MessengerPageContent() {
             borderRadius: 16,
             boxShadow: '0 20px 40px rgba(0,0,0,0.28)',
             padding: 8,
-            zIndex: 80,
+            zIndex: 1100,
+            maxHeight: 'calc(100vh - 24px)',
+            overflowY: 'auto',
           }}
         >
           {/* Быстрые реакции */}
