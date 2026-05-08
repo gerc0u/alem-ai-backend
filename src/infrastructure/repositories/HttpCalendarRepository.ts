@@ -462,9 +462,10 @@ export class HttpCalendarRepository implements CalendarRepository {
   }
 
   private mapAttendeeUser(user: EventAttendeeUserDto | null | undefined): CalendarAttendeeUser | null {
-    if (!user || typeof user.id !== 'number') return null
+    const id = Number(user?.id)
+    if (!user || !Number.isFinite(id)) return null
     return {
-      id: user.id,
+      id,
       email: user.email ?? '',
       firstName: user.first_name ?? '',
       lastName: user.last_name ?? '',
@@ -477,8 +478,9 @@ export class HttpCalendarRepository implements CalendarRepository {
   }
 
   private mapAttendee(attendee: EventAttendeeDto): CalendarAttendee {
+    const userId = Number(attendee.user_id)
     return {
-      userId: typeof attendee.user_id === 'number' ? attendee.user_id : 0,
+      userId: Number.isFinite(userId) ? userId : 0,
       status: toRsvpStatus(attendee.status),
       comment: attendee.comment ?? '',
       createdAt: attendee.created_at ?? '',
@@ -495,7 +497,8 @@ export class HttpCalendarRepository implements CalendarRepository {
     const firstName = event.first_name?.trim() ?? ''
     const lastName = event.last_name?.trim() ?? ''
     const fullNameFromParts = `${firstName} ${lastName}`.trim()
-    const fallbackUserId = typeof event.user_id === 'number' ? event.user_id : null
+    const rawUserId = Number(event.user_id)
+    const fallbackUserId = Number.isFinite(rawUserId) ? rawUserId : null
     const organizerDisplayName =
       fullNameFromParts ||
       event.user_name?.trim() ||

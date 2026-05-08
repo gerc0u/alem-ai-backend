@@ -212,8 +212,8 @@ export class CalendarController {
     return this.loadCalendarUsersUseCase.execute()
   }
 
-  toEventViewModel(event: CalendarEvent) {
-    return toCalendarEventViewModel(event)
+  toEventViewModel(event: CalendarEvent, viewerId?: number | null) {
+    return toCalendarEventViewModel(event, viewerId)
   }
 
   private async performLoad(fromIso: string, toIso: string, userId?: number): Promise<CalendarLoadResult> {

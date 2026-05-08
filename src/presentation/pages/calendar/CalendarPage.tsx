@@ -898,7 +898,7 @@ export default function CalendarPage() {
         calendarController.loadUpcomingEvents(5),
         calendarController.loadTodaySummary(getTimezoneOffsetMinutes()),
       ])
-      setUpcomingEvents(upcoming.map((event) => calendarController.toEventViewModel(event)))
+      setUpcomingEvents(upcoming.map((event) => calendarController.toEventViewModel(event, viewModel.host?.id)))
       setTodaySummary(today)
     } catch (error) {
       setActionError(getErrorMessage(error, 'Не удалось загрузить дополнительные данные календаря.'))
@@ -945,7 +945,7 @@ export default function CalendarPage() {
         typeof targetUserId === 'number'
           ? await calendarController.getUserEvent(targetUserId, eventId)
           : await calendarController.getEvent(eventId)
-      const view = calendarController.toEventViewModel(loaded)
+      const view = calendarController.toEventViewModel(loaded, viewModel.host?.id)
       setSelectedEvent(view)
       fillEventFormFromEvent(view)
     } catch (error) {
@@ -1040,6 +1040,10 @@ export default function CalendarPage() {
 
     for (const event of viewModel.events) {
       if (excludeEventId && event.id === excludeEventId) {
+        continue
+      }
+
+      if (event.isDeclined) {
         continue
       }
 
@@ -1161,16 +1165,20 @@ export default function CalendarPage() {
       setActionError('Можно только просматривать календарь другого пользователя.')
       return
     }
+    setActionLoading(true)
     const payload = toEventPayload()
-    if (!payload) return
+    if (!payload) {
+      setActionLoading(false)
+      return
+    }
 
     const conflictingEvent = findConflictingEvent(payload)
     if (conflictingEvent) {
       setActionError(`Это время уже занято: «${conflictingEvent.title}» (${conflictingEvent.timeLabel}).`)
+      setActionLoading(false)
       return
     }
 
-    setActionLoading(true)
     setActionError('')
     try {
       await calendarController.createEvent(payload)
@@ -1198,16 +1206,20 @@ export default function CalendarPage() {
       setActionError('Не удалось определить событие для сохранения. Откройте его заново и повторите попытку.')
       return
     }
+    setActionLoading(true)
     const payload = toEventPayload()
-    if (!payload) return
+    if (!payload) {
+      setActionLoading(false)
+      return
+    }
 
     const conflictingEvent = findConflictingEvent(payload, { excludeEventId: selectedEventId })
     if (conflictingEvent) {
       setActionError(`Это время уже занято: «${conflictingEvent.title}» (${conflictingEvent.timeLabel}).`)
+      setActionLoading(false)
       return
     }
 
-    setActionLoading(true)
     setActionError('')
     try {
       await calendarController.updateEvent(selectedEventId, payload)
@@ -1341,7 +1353,7 @@ export default function CalendarPage() {
         toIso: range.to.toISOString(),
         limit: 20,
       })
-      const mapped = found.map((event) => calendarController.toEventViewModel(event))
+      const mapped = found.map((event) => calendarController.toEventViewModel(event, viewModel.host?.id))
       setSearchResults(mapped)
       if (mapped.length === 0 && noResultsWarnedQueryRef.current !== query) {
         pushToast('warning', 'Ничего не найдено')
@@ -1562,20 +1574,42 @@ export default function CalendarPage() {
   const organizerUserId = eventEditorMode === 'edit' ? selectedEvent?.organizerUserId ?? null : null
 
   const guestSelectOptions = useMemo(
-    () =>
-      calendarUsers
-        .map((user) => ({
-          value: String(user.id),
-          label: user.fullName || user.email || `User ${user.id}`,
-          disabled: organizerUserId !== null && user.id === organizerUserId,
-        })),
-    [calendarUsers, organizerUserId],
+    () => {
+      const baseOptions = calendarUsers.map((user) => ({
+        value: String(user.id),
+        label: user.fullName || user.email || `User ${user.id}`,
+        disabled: organizerUserId !== null && user.id === organizerUserId,
+      }))
+
+      if (selectedEvent) {
+        selectedEvent.attendees.forEach((attendee) => {
+          if (!baseOptions.some((opt) => Number(opt.value) === Number(attendee.id))) {
+            baseOptions.push({
+              value: String(attendee.id),
+              label: attendee.fullName,
+              disabled: organizerUserId !== null && Number(attendee.id) === Number(organizerUserId),
+            })
+          }
+        })
+      }
+
+      return baseOptions
+    },
+    [calendarUsers, organizerUserId, selectedEvent],
   )
 
-  const selectedGuestUsers = useMemo(
-    () => calendarUsers.filter((user) => eventForm.attendeeIds.includes(user.id)),
-    [calendarUsers, eventForm.attendeeIds],
-  )
+  const selectedGuestUsers = useMemo(() => {
+    return eventForm.attendeeIds
+      .map((id) => {
+        const fromBase = calendarUsers.find((u) => Number(u.id) === Number(id))
+        if (fromBase) return fromBase
+
+        const fromEvent = selectedEvent?.attendees.find((a) => Number(a.id) === Number(id))
+        if (fromEvent) return { id: fromEvent.id, fullName: fromEvent.fullName, email: fromEvent.email }
+
+        return { id: Number(id), fullName: `User ${id}`, email: '' }
+      })
+  }, [calendarUsers, eventForm.attendeeIds, selectedEvent, organizerUserId])
   const isEditingEvent = eventEditorMode === 'edit' && Boolean(selectedEventId)
   const isEditingOrganizerEvent = isEditingEvent && Boolean(selectedEvent?.isOrganizer)
   const isEditingInviteEvent = isEditingEvent && selectedEvent?.isOrganizer === false
@@ -2231,9 +2265,10 @@ export default function CalendarPage() {
                     if (fieldErrors.title) setFieldErrors((prev) => ({ ...prev, title: false }))
                   }}
                   placeholder="Название события"
+                  readOnly={isEditingInviteEvent}
                   className={`peer h-12 w-full bg-transparent text-[24px] sm:text-[32px] font-bold tracking-tight outline-none transition-all placeholder:text-[#94A3B8] ${
                     fieldErrors.title ? 'text-[#E53935] placeholder:text-[#EF9A9A]' : 'text-[#1E293B]'
-                  }`}
+                  } ${isEditingInviteEvent ? 'cursor-default' : ''}`}
                 />
                 <div
                   className={`absolute -bottom-1 left-0 h-[2px] transition-all duration-300 peer-focus:w-full ${
@@ -2248,20 +2283,6 @@ export default function CalendarPage() {
                 </span>
               </div>
 
-              <button
-                type="button"
-                disabled={actionLoading || isReadOnlyExternalCalendar}
-                onClick={() => {
-                  if (eventEditorMode === 'create') {
-                    void handleCreateEvent()
-                  } else {
-                    void handleUpdateEvent()
-                  }
-                }}
-                className="ml-auto h-11 rounded-2xl bg-[#1A73E8] px-6 text-base font-bold text-white shadow-[0_4px_14px_rgba(26,115,232,0.3)] transition-all hover:bg-[#1557B0] hover:shadow-[0_6px_20px_rgba(26,115,232,0.4)] active:scale-95 disabled:opacity-50 sm:px-8"
-              >
-                {actionLoading ? 'Сохранение...' : 'Сохранить'}
-              </button>
             </div>
 
               <div className="grid min-h-0 flex-1 grid-cols-1 gap-6 overflow-y-auto px-4 py-4 sm:px-6 xl:grid-cols-[minmax(0,1fr)_340px]">
@@ -2274,14 +2295,16 @@ export default function CalendarPage() {
                         type="date"
                         min={new Date().toISOString().split('T')[0]}
                         value={eventForm.startAt.slice(0, 10)}
+                        disabled={isEditingInviteEvent}
                         onChange={(event) => {
                           setEventForm((prev) => ({ ...prev, startAt: `${event.target.value}T${prev.startAt.slice(11, 16) || '09:00'}` }))
                           if (fieldErrors.startAt) setFieldErrors((prev) => ({ ...prev, startAt: false }))
                         }}
-                        className={`h-11 w-full rounded-xl px-3 text-sm outline-none transition focus:bg-white focus:ring-2 focus:ring-[#1A73E8]/25 ${fieldErrors.startAt ? 'border-0 bg-[#FFEBEE] ring-2 ring-[#E53935]/35' : 'border-0 bg-[#F3F4F6]'}`}
+                        className={`h-11 w-full rounded-xl px-3 text-sm outline-none transition focus:bg-white focus:ring-2 focus:ring-[#1A73E8]/25 ${fieldErrors.startAt ? 'border-0 bg-[#FFEBEE] ring-2 ring-[#E53935]/35' : 'border-0 bg-[#F3F4F6]'} ${isEditingInviteEvent ? 'opacity-70' : ''}`}
                       />
                       <AppTimePicker
                         value={eventForm.startAt.slice(11, 16)}
+                        disabled={isEditingInviteEvent}
                         onChange={(val) => {
                           setEventForm((prev) => ({ ...prev, startAt: `${prev.startAt.slice(0, 10) || toDayKey(new Date())}T${val}` }))
                           if (fieldErrors.startAt) setFieldErrors((prev) => ({ ...prev, startAt: false }))
@@ -2290,7 +2313,7 @@ export default function CalendarPage() {
                         buttonClassName={
                           fieldErrors.startAt
                             ? ''
-                            : '!border-0 !bg-[#F3F4F6] hover:!border-0 hover:!bg-[#EAECF0] focus:!ring-2 focus:!ring-[#1A73E8]/25'
+                            : `!border-0 !bg-[#F3F4F6] hover:!border-0 hover:!bg-[#EAECF0] focus:!ring-2 focus:!ring-[#1A73E8]/25 ${isEditingInviteEvent ? 'opacity-70' : ''}`
                         }
                       />
                     </div>
@@ -2303,14 +2326,16 @@ export default function CalendarPage() {
                         type="date"
                         min={eventForm.startAt.slice(0, 10) || new Date().toISOString().split('T')[0]}
                         value={eventForm.endAt.slice(0, 10)}
+                        disabled={isEditingInviteEvent}
                         onChange={(event) => {
                           setEventForm((prev) => ({ ...prev, endAt: `${event.target.value}T${prev.endAt.slice(11, 16) || '10:00'}` }))
                           if (fieldErrors.endAt) setFieldErrors((prev) => ({ ...prev, endAt: false }))
                         }}
-                        className={`h-11 w-full rounded-xl px-3 text-sm outline-none transition focus:bg-white focus:ring-2 focus:ring-[#1A73E8]/25 ${fieldErrors.endAt ? 'border-0 bg-[#FFEBEE] ring-2 ring-[#E53935]/35' : 'border-0 bg-[#F3F4F6]'}`}
+                        className={`h-11 w-full rounded-xl px-3 text-sm outline-none transition focus:bg-white focus:ring-2 focus:ring-[#1A73E8]/25 ${fieldErrors.endAt ? 'border-0 bg-[#FFEBEE] ring-2 ring-[#E53935]/35' : 'border-0 bg-[#F3F4F6]'} ${isEditingInviteEvent ? 'opacity-70' : ''}`}
                       />
                       <AppTimePicker
                         value={eventForm.endAt.slice(11, 16)}
+                        disabled={isEditingInviteEvent}
                         onChange={(val) => {
                           setEventForm((prev) => ({ ...prev, endAt: `${prev.endAt.slice(0, 10) || toDayKey(new Date())}T${val}` }))
                           if (fieldErrors.endAt) setFieldErrors((prev) => ({ ...prev, endAt: false }))
@@ -2319,7 +2344,7 @@ export default function CalendarPage() {
                         buttonClassName={
                           fieldErrors.endAt
                             ? ''
-                            : '!border-0 !bg-[#F3F4F6] hover:!border-0 hover:!bg-[#EAECF0] focus:!ring-2 focus:!ring-[#1A73E8]/25'
+                            : `!border-0 !bg-[#F3F4F6] hover:!border-0 hover:!bg-[#EAECF0] focus:!ring-2 focus:!ring-[#1A73E8]/25 ${isEditingInviteEvent ? 'opacity-70' : ''}`
                         }
                       />
                     </div>
@@ -2328,11 +2353,18 @@ export default function CalendarPage() {
 
 
                 <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
-                  <input value={eventForm.location} onChange={(event) => setEventForm((prev) => ({ ...prev, location: event.target.value }))} placeholder="Укажите место проведения" className="h-11 rounded-xl border-0 bg-[#F3F4F6] px-3 text-sm text-[#1E293B] outline-none transition focus:bg-white focus:ring-2 focus:ring-[#1A73E8]/25" />
+                  <input
+                    value={eventForm.location}
+                    disabled={isEditingInviteEvent}
+                    onChange={(event) => setEventForm((prev) => ({ ...prev, location: event.target.value }))}
+                    placeholder="Укажите место проведения"
+                    className={`h-11 rounded-xl border-0 bg-[#F3F4F6] px-3 text-sm text-[#1E293B] outline-none transition focus:bg-white focus:ring-2 focus:ring-[#1A73E8]/25 ${isEditingInviteEvent ? 'opacity-70' : ''}`}
+                  />
                   <div className="space-y-2">
                     <AppSelect
                       value={reminderEditorValue}
                       options={REMINDER_PRESET_OPTIONS}
+                      disabled={isEditingInviteEvent}
                       onChange={(value) => {
                         setEventForm((prev) => ({
                           ...prev,
@@ -2345,7 +2377,7 @@ export default function CalendarPage() {
                       }}
                       placeholder="Уведомление"
                       ariaLabel="Выбор времени уведомления"
-                      buttonClassName="h-11 rounded-xl !border-0 !bg-[#F3F4F6] px-3 text-sm hover:!border-0 focus:!ring-2 focus:!ring-[#1A73E8]/25"
+                      buttonClassName={`h-11 rounded-xl !border-0 !bg-[#F3F4F6] px-3 text-sm hover:!border-0 focus:!ring-2 focus:!ring-[#1A73E8]/25 ${isEditingInviteEvent ? 'opacity-70' : ''}`}
                       menuClassName="z-[460]"
                     />
                     {reminderEditorValue === REMINDER_CUSTOM_VALUE ? (
@@ -2363,12 +2395,13 @@ export default function CalendarPage() {
                   <AppSelect
                     value={eventForm.recurrenceRule}
                     options={RECURRENCE_OPTIONS}
+                    disabled={isEditingInviteEvent}
                     onChange={(value) => {
                       setEventForm((prev) => ({ ...prev, recurrenceRule: value }))
                     }}
                     placeholder="Повторение"
                     ariaLabel="Выбор периодичности события"
-                    buttonClassName="h-11 rounded-xl !border-0 !bg-[#F3F4F6] px-3 text-sm hover:!border-0 focus:!ring-2 focus:!ring-[#1A73E8]/25"
+                    buttonClassName={`h-11 rounded-xl !border-0 !bg-[#F3F4F6] px-3 text-sm hover:!border-0 focus:!ring-2 focus:!ring-[#1A73E8]/25 ${isEditingInviteEvent ? 'opacity-70' : ''}`}
                     menuClassName="z-[460]"
                   />
                 </div>
@@ -2402,9 +2435,9 @@ export default function CalendarPage() {
                       placeholder={calendarUsersLoading ? 'Загрузка гостей...' : 'Выберите гостей'}
                       ariaLabel="Выбор гостя"
                       className="w-full"
-                      buttonClassName="h-11 rounded-xl !border-0 !bg-white px-3 text-sm hover:!border-0 focus:!ring-2 focus:!ring-[#1A73E8]/25"
+                      buttonClassName={`h-11 rounded-xl !border-0 !bg-white px-3 text-sm hover:!border-0 focus:!ring-2 focus:!ring-[#1A73E8]/25 ${isEditingInviteEvent ? 'opacity-70' : ''}`}
                       menuClassName="z-[460]"
-                      disabled={calendarUsersLoading}
+                      disabled={calendarUsersLoading || isEditingInviteEvent}
                     />
                     <div className="mt-2 min-h-11 rounded-lg bg-white/70 px-2 py-1.5">
                       {selectedGuestUsers.length ? (
@@ -2437,11 +2470,12 @@ export default function CalendarPage() {
                   </div>
                 </div>
 
-                <div className="flex gap-4 text-sm text-[#355473]">
+                 <div className="flex gap-4 text-sm text-[#355473]">
                   <label className="inline-flex items-center gap-2">
                     <input
                       type="checkbox"
                       checked={eventForm.isAllDay}
+                      disabled={isEditingInviteEvent}
                       onChange={(event) => {
                         const checked = event.target.checked
                         setEventForm((prev) => (checked ? normalizeFormForAllDay(prev) : { ...prev, isAllDay: false }))
@@ -2449,15 +2483,24 @@ export default function CalendarPage() {
                     />
                     Весь день
                   </label>
-                  <label className="inline-flex items-center gap-2"><input type="checkbox" checked={eventForm.isOnline} onChange={(event) => setEventForm((prev) => ({ ...prev, isOnline: event.target.checked }))} />Онлайн</label>
+                  <label className="inline-flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={eventForm.isOnline}
+                      disabled={isEditingInviteEvent}
+                      onChange={(event) => setEventForm((prev) => ({ ...prev, isOnline: event.target.checked }))}
+                    />
+                    Онлайн
+                  </label>
                 </div>
 
-                <textarea
+                 <textarea
                   rows={12}
                   value={eventForm.description}
+                  disabled={isEditingInviteEvent}
                   onChange={(event) => setEventForm((prev) => ({ ...prev, description: event.target.value }))}
                   placeholder="Добавьте описание"
-                  className="w-full rounded-2xl border-0 bg-[#F3F4F6] px-4 py-3 text-base text-[#263F60] outline-none transition focus:bg-white focus:ring-2 focus:ring-[#1A73E8]/25"
+                  className={`w-full rounded-2xl border-0 bg-[#F3F4F6] px-4 py-3 text-base text-[#263F60] outline-none transition focus:bg-white focus:ring-2 focus:ring-[#1A73E8]/25 ${isEditingInviteEvent ? 'opacity-70' : ''}`}
                 />
               </div>
 
@@ -2483,28 +2526,36 @@ export default function CalendarPage() {
                     </div>
                   </div>
                 ) : null}
-                {isEditingInviteEvent ? (
+                {isEditingInviteEvent && (
                   <div className="rounded-2xl bg-[#F6F7F9] p-4">
                     <p className="text-sm font-semibold text-[#2A4467]">Ответ на приглашение</p>
-                    <p className="mt-1 text-xs text-[#6D86A8]">Подтвердите участие или откажитесь от приглашения.</p>
-                    <div className="mt-3 space-y-2">
-                      <button
-                        type="button"
-                        onClick={() => { if (selectedEventId) void handleRsvp('accepted') }}
-                        className="h-9 w-full rounded-lg border border-[#CFEBDD] bg-[#EAF9F1] text-xs font-semibold text-[#1B7A43]"
-                      >
-                        Принять
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => { if (selectedEventId) void handleRsvp('declined') }}
-                        className="h-9 w-full rounded-lg border border-[#F0CFCF] bg-[#FFF0F0] text-xs font-semibold text-[#B63B3B]"
-                      >
-                        Отклонить
-                      </button>
-                    </div>
+                    {selectedEvent?.myRsvpStatus === 'accepted' ? (
+                      <p className="mt-1 text-xs text-[#1B7A43]">Вы приняли приглашение на эту встречу.</p>
+                    ) : selectedEvent?.myRsvpStatus === 'declined' ? (
+                      <p className="mt-1 text-xs text-[#B63B3B]">Вы отклонили это приглашение.</p>
+                    ) : (
+                      <>
+                        <p className="mt-1 text-xs text-[#6D86A8]">Подтвердите участие или откажитесь от приглашения.</p>
+                        <div className="mt-3 space-y-2">
+                          <button
+                            type="button"
+                            onClick={() => { if (selectedEventId) void handleRsvp('accepted') }}
+                            className="h-9 w-full rounded-lg border border-[#CFEBDD] bg-[#EAF9F1] text-xs font-semibold text-[#1B7A43] hover:bg-[#D4F2E2]"
+                          >
+                            Принять
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => { if (selectedEventId) void handleRsvp('declined') }}
+                            className="h-9 w-full rounded-lg border border-[#F0CFCF] bg-[#FFF0F0] text-xs font-semibold text-[#B63B3B] hover:bg-[#FCE4E4]"
+                          >
+                            Отклонить
+                          </button>
+                        </div>
+                      </>
+                    )}
                   </div>
-                ) : null}
+                )}
                 {!isEditingEvent ? (
                   <div className="rounded-2xl bg-[#F6F7F9] p-4">
                     <p className="text-sm font-semibold text-[#2A4467]">Новое событие</p>
@@ -2524,7 +2575,7 @@ export default function CalendarPage() {
                 </button>
                 <button
                   type="button"
-                  disabled={actionLoading || isReadOnlyExternalCalendar}
+                  disabled={actionLoading || isReadOnlyExternalCalendar || (eventEditorMode === 'edit' && !isEditingOrganizerEvent)}
                   onClick={() => {
                     if (eventEditorMode === 'create') {
                       void handleCreateEvent()

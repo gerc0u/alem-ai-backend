@@ -11,6 +11,7 @@ export interface CalendarEventViewModel {
   color: string
   attendeesCount: number
   attendeeIds: number[]
+  attendees: Array<{ id: number; fullName: string; email: string }>
   organizerUserId: number | null
   organizerName: string
   isOnline: boolean
@@ -24,6 +25,8 @@ export interface CalendarEventViewModel {
   endTime: string
   dayKey: string
   timeLabel: string
+  isDeclined: boolean
+  myRsvpStatus: 'accepted' | 'declined' | 'tentative' | 'needs_action'
 }
 
 export interface CalendarHostUserViewModel {
@@ -72,7 +75,7 @@ export const toCalendarHostUserViewModel = (host: CalendarHostUser): CalendarHos
   avatarUrl: host.avatarUrl,
 })
 
-export const toCalendarEventViewModel = (event: CalendarEvent): CalendarEventViewModel => {
+export const toCalendarEventViewModel = (event: CalendarEvent, viewerId?: number | null): CalendarEventViewModel => {
   const start = new Date(event.startTime)
   const fallbackStart = Number.isNaN(start.valueOf()) ? new Date() : start
 
@@ -82,8 +85,16 @@ export const toCalendarEventViewModel = (event: CalendarEvent): CalendarEventVie
     description: event.description,
     location: event.location,
     color: event.color,
-    attendeesCount: event.attendeesCount,
-    attendeeIds: event.attendees.map((item) => item.userId).filter((id) => id > 0),
+    attendeesCount: event.attendees.length,
+    attendeeIds: event.attendees.map((a) => a.userId || a.user?.id || 0).filter((id) => id > 0),
+    attendees: event.attendees.map((a) => {
+      const id = a.userId || a.user?.id || 0
+      return {
+        id,
+        fullName: a.user?.fullName || a.user?.email || `User ${id}`,
+        email: a.user?.email || '',
+      }
+    }),
     organizerUserId: event.userId,
     organizerName: event.userName,
     isOnline: event.isOnline,
@@ -97,6 +108,8 @@ export const toCalendarEventViewModel = (event: CalendarEvent): CalendarEventVie
     endTime: event.endTime,
     dayKey: toDayKey(fallbackStart),
     timeLabel: toTimeLabel(event),
+    isDeclined: viewerId ? event.attendees.some((a) => Number(a.userId) === Number(viewerId) && a.status === 'declined') : false,
+    myRsvpStatus: viewerId ? (event.attendees.find((a) => Number(a.userId) === Number(viewerId))?.status || 'needs_action') : 'needs_action',
   }
 }
 
@@ -106,6 +119,6 @@ export const toCalendarViewModel = (
 ): CalendarViewModel => ({
   host: host ? toCalendarHostUserViewModel(host) : null,
   events: events
-    .map(toCalendarEventViewModel)
+    .map((e) => toCalendarEventViewModel(e, host?.id))
     .sort((a, b) => new Date(a.startTime).valueOf() - new Date(b.startTime).valueOf()),
 })
