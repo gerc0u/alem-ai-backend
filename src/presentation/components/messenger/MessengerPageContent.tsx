@@ -9597,12 +9597,10 @@ export default function MessengerPageContent() {
                     ? chatListContextMenu.y + 44
                     : Math.max(12, Math.min(chatListContextMenu.y + 44, window.innerHeight - 320 - 12)),
                 width: 236,
-                maxHeight: 320,
-                overflowY: 'auto',
+                boxShadow: '0 20px 40px rgba(0,0,0,0.28)',
                 background: '#242428',
                 border: '1px solid rgba(255,255,255,0.08)',
                 borderRadius: 16,
-                boxShadow: '0 20px 40px rgba(0,0,0,0.28)',
                 padding: 8,
                 zIndex: 1110,
                 maxHeight: 'min(320px, calc(100vh - 24px))',
