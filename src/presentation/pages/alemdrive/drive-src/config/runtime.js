@@ -17,9 +17,9 @@ export const ONLYOFFICE_API_SCRIPT_URL = `${ONLYOFFICE_BASE_URL}/web-apps/apps/a
 export const getOnlyOfficeCallbackUrl = (fileId) =>
     `${ONLYOFFICE_INTERNAL_API_URL}/drive/onlyoffice/callback?file_id=${fileId}`;
 
-export const getOnlyOfficeFileDownloadUrl = (fileId, token) => {
+export const getOnlyOfficeFileDownloadUrl = (fileId) => {
     const baseUrl = `${ONLYOFFICE_INTERNAL_API_URL}/drive/files/${fileId}/download`;
-    return token ? `${baseUrl}?access_token=${token}` : baseUrl;
+    return baseUrl;
 };
 
 export const getOnlyOfficePublicFileDownloadUrl = (token) =>

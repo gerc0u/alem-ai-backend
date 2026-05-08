@@ -1,5 +1,5 @@
-import { useEffect, useMemo } from 'react'
-import { LocalStorageAuthSessionStore } from '../../../infrastructure/storage/LocalStorageAuthSessionStore'
+import { useEffect } from 'react'
+import { clearLegacyAuthStorage } from '../../../shared/auth/legacyAuthStorage'
 
 const LEGACY_STORAGE = {
   apiBase: 'rag_api_base',
@@ -31,35 +31,18 @@ const getRagApiBase = () => getRagOrigin()
 const getIframePath = () => new URL(`${APP_BASE_URL}alem-rag-static/index.html`, window.location.origin).toString()
 
 export default function AlemRagPage() {
-  const sessionStore = useMemo(() => new LocalStorageAuthSessionStore(), [])
-  const accessToken = sessionStore.getTokens()?.accessToken?.trim() || ''
   useEffect(() => {
+    clearLegacyAuthStorage()
+
     const ragApiBase = getRagApiBase()
     if (window.sessionStorage.getItem(LEGACY_STORAGE.apiBase)?.trim() !== ragApiBase) {
       window.sessionStorage.setItem(LEGACY_STORAGE.apiBase, ragApiBase)
     }
-
-    if (accessToken) {
-      window.sessionStorage.setItem(LEGACY_STORAGE.token, accessToken)
-      window.sessionStorage.setItem(LEGACY_STORAGE.tokenAuto, '1')
-      window.sessionStorage.setItem(LEGACY_STORAGE.welcome, 'Добро пожаловать в Alem RAG')
-      window.sessionStorage.setItem(
-        LEGACY_STORAGE.authPayload,
-        JSON.stringify({
-          access_token: accessToken,
-          token: accessToken,
-          welcome: 'Добро пожаловать в Alem RAG',
-        }),
-      )
-      window.sessionStorage.removeItem(LEGACY_STORAGE.guest)
-      window.sessionStorage.setItem(LEGACY_STORAGE.showWelcomeBubble, '1')
-    }
-  }, [accessToken])
+  }, [])
 
   return (
     <div className="h-full min-h-0 overflow-hidden bg-[#f3f4f6]">
       <iframe
-        key={accessToken}
         src={getIframePath()}
         title="Alem RAG"
         className="block h-full min-h-0 w-full border-0 bg-transparent"

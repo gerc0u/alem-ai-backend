@@ -268,15 +268,11 @@ export class HttpAuthRepository implements AuthRepository {
     }
   }
 
-  async me(accessToken?: string): Promise<CurrentUser> {
+  async me(_accessToken?: string): Promise<CurrentUser> {
     const headers: Record<string, string> = {
       Accept: 'application/json',
     }
     const currentDeviceId = this.webDeviceSessionStore.getCurrentDeviceId()
-
-    if (accessToken) {
-      headers.Authorization = `Bearer ${accessToken}`
-    }
 
     if (currentDeviceId) {
       headers['X-Web-Device-ID'] = currentDeviceId
@@ -299,15 +295,11 @@ export class HttpAuthRepository implements AuthRepository {
     return toCurrentUser(data)
   }
 
-  async getE2eeBackup(accessToken?: string): Promise<E2eeKeyBackup | null> {
+  async getE2eeBackup(_accessToken?: string): Promise<E2eeKeyBackup | null> {
     const headers: Record<string, string> = {
       Accept: 'application/json',
     }
     const currentDeviceId = this.webDeviceSessionStore.getCurrentDeviceId()
-
-    if (accessToken) {
-      headers.Authorization = `Bearer ${accessToken}`
-    }
 
     if (currentDeviceId) {
       headers['X-Web-Device-ID'] = currentDeviceId
@@ -333,7 +325,7 @@ export class HttpAuthRepository implements AuthRepository {
     return toE2eeKeyBackup((await response.json()) as E2eeBackupDto)
   }
 
-  async saveE2eeBackup(input: SaveE2eeKeyBackupInput, accessToken: string): Promise<void> {
+  async saveE2eeBackup(input: SaveE2eeKeyBackupInput, _accessToken: string): Promise<void> {
     const body: SaveE2eeBackupRequestDto = {
       encrypted_private_key: input.encryptedPrivateKey,
       salt: input.salt,
@@ -363,7 +355,6 @@ export class HttpAuthRepository implements AuthRepository {
       method: 'POST',
       headers: {
         Accept: 'application/json',
-        Authorization: `Bearer ${accessToken}`,
         'Content-Type': 'application/json',
       },
       credentials: 'include',
@@ -378,7 +369,7 @@ export class HttpAuthRepository implements AuthRepository {
     }
   }
 
-  async registerWebDevice(input: RegisterWebDeviceInput, accessToken: string): Promise<RegisterWebDeviceResult> {
+  async registerWebDevice(input: RegisterWebDeviceInput, _accessToken: string): Promise<RegisterWebDeviceResult> {
     const body: RegisterWebDeviceRequestDto = {
       device_id: input.deviceId,
       public_key: input.publicKey,
@@ -392,7 +383,6 @@ export class HttpAuthRepository implements AuthRepository {
       method: 'POST',
       headers: {
         Accept: 'application/json',
-        Authorization: `Bearer ${accessToken}`,
         'Content-Type': 'application/json',
         'X-Web-Device-ID': input.deviceId,
       },

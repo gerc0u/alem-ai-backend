@@ -84,15 +84,11 @@ export const authorizedFetch = async (
   const isRetryableMethod = RETRYABLE_METHODS.has(method)
   const maxAttempts = isRetryableMethod ? 2 : 1
 
-  const requestWithToken = async (accessToken?: string | null): Promise<Response> => {
+  const requestWithAuthCookies = async (): Promise<Response> => {
     const headers = new Headers(init.headers)
 
     if (!headers.has('Accept')) {
       headers.set('Accept', 'application/json')
-    }
-
-    if (accessToken) {
-      headers.set('Authorization', `Bearer ${accessToken}`)
     }
 
     const currentDeviceId = webDeviceSessionStore.getCurrentDeviceId()
@@ -111,14 +107,12 @@ export const authorizedFetch = async (
     })
   }
 
-  const accessToken = sessionStore.getTokens()?.accessToken
-
   let response: Response | null = null
   let requestError: unknown = null
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try {
-      const candidate = await requestWithToken(accessToken)
+      const candidate = await requestWithAuthCookies()
 
       if (isRetryableMethod && RETRYABLE_STATUSES.has(candidate.status) && attempt < maxAttempts) {
         await sleep(350 * attempt)
@@ -146,8 +140,7 @@ export const authorizedFetch = async (
   if (response.status === 401) {
     await refreshSessionWithLock(sessionStore)
 
-    const nextAccessToken = sessionStore.getTokens()?.accessToken
-    response = await requestWithToken(nextAccessToken)
+    response = await requestWithAuthCookies()
 
     if (response.status === 401) {
       dispatchAuthSessionExpired({ reason: 'unauthorized' })

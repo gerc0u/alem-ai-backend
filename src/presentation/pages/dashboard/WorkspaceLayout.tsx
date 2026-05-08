@@ -330,8 +330,8 @@ export default function WorkspaceLayout() {
   const { homeDashboardController } = useMemo(() => createHomeDashboardController(), [])
   const { notificationController } = useMemo(() => createNotificationController(), [])
   const notificationRealtimeClient = useMemo(
-    () => new NotificationRealtimeClient(() => sessionStore.getTokens()?.accessToken ?? null),
-    [sessionStore],
+    () => new NotificationRealtimeClient(),
+    [],
   )
 
   const routeActiveNav = location.pathname.startsWith('/messenger')

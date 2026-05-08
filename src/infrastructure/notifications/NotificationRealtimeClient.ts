@@ -31,7 +31,6 @@ const toWsBaseUrl = (): string => {
 }
 
 export class NotificationRealtimeClient {
-  private readonly getAccessToken: () => string | null
   private readonly maxReconnectAttempts: number
   private readonly baseReconnectDelayMs: number
   private readonly connectTimeoutMs: number
@@ -44,8 +43,7 @@ export class NotificationRealtimeClient {
   private readonly eventListeners = new Set<WsEventListener>()
   private readonly statusListeners = new Set<WsStatusListener>()
 
-  constructor(getAccessToken: () => string | null, options: NotificationRealtimeClientOptions = {}) {
-    this.getAccessToken = getAccessToken
+  constructor(options: NotificationRealtimeClientOptions = {}) {
     this.maxReconnectAttempts = options.maxReconnectAttempts ?? DEFAULT_MAX_RECONNECT_ATTEMPTS
     this.baseReconnectDelayMs = options.baseReconnectDelayMs ?? DEFAULT_BASE_RECONNECT_DELAY_MS
     this.connectTimeoutMs = options.connectTimeoutMs ?? DEFAULT_CONNECT_TIMEOUT_MS
@@ -95,9 +93,8 @@ export class NotificationRealtimeClient {
     }
 
     this.setStatus('connecting')
-    const token = this.getAccessToken()
     const baseUrl = toWsBaseUrl()
-    const strategies = this.buildStrategies(baseUrl, token)
+    const strategies = this.buildStrategies(baseUrl)
     let connectedSocket: WebSocket | null = null
 
     for (const strategy of strategies) {
@@ -141,7 +138,7 @@ export class NotificationRealtimeClient {
     }
   }
 
-  private buildStrategies(baseUrl: string, token: string | null): WsStrategy[] {
+  private buildStrategies(baseUrl: string): WsStrategy[] {
     const strategies: WsStrategy[] = []
     const webDeviceId = webDeviceSessionStore.getCurrentDeviceId()
     const appendParams = (value: string): string => {
@@ -151,19 +148,6 @@ export class NotificationRealtimeClient {
 
       const separator = value.includes('?') ? '&' : '?'
       return `${value}${separator}web_device_id=${encodeURIComponent(webDeviceId)}`
-    }
-
-    if (token) {
-      strategies.push({
-        url: appendParams(`${baseUrl}${baseUrl.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`),
-      })
-      strategies.push({
-        url: appendParams(`${baseUrl}${baseUrl.includes('?') ? '&' : '?'}access_token=${encodeURIComponent(token)}`),
-      })
-      strategies.push({
-        url: appendParams(baseUrl),
-        protocols: [`bearer.${token}`],
-      })
     }
 
     strategies.push({ url: appendParams(baseUrl) })

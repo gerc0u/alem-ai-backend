@@ -1,23 +1,19 @@
 import { RefreshSessionUseCase } from '../../application/use-cases/auth/RefreshSessionUseCase'
-import { GetAccessTokenUseCase } from '../../application/use-cases/auth/GetAccessTokenUseCase'
 import { LogoutUseCase } from '../../application/use-cases/auth/LogoutUseCase'
 import { HttpError, parseHttpError } from './HttpError'
 
 interface ApiClientDeps {
   refreshSessionUseCase: RefreshSessionUseCase
-  getAccessTokenUseCase: GetAccessTokenUseCase
   logoutUseCase: LogoutUseCase
 }
 
 export class ApiClient {
   private readonly refreshSessionUseCase: RefreshSessionUseCase
-  private readonly getAccessTokenUseCase: GetAccessTokenUseCase
   private readonly logoutUseCase: LogoutUseCase
   private refreshPromise: Promise<void> | null = null
 
   constructor(deps: ApiClientDeps) {
     this.refreshSessionUseCase = deps.refreshSessionUseCase
-    this.getAccessTokenUseCase = deps.getAccessTokenUseCase
     this.logoutUseCase = deps.logoutUseCase
   }
 
@@ -40,14 +36,9 @@ export class ApiClient {
   }
 
   private async executeRequest(input: string, init?: RequestInit): Promise<Response> {
-    const accessToken = this.getAccessTokenUseCase.execute()
     const headers = new Headers(init?.headers)
 
     headers.set('Accept', 'application/json')
-
-    if (accessToken) {
-      headers.set('Authorization', `Bearer ${accessToken}`)
-    }
 
     return fetch(input, {
       ...init,

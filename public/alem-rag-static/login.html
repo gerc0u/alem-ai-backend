@@ -281,19 +281,6 @@
         box.textContent = "";
       }
 
-      function pickAuthToken(obj) {
-        if (!obj || typeof obj !== "object") return null;
-        var d = obj.data;
-        var u = obj.user;
-        var t =
-          obj.access_token ||
-          obj.accessToken ||
-          obj.token ||
-          (d && (d.access_token || d.token)) ||
-          (u && (u.access_token || u.token));
-        return typeof t === "string" && t ? t : null;
-      }
-
       document.getElementById("loginForm").addEventListener("submit", async function (e) {
         e.preventDefault();
         hideErr();
@@ -307,6 +294,7 @@
         try {
           var res = await fetch(base + "/v1/auth/login", {
             method: "POST",
+            credentials: "include",
             headers: { "Content-Type": "application/json", Accept: "application/json" },
             body: JSON.stringify({
               email: document.getElementById("email").value.trim(),
@@ -326,18 +314,17 @@
             throw new Error(det);
           }
           var welcome = data.welcome || "Добро пожаловать!";
+          delete data.access_token;
+          delete data.accessToken;
+          delete data.refresh_token;
+          delete data.refreshToken;
+          delete data.token;
           sessionStorage.setItem("rag_api_base", base);
           sessionStorage.setItem("rag_welcome", welcome);
           sessionStorage.setItem("rag_auth_payload", JSON.stringify(data));
           sessionStorage.removeItem("rag_guest");
-          var tok = pickAuthToken(data);
-          if (tok) {
-            sessionStorage.setItem("rag_api_token", tok);
-            sessionStorage.setItem("rag_token_auto", "1");
-          } else {
-            sessionStorage.removeItem("rag_api_token");
-            sessionStorage.removeItem("rag_token_auto");
-          }
+          sessionStorage.removeItem("rag_api_token");
+          sessionStorage.removeItem("rag_token_auto");
           sessionStorage.setItem("rag_show_welcome_bubble", "1");
           window.location.href = "index.html";
         } catch (err) {

@@ -1232,9 +1232,10 @@
 <body>
   <script>
     (function () {
-      const hasInjectedToken = !!sessionStorage.getItem("rag_api_token");
       const hasAuthPayload = !!sessionStorage.getItem("rag_auth_payload");
-      if (!sessionStorage.getItem("rag_welcome") && !sessionStorage.getItem("rag_guest") && !hasInjectedToken && !hasAuthPayload) {
+      sessionStorage.removeItem("rag_api_token");
+      sessionStorage.removeItem("rag_token_auto");
+      if (!sessionStorage.getItem("rag_welcome") && !sessionStorage.getItem("rag_guest") && !hasAuthPayload) {
         window.location.replace("login.html");
       }
     })();
@@ -1474,8 +1475,9 @@
 
       $("baseUrl").value = sessionStorage.getItem("rag_api_base") || defaultApiBase();
 
-      const storedTok = sessionStorage.getItem("rag_api_token");
-      if (storedTok) $("token").value = storedTok;
+      sessionStorage.removeItem("rag_api_token");
+      sessionStorage.removeItem("rag_token_auto");
+      $("token").value = "";
 
       $("baseUrl").addEventListener("change", function () {
         const v = this.value.trim().replace(/\/$/, "");
@@ -1609,8 +1611,6 @@
 
       function authHeaders() {
         const h = { "X-Chat-User": chatUserId(), "X-Session-Id": sessionId() };
-        const t = $("token").value.trim();
-        if (t) h["Authorization"] = "Bearer " + t;
         return h;
       }
 
