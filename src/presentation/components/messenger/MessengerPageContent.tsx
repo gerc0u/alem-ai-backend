@@ -9538,7 +9538,7 @@ export default function MessengerPageContent() {
               {chatListContextMenuTarget.chat.isMuted ? 'Включить уведомления' : 'Без звука'}
             </button>
 
-            {MESSENGER_VIDEO_CALLS_ENABLED && chatListContextMenuTarget.chat.id !== 'smart-agent' && (chatListContextMenuTarget.chat.type === 'group' || chatListContextMenuTarget.chat.type === 'direct') ? (
+            {MESSENGER_VIDEO_CALLS_ENABLED && chatListContextMenuTarget.chat.id !== 'smart-agent' && (chatListContextMenuTarget.chat.type === 'group' || chatListContextMenuTarget.chat.type === 'personal') ? (
               <button
                 type="button"
                 onClick={() => {
@@ -9546,7 +9546,7 @@ export default function MessengerPageContent() {
                   setChatListContextMenu(null)
                   void (async () => {
                     try {
-                      setIsCallBusy(true)
+                      setIsChatListActionLoading(true)
                       if (target.chat.type === 'group') {
                         await startGroupCall({
                           groupId: target.chat.id,
@@ -9593,9 +9593,9 @@ export default function MessengerPageContent() {
                         }
                       }
                     } catch (e) {
-                      setError(getErrorMessage(e))
+                      setError(getErrorMessage(e, 'Не удалось начать видеозвонок.'))
                     } finally {
-                      setIsCallBusy(false)
+                      setIsChatListActionLoading(false)
                     }
                   })()
                 }}
