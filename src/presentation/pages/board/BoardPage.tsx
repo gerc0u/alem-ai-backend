@@ -161,6 +161,9 @@ export default function BoardPage() {
   const [filterDate, setFilterDate] = useState('')
   const [filterLabelId, setFilterLabelId] = useState('')
   const [currentUserId, setCurrentUserId] = useState<number | null>(null)
+  const [columnOffsets, setColumnOffsets] = useState<Record<string, number>>({})
+  const [columnLoadingMore, setColumnLoadingMore] = useState<Record<string, boolean>>({})
+  const [columnHasMore, setColumnHasMore] = useState<Record<string, boolean>>({})
 
   const [isBootstrapLoading, setIsBootstrapLoading] = useState(true)
   const [isBoardLoading, setIsBoardLoading] = useState(false)
@@ -476,12 +479,71 @@ export default function BoardPage() {
       const details = await boardController.loadBoard(boardId, force)
       setBoardDetails(details)
       window.localStorage.setItem(LAST_BOARD_KEY, boardId)
+
+      // Initialize pagination
+      const hasMore: Record<string, boolean> = {}
+      const offsets: Record<string, number> = {}
+      details.columns.forEach((col) => {
+        hasMore[col.column.id] = col.tasks.length >= 10
+        offsets[col.column.id] = col.tasks.length
+      })
+      setColumnHasMore(hasMore)
+      setColumnOffsets(offsets)
     } catch (error) {
       setApiError(error, 'Не удалось загрузить kanban-доску. Попробуйте еще раз.')
     } finally {
       setIsBoardLoading(false)
     }
   }, [boardController, setApiError])
+
+  const handleLoadMoreTasks = useCallback(async (columnId: string) => {
+    if (!selectedBoardId || columnLoadingMore[columnId] || !columnHasMore[columnId]) return
+
+    setColumnLoadingMore((prev) => ({ ...prev, [columnId]: true }))
+
+    try {
+      const currentOffset = columnOffsets[columnId] || 0
+      const limit = 10
+
+      const moreTasks = await boardController.searchTasks({
+        boardId: selectedBoardId,
+        columnIds: [columnId],
+        limit,
+        offset: currentOffset,
+      })
+
+      if (moreTasks.length > 0) {
+        setBoardDetails((prev) => {
+          if (!prev) return null
+          return {
+            ...prev,
+            columns: prev.columns.map((col) => {
+              if (col.column.id === columnId) {
+                // Filter out tasks that might already exist (rare but possible with dynamic boards)
+                const existingIds = new Set(col.tasks.map((t) => t.id))
+                const uniqueNewTasks = moreTasks.filter((t) => !existingIds.has(t.id))
+                return {
+                  ...col,
+                  tasks: [...col.tasks, ...uniqueNewTasks],
+                }
+              }
+              return col
+            }),
+          }
+        })
+        setColumnOffsets((prev) => ({ ...prev, [columnId]: currentOffset + moreTasks.length }))
+        if (moreTasks.length < limit) {
+          setColumnHasMore((prev) => ({ ...prev, [columnId]: false }))
+        }
+      } else {
+        setColumnHasMore((prev) => ({ ...prev, [columnId]: false }))
+      }
+    } catch (err) {
+      console.error('Failed to load more tasks', err)
+    } finally {
+      setColumnLoadingMore((prev) => ({ ...prev, [columnId]: false }))
+    }
+  }, [selectedBoardId, columnLoadingMore, columnHasMore, columnOffsets, boardController])
 
   const loadBootstrap = useCallback(async (force = false) => {
     setError('')
@@ -1285,11 +1347,11 @@ export default function BoardPage() {
   return (
     <main
       ref={mainContainerRef}
-      className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-white"
+      className={`custom-scrollbar min-h-0 flex-1 flex flex-col ${boardView === 'kanban' ? 'overflow-hidden' : 'overflow-y-auto'} bg-white`}
       style={boardSurfaceStyle}
     >
 
-      <div className="flex min-h-full w-full flex-col px-4 py-6 md:px-6 lg:px-8 lg:py-8">
+      <div className="flex min-h-0 flex-1 w-full flex-col px-4 py-6 md:px-6 lg:px-8 lg:py-8">
       {/* Sticky Toolbar */}
       {(boardView === 'kanban' || boards.length === 0) && (
         <div className="relative z-[460] isolate flex shrink-0 items-center gap-2 rounded-2xl border border-[#DDE3EE] bg-white/95 px-4 py-2.5 shadow-[0_2px_8px_rgba(10,22,40,0.10)] backdrop-blur-md md:px-5">
@@ -1516,6 +1578,9 @@ export default function BoardPage() {
                   }}
                   canManageTasks={currentUserRole !== 'member'}
                   canManageColumn={currentUserRole !== 'member'}
+                  onLoadMore={() => void handleLoadMoreTasks(column.id)}
+                  hasMore={columnHasMore[column.id]}
+                  isLoadingMore={columnLoadingMore[column.id]}
                 />
               </div>
             ))}

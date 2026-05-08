@@ -647,6 +647,8 @@ export class HttpBoardRepository implements BoardRepository {
     if (params.boardId) query.set('board_id', params.boardId)
     if (params.dateFrom) query.set('date_from', params.dateFrom)
     if (params.dateTo) query.set('date_to', params.dateTo)
+    if (params.limit) query.set('limit', String(params.limit))
+    if (params.offset) query.set('offset', String(params.offset))
     appendArrayParam(query, 'priorities', params.priorities)
     appendArrayParam(query, 'assignee_ids', params.assigneeIds)
     appendArrayParam(query, 'column_ids', params.columnIds)

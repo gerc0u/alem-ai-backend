@@ -207,6 +207,8 @@ export interface KanbanTaskSearchParams {
   boardId?: string
   dateFrom?: string
   dateTo?: string
+  limit?: number
+  offset?: number
 }
 
 export interface CreateBoardTaskPayload {

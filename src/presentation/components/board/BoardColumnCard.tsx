@@ -22,6 +22,9 @@ interface BoardColumnCardProps {
   canManageTasks?: boolean
   canManageColumn?: boolean
   isTaskDragging?: boolean
+  onLoadMore?: () => void
+  hasMore?: boolean
+  isLoadingMore?: boolean
 }
 
 const PRIORITY_BORDER: Record<string, string> = {
@@ -79,13 +82,31 @@ export default function BoardColumnCard({
   canManageTasks = true,
   canManageColumn = true,
   isTaskDragging = false,
+  onLoadMore,
+  hasMore = false,
+  isLoadingMore = false,
 }: BoardColumnCardProps) {
   const [isTaskOver, setIsTaskOver] = useState(false)
   const sectionRef = useRef<HTMLElement | null>(null)
   const taskListRef = useRef<HTMLDivElement | null>(null)
+  const observerRef = useRef<IntersectionObserver | null>(null)
+  const loadMoreTriggerRef = useRef<HTMLDivElement | null>(null)
+
   const isColumnBeingDragged = activeDragColumnId === column.id
   const isColumnDropTarget =
     !!activeDragColumnId && !isColumnBeingDragged && columnDropTargetId === column.id
+
+  const setupObserver = (node: HTMLDivElement | null) => {
+    if (observerRef.current) observerRef.current.disconnect()
+    if (!node || !onLoadMore || !hasMore || isLoadingMore) return
+
+    observerRef.current = new IntersectionObserver((entries) => {
+      if (entries[0].isIntersecting) {
+        onLoadMore()
+      }
+    })
+    observerRef.current.observe(node)
+  }
 
   return (
     <section
@@ -362,6 +383,19 @@ export default function BoardColumnCard({
             </button>
           )
         })}
+
+        {hasMore && (
+          <div 
+            ref={setupObserver} 
+            className="flex h-10 w-full items-center justify-center py-2"
+          >
+            {isLoadingMore ? (
+              <div className="h-5 w-5 animate-spin rounded-full border-2 border-[#1E88E5] border-t-transparent" />
+            ) : (
+              <div className="h-1 w-full" />
+            )}
+          </div>
+        )}
       </div>
     </section>
   )
