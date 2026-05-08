@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { createAuthController } from '../../auth/createAuthController'
 
 
 const LEGACY_STORAGE = {
@@ -36,6 +37,26 @@ export default function AlemRagPage() {
     if (window.sessionStorage.getItem(LEGACY_STORAGE.apiBase)?.trim() !== ragApiBase) {
       window.sessionStorage.setItem(LEGACY_STORAGE.apiBase, ragApiBase)
     }
+
+    // Sync tokens for Alem RAG
+    const { sessionStore } = createAuthController()
+    const tokens = sessionStore.getTokens()
+    if (tokens?.accessToken) {
+      window.sessionStorage.setItem(LEGACY_STORAGE.token, tokens.accessToken)
+      window.sessionStorage.setItem(LEGACY_STORAGE.tokenAuto, 'true')
+      
+      // Also update auth payload if needed
+      try {
+        const existingPayload = window.sessionStorage.getItem(LEGACY_STORAGE.authPayload)
+        const payload = existingPayload ? JSON.parse(existingPayload) : {}
+        payload.access_token = tokens.accessToken
+        payload.accessToken = tokens.accessToken
+        window.sessionStorage.setItem(LEGACY_STORAGE.authPayload, JSON.stringify(payload))
+      } catch (e) {
+        // ignore
+      }
+    }
+
   }, [])
 
   return (
