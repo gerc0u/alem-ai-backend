@@ -68,7 +68,7 @@ export default function BoardToolsMenu({
   return (
     <div
       ref={menuRef}
-      className="absolute right-0 top-full z-[520] mt-2 w-64 origin-top-right overflow-hidden rounded-2xl border border-[#EFE0D5] bg-[#FDF5F0] shadow-2xl animate-in fade-in zoom-in duration-200"
+      className="absolute right-0 top-full z-[520] mt-2 w-64 origin-top-right flex flex-col overflow-y-auto rounded-2xl border border-[#EFE0D5] bg-[#FDF5F0] shadow-2xl animate-in fade-in zoom-in duration-200 max-h-[60vh] pb-2 custom-scrollbar overscroll-contain"
     >
       <MenuItem icon="group" label="Участники" onClick={() => { onOpenMembers(); onClose(); }} />
       <Divider />

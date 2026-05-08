@@ -496,8 +496,16 @@ export default function BoardPage() {
     }
   }, [boardController, setApiError])
 
+  const lastLoadTimeRef = useRef<Record<string, number>>({})
+
   const handleLoadMoreTasks = useCallback(async (columnId: string) => {
     if (!selectedBoardId || columnLoadingMore[columnId] || !columnHasMore[columnId]) return
+
+    // Throttle: don't load more than once every 500ms per column
+    const now = Date.now()
+    const lastLoad = lastLoadTimeRef.current[columnId] || 0
+    if (now - lastLoad < 500) return
+    lastLoadTimeRef.current[columnId] = now
 
     setColumnLoadingMore((prev) => ({ ...prev, [columnId]: true }))
 

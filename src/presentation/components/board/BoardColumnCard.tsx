@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import type { BoardColumnViewModel } from '../../view-models/BoardViewModel'
 import MaterialSymbol from '../../../shared/ui/MaterialSymbol'
 
@@ -95,17 +95,30 @@ export default function BoardColumnCard({
   const isColumnDropTarget =
     !!activeDragColumnId && !isColumnBeingDragged && columnDropTargetId === column.id
 
-  const setupObserver = (node: HTMLDivElement | null) => {
-    if (observerRef.current) observerRef.current.disconnect()
-    if (!node || !onLoadMore || !hasMore || isLoadingMore) return
-
-    observerRef.current = new IntersectionObserver((entries) => {
-      if (entries[0].isIntersecting) {
-        onLoadMore()
+  const setupObserver = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (observerRef.current) {
+        observerRef.current.disconnect()
       }
-    })
-    observerRef.current.observe(node)
-  }
+
+      if (!node || !hasMore || isLoadingMore || !onLoadMore) return
+
+      observerRef.current = new IntersectionObserver(
+        (entries) => {
+          if (entries[0].isIntersecting) {
+            onLoadMore()
+          }
+        },
+        {
+          root: taskListRef.current,
+          rootMargin: '100px', // Trigger slightly before reaching the end
+          threshold: 0,
+        },
+      )
+      observerRef.current.observe(node)
+    },
+    [hasMore, isLoadingMore, onLoadMore],
+  )
 
   return (
     <section
@@ -386,12 +399,15 @@ export default function BoardColumnCard({
         {hasMore && (
           <div 
             ref={setupObserver} 
-            className="flex h-10 w-full items-center justify-center py-2"
+            className="flex h-[60px] w-full items-center justify-center py-4"
           >
             {isLoadingMore ? (
-              <div className="h-5 w-5 animate-spin rounded-full border-2 border-[#1E88E5] border-t-transparent" />
+              <div className="flex flex-col items-center gap-1">
+                <div className="h-5 w-5 animate-spin rounded-full border-2 border-[#1E88E5] border-t-transparent" />
+                <span className="text-[10px] font-medium text-[#8497B4]">Загрузка...</span>
+              </div>
             ) : (
-              <div className="h-1 w-full" />
+              <div className="h-px w-full bg-transparent" />
             )}
           </div>
         )}
