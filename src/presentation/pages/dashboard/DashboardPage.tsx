@@ -1786,7 +1786,7 @@ export default function DashboardPage() {
         {selectedNotif && (
           <div
             style={{
-              position: 'fixed', inset: 0, zIndex: 60,
+              position: 'fixed', inset: 0, zIndex: 1000,
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               padding: 16,
               background: 'rgba(7,16,28,0.55)',
@@ -1864,7 +1864,7 @@ export default function DashboardPage() {
         {notifModalOpen && (
           <div
             style={{
-              position: 'fixed', inset: 0, zIndex: 60,
+              position: 'fixed', inset: 0, zIndex: 1000,
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               padding: '24px 16px',
               background: 'rgba(7,16,28,0.55)',
@@ -1916,13 +1916,13 @@ export default function DashboardPage() {
                   minHeight: 0,
                   overflowY: 'auto',
                   overflowX: 'hidden',
-                  scrollbarGutter: 'stable both-edges',
+                  scrollbarGutter: 'stable',
                   overscrollBehavior: 'contain',
-                  padding: '16px 12px 32px 22px',
+                  padding: '16px 20px',
                   boxSizing: 'border-box',
                 }}
               >
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12, boxSizing: 'border-box', paddingRight: 6, paddingBottom: 8 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12, boxSizing: 'border-box', paddingBottom: 40 }}>
                   {(!dashboardData.notifications || dashboardData.notifications.length === 0) ? (
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '48px 0' }}>
                       <div style={{ width: 44, height: 44, borderRadius: T.rLg, background: T.n100, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
@@ -1942,8 +1942,6 @@ export default function DashboardPage() {
                         style={{
                           display: 'flex', alignItems: 'flex-start', gap: 14,
                           width: '100%',
-                          overflow: 'visible',
-                          minHeight: 0,
                           padding: '16px 18px',
                           background: item.read ? T.n50 : T.white,
                           border: `1px solid ${item.read ? T.n100 : T.n200}`,
@@ -1967,12 +1965,12 @@ export default function DashboardPage() {
                               margin: '6px 0 0',
                               fontSize: 12,
                               color: T.n500,
-                              lineHeight: 1.6,
+                              lineHeight: 1.5,
                               display: 'block',
                               maxWidth: '100%',
                               whiteSpace: 'pre-wrap',
-                              overflowWrap: 'anywhere',
-                              wordBreak: 'break-word',
+                              overflowWrap: 'break-word',
+                              wordBreak: 'normal',
                               paddingRight: 4,
                             }}
                           >
