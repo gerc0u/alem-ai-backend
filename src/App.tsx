@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import LoginPage from './presentation/pages/auth/LoginPage'
+import AuthCallbackPage from './presentation/pages/auth/AuthCallbackPage'
 import WorkspaceLayout from './presentation/pages/dashboard/WorkspaceLayout'
 import DashboardPage from './presentation/pages/dashboard/DashboardPage'
 import MessengerPage from './presentation/pages/messenger/MessengerPage'
@@ -30,6 +31,8 @@ export default function App() {
     <BrowserRouter basename="/web/">
 
       <Routes>
+        <Route path="/auth/callback" element={<AuthCallbackPage />} />
+
         <Route element={<PublicOnlyRoute />}>
           <Route path="/login" element={<LoginPage />} />
         </Route>

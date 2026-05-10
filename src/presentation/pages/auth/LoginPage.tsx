@@ -245,7 +245,12 @@ export default function LoginPage() {
   }, [resetQrLogin])
 
   const handleKeycloakLogin = useCallback((loginHint?: string) => {
-    const redirect = redirectTo.startsWith('/') ? redirectTo : '/web/'
+    const redirectPath = redirectTo.startsWith('/') && !redirectTo.startsWith('//') ? redirectTo : '/'
+    const redirect = redirectPath === '/' || redirectPath === '/web'
+      ? '/web/'
+      : redirectPath.startsWith('/web/')
+        ? redirectPath
+        : `/web${redirectPath}`
     const params = new URLSearchParams({ redirect })
     const normalizedLoginHint = loginHint?.trim()
     if (normalizedLoginHint) {
