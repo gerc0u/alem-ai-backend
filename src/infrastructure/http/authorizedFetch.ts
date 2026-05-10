@@ -34,7 +34,14 @@ export const refreshSessionWithLock = async (sessionStore: AuthSessionStore): Pr
 
   refreshPromise = (async () => {
     const authRepository = new HttpAuthRepository()
-    const refreshedTokens = await authRepository.refresh(sessionStore.getTokens()?.refreshToken ?? '')
+    const refreshToken = sessionStore.getTokens()?.refreshToken
+    if (!refreshToken) {
+      sessionStore.clearTokens()
+      dispatchAuthSessionExpired({ reason: 'unauthorized' })
+      throw new HttpError('Сессия истекла. Войдите снова.', 401)
+    }
+
+    const refreshedTokens = await authRepository.refresh(refreshToken)
     sessionStore.setTokens(refreshedTokens)
   })()
     .catch((error: unknown) => {

@@ -199,7 +199,7 @@ export default function MultiBoardStatsSection({ boards, boardController }: Mult
             {/* 2. Rating Chart (Full Width) */}
             <ChartCard title="Рейтинг сотрудников">
               <div className="h-[320px] w-full" style={{ minWidth: 0 }}>
-                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                   <BarChart data={stats.employees.slice(0, 15)} margin={{ left: 8, right: 24, top: 8, bottom: 20 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
                     <XAxis dataKey="fullName" tick={{ fontSize: 10, fill: '#64748B' }} interval={0} angle={-15} textAnchor="end" height={60} />
@@ -219,7 +219,7 @@ export default function MultiBoardStatsSection({ boards, boardController }: Mult
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               <ChartCard title="Задачи по статусам">
                 <div className="h-[300px] w-full">
-                  <ResponsiveContainer width="100%" height="100%">
+                  <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                     <PieChart>
                       <Pie data={stats.byStatus} cx="50%" cy="50%" innerRadius={70} outerRadius={95} paddingAngle={5} dataKey="count">
                         {stats.byStatus.map((_, index) => (
@@ -235,7 +235,7 @@ export default function MultiBoardStatsSection({ boards, boardController }: Mult
 
               <ChartCard title="Распределение по приоритетам">
                 <div className="h-[300px] w-full">
-                  <ResponsiveContainer width="100%" height="100%">
+                  <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                     <BarChart data={localizedPriorities} layout="vertical" margin={{ left: 20, right: 30, top: 10, bottom: 10 }}>
                       <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#E2E8F0" />
                       <XAxis type="number" hide />
@@ -253,7 +253,7 @@ export default function MultiBoardStatsSection({ boards, boardController }: Mult
 
               <ChartCard title="Сроки">
                 <div className="h-[300px] w-full">
-                  <ResponsiveContainer width="100%" height="100%">
+                  <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                     <BarChart data={stats.byDeadline} margin={{ left: 0, right: 24, top: 8, bottom: 16 }}>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
                       <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#64748B' }} />
@@ -267,7 +267,7 @@ export default function MultiBoardStatsSection({ boards, boardController }: Mult
 
               <ChartCard title="Worklog по дням">
                 <div className="h-[300px] w-full">
-                  <ResponsiveContainer width="100%" height="100%">
+                  <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                     <BarChart data={stats.worklogs} margin={{ top: 10, right: 30, left: 0, bottom: 10 }}>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
                       <XAxis dataKey="date" tick={{ fontSize: 10, fill: '#64748B' }} />
@@ -344,7 +344,7 @@ export default function MultiBoardStatsSection({ boards, boardController }: Mult
             {/* 5. Activity Summary (Full Width) */}
             <ChartCard title="Активность (события)">
               <div className="h-[260px] w-full" style={{ minWidth: 0 }}>
-                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                   <BarChart data={localizedActivity} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
                     <XAxis dataKey="localizedName" tick={{ fontSize: 10, fill: '#64748B' }} />

@@ -62,12 +62,7 @@ export class AuthController {
 
     const request = (async () => {
       if (!tokens) {
-        try {
-          const refreshedTokens = await this.refreshSessionUseCase.execute()
-          return await this.buildAuthenticatedModel(refreshedTokens)
-        } catch {
-          return this.cacheGuestModel(cacheKey)
-        }
+        return this.cacheGuestModel(cacheKey)
       }
 
       if (isExpired(tokens.expiresAt, 30_000)) {
@@ -103,12 +98,7 @@ export class AuthController {
     const tokens = this.getStoredSessionUseCase.execute()
 
     if (!tokens) {
-      try {
-        const refreshedTokens = await this.refreshSessionUseCase.execute()
-        return await this.buildAuthenticatedModel(refreshedTokens)
-      } catch {
-        return toAuthViewModel(null)
-      }
+      return toAuthViewModel(null)
     }
 
     if (isExpired(tokens.expiresAt, 60_000)) {

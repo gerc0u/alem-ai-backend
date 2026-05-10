@@ -1155,7 +1155,7 @@ function ChartResponseView({ text }) {
                 <div className="rounded-2xl border border-slate-200/90 bg-gradient-to-b from-white to-slate-50/80 p-4 shadow-md ring-1 ring-slate-100">
                     {title ? <h4 className="mb-3 text-center text-sm font-semibold tracking-tight text-slate-900">{title}</h4> : null}
                     <div className="h-[min(300px,40vh)] w-full min-w-0" style={{ minWidth: 0 }}>
-                        <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                        <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                             <PieChart>
                                 <Pie
                                     data={data}
@@ -1190,7 +1190,7 @@ function ChartResponseView({ text }) {
             <div className="rounded-2xl border border-slate-200/90 bg-gradient-to-b from-white to-slate-50/80 p-4 shadow-md ring-1 ring-slate-100">
                 {title ? <h4 className="mb-3 text-center text-sm font-semibold tracking-tight text-slate-900">{title}</h4> : null}
                 <div className="h-[min(300px,40vh)] w-full min-w-0" style={{ minWidth: 0 }}>
-                    <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                    <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                         <ChartComp data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                             <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                             <XAxis dataKey={xKey} tick={{ fontSize: 11 }} tickLine={false} axisLine={{ stroke: '#cbd5e1' }} />
