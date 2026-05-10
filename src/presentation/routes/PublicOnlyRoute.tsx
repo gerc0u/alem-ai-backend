@@ -43,7 +43,7 @@ export default function PublicOnlyRoute({ children }: PublicOnlyRouteProps) {
   }
 
   if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />
+    return <Navigate to="/main/dashboard" replace />
   }
 
   return children ?? <Outlet />

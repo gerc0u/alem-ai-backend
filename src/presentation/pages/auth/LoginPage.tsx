@@ -43,7 +43,7 @@ export default function LoginPage() {
   const [authMode, setAuthMode] = useState<'password' | 'qr'>('password')
   const [notice, setNotice] = useState<AuthFlashNotice | null>(() => consumeAuthFlashNotice())
   const requestedRedirectTo = (location.state as { from?: string } | null)?.from
-  const redirectTo = requestedRedirectTo ?? '/dashboard'
+  const redirectTo = requestedRedirectTo ?? '/main/dashboard'
   const qrRedirectTo = requestedRedirectTo ?? '/messenger'
 
   const { authController, sessionStore } = useMemo(() => createAuthController(), [])

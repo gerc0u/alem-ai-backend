@@ -38,6 +38,7 @@ export default function App() {
           <Route element={<WorkspaceLayout />}>
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
             <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/main/dashboard" element={<DashboardPage />} />
             <Route path="/workspace" element={<WorkspacePage />} />
             <Route path="/alemstore" element={<AlemStorePage />} />
             <Route path="/calendar" element={<CalendarPage />} />
