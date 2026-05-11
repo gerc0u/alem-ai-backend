@@ -596,14 +596,19 @@ export default function WorkspaceLayout() {
     setIsLoggingOut(true)
     try {
       notificationRealtimeClient.disconnect()
-      await logoutUseCase.execute()
+      // Clear local in-memory/localStorage tokens immediately
+      sessionStore.clearTokens()
     } finally {
       setIsLoggingOut(false)
-      const basename = (import.meta.env.BASE_URL || '/web/').replace(/\/$/, '');
-      navigate(`${basename}/login`, { replace: true });
-
     }
-  }, [isLoggingOut, logoutUseCase, navigate, notificationRealtimeClient])
+
+    // Navigate the browser to the backend Keycloak logout endpoint.
+    // This is REQUIRED for proper SSO logout: the backend will revoke tokens,
+    // clear app cookies, and then redirect the browser to Keycloak's end-session
+    // endpoint which clears KEYCLOAK_SESSION and KEYCLOAK_IDENTITY cookies.
+    // A simple POST to /api/v1/auth/logout cannot clear Keycloak browser cookies.
+    window.location.href = '/api/v1/auth/keycloak/logout'
+  }, [isLoggingOut, notificationRealtimeClient, sessionStore])
 
   const handleCloseGlobalToast = useCallback((toastId: string) => {
     setGlobalToasts((prev) => prev.filter((item) => item.id !== toastId))
