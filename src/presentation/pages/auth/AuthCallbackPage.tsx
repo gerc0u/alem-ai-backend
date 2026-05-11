@@ -1,8 +1,49 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { createAuthController } from '../../auth/createAuthController'
+import type { AuthSessionStore } from '../../../domain/services/AuthSessionStore'
 
 const fallbackRedirect = '/'
+
+interface AuthResponseDto {
+  access_token: string
+  refresh_token?: string
+  token_type?: string
+  expires_in?: number
+  expires_at?: string
+}
+
+/**
+ * Hydrates sessionStore by calling /api/v1/auth/refresh with HttpOnly cookie credentials.
+ * This is needed after Keycloak sets cookies: localStorage is empty, but the browser
+ * has the HttpOnly refresh_token cookie that the backend can use to issue new tokens.
+ */
+async function hydrateSessionFromCookies(
+  sessionStore: AuthSessionStore,
+): Promise<void> {
+  // If localStorage already has tokens, nothing to do
+  if (sessionStore.getTokens()) return
+
+  const response = await fetch('/api/v1/auth/refresh', {
+    method: 'POST',
+    headers: { Accept: 'application/json' },
+    credentials: 'include', // send HttpOnly cookie
+  })
+
+  if (!response.ok) return
+
+  const data = (await response.json()) as AuthResponseDto
+  if (!data.access_token) return
+
+  const expiresIn = data.expires_in && data.expires_in > 0 ? data.expires_in : 86400
+  sessionStore.setTokens({
+    accessToken: data.access_token,
+    refreshToken: data.refresh_token || '',
+    tokenType: data.token_type || 'Bearer',
+    expiresIn,
+    expiresAt: data.expires_at || new Date(Date.now() + expiresIn * 1000).toISOString(),
+  })
+}
 
 function toRouterRedirect(value: string | null): string {
   const redirect = (value || '').trim()
@@ -39,15 +80,17 @@ function toRouterRedirect(value: string | null): string {
 export default function AuthCallbackPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const { authController } = useMemo(() => createAuthController(), [])
+  const { authController, sessionStore } = useMemo(() => createAuthController(), [])
   const [error, setError] = useState('')
 
   useEffect(() => {
     let isCancelled = false
     const redirectTo = toRouterRedirect(searchParams.get('redirect'))
 
-    authController
-      .refresh()
+    // First hydrate localStorage from HttpOnly cookies (set by Keycloak callback),
+    // THEN bootstrap the auth model — this prevents the "No refresh token" error.
+    hydrateSessionFromCookies(sessionStore)
+      .catch(() => {/* ignore, bootstrap will handle unauthenticated state */})
       .then(() => authController.bootstrap(true))
       .then((model) => {
         if (isCancelled) return
@@ -66,7 +109,7 @@ export default function AuthCallbackPage() {
     return () => {
       isCancelled = true
     }
-  }, [authController, navigate, searchParams])
+  }, [authController, sessionStore, navigate, searchParams])
 
   return (
     <main className="min-h-screen w-full grid place-items-center px-4 py-6">
