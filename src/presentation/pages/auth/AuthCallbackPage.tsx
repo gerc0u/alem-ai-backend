@@ -2,9 +2,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { createAuthController } from '../../auth/createAuthController'
 import type { AuthSessionStore } from '../../../domain/services/AuthSessionStore'
-import { HttpAuthRepository } from '../../../infrastructure/repositories/HttpAuthRepository'
-import { IndexedDbKeyStore } from '../../../infrastructure/storage/IndexedDbKeyStore'
-import { WebDeviceSessionStore } from '../../../infrastructure/storage/WebDeviceSessionStore'
 
 const fallbackRedirect = '/'
 

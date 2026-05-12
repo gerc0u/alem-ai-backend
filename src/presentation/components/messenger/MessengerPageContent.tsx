@@ -27,7 +27,6 @@ import { playOutgoingMessageSound } from '../../../shared/audio/messageNotificat
 import { ALEM_MESSENGER_MUTE_MAP_EVENT } from '../../../shared/messenger/muteMapEvents'
 import { normalizeConversationIdKey } from '../../../shared/messenger/realtimeConversationId'
 import { getErrorMessage } from '../../../shared/utils/getErrorMessage'
-import { encryptChatContent } from '../../../shared/utils/chatCrypto'
 import { HttpSmartAgentRepository } from '../../../infrastructure/repositories/HttpSmartAgentRepository'
 import { HttpAlemAiRepository } from '../../../infrastructure/repositories/HttpAlemAiRepository'
 import MS from '../../../shared/ui/MaterialSymbol'
@@ -49,7 +48,6 @@ import VideoMessageRecordingPreview from './VideoMessageRecordingPreview'
 import DriveFilePickerModal from './DriveFilePickerModal'
 // @ts-expect-error: drive-src uses internal legacy logic
 import { grantPermission } from '../../pages/alemdrive/drive-src/api/files'
-import { QrLoginPanel } from '../auth/QrLoginPanel'
 import { useCallManager } from '../../calls/useCallManager'
 import { useQrLogin } from '../../hooks/useQrLogin'
 import { MESSENGER_VIDEO_CALLS_ENABLED } from './featureFlags'
@@ -2069,10 +2067,6 @@ export default function MessengerPageContent() {
 
   const {
     status: qrStatus,
-    statusMessage: qrStatusMessage,
-    qrValue,
-    error: qrError,
-    isBusy: isQrBusy,
     startQrLogin,
   } = useQrLogin({ onAuthenticated: handleQrAuthenticated })
 
@@ -4783,6 +4777,8 @@ export default function MessengerPageContent() {
     attachmentType?: string | null;
     attachmentSize?: number | null;
     replyToId?: string | null;
+    contentHash?: string | null;
+    keys?: Record<string, string>;
   }) => {
     if (!activeChat || !currentUser || isSending) {
       return
