@@ -2,6 +2,14 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { createAuthController } from '../../auth/createAuthController'
 import type { AuthSessionStore } from '../../../domain/services/AuthSessionStore'
+import { HttpAuthRepository } from '../../../infrastructure/repositories/HttpAuthRepository'
+import { IndexedDbKeyStore } from '../../../infrastructure/storage/IndexedDbKeyStore'
+import { WebDeviceSessionStore } from '../../../infrastructure/storage/WebDeviceSessionStore'
+import {
+  deriveX25519PublicKeyBase64,
+  generateX25519DeviceKeyMaterial,
+  getDefaultWebDeviceName,
+} from '../../../shared/utils/e2eeDeviceCrypto'
 
 const fallbackRedirect = '/'
 
@@ -43,6 +51,67 @@ async function hydrateSessionFromCookies(
     expiresIn,
     expiresAt: data.expires_at || new Date(Date.now() + expiresIn * 1000).toISOString(),
   })
+}
+
+async function ensureKeycloakWebE2eeSession(sessionStore: AuthSessionStore): Promise<void> {
+  const tokens = sessionStore.getTokens()
+  if (!tokens?.accessToken) return
+
+  const authRepository = new HttpAuthRepository()
+  const keyStore = new IndexedDbKeyStore()
+  const webDeviceSessionStore = new WebDeviceSessionStore()
+
+  const currentUser = await authRepository.me(tokens.accessToken)
+  const deviceId = webDeviceSessionStore.getOrCreateCurrentDeviceId()
+  const scopedDeviceStorageKey = IndexedDbKeyStore.buildScopedStorageKey(currentUser.id, deviceId)
+  let keyMaterial = await keyStore.getDeviceKeyMaterial(scopedDeviceStorageKey)
+
+  if (!keyMaterial?.privateKey) {
+    const legacyKeyMaterial = await keyStore.getDeviceKeyMaterial(deviceId)
+
+    if (legacyKeyMaterial?.privateKey) {
+      keyMaterial = legacyKeyMaterial
+      await keyStore.saveDeviceKeyMaterial(
+        scopedDeviceStorageKey,
+        legacyKeyMaterial.privateKey,
+        legacyKeyMaterial.publicKey ?? undefined,
+      )
+    }
+  }
+
+  if (!keyMaterial?.privateKey) {
+    const generated = await generateX25519DeviceKeyMaterial(deviceId)
+    keyMaterial = {
+      privateKey: generated.privateKey,
+      publicKey: generated.publicKey,
+    }
+    await keyStore.saveDeviceKeyMaterial(scopedDeviceStorageKey, keyMaterial.privateKey, keyMaterial.publicKey ?? undefined)
+  }
+
+  const publicKey = keyMaterial.publicKey ?? (await deriveX25519PublicKeyBase64(keyMaterial.privateKey))
+  if (!keyMaterial.publicKey) {
+    await keyStore.saveDeviceKeyMaterial(scopedDeviceStorageKey, keyMaterial.privateKey, publicKey)
+  }
+
+  const registration = await authRepository.registerWebDevice(
+    {
+      deviceId,
+      publicKey,
+      deviceName: getDefaultWebDeviceName(),
+      platform: 'web',
+      replaceOtherWebSessions: false,
+      includeBackup: false,
+    },
+    tokens.accessToken,
+  )
+
+  if (registration.deviceId && registration.deviceId !== deviceId) {
+    const nextScopedKey = IndexedDbKeyStore.buildScopedStorageKey(currentUser.id, registration.deviceId)
+    await keyStore.saveDeviceKeyMaterial(nextScopedKey, keyMaterial.privateKey, publicKey)
+  }
+
+  webDeviceSessionStore.setCurrentDeviceId(registration.deviceId || deviceId)
+  sessionStore.setTokens(registration.tokens)
 }
 
 function toRouterRedirect(value: string | null): string {
@@ -91,6 +160,7 @@ export default function AuthCallbackPage() {
     // THEN bootstrap the auth model — this prevents the "No refresh token" error.
     hydrateSessionFromCookies(sessionStore)
       .catch(() => {/* ignore, bootstrap will handle unauthenticated state */})
+      .then(() => ensureKeycloakWebE2eeSession(sessionStore))
       .then(() => authController.bootstrap(true))
       .then((model) => {
         if (isCancelled) return
