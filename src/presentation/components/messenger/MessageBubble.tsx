@@ -1705,8 +1705,7 @@ export default function MessageBubble({ msg, showSenderLabel, onOpenImage, onOpe
   const [isHovered, setIsHovered] = useState(false)
   const outgoingPalette = buildOutgoingPalette(theme?.outgoingColorHex)
   const emojiOnlyMessage = isEmojiOnlyText(msg.text)
-  const unavailableLabel =
-    msg.unavailableKind === 'identity-mismatch' ? 'Требуется синхронизация истории' : 'Защищенное сообщение'
+  const unavailableLabel = 'Защищенное сообщение'
   const forcedVoiceUrl = hasVoiceMarker(msg.audioUrl, msg.videoUrl, msg.raw.attachmentUrl, msg.raw.content)
     ? msg.audioUrl ?? msg.videoUrl ?? msg.raw.attachmentUrl ?? undefined
     : undefined

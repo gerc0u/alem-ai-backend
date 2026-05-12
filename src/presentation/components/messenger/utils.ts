@@ -210,9 +210,8 @@ const buildUnavailableMessageCopy = (
   switch (kind) {
     case 'identity-mismatch':
       return {
-        messageText:
-          'Старая защищенная история недоступна на этом устройстве. Подключите доверенное устройство через QR, чтобы восстановить доступ.',
-        previewText: 'Старая защищенная история недоступна',
+        messageText: 'Это защищенное сообщение из старой истории недоступно.',
+        previewText: 'Защищенное сообщение недоступно',
       }
     case 'missing-encrypted-keys':
       return {

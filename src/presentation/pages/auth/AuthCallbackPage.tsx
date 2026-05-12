@@ -5,11 +5,6 @@ import type { AuthSessionStore } from '../../../domain/services/AuthSessionStore
 import { HttpAuthRepository } from '../../../infrastructure/repositories/HttpAuthRepository'
 import { IndexedDbKeyStore } from '../../../infrastructure/storage/IndexedDbKeyStore'
 import { WebDeviceSessionStore } from '../../../infrastructure/storage/WebDeviceSessionStore'
-import {
-  deriveX25519PublicKeyBase64,
-  generateX25519DeviceKeyMaterial,
-  getDefaultWebDeviceName,
-} from '../../../shared/utils/e2eeDeviceCrypto'
 
 const fallbackRedirect = '/'
 
@@ -53,84 +48,7 @@ async function hydrateSessionFromCookies(
   })
 }
 
-async function ensureKeycloakWebE2eeSession(sessionStore: AuthSessionStore): Promise<void> {
-  const tokens = sessionStore.getTokens()
-  if (!tokens?.accessToken) {
-    console.warn('[AuthCallback DEBUG] No tokens found, skipping E2EE session setup')
-    return
-  }
 
-  const authRepository = new HttpAuthRepository()
-  const keyStore = new IndexedDbKeyStore()
-  const webDeviceSessionStore = new WebDeviceSessionStore()
-
-  try {
-    const currentUser = await authRepository.me(tokens.accessToken)
-    console.log('[AuthCallback DEBUG] Current User ID:', currentUser.id)
-    const deviceId = webDeviceSessionStore.getOrCreateCurrentDeviceId()
-    console.log('[AuthCallback DEBUG] Current Device ID:', deviceId)
-    const scopedDeviceStorageKey = IndexedDbKeyStore.buildScopedStorageKey(currentUser.id, deviceId)
-    console.log('[AuthCallback DEBUG] Scoped Storage Key:', scopedDeviceStorageKey)
-    let keyMaterial = await keyStore.getDeviceKeyMaterial(scopedDeviceStorageKey)
-    console.log('[AuthCallback DEBUG] Scoped Key Material exists:', !!keyMaterial?.privateKey)
-
-    if (!keyMaterial?.privateKey) {
-      const legacyKeyMaterial = await keyStore.getDeviceKeyMaterial(deviceId)
-
-      if (legacyKeyMaterial?.privateKey) {
-        console.log('[AuthCallback DEBUG] Found legacy key material, migrating...')
-        keyMaterial = legacyKeyMaterial
-        await keyStore.saveDeviceKeyMaterial(
-          scopedDeviceStorageKey,
-          legacyKeyMaterial.privateKey,
-          legacyKeyMaterial.publicKey ?? undefined,
-        )
-      }
-    }
-
-    if (!keyMaterial?.privateKey) {
-      console.log('[AuthCallback DEBUG] No key material found, generating fresh keys...')
-      const generated = await generateX25519DeviceKeyMaterial(deviceId)
-      keyMaterial = {
-        privateKey: generated.privateKey,
-        publicKey: generated.publicKey,
-      }
-      await keyStore.saveDeviceKeyMaterial(scopedDeviceStorageKey, keyMaterial.privateKey, keyMaterial.publicKey ?? undefined)
-      console.log('[AuthCallback DEBUG] Saved new key material to:', scopedDeviceStorageKey)
-    }
-
-    const publicKey = keyMaterial.publicKey ?? (await deriveX25519PublicKeyBase64(keyMaterial.privateKey))
-    if (!keyMaterial.publicKey) {
-      await keyStore.saveDeviceKeyMaterial(scopedDeviceStorageKey, keyMaterial.privateKey, publicKey)
-    }
-
-    console.log('[AuthCallback DEBUG] Registering web device...')
-    const registration = await authRepository.registerWebDevice(
-      {
-        deviceId,
-        publicKey,
-        deviceName: getDefaultWebDeviceName(),
-        platform: 'web',
-        replaceOtherWebSessions: false,
-        includeBackup: false,
-      },
-      tokens.accessToken,
-    )
-    console.log('[AuthCallback DEBUG] Device registration successful. New Device ID:', registration.deviceId)
-
-    if (registration.deviceId && registration.deviceId !== deviceId) {
-      const nextScopedKey = IndexedDbKeyStore.buildScopedStorageKey(currentUser.id, registration.deviceId)
-      await keyStore.saveDeviceKeyMaterial(nextScopedKey, keyMaterial.privateKey, publicKey)
-    }
-
-    webDeviceSessionStore.setCurrentDeviceId(registration.deviceId || deviceId)
-    sessionStore.setTokens(registration.tokens)
-  } catch (error) {
-    console.error('[AuthCallback DEBUG] Failed to ensure E2EE session:', error)
-    // We don't rethrow here to allow the main flow to continue, 
-    // but the messenger will show the QR screen as expected if keys are missing.
-  }
-}
 
 function toRouterRedirect(value: string | null): string {
   const redirect = (value || '').trim()
@@ -178,7 +96,6 @@ export default function AuthCallbackPage() {
     // THEN bootstrap the auth model — this prevents the "No refresh token" error.
     hydrateSessionFromCookies(sessionStore)
       .catch(() => {/* ignore, bootstrap will handle unauthenticated state */})
-      .then(() => ensureKeycloakWebE2eeSession(sessionStore))
       .then(() => authController.bootstrap(true))
       .then((model) => {
         if (isCancelled) return

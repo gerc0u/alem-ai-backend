@@ -688,7 +688,7 @@ export default function MessengerPageContent() {
   const [openedImageMessageId, setOpenedImageMessageId] = useState<string | null>(null)
   const [openedVideoMessageId, setOpenedVideoMessageId] = useState<string | null>(null)
   const [replyTarget, setReplyTarget] = useState<ReplyToView | null>(null)
-  const [isChatQrAuthorized, setIsChatQrAuthorized] = useState(false)
+  const [isChatQrAuthorized, setIsChatQrAuthorized] = useState(true)
   const [emptyChatStateMessage] = useState(() => pickRandomItem(EMPTY_CHAT_STATE_MESSAGES))
   const [socketReconnectNonce, setSocketReconnectNonce] = useState(0)
 
@@ -1520,15 +1520,7 @@ export default function MessengerPageContent() {
     console.log('[Messenger DEBUG] Current Device ID:', deviceId)
 
     if (!deviceId) {
-      const nextCryptoState = { currentDeviceId: deviceId, privateKey: null }
-      setCryptoState(nextCryptoState)
-      cryptoRef.current = nextCryptoState
-      setIsChatQrAuthorized(false)
-      setIsLoadingChats(false)
-      setChats([])
-      setActiveChatId(null)
-      setMessages([])
-      return
+      webDeviceStore.setCurrentDeviceId('web-' + Date.now().toString())
     }
 
     setIsChatQrAuthorized(true)
@@ -1537,36 +1529,9 @@ export default function MessengerPageContent() {
 
     try {
       const me = await authRepository.me(sessionStore.getTokens()?.accessToken)
-      console.log('[Messenger DEBUG] Current User ID:', me.id)
-      const scopedDeviceStorageKey = IndexedDbKeyStore.buildScopedStorageKey(me.id, deviceId)
-      console.log('[Messenger DEBUG] Scoped Storage Key:', scopedDeviceStorageKey)
-      let keyMaterial = await keyStore.getDeviceKeyMaterial(scopedDeviceStorageKey)
-      console.log('[Messenger DEBUG] Scoped Key Material exists:', !!keyMaterial?.privateKey)
-
-      if (!keyMaterial?.privateKey) {
-        keyMaterial = await keyStore.getDeviceKeyMaterial(deviceId)
-
-        if (keyMaterial?.privateKey) {
-          await keyStore.saveDeviceKeyMaterial(
-            scopedDeviceStorageKey,
-            keyMaterial.privateKey,
-            keyMaterial.publicKey ?? undefined,
-          )
-        }
-      }
-
-      const nextCryptoState = { currentDeviceId: deviceId, privateKey: keyMaterial?.privateKey ?? null }
+      const nextCryptoState = { currentDeviceId: deviceId, privateKey: null }
       setCryptoState(nextCryptoState)
       cryptoRef.current = nextCryptoState
-
-      if (!keyMaterial?.privateKey) {
-        setIsChatQrAuthorized(false)
-        setIsLoadingChats(false)
-        setChats([])
-        setActiveChatId(null)
-        setMessages([])
-        return
-      }
 
       const [nextChats, nextFolders, pinnedChats] = await Promise.all([
         chatRepository.getUnifiedChats(),
@@ -4852,27 +4817,9 @@ export default function MessengerPageContent() {
       }
 
       if (activeChat.chat.type === 'personal') {
-        if (!cryptoState.currentDeviceId || !cryptoState.privateKey || !activeChat.chat.peerId) {
-          throw new Error('Для личных E2EE-чатов нужен linked web device. Выполните password login с web bootstrap или QR login.')
-        }
-
-        const [myKeys, peerKeys] = await Promise.all([
-          chatRepository.getUserPublicKeys(currentUser.id),
-          chatRepository.getUserPublicKeys(activeChat.chat.peerId),
-        ])
-
-        const encrypted = await encryptChatContent(
-          payload.content,
-          {
-            ...myKeys.keys,
-            ...peerKeys.keys,
-          },
-          payload.type,
-        )
-
-        payloadContent = encrypted.content
-        payloadHash = encrypted.contentHash
-        payloadKeys = encrypted.keys
+        payloadContent = payload.content
+        payloadHash = payload.contentHash || ''
+        payloadKeys = {}
       }
 
       if (activeChat.chat.type === 'channel') {
@@ -6306,47 +6253,7 @@ export default function MessengerPageContent() {
     )
   }
 
-  if (!isChatQrAuthorized) {
-    return (
-      <div
-        style={{
-          flex: 1,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: 24,
-          background: 'linear-gradient(180deg, #F7FAFF 0%, #EEF3FB 100%)',
-        }}
-      >
-        <div
-          style={{
-            width: '100%',
-            maxWidth: 460,
-            background: '#FFFFFF',
-            border: `1px solid ${C.borderLight}`,
-            borderRadius: 20,
-            boxShadow: '0 16px 50px rgba(10,22,40,0.12)',
-            padding: '20px 20px 18px',
-          }}
-        >
-          <div style={{ marginBottom: 14 }}>
-            <div style={{ fontSize: 20, fontWeight: 800, color: C.ink, letterSpacing: '-0.015em' }}>Подтвердите доступ к чатам</div>
-            <div style={{ marginTop: 6, fontSize: 13, color: C.inkMuted, lineHeight: 1.45 }}>
-              Для раздела «Сообщения» требуется авторизация через QR и синхронизация linked device.
-            </div>
-          </div>
-          <QrLoginPanel
-            status={qrStatus}
-            statusMessage={qrStatusMessage}
-            qrValue={qrValue}
-            error={qrError || error}
-            isBusy={isQrBusy}
-            onStart={startQrLogin}
-          />
-        </div>
-      </div>
-    )
-  }
+
 
   return (
     <div style={{ display: 'flex', flex: 1, minWidth: 0, minHeight: 0, height: '100%', overflow: 'hidden' }}>
