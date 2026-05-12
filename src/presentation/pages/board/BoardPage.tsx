@@ -1007,6 +1007,7 @@ export default function BoardPage() {
     if (!task) return
 
     const nextColumns = boardDetails.columns.map((column) => {
+      const isRoot = !task.parentId
       if (column.id === sourceColumn.id && column.id === targetColumn.id) {
         // Move within same column: remove and put at top
         const filtered = column.tasks.filter((item) => item.id !== dragTaskState.taskId)
@@ -1016,14 +1017,14 @@ export default function BoardPage() {
         return {
           ...column,
           tasks: column.tasks.filter((item) => item.id !== dragTaskState.taskId),
-          totalTasks: Math.max(0, column.totalTasks - 1),
+          totalTasks: isRoot ? Math.max(0, column.totalTasks - 1) : column.totalTasks,
         }
       }
       if (column.id === targetColumn.id) {
         return {
           ...column,
           tasks: [{ ...task }, ...column.tasks],
-          totalTasks: column.totalTasks + 1,
+          totalTasks: isRoot ? column.totalTasks + 1 : column.totalTasks,
         }
       }
       return column

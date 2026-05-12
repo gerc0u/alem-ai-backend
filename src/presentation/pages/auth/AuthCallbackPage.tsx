@@ -2,6 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { createAuthController } from '../../auth/createAuthController'
 import type { AuthSessionStore } from '../../../domain/services/AuthSessionStore'
+import { SsoE2eeBootstrapUseCase } from '../../../application/use-cases/auth/SsoE2eeBootstrapUseCase'
+import { HttpAuthRepository } from '../../../infrastructure/repositories/HttpAuthRepository'
+import { IndexedDbKeyStore } from '../../../infrastructure/storage/IndexedDbKeyStore'
+import { WebDeviceSessionStore } from '../../../infrastructure/storage/WebDeviceSessionStore'
 
 const fallbackRedirect = '/'
 
@@ -94,9 +98,18 @@ export default function AuthCallbackPage() {
     hydrateSessionFromCookies(sessionStore)
       .catch(() => {/* ignore, bootstrap will handle unauthenticated state */})
       .then(() => authController.bootstrap(true))
-      .then((model) => {
+      .then(async (model) => {
         if (isCancelled) return
         if (model.isAuthenticated) {
+          // Perform E2EE bootstrap for SSO session
+          const e2eeBootstrap = new SsoE2eeBootstrapUseCase(
+            new HttpAuthRepository(),
+            sessionStore,
+            new IndexedDbKeyStore(),
+            new WebDeviceSessionStore(),
+          )
+          await e2eeBootstrap.execute()
+
           navigate(redirectTo, { replace: true })
           return
         }

@@ -91,10 +91,25 @@ export const useQrLogin = ({ onAuthenticated }: UseQrLoginOptions): UseQrLoginRe
       if (!meResponse.ok) {
         throw new Error('Не удалось подтвердить сессию пользователя')
       }
+      const me = (await meResponse.json()) as { id: number; full_name?: string }
 
       const resolvedDeviceId = redeemed.webDeviceId || webDeviceIdRef.current
       if (resolvedDeviceId) {
         deviceSessionStore.setCurrentDeviceId(resolvedDeviceId)
+
+        // Migrate keys to scoped storage for multi-user consistency
+        const keyMaterial = await keyStore.getDeviceKeyMaterial(resolvedDeviceId)
+        if (keyMaterial?.privateKey) {
+          const scopedKey = IndexedDbKeyStore.buildScopedStorageKey(
+            me.id,
+            resolvedDeviceId,
+          )
+          await keyStore.saveDeviceKeyMaterial(
+            scopedKey,
+            keyMaterial.privateKey,
+            keyMaterial.publicKey ?? undefined,
+          )
+        }
       }
 
       stopPolling()

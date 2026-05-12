@@ -1515,12 +1515,8 @@ export default function MessengerPageContent() {
   }, [folders, selectedFolderId])
 
   const loadChats = useCallback(async () => {
-    const deviceId = webDeviceStore.getCurrentDeviceId()
-    console.log('[Messenger DEBUG] Current Device ID:', deviceId)
-
-    if (!deviceId) {
-      webDeviceStore.setCurrentDeviceId('web-' + Date.now().toString())
-    }
+    const activeDeviceId = webDeviceStore.getOrCreateCurrentDeviceId()
+    console.log('[Messenger DEBUG] Current Device ID:', activeDeviceId)
 
     setIsChatQrAuthorized(true)
     setIsLoadingChats(true)
@@ -1528,8 +1524,9 @@ export default function MessengerPageContent() {
 
     try {
       const me = await authRepository.me(sessionStore.getTokens()?.accessToken)
-      const privateKey = deviceId ? await keyStore.getPrivateKey(deviceId) : null
-      const nextCryptoState = { currentDeviceId: deviceId, privateKey }
+      const storageKey = IndexedDbKeyStore.buildScopedStorageKey(me.id, activeDeviceId)
+      const privateKey = await keyStore.getPrivateKey(storageKey)
+      const nextCryptoState = { currentDeviceId: activeDeviceId, privateKey }
       setCryptoState(nextCryptoState)
       cryptoRef.current = nextCryptoState
 
@@ -4822,12 +4819,28 @@ export default function MessengerPageContent() {
       if (activeChat.chat.type === 'personal') {
         if (cryptoRef.current?.privateKey && activeChat.chat.peerId) {
           try {
-            const peerKeys = await chatRepository.getUserPublicKeys(activeChat.chat.peerId)
-            if (peerKeys.keys && Object.keys(peerKeys.keys).length > 0) {
-              const encrypted = await encryptChatContent(payload.content, peerKeys.keys)
+            // Fetch public keys for both peer and ourselves
+            const [peerKeys, ownKeys] = await Promise.all([
+              chatRepository.getUserPublicKeys(activeChat.chat.peerId),
+              chatRepository.getUserPublicKeys(currentUser?.id ?? 0),
+            ])
+
+            const allRecipientKeys = {
+              ...(peerKeys.keys || {}),
+              ...(ownKeys.keys || {}),
+            }
+
+            if (Object.keys(allRecipientKeys).length > 0) {
+              console.log(
+                '[Messenger E2EE] Encrypting for devices:',
+                Object.keys(allRecipientKeys),
+              )
+              const encrypted = await encryptChatContent(payload.content, allRecipientKeys)
               payloadContent = encrypted.content
               payloadHash = encrypted.contentHash
               payloadKeys = encrypted.keys
+            } else {
+              console.warn('[Messenger E2EE] No public keys found for E2EE, sending plaintext fallback')
             }
           } catch (err) {
             console.error('[Messenger] Failed to encrypt personal chat content:', err)
