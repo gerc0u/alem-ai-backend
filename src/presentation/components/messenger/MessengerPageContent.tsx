@@ -1517,6 +1517,7 @@ export default function MessengerPageContent() {
 
   const loadChats = useCallback(async () => {
     const deviceId = webDeviceStore.getCurrentDeviceId()
+    console.log('[Messenger DEBUG] Current Device ID:', deviceId)
 
     if (!deviceId) {
       const nextCryptoState = { currentDeviceId: deviceId, privateKey: null }
@@ -1536,8 +1537,11 @@ export default function MessengerPageContent() {
 
     try {
       const me = await authRepository.me(sessionStore.getTokens()?.accessToken)
+      console.log('[Messenger DEBUG] Current User ID:', me.id)
       const scopedDeviceStorageKey = IndexedDbKeyStore.buildScopedStorageKey(me.id, deviceId)
+      console.log('[Messenger DEBUG] Scoped Storage Key:', scopedDeviceStorageKey)
       let keyMaterial = await keyStore.getDeviceKeyMaterial(scopedDeviceStorageKey)
+      console.log('[Messenger DEBUG] Scoped Key Material exists:', !!keyMaterial?.privateKey)
 
       if (!keyMaterial?.privateKey) {
         keyMaterial = await keyStore.getDeviceKeyMaterial(deviceId)

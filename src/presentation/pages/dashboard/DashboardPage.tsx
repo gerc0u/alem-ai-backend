@@ -490,7 +490,7 @@ export default function DashboardPage() {
   const greetingText = useMemo(() => `Добрый день, ${userName}!`, [userName])
   const taglineText = useMemo(
     () =>
-      'Одно окно для повестки дня: планируйте, ведите встречи по календарю и закрывайте задачи — без бесконечных вкладок и лишней суеты.',
+      'Одно окно для повестки дня: планируйте, ведите встречи по календарю и закрывайте задачи.',
     [],
   )
   const { displayed: greetingTyped, done: greetingTypedDone } = useTypewriter(greetingText, {
@@ -1417,9 +1417,6 @@ export default function DashboardPage() {
               >
                 <div style={{ padding: '16px 22px', borderBottom: `1px solid ${T.n150}` }}>
                   <h2 style={{ fontSize: 17, fontWeight: 600, color: T.n900, margin: 0, letterSpacing: '-0.02em' }}>Задачи и лента</h2>
-                  <p style={{ fontSize: 13, color: T.n500, margin: '8px 0 0', lineHeight: 1.45, maxWidth: 720 }}>
-                    Слева — задачи из Kanban. Справа — календарь и уведомления; разделены вертикальной линией на широком экране.
-                  </p>
                 </div>
 
                 <div
