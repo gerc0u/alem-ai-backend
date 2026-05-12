@@ -162,6 +162,7 @@ interface BoardDetailsDto {
   columns: Array<{
     column: ColumnDto
     tasks: TaskDto[]
+    total_tasks: number
   }>
   sprints?: SprintDto[]
   members?: MemberDto[]
@@ -398,6 +399,7 @@ const mapBoardDetails = (data: BoardDetailsDto): BoardDetails => ({
     .map((value) => ({
       column: mapColumn(value.column),
       tasks: (value.tasks ?? []).map(mapTask),
+      totalTasks: Number(value.total_tasks ?? 0),
     }))
     .sort((a, b) => a.column.position - b.column.position),
   sprints: (data.sprints ?? []).map(mapSprint),

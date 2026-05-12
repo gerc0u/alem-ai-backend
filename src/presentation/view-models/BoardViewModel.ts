@@ -59,6 +59,7 @@ export interface BoardColumnViewModel {
   key: string
   position: number
   tasks: BoardTaskViewModel[]
+  totalTasks: number
 }
 
 export interface BoardSprintViewModel {
@@ -467,9 +468,10 @@ export const toBoardDetailsViewModel = (value: BoardDetails): BoardDetailsViewMo
           const timeB = b.updatedAt ? new Date(b.updatedAt).getTime() : 0
           return timeB - timeA
         }),
+      totalTasks: item.totalTasks,
     }))
 
-  const totalTasks = columns.reduce((sum, column) => sum + column.tasks.length, 0)
+  const totalTasks = columns.reduce((sum, column) => sum + column.totalTasks, 0)
 
   return {
     boardId: value.board.id,

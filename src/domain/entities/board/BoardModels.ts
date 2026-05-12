@@ -184,6 +184,7 @@ export interface BoardDetails {
   columns: Array<{
     column: BoardColumn
     tasks: BoardTask[]
+    totalTasks: number
   }>
   sprints: BoardSprint[]
   members: BoardMember[]

@@ -191,7 +191,7 @@ export default function BoardColumnCard({
           <div className="flex items-center gap-2">
             <h3 className="truncate text-sm font-bold text-[#0A1628]">{column.name}</h3>
             <span className="shrink-0 rounded-full bg-[#EDF2FB] px-2 py-0.5 text-[11px] font-semibold text-[#4A617F]">
-              {column.tasks.length}
+              {column.totalTasks}
             </span>
           </div>
         </div>

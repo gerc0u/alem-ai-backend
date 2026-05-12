@@ -4352,10 +4352,11 @@ export default function MessengerPageContent() {
 
           if (payload.type === 'user_status') {
             const userStatus =
-              typeof payload.content === 'object' && payload.content ? (payload.content as { user_id?: number; status?: string }) : null
+              typeof payload.content === 'object' && payload.content ? (payload.content as any) : null
             const userId =
               typeof userStatus?.user_id === 'number' ? userStatus.user_id : typeof payload.from === 'number' ? payload.from : null
             const nextStatus = userStatus?.status
+            const lastSeenAt = userStatus?.last_seen_at
 
             if (userId !== null && (nextStatus === 'online' || nextStatus === 'offline')) {
               setOnlineUserIds((prev) => {
@@ -4373,6 +4374,10 @@ export default function MessengerPageContent() {
                     ? {
                         ...item,
                         online: nextStatus === 'online',
+                        chat: {
+                          ...item.chat,
+                          lastSeenAt: nextStatus === 'offline' && lastSeenAt ? lastSeenAt : item.chat.lastSeenAt,
+                        },
                       }
                     : item,
                 ),

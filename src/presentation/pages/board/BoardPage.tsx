@@ -485,7 +485,7 @@ export default function BoardPage() {
       const hasMore: Record<string, boolean> = {}
       const offsets: Record<string, number> = {}
       details.columns.forEach((col) => {
-        hasMore[col.id] = col.tasks.length >= 10
+        hasMore[col.id] = col.totalTasks > col.tasks.length
         offsets[col.id] = col.tasks.length
       })
       setColumnHasMore(hasMore)
@@ -1013,10 +1013,18 @@ export default function BoardPage() {
         return { ...column, tasks: [{ ...task }, ...filtered] }
       }
       if (column.id === sourceColumn.id) {
-        return { ...column, tasks: column.tasks.filter((item) => item.id !== dragTaskState.taskId) }
+        return {
+          ...column,
+          tasks: column.tasks.filter((item) => item.id !== dragTaskState.taskId),
+          totalTasks: Math.max(0, column.totalTasks - 1),
+        }
       }
       if (column.id === targetColumn.id) {
-        return { ...column, tasks: [{ ...task }, ...column.tasks] }
+        return {
+          ...column,
+          tasks: [{ ...task }, ...column.tasks],
+          totalTasks: column.totalTasks + 1,
+        }
       }
       return column
     })
