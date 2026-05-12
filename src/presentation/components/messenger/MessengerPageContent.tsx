@@ -86,7 +86,7 @@ const MAX_CHAT_LIST_PANEL_WIDTH = 580
 const RECORD_LOCK_THRESHOLD = 84
 const CHAT_HISTORY_PAGE_SIZE = 50
 const CHAT_HISTORY_TOP_THRESHOLD = 120
-const CHAT_HISTORY_BOTTOM_THRESHOLD = 56
+const CHAT_HISTORY_BOTTOM_THRESHOLD = 8
 const MESSENGER_UNREAD_COUNT_EVENT = 'messenger:unread-count-changed'
 const CHANNEL_VIEWED_AT_STORAGE_KEY = 'messenger:channel-viewed-at'
 const MOBILE_MESSENGER_BREAKPOINT = 960
@@ -2010,7 +2010,11 @@ export default function MessengerPageContent() {
     }
 
     pendingMessagesScrollBehaviorRef.current = null
-    bottomRef.current?.scrollIntoView({ behavior, block: 'end' })
+    if (behavior === 'auto') {
+      scroller.scrollTop = scroller.scrollHeight
+    } else {
+      bottomRef.current?.scrollIntoView({ behavior, block: 'end' })
+    }
   }, [messages])
 
   useEffect(() => {
