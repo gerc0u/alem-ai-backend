@@ -27,6 +27,7 @@ import { playOutgoingMessageSound } from '../../../shared/audio/messageNotificat
 import { ALEM_MESSENGER_MUTE_MAP_EVENT } from '../../../shared/messenger/muteMapEvents'
 import { normalizeConversationIdKey } from '../../../shared/messenger/realtimeConversationId'
 import { getErrorMessage } from '../../../shared/utils/getErrorMessage'
+import { encryptChatContent } from '../../../shared/utils/chatCrypto'
 import { HttpSmartAgentRepository } from '../../../infrastructure/repositories/HttpSmartAgentRepository'
 import { HttpAlemAiRepository } from '../../../infrastructure/repositories/HttpAlemAiRepository'
 import MS from '../../../shared/ui/MaterialSymbol'
@@ -1527,7 +1528,8 @@ export default function MessengerPageContent() {
 
     try {
       const me = await authRepository.me(sessionStore.getTokens()?.accessToken)
-      const nextCryptoState = { currentDeviceId: deviceId, privateKey: null }
+      const privateKey = deviceId ? await keyStore.getPrivateKey(deviceId) : null
+      const nextCryptoState = { currentDeviceId: deviceId, privateKey }
       setCryptoState(nextCryptoState)
       cryptoRef.current = nextCryptoState
 
@@ -4818,9 +4820,20 @@ export default function MessengerPageContent() {
       }
 
       if (activeChat.chat.type === 'personal') {
-        payloadContent = payload.content
-        payloadHash = payload.contentHash || ''
-        payloadKeys = {}
+        if (cryptoRef.current?.privateKey && activeChat.chat.peerId) {
+          try {
+            const peerKeys = await chatRepository.getUserPublicKeys(activeChat.chat.peerId)
+            if (peerKeys.keys && Object.keys(peerKeys.keys).length > 0) {
+              const encrypted = await encryptChatContent(payload.content, peerKeys.keys)
+              payloadContent = encrypted.content
+              payloadHash = encrypted.contentHash
+              payloadKeys = encrypted.keys
+            }
+          } catch (err) {
+            console.error('[Messenger] Failed to encrypt personal chat content:', err)
+            // Fallback to unencrypted if encryption fails (or handle as error)
+          }
+        }
       }
 
       if (activeChat.chat.type === 'channel') {
