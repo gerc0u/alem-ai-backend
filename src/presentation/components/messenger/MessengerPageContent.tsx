@@ -1993,7 +1993,7 @@ export default function MessengerPageContent() {
 
   useLayoutEffect(() => {
     const scroller = messagesScrollerRef.current
-    if (!scroller) {
+    if (!scroller || isLoadingMessages) {
       return
     }
 
@@ -2015,7 +2015,7 @@ export default function MessengerPageContent() {
     } else {
       bottomRef.current?.scrollIntoView({ behavior, block: 'end' })
     }
-  }, [messages])
+  }, [messages, isLoadingMessages])
 
   useEffect(() => {
     if (!username || !currentUser) return
