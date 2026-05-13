@@ -4638,18 +4638,19 @@ export default function MessengerPageContent() {
               senderAvatar: post.author_avatar || null,
               originalSenderFullName: null,
               readByCount: 0,
-               isRead: post.is_viewed,
-                reactions: (post.reactions ?? []).map((r) => ({
-                  reaction: r.reaction,
-                  count: r.count,
-                  users: (r.users ?? []).map((u) => ({
-                    id: u.id,
-                    fullName: u.full_name,
-                    avatar: normalizeBackendAssetUrl(u.avatar) ?? u.avatar ?? null,
-                  })),
-                  reacted: r.reacted,
+              deliveredCount: 0,
+              isRead: post.is_viewed,
+              reactions: (post.reactions ?? []).map((r) => ({
+                reaction: r.reaction,
+                count: r.count,
+                users: (r.users ?? []).map((u) => ({
+                  id: u.id,
+                  fullName: u.full_name,
+                  avatar: normalizeBackendAssetUrl(u.avatar) ?? u.avatar ?? null,
                 })),
-             }
+                reacted: r.reacted,
+              })),
+            }
 
              const messageView = await toMessageView(rawMessage, current.id, cryptoRef.current)
 

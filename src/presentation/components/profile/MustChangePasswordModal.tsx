@@ -1,6 +1,5 @@
 import React, { useState } from 'react'
 import MaterialSymbol from '../../../shared/ui/MaterialSymbol'
-import AppToast from '../../../shared/ui/AppToast'
 
 interface MustChangePasswordModalProps {
   onConfirm: (oldPassword: string, newPassword: string) => Promise<void>
