@@ -2422,6 +2422,10 @@ export default function MessengerPageContent() {
   }, [])
 
   const openChatListContextMenu = useCallback((event: ReactMouseEvent<HTMLButtonElement>, chatId: string) => {
+    if (chatId === 'smart-agent') {
+      event.preventDefault()
+      return
+    }
     event.preventDefault()
     event.stopPropagation()
     const menuWidth = 236
@@ -3092,6 +3096,10 @@ export default function MessengerPageContent() {
   }, [])
 
   const openMessageContextMenu = useCallback((event: ReactMouseEvent<HTMLDivElement>, messageId: string) => {
+    if (activeChatId === 'smart-agent') {
+      event.preventDefault()
+      return
+    }
     event.preventDefault()
     event.stopPropagation()
     setMessageActionError('')
@@ -6417,6 +6425,7 @@ export default function MessengerPageContent() {
 
           <button
             type="button"
+            onContextMenu={(e) => e.preventDefault()}
             onClick={() => {
               setActiveChatId('smart-agent')
               setSelectedFolderId(null)
@@ -7413,6 +7422,9 @@ export default function MessengerPageContent() {
               {activePeerId !== null ? (
                 <button
                   type="button"
+                  onContextMenu={(e) => {
+                    if (activeChatId === 'smart-agent') e.preventDefault()
+                  }}
                   onClick={() => void openUserProfile(activePeerId)}
                   style={{
                     flex: 1,
@@ -7880,7 +7892,7 @@ export default function MessengerPageContent() {
                           theme={messageBubbleTheme} 
                           onReact={handleAddReaction} 
                           onUnreact={handleRemoveReaction} 
-                          onReply={() => {
+                          onReply={isSmartAgentChat ? undefined : () => {
                             setReplyTarget({
                               id: msg.raw.id,
                               senderId: msg.raw.senderId,
