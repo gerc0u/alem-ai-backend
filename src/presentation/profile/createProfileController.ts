@@ -15,6 +15,8 @@ import { UpdateEducationUseCase } from '../../application/use-cases/profile/Upda
 import { UpdateLicenseCertificationUseCase } from '../../application/use-cases/profile/UpdateLicenseCertificationUseCase'
 import { UpdateMyAvatarUseCase } from '../../application/use-cases/profile/UpdateMyAvatarUseCase'
 import { UpdateMyStatusUseCase } from '../../application/use-cases/profile/UpdateMyStatusUseCase'
+import { LogoutUseCase } from '../../application/use-cases/auth/LogoutUseCase'
+import { CompleteOnboardingUseCase } from '../../application/use-cases/auth/CompleteOnboardingUseCase'
 import { HttpAuthRepository } from '../../infrastructure/repositories/HttpAuthRepository'
 import { HttpProfileRepository } from '../../infrastructure/repositories/HttpProfileRepository'
 import { IndexedDbKeyStore } from '../../infrastructure/storage/IndexedDbKeyStore'
@@ -58,6 +60,8 @@ export const createProfileController = () => {
     keyStore,
     webDeviceSessionStore,
   )
+  const logoutUseCase = new LogoutUseCase(authRepository, sessionStore)
+  const completeOnboardingUseCase = new CompleteOnboardingUseCase(authRepository)
 
   const profileController = new ProfileController(
     loadProfileUserUseCase,
@@ -78,6 +82,8 @@ export const createProfileController = () => {
     updateMyAvatarUseCase,
     changeMyPasswordWithE2eeBackupRotationUseCase,
     syncMyE2eeBackupUseCase,
+    logoutUseCase,
+    completeOnboardingUseCase,
   )
 
   return {

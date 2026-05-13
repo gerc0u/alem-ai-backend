@@ -109,8 +109,13 @@ export default function AuthCallbackPage() {
             new WebDeviceSessionStore(),
           )
           await e2eeBootstrap.execute()
-
-          navigate(redirectTo, { replace: true })
+          
+          const tokens = sessionStore.getTokens()
+          if (tokens?.mustChangePassword) {
+            navigate('/profile', { replace: true, state: { mustChangePassword: true } })
+          } else {
+            navigate(redirectTo, { replace: true })
+          }
           return
         }
         navigate('/login', { replace: true })

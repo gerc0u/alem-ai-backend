@@ -75,12 +75,12 @@ export default function DriveFilePickerModal({ isOpen, onClose, onSelect }: Driv
 
   useEffect(() => {
     if (isOpen) {
-      void loadFiles('root')
       setFolderHistory([])
       setPath([{ id: 'root', name: 'Мой диск' }])
       setMode('my-drive')
+      setCurrentFolderId('root')
     }
-  }, [isOpen, loadFiles])
+  }, [isOpen])
 
   useEffect(() => {
     if (isOpen) {

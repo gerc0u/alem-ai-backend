@@ -1,4 +1,4 @@
-﻿import type { AvailabilityStatus } from '../../domain/entities/profile-settings/ProfileSettingsModels'
+import type { AvailabilityStatus } from '../../domain/entities/profile-settings/ProfileSettingsModels'
 import {
   ChangeMyPasswordWithE2eeBackupRotationUseCase,
   type ChangeMyPasswordWithE2eeBackupRotationResult,
@@ -7,6 +7,8 @@ import { GetCurrentProfileUseCase } from '../../application/use-cases/profile/Ge
 import { SyncMyE2eeBackupUseCase, type SyncMyE2eeBackupResult } from '../../application/use-cases/profile/SyncMyE2eeBackupUseCase'
 import { UpdateMyAvatarUseCase } from '../../application/use-cases/profile/UpdateMyAvatarUseCase'
 import { UpdateMyStatusUseCase } from '../../application/use-cases/profile/UpdateMyStatusUseCase'
+import { LogoutUseCase } from '../../application/use-cases/auth/LogoutUseCase'
+import { CompleteOnboardingUseCase } from '../../application/use-cases/auth/CompleteOnboardingUseCase'
 import type { CurrentProfileViewModel } from '../view-models/ProfileViewModel'
 import { toCurrentProfileViewModel } from '../view-models/ProfileViewModel'
 
@@ -16,6 +18,8 @@ export class ProfileSettingsController {
   private readonly updateMyAvatarUseCase: UpdateMyAvatarUseCase
   private readonly changeMyPasswordUseCase: ChangeMyPasswordWithE2eeBackupRotationUseCase
   private readonly syncMyE2eeBackupUseCase: SyncMyE2eeBackupUseCase
+  private readonly logoutUseCase: LogoutUseCase
+  private readonly completeOnboardingUseCase: CompleteOnboardingUseCase
 
   constructor(
     getCurrentProfileUseCase: GetCurrentProfileUseCase,
@@ -23,12 +27,16 @@ export class ProfileSettingsController {
     updateMyAvatarUseCase: UpdateMyAvatarUseCase,
     changeMyPasswordUseCase: ChangeMyPasswordWithE2eeBackupRotationUseCase,
     syncMyE2eeBackupUseCase: SyncMyE2eeBackupUseCase,
+    logoutUseCase: LogoutUseCase,
+    completeOnboardingUseCase: CompleteOnboardingUseCase,
   ) {
     this.getCurrentProfileUseCase = getCurrentProfileUseCase
     this.updateMyStatusUseCase = updateMyStatusUseCase
     this.updateMyAvatarUseCase = updateMyAvatarUseCase
     this.changeMyPasswordUseCase = changeMyPasswordUseCase
     this.syncMyE2eeBackupUseCase = syncMyE2eeBackupUseCase
+    this.logoutUseCase = logoutUseCase
+    this.completeOnboardingUseCase = completeOnboardingUseCase
   }
 
   async loadProfile(): Promise<CurrentProfileViewModel> {
@@ -59,5 +67,13 @@ export class ProfileSettingsController {
 
   async syncE2eeBackup(masterPassword: string): Promise<SyncMyE2eeBackupResult> {
     return this.syncMyE2eeBackupUseCase.execute(masterPassword)
+  }
+
+  async logout(): Promise<void> {
+    return this.logoutUseCase.execute()
+  }
+
+  async completeOnboarding(): Promise<void> {
+    return this.completeOnboardingUseCase.execute()
   }
 }

@@ -4,4 +4,5 @@ export interface AuthTokens {
   tokenType: string
   expiresIn: number
   expiresAt: string
+  mustChangePassword?: boolean
 }

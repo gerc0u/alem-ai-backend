@@ -29,6 +29,7 @@ interface AuthResponseDto {
   token_type: string
   expires_in: number
   expires_at: string
+  must_change_password?: boolean
 }
 
 interface E2eeBackupDto {
@@ -142,6 +143,7 @@ const toAuthTokens = (dto: AuthResponseDto): AuthTokens => ({
   tokenType: dto.token_type,
   expiresIn: dto.expires_in,
   expiresAt: dto.expires_at,
+  mustChangePassword: dto.must_change_password,
 })
 
 const toE2eeKeyBackup = (dto: E2eeBackupDto): E2eeKeyBackup => ({
@@ -412,6 +414,30 @@ export class HttpAuthRepository implements AuthRepository {
       revokedDeviceIds: data.revoked_device_ids ?? [],
       replaceOtherWebSessions: data.replace_other_web_sessions ?? input.replaceOtherWebSessions,
       tokens: toAuthTokens(data),
+    }
+  }
+
+  async completeOnboarding(): Promise<void> {
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+    }
+    const currentDeviceId = this.webDeviceSessionStore.getCurrentDeviceId()
+
+    if (currentDeviceId) {
+      headers['X-Web-Device-ID'] = currentDeviceId
+    }
+
+    const response = await fetch('/api/v1/auth/onboarding/complete', {
+      method: 'POST',
+      headers,
+      credentials: 'include',
+    })
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        dispatchAuthSessionExpired({ reason: 'unauthorized' })
+      }
+      throw await parseHttpError(response)
     }
   }
 }

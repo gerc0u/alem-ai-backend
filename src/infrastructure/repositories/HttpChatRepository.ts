@@ -233,6 +233,8 @@ interface PinnedMessageDto {
   message_id: string
   pinned_by: number
   position: number
+  content: string
+  type: string
   created_at: string
 }
 
@@ -271,7 +273,8 @@ const normalizeChatAssetUrl = (value: string | null | undefined): string | null 
 
 const isConversationChatType = (chatType: ChatType): boolean => chatType !== 'group'
 
-const toPinnedChatType = (chatType: ChatType): 'personal' | 'group' => (chatType === 'group' ? 'group' : 'personal')
+const toPinnedChatType = (chatType: ChatType): 'personal' | 'group' | 'channel' =>
+  chatType === 'group' ? 'group' : chatType === 'channel' ? 'channel' : 'personal'
 
 const toChatCommandResponse = (dto: ChatCommandExecuteResponseDto): ChatCommandExecuteResponse => ({
   status: dto.status ?? 'executed',
@@ -451,6 +454,8 @@ export const toPinnedMessage = (dto: PinnedMessageDto): PinnedMessage => ({
   messageId: dto.message_id,
   pinnedBy: dto.pinned_by,
   position: dto.position,
+  content: dto.content,
+  type: dto.type as MessageType,
   createdAt: dto.created_at,
 })
 

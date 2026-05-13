@@ -132,12 +132,15 @@ export default function NotesPage() {
   const [doc, setDoc] = useState<Doc>(emptyDoc)
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [isActionPending, setIsActionPending] = useState(false)
   const [err, setErr] = useState('')
   const [folderMenu, setFolderMenu] = useState<{ folder: Folder; x: number; y: number } | null>(null)
   const [renameFolderModal, setRenameFolderModal] = useState<Folder | null>(null)
   const [renameFolderName, setRenameFolderName] = useState('')
   const [activeMarks, setActiveMarks] = useState<string[]>([])
   const [shareToast, setShareToast] = useState<{ message: string; variant: 'success' | 'error' | 'info' } | null>(null)
+  const showError = useCallback((msg: string) => setShareToast({ message: msg, variant: 'error' }), [])
+  const showSuccess = useCallback((msg: string) => setShareToast({ message: msg, variant: 'success' }), [])
   const [isMobile, setIsMobile] = useState(false)
   const [view, setView] = useState<'folders' | 'list' | 'note'>('list')
   const [isChatPickerOpen, setIsChatPickerOpen] = useState(false)
@@ -175,40 +178,42 @@ export default function NotesPage() {
       return
     }
 
+    if (isActionPending || openingNoteId.current === id) return
+
     const requestId = openNoteRequest.current + 1
     openNoteRequest.current = requestId
     openingNoteId.current = id
+    setIsActionPending(true)
     syncNotesUrl(id)
 
-    const cachedNote = itemsRef.current.find((item) => item.id === id)
-    if (cachedNote && note?.id !== id) {
-      const cachedDoc = docOf(cachedNote)
-      hydrating.current = true
-      savedDraft.current = draftKey(cachedNote.title || '', cachedDoc)
-      setNote(cachedNote)
-      setTitle(cachedNote.title || '')
-      setDoc(cachedDoc)
-      window.setTimeout(() => {
-        if (openNoteRequest.current === requestId) hydrating.current = false
-      }, 0)
-    }
-
-    if (mode === 'trash' && cachedNote) {
-      // Just load from cache and don't fetch full details to avoid 404 if backend hides deleted notes
-      const cachedDoc = docOf(cachedNote)
-      hydrating.current = true
-      savedDraft.current = draftKey(cachedNote.title || '', cachedDoc)
-      setNote(cachedNote)
-      setTitle(cachedNote.title || '')
-      setDoc(cachedDoc)
-      openingNoteId.current = ''
-      window.setTimeout(() => {
-        hydrating.current = false
-      }, 0)
-      return
-    }
-
     try {
+      const cachedNote = itemsRef.current.find((item) => item.id === id)
+      if (cachedNote && note?.id !== id) {
+        const cachedDoc = docOf(cachedNote)
+        hydrating.current = true
+        savedDraft.current = draftKey(cachedNote.title || '', cachedDoc)
+        setNote(cachedNote)
+        setTitle(cachedNote.title || '')
+        setDoc(cachedDoc)
+        window.setTimeout(() => {
+          if (openNoteRequest.current === requestId) hydrating.current = false
+        }, 0)
+      }
+
+      if (mode === 'trash' && cachedNote) {
+        // Just load from cache and don't fetch full details to avoid 404 if backend hides deleted notes
+        const cachedDoc = docOf(cachedNote)
+        hydrating.current = true
+        savedDraft.current = draftKey(cachedNote.title || '', cachedDoc)
+        setNote(cachedNote)
+        setTitle(cachedNote.title || '')
+        setDoc(cachedDoc)
+        window.setTimeout(() => {
+          if (openNoteRequest.current === requestId) hydrating.current = false
+        }, 0)
+        return
+      }
+
       const n = noteOf(await api(`/api/v1/notes/${id}`))
       if (openNoteRequest.current !== requestId) return
 
@@ -220,10 +225,10 @@ export default function NotesPage() {
     } catch (e) {
       if (openNoteRequest.current === requestId) {
         const errorMsg = e instanceof Error ? e.message : 'Не удалось открыть заметку'
-        setErr(errorMsg)
+        showError(errorMsg)
         
         // If the note is not found, clear the URL and current note state to prevent infinite loops
-        if (errorMsg.includes('404') || (e && typeof e === 'object' && (e as any).status === 404) || (e && typeof e === 'object' && (e as any).error?.code === 'NOTE_NOT_FOUND')) {
+        if (isNoteNotFoundError(e)) {
           deletedIds.current.add(id)
           setItems((old) => old.filter((item) => item.id !== id))
           setNote(null)
@@ -231,9 +236,12 @@ export default function NotesPage() {
         }
       }
     } finally {
-      if (openNoteRequest.current === requestId) openingNoteId.current = ''
+      if (openNoteRequest.current === requestId) {
+        openingNoteId.current = ''
+        setIsActionPending(false)
+      }
     }
-  }, [api, mode, note?.id, syncNotesUrl, isMobile])
+  }, [api, mode, note?.id, syncNotesUrl, isMobile, isActionPending])
 
   useEffect(() => {
     const handleResize = () => {
@@ -254,7 +262,12 @@ export default function NotesPage() {
 
   useEffect(() => { const t = window.setTimeout(() => setQ(query), 450); return () => window.clearTimeout(t) }, [query])
   useEffect(() => { void loadFolders() }, [loadFolders])
-  useEffect(() => { setCursor(''); void loadNotes(true) }, [mode, folderId, q])
+  useEffect(() => { 
+    setCursor(''); 
+    deletedIds.current.clear();
+    lastDeletedNoteId.current = null;
+    void loadNotes(true) 
+  }, [mode, folderId, q, loadNotes])
   useEffect(() => {
     if (!requestedNoteId || note?.id === requestedNoteId) return
     if (openingNoteId.current || isDeleting.current || requestedNoteId === lastDeletedNoteId.current || deletedIds.current.has(requestedNoteId)) return
@@ -294,7 +307,28 @@ export default function NotesPage() {
     }
   }, [note, title])
 
-  const createNote = async () => { const n = noteOf(await api('/api/v1/notes', { method: 'POST', body: JSON.stringify({ folder_id: folderId, title: '', content: '', content_doc: emptyDoc(), type: 'text', checklist_items: [] }) })); upsert(n); void openNote(n.id) }
+  const createNote = async () => {
+    if (isActionPending) return
+    setIsActionPending(true)
+    try {
+      const n = noteOf(await api('/api/v1/notes', { 
+        method: 'POST', 
+        body: JSON.stringify({ 
+          folder_id: folderId, 
+          title: '', 
+          content: '', 
+          content_doc: emptyDoc(), 
+          type: 'text', 
+          checklist_items: [] 
+        }) 
+      }))
+      upsert(n)
+      void openNote(n.id)
+    } catch (e) {
+      showError(e instanceof Error ? e.message : 'Не удалось создать заметку')
+      setIsActionPending(false)
+    }
+  }
   const createFolder = async () => { if (!folderName.trim()) return; await api('/api/v1/notes/folders', { method: 'POST', body: JSON.stringify({ name: folderName.trim(), sort_order: folders.length }) }); setFolderName(''); await loadFolders() }
   const openRenameFolderModal = (folder: Folder) => {
     setRenameFolderModal(folder)
@@ -325,16 +359,22 @@ export default function NotesPage() {
   const pin = async (n = note) => { if (!n) return; const next = noteOf(await api(`/api/v1/notes/${n.id}/${n.is_pinned ? 'unpin' : 'pin'}`, { method: 'POST', body: JSON.stringify({ version: n.version }) })); if (note?.id === next.id) setNote(next); upsert(next) }
   const move = async (nextFolderId: string | null) => { if (!note) return; const n = noteOf(await api(`/api/v1/notes/${note.id}/move`, { method: 'POST', body: JSON.stringify({ folder_id: nextFolderId, version: note.version }) })); setNote(n); upsert(n) }
   const del = async (n = note) => { 
-    if (!n) return; 
+    if (!n || isActionPending) return; 
     isDeleting.current = true;
+    setIsActionPending(true)
     lastDeletedNoteId.current = n.id;
     deletedIds.current.add(n.id);
     try {
       await api(`/api/v1/notes/${n.id}`, { method: 'DELETE', body: JSON.stringify({ version: n.version }) }); 
       setItems((old) => old.filter((x) => x.id !== n.id)); 
       if (note?.id === n.id) { setNote(null); syncNotesUrl() } 
+      showSuccess('Заметка удалена в корзину')
+    } catch (e) {
+      showError(e instanceof Error ? e.message : 'Не удалось удалить заметку')
+      deletedIds.current.delete(n.id)
     } finally {
       isDeleting.current = false;
+      setIsActionPending(false)
       // Clear after a short delay to allow URL to sync
       window.setTimeout(() => { 
         if (lastDeletedNoteId.current === n.id) lastDeletedNoteId.current = null 
@@ -342,41 +382,50 @@ export default function NotesPage() {
     }
   }
   const restore = async () => { 
-    if (!note) return; 
+    if (!note || isActionPending) return; 
     isDeleting.current = true;
+    setIsActionPending(true)
     if (note) deletedIds.current.add(note.id);
     try {
       await api(`/api/v1/notes/${note.id}/restore`, { method: 'POST', body: JSON.stringify({ version: note.version }) }); 
       setItems((old) => old.filter((x) => x.id !== note.id)); 
       setNote(null); 
       syncNotesUrl() 
+      showSuccess('Заметка восстановлена')
+    } catch (e) {
+      showError(e instanceof Error ? e.message : 'Не удалось восстановить заметку')
+      if (note) deletedIds.current.delete(note.id)
     } finally {
       isDeleting.current = false;
+      setIsActionPending(false)
     }
   }
   const hardDelete = async () => { 
-    if (!note) return; 
+    if (!note || isActionPending) return; 
+    console.log('Starting hard delete for note:', note.id);
     isDeleting.current = true;
+    setIsActionPending(true)
     const noteId = note.id;
     deletedIds.current.add(noteId);
     try {
       await api(`/api/v1/notes/${noteId}/hard`, { method: 'DELETE', body: JSON.stringify({ version: note.version }) }); 
-      setErr('')
       setItems((old) => old.filter((x) => x.id !== noteId)); 
       setNote(null); 
       syncNotesUrl() 
+      showSuccess('Заметка удалена навсегда')
     } catch (e) {
       if (isNoteNotFoundError(e)) {
-        setErr('')
         setItems((old) => old.filter((x) => x.id !== noteId))
         setNote(null)
         syncNotesUrl()
       } else {
-        toast.error('Ошибка при удалении заметки');
-        console.error(e);
+        showError('Ошибка при удалении заметки')
+        deletedIds.current.delete(noteId)
+        console.error('Hard delete error:', e);
       }
     } finally {
       isDeleting.current = false;
+      setIsActionPending(false)
     }
   }
   const copyShareText = async (value: string) => {
@@ -759,12 +808,23 @@ export default function NotesPage() {
               )}
               <div style={{ position: 'relative', marginBottom: 10 }}>
                 <MaterialSymbol name="search" size={18} color="#94a3b8" style={{ position: 'absolute', left: 12, top: 9 }} />
-                <input className="search-input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Поиск..." />
+                <input className="search-input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Поиск..." disabled={loading} />
               </div>
-              <button className="primary-btn" onClick={createNote} style={{ width: '100%', justifyContent: 'center' }}>
-                <MaterialSymbol name="add" size={18} />
-                Новая заметка
-              </button>
+              {mode !== 'trash' && (
+                <button 
+                  className="primary-btn" 
+                  onClick={createNote} 
+                  disabled={isActionPending || loading}
+                  style={{ width: '100%', justifyContent: 'center', opacity: (isActionPending || loading) ? 0.7 : 1 }}
+                >
+                  {isActionPending ? (
+                    <div className="animate-spin w-4 h-4 border-2 border-current border-t-transparent rounded-full" />
+                  ) : (
+                    <MaterialSymbol name="add" size={18} />
+                  )}
+                  Новая заметка
+                </button>
+              )}
             </div>
 
             <div style={{ overflowY: 'auto', flex: 1, minHeight: 0, padding: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -774,13 +834,14 @@ export default function NotesPage() {
                   <button
                     key={n.id}
                     onClick={() => void openNote(n.id)}
+                    disabled={isActionPending}
                     style={{
                       width: '100%',
                       border: `1px solid ${isActive ? '#1E88E5' : '#E2E8F0'}`,
                       borderRadius: 14,
                       padding: '14px 16px',
                       background: isActive ? '#F0F7FF' : '#FFFFFF',
-                      cursor: 'pointer',
+                      cursor: isActionPending ? 'default' : 'pointer',
                       textAlign: 'left',
                       display: 'flex',
                       flexDirection: 'column',
@@ -848,23 +909,24 @@ export default function NotesPage() {
                   <div style={{ fontSize: 12, color: c.muted, flex: 1 }}>{saving ? 'Сохранение...' : 'Сохранено'}</div>
                   {mode === 'trash' ? (
                     <div style={{ display: 'flex', gap: 8 }}>
-                      <button className="editor-btn" onClick={() => void restore()}>Восстановить</button>
-                      <button className="editor-btn" onClick={() => void hardDelete()} style={{ color: c.danger }}>Удалить навсегда</button>
+                      <button className="editor-btn" onClick={() => void restore()} disabled={isActionPending} style={{ cursor: isActionPending ? 'not-allowed' : 'pointer' }}>Восстановить</button>
+                      <button className="editor-btn" onClick={() => void hardDelete()} disabled={isActionPending} style={{ color: c.danger, cursor: isActionPending ? 'not-allowed' : 'pointer' }}>Удалить навсегда</button>
                     </div>
                   ) : (
                     <div style={{ display: 'flex', gap: 4 }}>
-                      <button className="action-icon" title="Отправить в чат" onClick={() => setIsChatPickerOpen(true)}><MaterialSymbol name="send" size={18} color={c.muted} /></button>
-                      <button className="action-icon" title="Поделиться ссылкой" onClick={() => void shareNote()}><MaterialSymbol name="share" size={18} color={c.muted} /></button>
-                      <button className="action-icon" onClick={() => void pin()}><MaterialSymbol name={note.is_pinned ? 'push_pin' : 'keep'} size={18} color={note.is_pinned ? c.brand : c.muted} /></button>
+                      <button className="action-icon" title="Отправить в чат" onClick={() => setIsChatPickerOpen(true)} disabled={isActionPending}><MaterialSymbol name="send" size={18} color={c.muted} /></button>
+                      <button className="action-icon" title="Поделиться ссылкой" onClick={() => void shareNote()} disabled={isActionPending}><MaterialSymbol name="share" size={18} color={c.muted} /></button>
+                      <button className="action-icon" onClick={() => void pin()} disabled={isActionPending}><MaterialSymbol name={note.is_pinned ? 'push_pin' : 'keep'} size={18} color={note.is_pinned ? c.brand : c.muted} /></button>
                       <select
                         value={note.folder_id || ''}
+                        disabled={isActionPending}
                         onChange={(e) => void move(e.target.value || null)}
                         style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: '4px 8px', fontSize: 12 }}
                       >
                         <option value="">Без папки</option>
                         {folders.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
                       </select>
-                      <button className="action-icon" onClick={() => void del()}><MaterialSymbol name="delete" size={18} /></button>
+                      <button className="action-icon" onClick={() => void del()} disabled={isActionPending}><MaterialSymbol name="delete" size={18} /></button>
                     </div>
                   )}
                 </div>

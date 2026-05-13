@@ -14,6 +14,7 @@ interface AuthResponseDto {
   token_type?: string
   expires_in?: number
   expires_at?: string
+  must_change_password?: boolean
 }
 
 async function restoreSessionFromAuthCookies(sessionStore: AuthSessionStore): Promise<void> {
@@ -45,6 +46,7 @@ async function restoreSessionFromAuthCookies(sessionStore: AuthSessionStore): Pr
     tokenType: data.token_type || 'Bearer',
     expiresIn,
     expiresAt: data.expires_at || new Date(Date.now() + expiresIn * 1000).toISOString(),
+    mustChangePassword: data.must_change_password,
   })
 }
 
@@ -144,8 +146,10 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />
   }
 
-
-
+  const tokens = sessionStore.getTokens()
+  if (tokens?.mustChangePassword && location.pathname !== '/profile') {
+    return <Navigate to="/profile" replace state={{ mustChangePassword: true }} />
+  }
 
   return children ?? <Outlet />
 }

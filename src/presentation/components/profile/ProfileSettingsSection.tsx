@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import MaterialSymbol from '../../../shared/ui/MaterialSymbol'
 
 interface ProfileSettingsSectionProps {
@@ -35,7 +35,7 @@ export default function ProfileSettingsSection({
   const [showBackupPassword, setShowBackupPassword] = useState(false)
 
   return (
-    <section className="rounded-3xl border border-[#E2E8F0] bg-white p-7 shadow-sm transition-shadow hover:shadow-md">
+    <section id="password-settings-section" className="rounded-3xl border border-[#E2E8F0] bg-white p-7 shadow-sm transition-shadow hover:shadow-md">
       <div className="flex items-center gap-4">
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F1F5F9] text-[#475569]">
           <MaterialSymbol name="security" size={20} color="currentColor" />

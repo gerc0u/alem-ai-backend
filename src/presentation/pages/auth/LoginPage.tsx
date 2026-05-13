@@ -211,7 +211,12 @@ export default function LoginPage() {
         persistPostLoginNotice(result)
         const nextModel = await authController.bootstrap()
         setModel(nextModel)
-        navigate(redirectTo, { replace: true })
+
+        if (result.mustChangePassword) {
+          navigate('/profile', { replace: true, state: { mustChangePassword: true } })
+        } else {
+          navigate(redirectTo, { replace: true })
+        }
       } catch (loginError) {
         setError(getErrorMessage(loginError, 'Не удалось выполнить вход.'))
       } finally {

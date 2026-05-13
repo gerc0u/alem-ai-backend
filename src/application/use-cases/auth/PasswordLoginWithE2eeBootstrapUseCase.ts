@@ -43,6 +43,7 @@ export interface PasswordLoginWithE2eeBootstrapResult {
   backupCreated: boolean
   backupCreationError: string | null
   backupPasswordSource: PasswordLoginBackupPasswordSource
+  mustChangePassword: boolean
 }
 
 export class PasswordLoginWithE2eeBootstrapUseCase {
@@ -202,6 +203,7 @@ export class PasswordLoginWithE2eeBootstrapUseCase {
         backupCreated,
         backupCreationError,
         backupPasswordSource,
+        mustChangePassword: registration.tokens.mustChangePassword ?? false,
       }
     } catch (error) {
       this.sessionStore.clearTokens()

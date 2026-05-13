@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import type { AvailabilityStatus } from '../../../domain/entities/profile-settings/ProfileSettingsModels'
 import { availabilityStatuses } from '../../../domain/entities/profile-settings/ProfileSettingsModels'
 import type {
@@ -21,6 +21,7 @@ import ProfileStatsCard from '../../components/profile/ProfileStatsCard'
 import ProfileUserCard from '../../components/profile/ProfileUserCard'
 import { createProfileController } from '../../profile/createProfileController'
 import type { CurrentProfileViewModel, ProfilePageViewModel } from '../../view-models/ProfileViewModel'
+import MustChangePasswordModal from '../../components/profile/MustChangePasswordModal'
 
 const emptyProfileViewModel: ProfilePageViewModel = {
   user: null,
@@ -78,6 +79,9 @@ const mergeSettingsIntoProfileVm = (
 
 export default function ProfilePage() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const { profileController, profileSettingsController, sessionStore } = useMemo(() => createProfileController(), [])
+
   const [viewModel, setViewModel] = useState<ProfilePageViewModel>(emptyProfileViewModel)
   const [isLoading, setIsLoading] = useState(true)
   const [isRefreshing, setIsRefreshing] = useState(false)
@@ -104,14 +108,37 @@ export default function ProfilePage() {
   const [oldPasswordValue, setOldPasswordValue] = useState('')
   const [newPasswordValue, setNewPasswordValue] = useState('')
   const [backupPasswordValue, setBackupPasswordValue] = useState('')
+  const [mustChangePasswordNotice, setMustChangePasswordNotice] = useState(() => {
+    const fromState = (location.state as { mustChangePassword?: boolean })?.mustChangePassword
+    if (fromState !== undefined) return fromState
 
-  const { profileController, profileSettingsController, sessionStore } = useMemo(() => createProfileController(), [])
+    return sessionStore.getTokens()?.mustChangePassword ?? false
+  })
 
   const handleSessionExpired = useCallback(() => {
     sessionStore.clearTokens()
     const basename = (import.meta.env.BASE_URL || '/web/').replace(/\/$/, '');
     navigate(`${basename}/login`, { replace: true, state: { from: '/profile' } });
   }, [navigate, sessionStore])
+
+  const handleLogout = useCallback(async () => {
+    try {
+      await profileSettingsController.logout()
+    } catch (e) {
+      console.warn('Logout failed', e)
+    } finally {
+      handleSessionExpired()
+    }
+  }, [handleSessionExpired, profileSettingsController])
+
+  const handleSkipMustChangePassword = useCallback(async () => {
+    try {
+      await profileSettingsController.completeOnboarding()
+      setMustChangePasswordNotice(false)
+    } catch (e) {
+      setToastError(getErrorMessage(e, 'Не удалось пропустить смену пароля'))
+    }
+  }, [profileSettingsController])
 
   useEffect(() => {
     if (!toast) return
@@ -253,26 +280,36 @@ export default function ProfilePage() {
     }
   }, [handleSessionExpired, profileSettingsController])
 
-  const handlePasswordSubmit = useCallback(async () => {
+  const handlePasswordSubmit = useCallback(async (customOld?: string, customNew?: string) => {
     setPasswordError('')
     setToastError('')
     setToastWarning('')
 
-    if (!oldPasswordValue) {
+    const oldPass = customOld ?? oldPasswordValue
+    const newPass = customNew ?? newPasswordValue
+
+    if (!oldPass) {
       setPasswordError('Введите текущий пароль.')
       return
     }
 
-    if (newPasswordValue.length < 8) {
+    if (newPass.length < 8) {
       setPasswordError('Новый пароль должен содержать минимум 8 символов.')
       return
     }
 
     setIsPasswordSaving(true)
     try {
-      const result = await profileSettingsController.changePassword(oldPasswordValue, newPasswordValue)
-      setOldPasswordValue('')
-      setNewPasswordValue('')
+      const result = await profileSettingsController.changePassword(oldPass, newPass)
+      
+      const tokens = sessionStore.getTokens()
+      if (tokens) {
+        sessionStore.setTokens({ ...tokens, mustChangePassword: false })
+      }
+      setMustChangePasswordNotice(false)
+
+      if (!customOld) setOldPasswordValue('')
+      if (!customNew) setNewPasswordValue('')
 
       if (!result.backupRotated) {
         setToastWarning(
@@ -283,6 +320,7 @@ export default function ProfilePage() {
       }
 
       setToast('Пароль успешно изменен.')
+      setMustChangePasswordNotice(false)
     } catch (error) {
       if (isUnauthorizedError(error)) {
         handleSessionExpired()
@@ -292,10 +330,11 @@ export default function ProfilePage() {
       const message = getPasswordErrorMessage(error)
       setPasswordError(message)
       setToastError(message)
+      throw error // Re-throw for modal handling if needed
     } finally {
       setIsPasswordSaving(false)
     }
-  }, [handleSessionExpired, newPasswordValue, oldPasswordValue, profileSettingsController])
+  }, [handleSessionExpired, newPasswordValue, oldPasswordValue, profileSettingsController, sessionStore])
 
   const handleBackupSyncSubmit = useCallback(async () => {
     setBackupSyncError('')
@@ -722,6 +761,18 @@ export default function ProfilePage() {
           </div>
         ) : null}
       </div>
+
+      {mustChangePasswordNotice ? (
+        <MustChangePasswordModal
+          isSaving={isPasswordSaving}
+          error={passwordError}
+          onConfirm={async (oldPass, newPass) => {
+            await handlePasswordSubmit(oldPass, newPass)
+          }}
+          onLogout={handleLogout}
+          onSkip={handleSkipMustChangePassword}
+        />
+      ) : null}
 
       {toast ? <AppToast variant="success" message={toast} onClose={() => setToast('')} /> : null}
       {toastError ? <AppToast variant="error" message={toastError} onClose={() => setToastError('')} /> : null}

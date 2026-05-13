@@ -3652,7 +3652,7 @@ export default function MessengerPageContent() {
                   readByCount: 0,
                   deliveredCount: 0,
                   isRead: post.isViewed,
-                  reactions: [],
+                  reactions: post.reactions || [],
                 }) as ChatMessage,
             ),
             count: posts.length,
@@ -3788,7 +3788,7 @@ export default function MessengerPageContent() {
                 readByCount: 0,
                 deliveredCount: 0,
                 isRead: post.isViewed,
-                reactions: [],
+                reactions: post.reactions || [],
               }) as ChatMessage,
           ),
           count: posts.length,
@@ -4638,9 +4638,17 @@ export default function MessengerPageContent() {
               senderAvatar: post.author_avatar || null,
               originalSenderFullName: null,
               readByCount: 0,
-              deliveredCount: 0,
                isRead: post.is_viewed,
-               reactions: [],
+                reactions: (post.reactions ?? []).map((r) => ({
+                  reaction: r.reaction,
+                  count: r.count,
+                  users: (r.users ?? []).map((u) => ({
+                    id: u.id,
+                    fullName: u.full_name,
+                    avatar: normalizeBackendAssetUrl(u.avatar) ?? u.avatar ?? null,
+                  })),
+                  reacted: r.reacted,
+                })),
              }
 
              const messageView = await toMessageView(rawMessage, current.id, cryptoRef.current)
@@ -7766,7 +7774,7 @@ export default function MessengerPageContent() {
                       textOverflow: 'ellipsis',
                     }}
                   >
-                    {activePinnedMessageView?.text?.trim() || 'Закрепленное сообщение'}
+                    {activePinnedMessageView?.text?.trim() || activePinnedMessage?.content?.trim() || 'Закрепленное сообщение'}
                   </div>
                 </button>
                 <button
@@ -9859,16 +9867,18 @@ export default function MessengerPageContent() {
               Изменить
             </button>
           ) : null}
-          <button type="button" onClick={() => { closeMessageContextMenu(); toggleMessageSelection(contextMenuMessage.raw.id, true) }} style={{ width: '100%', height: 42, borderRadius: 12, border: 'none', background: 'transparent', color: '#F4F6FB', display: 'flex', alignItems: 'center', gap: 12, padding: '0 12px', cursor: 'pointer', textAlign: 'left', fontSize: 14, fontWeight: 600 }}>
-            <MS name="check" size={18} color="#F4F6FB" />
-            Выбрать
-          </button>
-          <div style={{ height: 1, background: 'rgba(255,255,255,0.08)', margin: '6px 4px' }} />
           {canManageChannelPosts && (
-            <button type="button" onClick={() => { setDeleteTargetMessageIds([contextMenuMessage.raw.id]); closeMessageContextMenu(); setIsDeleteConfirmOpen(true) }} style={{ width: '100%', height: 42, borderRadius: 12, border: 'none', background: 'transparent', color: '#FF6767', display: 'flex', alignItems: 'center', gap: 12, padding: '0 12px', cursor: 'pointer', textAlign: 'left', fontSize: 14, fontWeight: 600 }}>
-              <MS name="delete" size={18} color="#FF6767" />
-              Удалить
-            </button>
+            <>
+              <button type="button" onClick={() => { closeMessageContextMenu(); toggleMessageSelection(contextMenuMessage.raw.id, true) }} style={{ width: '100%', height: 42, borderRadius: 12, border: 'none', background: 'transparent', color: '#F4F6FB', display: 'flex', alignItems: 'center', gap: 12, padding: '0 12px', cursor: 'pointer', textAlign: 'left', fontSize: 14, fontWeight: 600 }}>
+                <MS name="check" size={18} color="#F4F6FB" />
+                Выбрать
+              </button>
+              <div style={{ height: 1, background: 'rgba(255,255,255,0.08)', margin: '6px 4px' }} />
+              <button type="button" onClick={() => { setDeleteTargetMessageIds([contextMenuMessage.raw.id]); closeMessageContextMenu(); setIsDeleteConfirmOpen(true) }} style={{ width: '100%', height: 42, borderRadius: 12, border: 'none', background: 'transparent', color: '#FF6767', display: 'flex', alignItems: 'center', gap: 12, padding: '0 12px', cursor: 'pointer', textAlign: 'left', fontSize: 14, fontWeight: 600 }}>
+                <MS name="delete" size={18} color="#FF6767" />
+                Удалить
+              </button>
+            </>
           )}
         </div>
       ) : null}

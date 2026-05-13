@@ -154,6 +154,8 @@ export interface PinnedMessage {
   messageId: string
   pinnedBy: number
   position: number
+  content: string
+  type: MessageType
   createdAt: string
 }
 

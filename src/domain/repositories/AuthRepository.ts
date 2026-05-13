@@ -15,4 +15,5 @@ export interface AuthRepository {
   getE2eeBackup(accessToken?: string): Promise<E2eeKeyBackup | null>
   saveE2eeBackup(input: SaveE2eeKeyBackupInput, accessToken: string): Promise<void>
   registerWebDevice(input: RegisterWebDeviceInput, accessToken: string): Promise<RegisterWebDeviceResult>
+  completeOnboarding(): Promise<void>
 }
