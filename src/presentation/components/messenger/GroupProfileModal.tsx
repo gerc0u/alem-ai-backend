@@ -379,7 +379,7 @@ export default function GroupProfileModal({
                                 type="button"
                                 onClick={() => onUpdateGroupMemberRole(member.id, member.role === 'admin' ? 'member' : 'admin')}
                                 style={{ width: 34, height: 34, borderRadius: 10, border: 'none', background: '#F1F5F9', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
-                                title={member.role === 'admin' ? "Разжаловать" : "Назначить админом"}
+                                title={member.role === 'admin' ? "Назначить участником" : "Назначить админом"}
                               >
                                 <MS name={member.role === 'admin' ? "arrow_downward" : "arrow_upward"} size={18} color={C.blue} />
                               </button>

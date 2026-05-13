@@ -812,6 +812,15 @@ export default function MessengerPageContent() {
     return null
   }, [activeChatId, chats, myChannels, globalChannelResults, toChannelListItem, resolvedChannel])
 
+  const canManageChannelPosts = useMemo(() => {
+    if (!activeChat || activeChat.chat.type !== 'channel') {
+      return true
+    }
+    const role = channelDetails?.myRole
+    return role === 'admin' || role === 'owner'
+  }, [activeChat, channelDetails])
+
+
   const currentUserFirstName = useMemo(() => {
     const source = currentUser?.name?.trim()
     if (!source) {
@@ -3034,7 +3043,10 @@ export default function MessengerPageContent() {
         }),
       )
       try {
-        const serverReactions = await chatRepository.addReaction(messageId, reaction)
+        const serverReactions =
+          activeChat?.chat.type === 'channel'
+            ? await channelRepository.addReaction(messageId, reaction)
+            : await chatRepository.addReaction(messageId, reaction)
         setMessages((prev) =>
           prev.map((msg) => (msg.raw.id === messageId ? { ...msg, raw: { ...msg.raw, reactions: serverReactions } } : msg)),
         )
@@ -3042,7 +3054,7 @@ export default function MessengerPageContent() {
         // При ошибке сервер пришлёт message_reactions_updated через WS
       }
     },
-    [chatRepository, currentUser],
+    [activeChat?.chat.type, channelRepository, chatRepository, currentUser],
   )
 
   const handleRemoveReaction = useCallback(
@@ -3064,7 +3076,10 @@ export default function MessengerPageContent() {
         }),
       )
       try {
-        const serverReactions = await chatRepository.removeReaction(messageId, reaction)
+        const serverReactions =
+          activeChat?.chat.type === 'channel'
+            ? await channelRepository.removeReaction(messageId, reaction)
+            : await chatRepository.removeReaction(messageId, reaction)
         setMessages((prev) =>
           prev.map((msg) => (msg.raw.id === messageId ? { ...msg, raw: { ...msg.raw, reactions: serverReactions } } : msg)),
         )
@@ -3072,7 +3087,7 @@ export default function MessengerPageContent() {
         // При ошибке сервер пришлёт message_reactions_updated через WS
       }
     },
-    [chatRepository, currentUser],
+    [activeChat?.chat.type, channelRepository, chatRepository, currentUser],
   )
 
   const toggleMessageSelection = useCallback((messageId: string, additive = false) => {
@@ -3095,6 +3110,11 @@ export default function MessengerPageContent() {
     setMessageActionError('')
   }, [])
 
+  const getMessageById = useCallback(
+    (messageId: string) => messages.find((message) => message.raw.id === messageId) ?? null,
+    [messages],
+  )
+
   const openMessageContextMenu = useCallback((event: ReactMouseEvent<HTMLDivElement>, messageId: string) => {
     if (activeChatId === 'smart-agent') {
       event.preventDefault()
@@ -3103,8 +3123,24 @@ export default function MessengerPageContent() {
     event.preventDefault()
     event.stopPropagation()
     setMessageActionError('')
+
+    const targetMsg = getMessageById(messageId)
+    const isOwner = targetMsg?.raw.senderId === currentUser?.id
+
+    // Estimate menu height based on visible items
+    let estimatedHeight = 160 // Base height (reactions + padding + select)
+    if (canManageChannelPosts) {
+      estimatedHeight += 42 * 3 // Admin actions (Pin, Reply, Delete)
+      if (isOwner) {
+        estimatedHeight += 42 * 2 // Owner actions (Viewers, Edit)
+      }
+    }
+    if (targetMsg?.attachment?.url || targetMsg?.raw.attachmentUrl) {
+      estimatedHeight += 42 // Download action
+    }
+
     const menuWidth = 220
-    const menuHeight = 440
+    const menuHeight = estimatedHeight
 
     const x = Math.max(12, Math.min(event.clientX, window.innerWidth - menuWidth - 12))
     let y = event.clientY
@@ -3117,12 +3153,7 @@ export default function MessengerPageContent() {
       x,
       y,
     })
-  }, [])
-
-  const getMessageById = useCallback(
-    (messageId: string) => messages.find((message) => message.raw.id === messageId) ?? null,
-    [messages],
-  )
+  }, [activeChatId, canManageChannelPosts, currentUser?.id, getMessageById])
 
   const scrollToMessageById = useCallback((messageId: string) => {
     const targetNode = messageItemRefs.current[messageId]
@@ -3291,7 +3322,9 @@ export default function MessengerPageContent() {
     setMessageActionError('')
 
     try {
-      if (targetIds.length === 1) {
+      if (activeChat?.chat.type === 'channel') {
+        await Promise.all(targetIds.map((id) => channelRepository.deletePost(id)))
+      } else if (targetIds.length === 1) {
         await chatRepository.deleteMessage(targetIds[0])
       } else {
         await chatRepository.deleteMessages(targetIds)
@@ -3305,7 +3338,7 @@ export default function MessengerPageContent() {
     } finally {
       setIsMessageActionLoading(false)
     }
-  }, [chatRepository, deleteTargetMessageIds, removeMessagesFromState, selectedMessageViews])
+  }, [activeChat?.chat.type, channelRepository, chatRepository, deleteTargetMessageIds, removeMessagesFromState, selectedMessageViews])
 
   const handleEditSelectedMessage = useCallback((messageId?: string) => {
     const targetMessage = messageId ? getMessageById(messageId) : selectedMessage
@@ -3333,8 +3366,12 @@ export default function MessengerPageContent() {
     setMessageActionError('')
 
     try {
-      await chatRepository.editMessage(editTargetMessage.raw.id, editDraft.trim())
       const editedContent = editDraft.trim()
+      if (activeChat?.chat.type === 'channel') {
+        await channelRepository.editPost(editTargetMessage.raw.id, editedContent)
+      } else {
+        await chatRepository.editMessage(editTargetMessage.raw.id, editedContent)
+      }
       setMessages((prev) =>
         prev.map((message) =>
           message.raw.id === editTargetMessage.raw.id
@@ -3360,7 +3397,7 @@ export default function MessengerPageContent() {
     } finally {
       setIsMessageActionLoading(false)
     }
-  }, [chatRepository, editDraft, editTargetMessage, updateChatPreviewForEditedMessage])
+  }, [activeChat?.chat.type, channelRepository, chatRepository, editDraft, editTargetMessage, updateChatPreviewForEditedMessage])
   const handleTogglePinMessage = useCallback(async (messageId?: string) => {
     const targetMessage = messageId ? getMessageById(messageId) : selectedMessage
     if (!activeChat || !targetMessage) {
@@ -3371,7 +3408,9 @@ export default function MessengerPageContent() {
     setMessageActionError('')
 
     try {
-      if (pinnedMessageIds.has(targetMessage.raw.id)) {
+      if (activeChat.chat.type === 'channel') {
+        await channelRepository.pinPost(targetMessage.raw.id, !pinnedMessageIds.has(targetMessage.raw.id))
+      } else if (pinnedMessageIds.has(targetMessage.raw.id)) {
         await chatRepository.unpinMessage(activeChat.chat.id, activeChat.chat.type, targetMessage.raw.id)
       } else {
         await chatRepository.pinMessage(activeChat.chat.id, activeChat.chat.type, targetMessage.raw.id)
@@ -3383,7 +3422,7 @@ export default function MessengerPageContent() {
     } finally {
       setIsMessageActionLoading(false)
     }
-  }, [activeChat, chatRepository, getMessageById, loadPinnedMessages, pinnedMessageIds, selectedMessage])
+  }, [activeChat, channelRepository, chatRepository, getMessageById, loadPinnedMessages, pinnedMessageIds, selectedMessage])
 
   const handleUnpinAllPinnedMessages = useCallback(async () => {
     if (!activeChat || pinnedMessages.length === 0) {
@@ -3419,7 +3458,10 @@ export default function MessengerPageContent() {
     setMessageActionError('')
 
     try {
-      const viewers = await chatRepository.getMessageViewers(targetMessage.raw.id)
+      const viewers =
+        activeChat?.chat.type === 'channel'
+          ? await channelRepository.getPostViewers(targetMessage.raw.id)
+          : await chatRepository.getMessageViewers(targetMessage.raw.id)
       setMessageViewers(viewers)
       setIsViewersModalOpen(true)
     } catch (actionError) {
@@ -3427,7 +3469,7 @@ export default function MessengerPageContent() {
     } finally {
       setIsMessageActionLoading(false)
     }
-  }, [chatRepository, getMessageById, selectedMessage])
+  }, [activeChat?.chat.type, channelRepository, chatRepository, getMessageById, selectedMessage])
 
   const downloadMessageAsset = useCallback((targetMessage: MessageView | null) => {
     if (!targetMessage) {
@@ -7652,12 +7694,18 @@ export default function MessengerPageContent() {
                 </div>
                 <div style={{ flex: 1 }} />
                 <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                  <button type="button" onClick={() => setIsDeleteConfirmOpen(true)} disabled={isMessageActionLoading} style={{ width: 40, height: 40, borderRadius: 12, border: 'none', background: 'transparent', color: C.red, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }} title="Удалить"><MS name="delete" size={18} color={C.red} /></button>
+                  {canManageChannelPosts && (
+                    <button type="button" onClick={() => setIsDeleteConfirmOpen(true)} disabled={isMessageActionLoading} style={{ width: 40, height: 40, borderRadius: 12, border: 'none', background: 'transparent', color: C.red, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }} title="Удалить"><MS name="delete" size={18} color={C.red} /></button>
+                  )}
                   {selectedMessageViews.length === 1 ? (
                     <>
-                      <button type="button" onClick={() => void handleTogglePinMessage()} disabled={isMessageActionLoading} style={{ width: 40, height: 40, borderRadius: 12, border: 'none', background: selectedMessage && pinnedMessageIds.has(selectedMessage.raw.id) ? 'rgba(255,255,255,0.72)' : 'transparent', color: selectedMessage && pinnedMessageIds.has(selectedMessage.raw.id) ? C.blue : C.ink, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }} title={selectedMessage && pinnedMessageIds.has(selectedMessage.raw.id) ? 'Открепить' : 'Закрепить'}><PinnedIcon size={18} color={selectedMessage && pinnedMessageIds.has(selectedMessage.raw.id) ? C.blue : C.ink} /></button>
-                      <button type="button" onClick={() => void handleLoadMessageViewers()} disabled={isMessageActionLoading} style={{ width: 40, height: 40, borderRadius: 12, border: 'none', background: 'transparent', color: C.ink, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }} title="Прочитали"><MS name="visibility" size={18} color={C.ink} /></button>
-                      {selectedMessage?.raw.senderId === currentUser?.id && selectedMessage?.kind === 'text' ? (
+                      {canManageChannelPosts && (
+                        <button type="button" onClick={() => void handleTogglePinMessage()} disabled={isMessageActionLoading} style={{ width: 40, height: 40, borderRadius: 12, border: 'none', background: selectedMessage && pinnedMessageIds.has(selectedMessage.raw.id) ? 'rgba(255,255,255,0.72)' : 'transparent', color: selectedMessage && pinnedMessageIds.has(selectedMessage.raw.id) ? C.blue : C.ink, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }} title={selectedMessage && pinnedMessageIds.has(selectedMessage.raw.id) ? 'Открепить' : 'Закрепить'}><PinnedIcon size={18} color={selectedMessage && pinnedMessageIds.has(selectedMessage.raw.id) ? C.blue : C.ink} /></button>
+                      )}
+                      {canManageChannelPosts && (
+                        <button type="button" onClick={() => void handleLoadMessageViewers()} disabled={isMessageActionLoading} style={{ width: 40, height: 40, borderRadius: 12, border: 'none', background: 'transparent', color: C.ink, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }} title="Прочитали"><MS name="visibility" size={18} color={C.ink} /></button>
+                      )}
+                      {canManageChannelPosts && selectedMessage?.raw.senderId === currentUser?.id && selectedMessage?.kind === 'text' ? (
                         <button type="button" onClick={() => void handleEditSelectedMessage()} disabled={isMessageActionLoading} style={{ width: 40, height: 40, borderRadius: 12, border: 'none', background: 'transparent', color: C.ink, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }} title="Изменить"><MS name="edit" size={18} color={C.ink} /></button>
                       ) : null}
                     </>
@@ -7892,7 +7940,7 @@ export default function MessengerPageContent() {
                           theme={messageBubbleTheme} 
                           onReact={handleAddReaction} 
                           onUnreact={handleRemoveReaction} 
-                          onReply={isSmartAgentChat ? undefined : () => {
+                          onReply={!canManageChannelPosts || isSmartAgentChat ? undefined : () => {
                             setReplyTarget({
                               id: msg.raw.id,
                               senderId: msg.raw.senderId,
@@ -9765,31 +9813,35 @@ export default function MessengerPageContent() {
               )
             })}
           </div>
-          <button type="button" onClick={() => { closeMessageContextMenu(); void handleTogglePinMessage(contextMenuMessage.raw.id) }} style={{ width: '100%', height: 42, borderRadius: 12, border: 'none', background: 'transparent', color: '#F4F6FB', display: 'flex', alignItems: 'center', gap: 12, padding: '0 12px', cursor: 'pointer', textAlign: 'left', fontSize: 14, fontWeight: 600 }}>
-            <PinnedIcon size={18} color="#F4F6FB" />
-            {pinnedMessageIds.has(contextMenuMessage.raw.id) ? 'Открепить' : 'Закрепить'}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              closeMessageContextMenu()
-              setReplyTarget({
-                id: contextMenuMessage.raw.id,
-                senderId: contextMenuMessage.raw.senderId,
-                senderFullName: contextMenuMessage.senderLabel,
-                content: contextMenuMessage.text,
-                type: contextMenuMessage.raw.type,
-                attachmentUrl: contextMenuMessage.raw.attachmentUrl,
-                attachmentType: contextMenuMessage.raw.attachmentType,
-              })
-              messageInputRef.current?.focus()
-            }}
-            style={{ width: '100%', height: 42, borderRadius: 12, border: 'none', background: 'transparent', color: '#F4F6FB', display: 'flex', alignItems: 'center', gap: 12, padding: '0 12px', cursor: 'pointer', textAlign: 'left', fontSize: 14, fontWeight: 600 }}
-          >
-            <MS name="arrow_back" size={18} color="#F4F6FB" />
-            Ответить
-          </button>
-          {contextMenuMessage.raw.senderId === currentUser?.id && (
+          {canManageChannelPosts && (
+            <>
+              <button type="button" onClick={() => { closeMessageContextMenu(); void handleTogglePinMessage(contextMenuMessage.raw.id) }} style={{ width: '100%', height: 42, borderRadius: 12, border: 'none', background: 'transparent', color: '#F4F6FB', display: 'flex', alignItems: 'center', gap: 12, padding: '0 12px', cursor: 'pointer', textAlign: 'left', fontSize: 14, fontWeight: 600 }}>
+                <PinnedIcon size={18} color="#F4F6FB" />
+                {pinnedMessageIds.has(contextMenuMessage.raw.id) ? 'Открепить' : 'Закрепить'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  closeMessageContextMenu()
+                  setReplyTarget({
+                    id: contextMenuMessage.raw.id,
+                    senderId: contextMenuMessage.raw.senderId,
+                    senderFullName: contextMenuMessage.senderLabel,
+                    content: contextMenuMessage.text,
+                    type: contextMenuMessage.raw.type,
+                    attachmentUrl: contextMenuMessage.raw.attachmentUrl,
+                    attachmentType: contextMenuMessage.raw.attachmentType,
+                  })
+                  messageInputRef.current?.focus()
+                }}
+                style={{ width: '100%', height: 42, borderRadius: 12, border: 'none', background: 'transparent', color: '#F4F6FB', display: 'flex', alignItems: 'center', gap: 12, padding: '0 12px', cursor: 'pointer', textAlign: 'left', fontSize: 14, fontWeight: 600 }}
+              >
+                <MS name="arrow_back" size={18} color="#F4F6FB" />
+                Ответить
+              </button>
+            </>
+          )}
+          {canManageChannelPosts && contextMenuMessage.raw.senderId === currentUser?.id && (
             <button type="button" onClick={() => { closeMessageContextMenu(); void handleLoadMessageViewers(contextMenuMessage.raw.id) }} style={{ width: '100%', height: 42, borderRadius: 12, border: 'none', background: 'transparent', color: '#F4F6FB', display: 'flex', alignItems: 'center', gap: 12, padding: '0 12px', cursor: 'pointer', textAlign: 'left', fontSize: 14, fontWeight: 600 }}>
               <MS name="visibility" size={18} color="#F4F6FB" />
               Прочитали
@@ -9801,7 +9853,7 @@ export default function MessengerPageContent() {
               Скачать
             </button>
           ) : null}
-          {contextMenuMessage.raw.senderId === currentUser?.id && contextMenuMessage.kind === 'text' ? (
+          {canManageChannelPosts && contextMenuMessage.raw.senderId === currentUser?.id && contextMenuMessage.kind === 'text' ? (
             <button type="button" onClick={() => { closeMessageContextMenu(); handleEditSelectedMessage(contextMenuMessage.raw.id) }} style={{ width: '100%', height: 42, borderRadius: 12, border: 'none', background: 'transparent', color: '#F4F6FB', display: 'flex', alignItems: 'center', gap: 12, padding: '0 12px', cursor: 'pointer', textAlign: 'left', fontSize: 14, fontWeight: 600 }}>
               <MS name="edit" size={18} color="#F4F6FB" />
               Изменить
@@ -9812,10 +9864,12 @@ export default function MessengerPageContent() {
             Выбрать
           </button>
           <div style={{ height: 1, background: 'rgba(255,255,255,0.08)', margin: '6px 4px' }} />
-          <button type="button" onClick={() => { setDeleteTargetMessageIds([contextMenuMessage.raw.id]); closeMessageContextMenu(); setIsDeleteConfirmOpen(true) }} style={{ width: '100%', height: 42, borderRadius: 12, border: 'none', background: 'transparent', color: '#FF6767', display: 'flex', alignItems: 'center', gap: 12, padding: '0 12px', cursor: 'pointer', textAlign: 'left', fontSize: 14, fontWeight: 600 }}>
-            <MS name="delete" size={18} color="#FF6767" />
-            Удалить
-          </button>
+          {canManageChannelPosts && (
+            <button type="button" onClick={() => { setDeleteTargetMessageIds([contextMenuMessage.raw.id]); closeMessageContextMenu(); setIsDeleteConfirmOpen(true) }} style={{ width: '100%', height: 42, borderRadius: 12, border: 'none', background: 'transparent', color: '#FF6767', display: 'flex', alignItems: 'center', gap: 12, padding: '0 12px', cursor: 'pointer', textAlign: 'left', fontSize: 14, fontWeight: 600 }}>
+              <MS name="delete" size={18} color="#FF6767" />
+              Удалить
+            </button>
+          )}
         </div>
       ) : null}
 

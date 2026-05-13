@@ -221,14 +221,14 @@ function DashboardServiceCube({
       aria-label={svc.label}
       style={{
         width: 140,
-        height: 140,
+        height: 160,
         flexShrink: 0,
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
         gap: 8,
-        padding: '12px 10px 10px',
+        padding: '14px 10px 14px',
         background: T.n50,
         border: `1px solid ${T.n200}`,
         borderRadius: T.rLg,
@@ -256,8 +256,8 @@ function DashboardServiceCube({
     >
       <div
         style={{
-          width: 80,
-          height: 80,
+          width: 74,
+          height: 74,
           borderRadius: T.rMd,
           background: bg,
           display: 'flex',
@@ -273,14 +273,14 @@ function DashboardServiceCube({
             src={svc.appPhoto}
             alt=""
             style={{
-              width: '92%',
-              height: '92%',
+              width: '88%',
+              height: '88%',
               objectFit: 'contain',
               objectPosition: 'center',
             }}
           />
         ) : (
-          <MaterialSymbol name={svc.icon} size={36} color={accent} />
+          <MaterialSymbol name={svc.icon} size={32} color={accent} />
         )}
       </div>
       <span
@@ -291,7 +291,7 @@ function DashboardServiceCube({
           textAlign: 'center',
           lineHeight: 1.3,
           display: '-webkit-box',
-          WebkitLineClamp: 2,
+          WebkitLineClamp: 3,
           WebkitBoxOrient: 'vertical',
           overflow: 'hidden',
           maxWidth: '100%',

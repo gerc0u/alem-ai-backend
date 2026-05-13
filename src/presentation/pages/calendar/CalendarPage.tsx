@@ -359,20 +359,46 @@ const normalizeFormForAllDay = (form: EventFormState): EventFormState => {
 
 const getTimezoneOffsetMinutes = (): number => -new Date().getTimezoneOffset()
 
-const layoutDayEvents = (events: CalendarEventViewModel[]): PositionedEvent[] => {
+const layoutDayEvents = (events: CalendarEventViewModel[], dayKey: string, activeEdit?: ActiveCalendarEdit | null): PositionedEvent[] => {
+  const dayStart = parseDayKey(dayKey).getTime()
+  const dayEnd = dayStart + 24 * 60 * 60 * 1000
+
   const timed = events
     .filter((event) => !event.isAllDay)
     .map((event) => {
-      const start = toMinutesOfDay(event.startTime, 0)
-      const rawEnd = toMinutesOfDay(event.endTime, start + 60)
-      const end = Math.max(start + 15, rawEnd)
+      const isEditing = activeEdit?.occurrenceKey === toOccurrenceKey(event)
+      
+      let startMinutes: number
+      let endMinutes: number
+
+      if (isEditing && activeEdit) {
+        // If we're editing, the draft times are already day-relative (0-1440)
+        // unless it's a multi-day event that was moved. 
+        // But for now let's use draft times if day matches.
+        if (activeEdit.draftDayKey === dayKey) {
+          startMinutes = activeEdit.draftStartMinutes
+          endMinutes = activeEdit.draftEndMinutes
+        } else {
+          // If moved to another day, don't render on this day
+          return null
+        }
+      } else {
+        const eventStart = new Date(event.startTime).getTime()
+        const eventEnd = new Date(event.endTime).getTime()
+
+        startMinutes = eventStart < dayStart ? 0 : (eventStart - dayStart) / (1000 * 60)
+        endMinutes = eventEnd > dayEnd ? 24 * 60 : (eventEnd - dayStart) / (1000 * 60)
+      }
+
+      if (startMinutes >= endMinutes) return null
 
       return {
         event,
-        start: Math.max(0, Math.min(start, 24 * 60 - 15)),
-        end: Math.max(15, Math.min(end, 24 * 60)),
+        start: Math.max(0, Math.min(startMinutes, 24 * 60 - 15)),
+        end: Math.max(15, Math.min(endMinutes, 24 * 60)),
       }
     })
+    .filter((item): item is NonNullable<typeof item> => item !== null)
     .sort((a, b) => a.start - b.start)
 
   const laneEnds: number[] = []
@@ -667,7 +693,11 @@ export default function CalendarPage() {
       pointerEvent: React.PointerEvent,
       calendarEvent: CalendarEventViewModel,
       mode: ActiveCalendarEdit['mode'],
+      clickedDayKey?: string,
     ) => {
+      const targetDayKey = clickedDayKey || calendarEvent.dayKey
+      const dayStart = parseDayKey(targetDayKey).getTime()
+      const dayEnd = dayStart + 24 * 60 * 60 * 1000
       if (isReadOnlyExternalCalendar) {
         return
       }
@@ -695,8 +725,11 @@ export default function CalendarPage() {
       pointerEvent.preventDefault()
       pointerEvent.stopPropagation()
 
-      const originalStartMinutes = toMinutesOfDay(calendarEvent.startTime, 0)
-      const originalEndMinutes = Math.max(originalStartMinutes + 15, toMinutesOfDay(calendarEvent.endTime, originalStartMinutes + 60))
+      const eventStart = new Date(calendarEvent.startTime).getTime()
+      const eventEnd = new Date(calendarEvent.endTime).getTime()
+
+      const originalStartMinutes = eventStart < dayStart ? 0 : (eventStart - dayStart) / (1000 * 60)
+      const originalEndMinutes = eventEnd > dayEnd ? 24 * 60 : (eventEnd - dayStart) / (1000 * 60)
 
       setActiveEdit({
         event: calendarEvent,
@@ -704,8 +737,8 @@ export default function CalendarPage() {
         mode,
         startClientY: pointerEvent.clientY,
         startClientX: pointerEvent.clientX,
-        originalDayKey: calendarEvent.dayKey,
-        draftDayKey: calendarEvent.dayKey,
+        originalDayKey: targetDayKey,
+        draftDayKey: targetDayKey,
         originalStartMinutes,
         originalEndMinutes,
         draftStartMinutes: originalStartMinutes,
@@ -1076,9 +1109,27 @@ export default function CalendarPage() {
 
   const eventsByDayKey = useMemo(() => {
     return filteredEvents.reduce<Record<string, CalendarEventViewModel[]>>((acc, event) => {
-      const bucket = acc[event.dayKey] ?? []
-      bucket.push(event)
-      acc[event.dayKey] = bucket
+      const start = new Date(event.startTime)
+      const end = new Date(event.endTime)
+      
+      let current = toStartOfDay(start)
+      const last = toStartOfDay(end)
+      
+      // Ensure we at least add it to the primary dayKey if dates are weird
+      if (current > last) {
+        const bucket = acc[event.dayKey] ?? []
+        bucket.push(event)
+        acc[event.dayKey] = bucket
+        return acc
+      }
+
+      while (current <= last) {
+        const key = toDayKey(current)
+        const bucket = acc[key] ?? []
+        bucket.push(event)
+        acc[key] = bucket
+        current = addDays(current, 1)
+      }
       return acc
     }, {})
   }, [filteredEvents])
@@ -1109,10 +1160,10 @@ export default function CalendarPage() {
   const positionedByDay = useMemo(() => {
     const map: Record<string, PositionedEvent[]> = {}
     for (const dayKey of visibleDayKeys) {
-      map[dayKey] = layoutDayEvents(eventsByDayKey[dayKey] ?? [])
+      map[dayKey] = layoutDayEvents(eventsByDayKey[dayKey] ?? [], dayKey, activeEdit)
     }
     return map
-  }, [eventsByDayKey, visibleDayKeys])
+  }, [activeEdit, eventsByDayKey, visibleDayKeys])
 
   const allDayEventsByDay = useMemo(() => {
     const map: Record<string, CalendarEventViewModel[]> = {}
@@ -2009,26 +2060,16 @@ export default function CalendarPage() {
                                 const widthPercent = 100 / item.lanes
                                 const leftPercent = item.lane * widthPercent
                                 const isEditing = activeEdit?.occurrenceKey === toOccurrenceKey(item.event)
-                                const movedToAnotherDay =
-                                  Boolean(isEditing) &&
-                                  activeEdit?.mode === 'move' &&
-                                  activeEdit?.draftDayKey !== dayKey
-                                if (movedToAnotherDay) {
-                                  return null
-                                }
-                                const renderStartMinutes = isEditing ? activeEdit.draftStartMinutes : toMinutesOfDay(item.event.startTime, 0)
-                                const renderEndMinutes = isEditing ? activeEdit.draftEndMinutes : Math.max(renderStartMinutes + 15, toMinutesOfDay(item.event.endTime, renderStartMinutes + 60))
-                                const renderTop = (renderStartMinutes / 60) * HOUR_ROW_HEIGHT
-                                const renderHeight = ((renderEndMinutes - renderStartMinutes) / 60) * HOUR_ROW_HEIGHT
+                                
                                 return (
                                   <article
-                                    key={`${item.event.id}-${item.event.startTime}-${item.event.dayKey}`}
+                                    key={`${dayKey}__${item.event.id}__${item.event.startTime}`}
                                     draggable={false}
-                                    onPointerDown={(e) => startPointerEdit(e, item.event, 'move')}
+                                    onPointerDown={(e) => startPointerEdit(e, item.event, 'move', dayKey)}
                                     className={`absolute z-[6] overflow-hidden rounded-lg border border-[#C9DEFF] bg-[#E8F1FF] p-1.5 text-xs text-[#1F4F8A] shadow-[0_2px_8px_rgba(26,115,232,0.15)] transition hover:shadow-[0_6px_16px_rgba(26,115,232,0.22)] ${item.event.isOrganizer ? 'cursor-grab active:cursor-grabbing' : 'cursor-default'} ${isEditing ? 'ring-2 ring-[#1A73E8]/45' : ''}`}
                                     style={{
-                                      top: `${renderTop + 1}px`,
-                                      height: `${renderHeight - 2}px`,
+                                      top: `${item.top + 1}px`,
+                                      height: `${item.height - 2}px`,
                                       left: `calc(${leftPercent}% + 3px)`,
                                       width: `calc(${widthPercent}% - 6px)`,
                                       borderLeft: `3px solid ${item.event.color || '#1A73E8'}`,
@@ -2047,14 +2088,14 @@ export default function CalendarPage() {
                                         <button
                                           type="button"
                                           aria-label="Изменить время начала"
-                                          onPointerDown={(e) => startPointerEdit(e, item.event, 'resize-start')}
+                                          onPointerDown={(e) => startPointerEdit(e, item.event, 'resize-start', dayKey)}
                                           className="absolute left-0 right-0 top-0 h-3 cursor-ns-resize rounded-t-md bg-transparent"
                                           style={{ pointerEvents: 'auto' }}
                                         />
                                         <button
                                           type="button"
                                           aria-label="Изменить время окончания"
-                                          onPointerDown={(e) => startPointerEdit(e, item.event, 'resize-end')}
+                                          onPointerDown={(e) => startPointerEdit(e, item.event, 'resize-end', dayKey)}
                                           className="absolute bottom-0 left-0 right-0 h-3 cursor-ns-resize rounded-b-md bg-transparent"
                                           style={{ pointerEvents: 'auto' }}
                                         />

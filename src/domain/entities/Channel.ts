@@ -61,6 +61,7 @@ export interface ChannelPost {
 export interface ChannelPostReactionSummary {
   reaction: string
   count: number
+  users: Array<{ id: number; fullName: string; avatar: string | null }>
   reacted: boolean
 }
 

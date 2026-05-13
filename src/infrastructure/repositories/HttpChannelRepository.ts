@@ -43,6 +43,7 @@ interface ReactionDto {
   reaction: string
   count: number
   reacted: boolean
+  users: Array<{ id: number; full_name: string; avatar: string | null }>
 }
 
 export interface ChannelPostViewDto extends ChannelPostDto {
@@ -126,6 +127,11 @@ const toChannelPostView = (dto: ChannelPostViewDto): ChannelPostView => ({
     reaction: r.reaction,
     count: r.count,
     reacted: r.reacted,
+    users: (r.users ?? []).map((u) => ({
+      id: u.id,
+      fullName: u.full_name,
+      avatar: normalizeAsset(u.avatar),
+    })),
   })),
   isViewed: dto.is_viewed,
 })
@@ -263,13 +269,49 @@ export class HttpChannelRepository {
     })
   }
 
+  async pinPost(postId: string, pinned: boolean): Promise<void> {
+    await authorizedFetch(this.sessionStore, `/api/v1/channels/posts/${postId}/pin`, {
+      method: 'POST',
+      body: JSON.stringify({ pinned }),
+    })
+  }
+
+  async deletePost(postId: string): Promise<void> {
+    await authorizedFetch(this.sessionStore, `/api/v1/channels/posts/${postId}`, {
+      method: 'DELETE',
+    })
+  }
+
+  async editPost(postId: string, content: string): Promise<ChannelPostView> {
+    const response = await authorizedFetch(this.sessionStore, `/api/v1/channels/posts/${postId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ content }),
+    })
+    return toChannelPostView((await response.json()) as ChannelPostViewDto)
+  }
+
+  async getPostViewers(postId: string): Promise<MessageViewer[]> {
+    const response = await authorizedFetch(this.sessionStore, `/api/v1/channels/posts/${postId}/viewers`)
+    const data = (await response.json()) as MessageViewerDto[] | null
+    return (data ?? []).map(toMessageViewer)
+  }
+
   async addReaction(postId: string, reaction: string): Promise<ChannelPostReactionSummary[]> {
     const response = await authorizedFetch(this.sessionStore, `/api/v1/channels/posts/${postId}/reactions`, {
       method: 'POST',
       body: JSON.stringify({ reaction }),
     })
     const data = (await response.json()) as { reactions: ReactionDto[] }
-    return (data.reactions ?? []).map((r) => ({ reaction: r.reaction, count: r.count, reacted: r.reacted }))
+    return (data.reactions ?? []).map((r): ChannelPostReactionSummary => ({
+      reaction: r.reaction,
+      count: r.count,
+      reacted: r.reacted,
+      users: (r.users ?? []).map((u) => ({
+        id: u.id,
+        fullName: u.full_name,
+        avatar: normalizeAsset(u.avatar),
+      })),
+    }))
   }
 
   async removeReaction(postId: string, reaction: string): Promise<ChannelPostReactionSummary[]> {
@@ -278,7 +320,16 @@ export class HttpChannelRepository {
       method: 'DELETE',
     })
     const data = (await response.json()) as { reactions: ReactionDto[] }
-    return (data.reactions ?? []).map((r) => ({ reaction: r.reaction, count: r.count, reacted: r.reacted }))
+    return (data.reactions ?? []).map((r): ChannelPostReactionSummary => ({
+      reaction: r.reaction,
+      count: r.count,
+      reacted: r.reacted,
+      users: (r.users ?? []).map((u) => ({
+        id: u.id,
+        fullName: u.full_name,
+        avatar: normalizeAsset(u.avatar),
+      })),
+    }))
   }
 
   async deleteChannel(channelId: string): Promise<void> {

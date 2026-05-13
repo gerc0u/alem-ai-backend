@@ -113,6 +113,7 @@ export default function NotesPage() {
   const openingNoteId = useRef('')
   const openNoteRequest = useRef(0)
   const lastDeletedNoteId = useRef<string | null>(null)
+  const deletedIds = useRef<Set<string>>(new Set())
   const saveTimer = useRef<number | null>(null)
   const savedDraft = useRef('')
   const selectedText = useRef<{ blockId: string; start: number; end: number } | null>(null)
@@ -123,6 +124,8 @@ export default function NotesPage() {
   const [query, setQuery] = useState('')
   const [q, setQ] = useState('')
   const [items, setItems] = useState<Note[]>([])
+  const itemsRef = useRef<Note[]>([])
+  useEffect(() => { itemsRef.current = items }, [items])
   const [cursor, setCursor] = useState('')
   const [note, setNote] = useState<Note | null>(null)
   const [title, setTitle] = useState('')
@@ -167,12 +170,17 @@ export default function NotesPage() {
     try { const r = listOf(await api(`/api/v1/notes?${p}`)); setItems((old) => reset ? r.items : [...old, ...r.items]); setCursor(r.cursor) } catch (e) { setErr(e instanceof Error ? e.message : 'Не удалось загрузить заметки') } finally { setLoading(false) }
   }, [api, cursor, folderId, mode, q])
   const openNote = useCallback(async (id: string) => {
+    if (id && deletedIds.current.has(id)) {
+      if (requestedNoteId === id) syncNotesUrl()
+      return
+    }
+
     const requestId = openNoteRequest.current + 1
     openNoteRequest.current = requestId
     openingNoteId.current = id
     syncNotesUrl(id)
 
-    const cachedNote = items.find((item) => item.id === id)
+    const cachedNote = itemsRef.current.find((item) => item.id === id)
     if (cachedNote && note?.id !== id) {
       const cachedDoc = docOf(cachedNote)
       hydrating.current = true
@@ -186,7 +194,17 @@ export default function NotesPage() {
     }
 
     if (mode === 'trash' && cachedNote) {
+      // Just load from cache and don't fetch full details to avoid 404 if backend hides deleted notes
+      const cachedDoc = docOf(cachedNote)
+      hydrating.current = true
+      savedDraft.current = draftKey(cachedNote.title || '', cachedDoc)
+      setNote(cachedNote)
+      setTitle(cachedNote.title || '')
+      setDoc(cachedDoc)
       openingNoteId.current = ''
+      window.setTimeout(() => {
+        hydrating.current = false
+      }, 0)
       return
     }
 
@@ -206,9 +224,8 @@ export default function NotesPage() {
         
         // If the note is not found, clear the URL and current note state to prevent infinite loops
         if (errorMsg.includes('404') || (e && typeof e === 'object' && (e as any).status === 404) || (e && typeof e === 'object' && (e as any).error?.code === 'NOTE_NOT_FOUND')) {
-          if (mode === 'trash') {
-            setItems((old) => old.filter((item) => item.id !== id))
-          }
+          deletedIds.current.add(id)
+          setItems((old) => old.filter((item) => item.id !== id))
           setNote(null)
           syncNotesUrl()
         }
@@ -216,7 +233,7 @@ export default function NotesPage() {
     } finally {
       if (openNoteRequest.current === requestId) openingNoteId.current = ''
     }
-  }, [api, items, mode, note?.id, syncNotesUrl, isMobile])
+  }, [api, mode, note?.id, syncNotesUrl, isMobile])
 
   useEffect(() => {
     const handleResize = () => {
@@ -240,7 +257,7 @@ export default function NotesPage() {
   useEffect(() => { setCursor(''); void loadNotes(true) }, [mode, folderId, q])
   useEffect(() => {
     if (!requestedNoteId || note?.id === requestedNoteId) return
-    if (openingNoteId.current || isDeleting.current || requestedNoteId === lastDeletedNoteId.current) return
+    if (openingNoteId.current || isDeleting.current || requestedNoteId === lastDeletedNoteId.current || deletedIds.current.has(requestedNoteId)) return
     void openNote(requestedNoteId)
   }, [note?.id, openNote, requestedNoteId])
   useEffect(() => {
@@ -253,7 +270,7 @@ export default function NotesPage() {
     }
   }, [])
   useEffect(() => {
-    if (!note || hydrating.current) return
+    if (!note || hydrating.current || mode === 'trash') return
     const currentDraft = draftKey(title, doc)
     if (currentDraft === savedDraft.current) return
     if (saveTimer.current) window.clearTimeout(saveTimer.current)
@@ -311,6 +328,7 @@ export default function NotesPage() {
     if (!n) return; 
     isDeleting.current = true;
     lastDeletedNoteId.current = n.id;
+    deletedIds.current.add(n.id);
     try {
       await api(`/api/v1/notes/${n.id}`, { method: 'DELETE', body: JSON.stringify({ version: n.version }) }); 
       setItems((old) => old.filter((x) => x.id !== n.id)); 
@@ -318,12 +336,15 @@ export default function NotesPage() {
     } finally {
       isDeleting.current = false;
       // Clear after a short delay to allow URL to sync
-      window.setTimeout(() => { if (lastDeletedNoteId.current === n.id) lastDeletedNoteId.current = null }, 500)
+      window.setTimeout(() => { 
+        if (lastDeletedNoteId.current === n.id) lastDeletedNoteId.current = null 
+      }, 800)
     }
   }
   const restore = async () => { 
     if (!note) return; 
     isDeleting.current = true;
+    if (note) deletedIds.current.add(note.id);
     try {
       await api(`/api/v1/notes/${note.id}/restore`, { method: 'POST', body: JSON.stringify({ version: note.version }) }); 
       setItems((old) => old.filter((x) => x.id !== note.id)); 
@@ -337,6 +358,7 @@ export default function NotesPage() {
     if (!note) return; 
     isDeleting.current = true;
     const noteId = note.id;
+    deletedIds.current.add(noteId);
     try {
       await api(`/api/v1/notes/${noteId}/hard`, { method: 'DELETE', body: JSON.stringify({ version: note.version }) }); 
       setErr('')
@@ -850,7 +872,8 @@ export default function NotesPage() {
                   <textarea
                     ref={titleRef}
                     value={title}
-                    onChange={(e) => setTitle(e.target.value)}
+                    onChange={(e) => mode !== 'trash' && setTitle(e.target.value)}
+                    readOnly={mode === 'trash'}
                     placeholder="Без названия"
                     rows={1}
                     style={{
@@ -871,9 +894,10 @@ export default function NotesPage() {
                       <BlockEditor
                         key={b.id}
                         block={b}
+                        readOnly={mode === 'trash'}
                         activeMarks={activeMarks}
                         attachment={note.attachments?.find((a) => a.id === (b as any).attachmentId || a.file_id === (b as any).attachmentId)}
-                        onChange={(next) => patchBlock(b.id, next)}
+                        onChange={(next) => mode !== 'trash' && patchBlock(b.id, next)}
                         onInsertAfter={(nextBlock) => insertBlockAfter(b.id, nextBlock)}
                         onTextSelect={(range) => {
                           selectedText.current = range
@@ -1084,8 +1108,8 @@ export default function NotesPage() {
   )
 }
 
-function BlockEditor({ block, activeMarks, attachment, onChange, onInsertAfter, onTextSelect, onRemove }: any) {
-  if (block.type === 'paragraph') return <ParagraphEditor block={block} activeMarks={activeMarks} onChange={onChange} onTextSelect={onTextSelect} onRemove={onRemove} />
+function BlockEditor({ block, readOnly, activeMarks, attachment, onChange, onInsertAfter, onTextSelect, onRemove }: any) {
+  if (block.type === 'paragraph') return <ParagraphEditor block={block} readOnly={readOnly} activeMarks={activeMarks} onChange={onChange} onTextSelect={onTextSelect} onRemove={onRemove} />
   
   if (block.type === 'checklist') return (
     <div className="editor-block" style={{ padding: '16px 20px' }}>
@@ -1095,15 +1119,17 @@ function BlockEditor({ block, activeMarks, attachment, onChange, onInsertAfter, 
             <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <input 
                 type="checkbox" 
+                disabled={readOnly}
                 checked={Boolean(it.checked || it.is_done)} 
                 onChange={(e) => onChange({ ...block, items: block.items.map((x: any, ix: number) => ix === i ? { ...x, checked: e.target.checked, is_done: e.target.checked } : x) })} 
-                style={{ appearance: 'none', width: 22, height: 22, borderRadius: 6, border: `2px solid ${Boolean(it.checked || it.is_done) ? c.brand : c.border}`, background: Boolean(it.checked || it.is_done) ? c.brand : 'transparent', cursor: 'pointer', transition: 'all 0.2s' }} 
+                style={{ appearance: 'none', width: 22, height: 22, borderRadius: 6, border: `2px solid ${Boolean(it.checked || it.is_done) ? c.brand : c.border}`, background: Boolean(it.checked || it.is_done) ? c.brand : 'transparent', cursor: readOnly ? 'default' : 'pointer', transition: 'all 0.2s' }} 
               />
               {Boolean(it.checked || it.is_done) && <MaterialSymbol name="check" size={14} color="white" style={{ position: 'absolute', pointerEvents: 'none' }} />}
             </div>
             <input 
               className="editor-input" 
               value={it.text} 
+              readOnly={readOnly}
               onChange={(e) => onChange({ ...block, items: block.items.map((x: any, ix: number) => ix === i ? { ...x, text: e.target.value } : x) })} 
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
@@ -1136,20 +1162,24 @@ function BlockEditor({ block, activeMarks, attachment, onChange, onInsertAfter, 
                 background: 'rgba(15, 23, 42, 0.03)',
               }}
             />
-            <button className="action-icon" onClick={() => onChange({ ...block, items: block.items.length > 1 ? block.items.filter((_: any, ix: number) => ix !== i) : [{ id: bid('i'), text: '', checked: false }] })} style={{ opacity: 0.4 }}>
-              <MaterialSymbol name="close" size={16} />
-            </button>
+            {!readOnly && (
+              <button className="action-icon" onClick={() => onChange({ ...block, items: block.items.length > 1 ? block.items.filter((_: any, ix: number) => ix !== i) : [{ id: bid('i'), text: '', checked: false }] })} style={{ opacity: 0.4 }}>
+                <MaterialSymbol name="close" size={16} />
+              </button>
+            )}
           </div>
         ))}
       </div>
-      <div style={{ ...row('flex-start', 16), marginTop: 24, paddingTop: 16 }}>
-        <button className="editor-btn" onClick={() => onChange({ ...block, items: [...block.items, { id: bid('i'), text: '', checked: false }] })} style={{ background: 'transparent', border: 'none', color: c.brand, padding: 0 }}>+ Добавить пункт</button>
-        <button className="editor-btn" onClick={onRemove} style={{ color: c.danger, borderColor: 'transparent', marginLeft: 'auto', padding: 0 }}>Удалить блок</button>
-      </div>
+      {!readOnly && (
+        <div style={{ ...row('flex-start', 16), marginTop: 24, paddingTop: 16 }}>
+          <button className="editor-btn" onClick={() => onChange({ ...block, items: [...block.items, { id: bid('i'), text: '', checked: false }] })} style={{ background: 'transparent', border: 'none', color: c.brand, padding: 0 }}>+ Добавить пункт</button>
+          <button className="editor-btn" onClick={onRemove} style={{ color: c.danger, borderColor: 'transparent', marginLeft: 'auto', padding: 0 }}>Удалить блок</button>
+        </div>
+      )}
     </div>
   )
 
-  if (block.type === 'table') return <TableEditor block={block} onChange={onChange} onRemove={onRemove} />
+  if (block.type === 'table') return <TableEditor block={block} readOnly={readOnly} onChange={onChange} onRemove={onRemove} />
 
   const url = normalizeBackendAssetUrl(attachment?.download_url)
   return (
@@ -1159,7 +1189,7 @@ function BlockEditor({ block, activeMarks, attachment, onChange, onInsertAfter, 
           <img src={url} alt={block.alt || attachment?.real_name} style={{ display: 'block', width: '100%', maxHeight: 500, objectFit: 'contain' }} />
         </div>
       ) : <div style={{ padding: 40, textAlign: 'center', color: c.muted, fontWeight: 600 }}>[ Изображение загружается... ]</div>}
-      <button className="editor-btn" onClick={onRemove} style={{ color: c.danger, borderColor: 'transparent' }}>Удалить изображение</button>
+      {!readOnly && <button className="editor-btn" onClick={onRemove} style={{ color: c.danger, borderColor: 'transparent' }}>Удалить изображение</button>}
     </div>
   )
 }
@@ -1225,7 +1255,7 @@ function TableEditor({ block, onChange, onRemove }: any) {
         onMouseLeave={() => { setHoveredRow(null); setHoveredCol(null); setHoveredLine(null) }}
       >
         {/* Column Handles */}
-        <div style={{ position: 'absolute', top: -18, left: 0, right: 0, display: 'flex', height: 18 }}>
+        {!readOnly && <div style={{ position: 'absolute', top: -18, left: 0, right: 0, display: 'flex', height: 18 }}>
           {Array.from({ length: colCount }).map((_, ci) => (
             <div
               key={`col-h-${ci}`}
@@ -1289,10 +1319,10 @@ function TableEditor({ block, onChange, onRemove }: any) {
               </div>
             </div>
           ))}
-        </div>
+        </div>}
 
         {/* Row Handles */}
-        <div style={{ position: 'absolute', left: -18, top: 0, bottom: 0, width: 18, display: 'flex', flexDirection: 'column' }}>
+        {!readOnly && <div style={{ position: 'absolute', left: -18, top: 0, bottom: 0, width: 18, display: 'flex', flexDirection: 'column' }}>
           {block.rows.map((_: any, ri: number) => (
             <div
               key={`row-h-${ri}`}
@@ -1356,7 +1386,7 @@ function TableEditor({ block, onChange, onRemove }: any) {
               </div>
             </div>
           ))}
-        </div>
+        </div>}
 
         <table 
           style={{ 
@@ -1390,7 +1420,7 @@ function TableEditor({ block, onChange, onRemove }: any) {
                     }}
                   >
                     <div style={{ padding: '10px 12px', minHeight: 40, wordBreak: 'break-word' }}>
-                      <TableCellEditor cell={cell} onChange={(next) => updateCell(ri, ci, next)} />
+                      <TableCellEditor cell={cell} readOnly={readOnly} onChange={(next) => updateCell(ri, ci, next)} />
                     </div>
                   </td>
                 ))}
@@ -1400,7 +1430,7 @@ function TableEditor({ block, onChange, onRemove }: any) {
         </table>
 
         {/* Global Delete Button (Close to table) */}
-        <div style={{ position: 'absolute', top: 0, right: -48, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {!readOnly && <div style={{ position: 'absolute', top: 0, right: -48, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <button
             onClick={onRemove}
             style={{
@@ -1417,7 +1447,7 @@ function TableEditor({ block, onChange, onRemove }: any) {
           >
             <MaterialSymbol name="delete" size={18} />
           </button>
-        </div>
+        </div>}
       </div>
 
       {/* Premium Context Menu */}
@@ -1460,7 +1490,7 @@ function TableEditor({ block, onChange, onRemove }: any) {
   )
 }
 
-function TableCellEditor({ cell, onChange }: any) {
+function TableCellEditor({ cell, readOnly, onChange }: any) {
   const ref = useRef<HTMLDivElement | null>(null)
   const isTyping = useRef(false)
 
@@ -1495,7 +1525,7 @@ function TableCellEditor({ cell, onChange }: any) {
     <div
       ref={ref}
       className="editor-input"
-      contentEditable
+      contentEditable={!readOnly}
       suppressContentEditableWarning
       onPaste={(e) => {
         e.preventDefault()
@@ -1538,7 +1568,7 @@ function TableCellEditor({ cell, onChange }: any) {
   )
 }
 
-function ParagraphEditor({ block, activeMarks, onChange, onTextSelect, onRemove }: any) {
+function ParagraphEditor({ block, readOnly, activeMarks, onChange, onTextSelect, onRemove }: any) {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const isTyping = useRef(false)
   const escapeHtml = (value: string) => value
@@ -1638,7 +1668,7 @@ function ParagraphEditor({ block, activeMarks, onChange, onTextSelect, onRemove 
       <div
         ref={rootRef}
         className="editor-input"
-        contentEditable
+        contentEditable={!readOnly}
         suppressContentEditableWarning
         onPaste={(e) => {
           e.preventDefault()
