@@ -10,9 +10,11 @@ import type {
   CreateChannelPostInput,
   UpdateChannelInput,
 } from '../../domain/entities/Channel'
+import type { MessageViewer } from '../../domain/entities/Chat'
 import type { AuthSessionStore } from '../../domain/services/AuthSessionStore'
 import { authorizedFetch } from '../http/authorizedFetch'
 import { normalizeBackendAssetUrl } from '../http/normalizeBackendAssetUrl'
+import { type MessageViewerDto, toMessageViewer } from './HttpChatRepository'
 
 // ─── DTO shapes ──────────────────────────────────────────────────────────────
 

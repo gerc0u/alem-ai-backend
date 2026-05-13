@@ -273,12 +273,6 @@ const buildMonthCells = (
   })
 }
 
-const toMinutesOfDay = (iso: string, fallback: number): number => {
-  const parsed = new Date(iso)
-  if (Number.isNaN(parsed.valueOf())) return fallback
-  return parsed.getHours() * 60 + parsed.getMinutes()
-}
-
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value))
 
 const toHourLabel = (hour: number): string => {

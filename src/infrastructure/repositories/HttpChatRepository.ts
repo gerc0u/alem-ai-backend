@@ -187,7 +187,7 @@ interface DriveFileDto {
   updated_at?: string
 }
 
-interface MessageViewerDto {
+export interface MessageViewerDto {
   user_id: number
   full_name: string
   avatar_url?: string | null
