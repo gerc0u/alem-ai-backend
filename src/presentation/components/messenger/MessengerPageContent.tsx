@@ -831,7 +831,7 @@ export default function MessengerPageContent() {
 
   const activeTyping = useMemo(() => {
     if (activeChatId === 'smart-agent' && isSmartAgentLoading) {
-      return { senderId: -1, label: 'Smart Agent печатает...' }
+      return { senderId: -1, label: 'Smart Agent' }
     }
     return activeChatId ? typingByChat[activeChatId] ?? null : null
   }, [activeChatId, typingByChat, isSmartAgentLoading])
