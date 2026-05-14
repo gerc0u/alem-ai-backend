@@ -1,20 +1,38 @@
-import React, { useEffect, useRef, useState, useCallback, type CSSProperties } from 'react'
-import { X, Trash2, Eraser, Pen, Square, Circle, ArrowUpRight, Type, StickyNote, Presentation } from 'lucide-react'
-import { Room, RoomEvent, Participant } from 'livekit-client'
+import React, { useEffect, useRef, useState, useCallback } from 'react'
+import { 
+  X, Trash2, Eraser, Pen, Square, Circle, 
+  ArrowUpRight, StickyNote, Presentation,
+  Download, LayoutGrid, Type as TextIcon
+} from 'lucide-react'
+import { Room, RoomEvent, Participant, DataPacket_Kind } from 'livekit-client'
 
+// --- Types & Constants ---
 
-interface Point {
+type WhiteboardElementType = 'stroke' | 'rectangle' | 'circle' | 'arrow' | 'text' | 'sticky'
+
+interface WhiteboardPoint {
   x: number
   y: number
 }
 
-interface Stroke {
+interface WhiteboardElement {
   id: string
-  points: Point[]
+  sender_id: string
+  type: WhiteboardElementType
   color: string
-  width: number
-  isEraser: boolean
+  fill?: string
+  stroke_width: number
+  created_at: number
+  points?: WhiteboardPoint[]
+  start?: WhiteboardPoint
+  end?: WhiteboardPoint
+  position?: WhiteboardPoint
+  text?: string
+  is_eraser?: boolean
 }
+
+
+type WhiteboardBackground = 'white' | 'transparent' | 'grid' | 'pattern'
 
 interface WhiteboardProps {
   room: Room
@@ -22,17 +40,166 @@ interface WhiteboardProps {
   currentUserName: string
 }
 
+const PALETTE = [
+  '#FF5252', // Red
+  '#FF9800', // Orange
+  '#FFEB3B', // Yellow
+  '#4CAF50', // Green
+  '#2196F3', // Blue
+  '#000000', // Black
+  '#FFFFFF', // White
+]
+
+const PEN_PRESETS = [2, 4, 8]
+const ERASER_PRESETS = [12, 22, 36]
+
+// --- Helper Functions ---
+
+const toHex = (color: string) => {
+  if (color.startsWith('#')) return color
+  // Simple conversion for basic color names if needed, but we use hex in palette
+  return color
+}
+
+const generateId = (identity: string) => `${identity}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
+
+// --- Component ---
+
 export default function CallWhiteboard({ room, onClose, currentUserName }: WhiteboardProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const [isDrawing, setIsDrawing] = useState(false)
-  const [tool, setTool] = useState<'pen' | 'eraser' | 'rect' | 'circle' | 'arrow' | 'text' | 'sticky'>('pen')
-  const [color, setColor] = useState('#3088FF')
-  const lineWidth = 3
-
+  const containerRef = useRef<HTMLDivElement>(null)
   
-  const [strokes, setStrokes] = useState<Stroke[]>([])
-  const currentLocalStrokeRef = useRef<Stroke | null>(null)
-  const remoteStrokesRef = useRef<Map<string, Stroke>>(new Map())
+  // State
+  const [elements, setElements] = useState<WhiteboardElement[]>([])
+  const [tool, setTool] = useState<WhiteboardElementType | 'eraser'>('stroke')
+  const [color, setColor] = useState(PALETTE[4]) // Default blue
+  const [penWidth, setPenWidth] = useState(4)
+  const [eraserWidth, setEraserWidth] = useState(22)
+  const [background, setBackground] = useState<WhiteboardBackground>('pattern')
+  const [isDrawing, setIsDrawing] = useState(false)
+  const [activeTextElement, setActiveTextElement] = useState<{ id: string, text: string, type: 'text' | 'sticky', x: number, y: number } | null>(null)
+
+  // Refs for real-time drawing (avoiding React state latency during pan)
+  const currentLocalElementRef = useRef<WhiteboardElement | null>(null)
+  const remoteActiveElementsRef = useRef<Map<string, WhiteboardElement>>(new Map())
+  const lastSentAtRef = useRef<number>(0)
+  const elementsRef = useRef<WhiteboardElement[]>([]) // Sync with elements state for ref access in callbacks
+
+  useEffect(() => {
+    elementsRef.current = elements
+  }, [elements])
+
+
+  // --- Rendering ---
+
+  const drawElement = useCallback((ctx: CanvasRenderingContext2D, element: WhiteboardElement, canvasWidth: number, canvasHeight: number) => {
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+    
+    if (element.type === 'stroke') {
+      if (!element.points || element.points.length < 2) return
+      ctx.beginPath()
+      ctx.strokeStyle = element.is_eraser ? (background === 'white' ? '#FFFFFF' : '#0F121A') : element.color
+      ctx.lineWidth = element.stroke_width
+      
+      const p1 = element.points[0]
+      ctx.moveTo(p1.x * canvasWidth, p1.y * canvasHeight)
+      
+      for (let i = 1; i < element.points.length; i++) {
+        const p = element.points[i]
+        ctx.lineTo(p.x * canvasWidth, p.y * canvasHeight)
+      }
+      ctx.stroke()
+    } else if (element.type === 'rectangle') {
+      if (!element.start || !element.end) return
+      ctx.beginPath()
+      ctx.strokeStyle = element.color
+      ctx.lineWidth = element.stroke_width
+      const x = element.start.x * canvasWidth
+      const y = element.start.y * canvasHeight
+      const w = (element.end.x - element.start.x) * canvasWidth
+      const h = (element.end.y - element.start.y) * canvasHeight
+      ctx.strokeRect(x, y, w, h)
+      if (element.fill) {
+        ctx.fillStyle = element.fill
+        ctx.fillRect(x, y, w, h)
+      }
+    } else if (element.type === 'circle') {
+      if (!element.start || !element.end) return
+      ctx.beginPath()
+      ctx.strokeStyle = element.color
+      ctx.lineWidth = element.stroke_width
+      const x1 = element.start.x * canvasWidth
+      const y1 = element.start.y * canvasHeight
+      const x2 = element.end.x * canvasWidth
+      const y2 = element.end.y * canvasHeight
+      const centerX = (x1 + x2) / 2
+      const centerY = (y1 + y2) / 2
+      const radius = Math.sqrt(Math.pow(x2 - x1, 2) + Math.pow(y2 - y1, 2)) / 2
+      ctx.arc(centerX, centerY, radius, 0, Math.PI * 2)
+      ctx.stroke()
+      if (element.fill) {
+        ctx.fillStyle = element.fill
+        ctx.fill()
+      }
+    } else if (element.type === 'arrow') {
+      if (!element.start || !element.end) return
+      const x1 = element.start.x * canvasWidth
+      const y1 = element.start.y * canvasHeight
+      const x2 = element.end.x * canvasWidth
+      const y2 = element.end.y * canvasHeight
+      
+      ctx.beginPath()
+      ctx.strokeStyle = element.color
+      ctx.lineWidth = element.stroke_width
+      ctx.moveTo(x1, y1)
+      ctx.lineTo(x2, y2)
+      ctx.stroke()
+      
+      // Arrow head
+      const angle = Math.atan2(y2 - y1, x2 - x1)
+      const headLen = 15
+      ctx.beginPath()
+      ctx.moveTo(x2, y2)
+      ctx.lineTo(x2 - headLen * Math.cos(angle - Math.PI / 6), y2 - headLen * Math.sin(angle - Math.PI / 6))
+      ctx.moveTo(x2, y2)
+      ctx.lineTo(x2 - headLen * Math.cos(angle + Math.PI / 6), y2 - headLen * Math.sin(angle + Math.PI / 6))
+      ctx.stroke()
+    } else if (element.type === 'text' || element.type === 'sticky') {
+      if (!element.position || !element.text) return
+      const x = element.position.x * canvasWidth
+      const y = element.position.y * canvasHeight
+      
+      if (element.type === 'sticky') {
+        const padding = 12
+        ctx.font = '14px Inter'
+        const metrics = ctx.measureText(element.text)
+        const lines = element.text.split('\n')
+        const width = Math.max(100, metrics.width + padding * 2)
+        const height = lines.length * 20 + padding * 2
+        
+        ctx.fillStyle = element.fill || '#FFFFF59D'
+        ctx.shadowColor = 'rgba(0,0,0,0.2)'
+        ctx.shadowBlur = 4
+        ctx.shadowOffsetY = 2
+        ctx.fillRect(x, y, width, height)
+        ctx.shadowBlur = 0
+        ctx.shadowOffsetY = 0
+        
+        ctx.fillStyle = '#000000'
+        lines.forEach((line, i) => {
+          ctx.fillText(line, x + padding, y + padding + 14 + i * 20)
+        })
+      } else {
+        ctx.font = '16px Inter'
+        ctx.fillStyle = element.color
+        const lines = element.text.split('\n')
+        lines.forEach((line, i) => {
+          ctx.fillText(line, x, y + 16 + i * 20)
+        })
+      }
+    }
+  }, [background])
 
   const drawAll = useCallback(() => {
     const canvas = canvasRef.current
@@ -40,184 +207,372 @@ export default function CallWhiteboard({ room, onClose, currentUserName }: White
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
-    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    const { width, height } = canvas
+    ctx.clearRect(0, 0, width, height)
     
-    // Set background (dark)
-    ctx.fillStyle = '#1A1D26'
-    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    // Background
+    if (background === 'white') {
+      ctx.fillStyle = '#FFFFFF'
+    } else {
+      ctx.fillStyle = '#0F121A'
+    }
+    ctx.fillRect(0, 0, width, height)
 
-    const drawStroke = (stroke: Stroke) => {
-      if (stroke.points.length < 2) return
-      ctx.beginPath()
-      ctx.strokeStyle = stroke.isEraser ? '#1A1D26' : stroke.color
-      ctx.lineWidth = stroke.width
-      ctx.lineCap = 'round'
-      ctx.lineJoin = 'round'
-      
-      const p1 = stroke.points[0]
-      ctx.moveTo(p1.x * canvas.width, p1.y * canvas.height)
-      
-      for (let i = 1; i < stroke.points.length; i++) {
-        const p = stroke.points[i]
-        ctx.lineTo(p.x * canvas.width, p.y * canvas.height)
+    const isWhiteBg = background === 'white'
+
+    // Grid/Pattern
+    if (background === 'grid') {
+      ctx.strokeStyle = isWhiteBg ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.03)'
+      ctx.lineWidth = 1
+      const step = 40
+      for (let x = 0; x < width; x += step) {
+        ctx.beginPath()
+        ctx.moveTo(x, 0)
+        ctx.lineTo(x, height)
+        ctx.stroke()
       }
-      ctx.stroke()
+      for (let y = 0; y < height; y += step) {
+        ctx.beginPath()
+        ctx.moveTo(0, y)
+        ctx.lineTo(width, y)
+        ctx.stroke()
+      }
+    } else if (background === 'pattern') {
+      ctx.fillStyle = isWhiteBg ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.05)'
+      const step = 40
+      for (let x = step; x < width; x += step) {
+        for (let y = step; y < height; y += step) {
+          ctx.beginPath()
+          ctx.arc(x, y, 1, 0, Math.PI * 2)
+          ctx.fill()
+        }
+      }
     }
 
-    // Draw finished strokes
-    strokes.forEach(drawStroke)
+    // Draw elements
+    elements.forEach(el => drawElement(ctx, el, width, height))
     
-    // Draw remote active strokes
-    remoteStrokesRef.current.forEach(drawStroke)
-
-    // Draw local active stroke
-    if (currentLocalStrokeRef.current) {
-      drawStroke(currentLocalStrokeRef.current)
+    // Draw remote active
+    remoteActiveElementsRef.current.forEach(el => drawElement(ctx, el, width, height))
+    
+    // Draw local active
+    if (currentLocalElementRef.current) {
+      drawElement(ctx, currentLocalElementRef.current, width, height)
     }
-  }, [strokes])
+  }, [elements, background, drawElement])
+
+  // --- Synchronization ---
+
+  const publishData = useCallback((data: any, reliable = true, destinationIdentities?: string[]) => {
+    const encoder = new TextEncoder()
+    const payload = encoder.encode(JSON.stringify(data))
+    void room.localParticipant.publishData(payload, {
+      reliable,
+      topic: 'alem.whiteboard',
+      destinationIdentities
+    })
+  }, [room])
 
   const sendSnapshot = useCallback((targetIdentity?: string) => {
-      const payload = {
-          version: '2.0',
-          type: 'whiteboard_snapshot',
-          sender_id: room.localParticipant.identity,
-          payload: {
-              elements: strokes, // Simplified
-              background: 'none',
-              brush_config: { pen_width: lineWidth, eraser_width: 22 }
-          }
+    publishData({
+      version: '2.0',
+      type: 'whiteboard_snapshot',
+      sender_id: room.localParticipant.identity,
+      payload: {
+        elements,
+        background,
+        brush_config: { pen_width: penWidth, eraser_width: eraserWidth }
       }
-      const encoder = new TextEncoder()
-      const data = encoder.encode(JSON.stringify(payload))
-      void room.localParticipant.publishData(data, { 
-          reliable: true, 
-          topic: 'alem.whiteboard',
-          destinationIdentities: targetIdentity ? [targetIdentity] : undefined
-      })
-  }, [room, strokes, lineWidth])
+    }, true, targetIdentity ? [targetIdentity] : undefined)
+  }, [publishData, room.localParticipant.identity, elements, background, penWidth, eraserWidth])
 
-  // Request snapshot on mount
+  const broadcastDrawEvent = useCallback((action: 'start' | 'move' | 'end', x: number, y: number, strokeId: string, isEraser = false) => {
+    publishData({
+      version: '2.0',
+      type: 'draw_event',
+      sender_id: room.localParticipant.identity,
+      payload: {
+        action,
+        stroke_id: strokeId,
+        x,
+        y,
+        color: toHex(color),
+        stroke_width: isEraser ? eraserWidth : penWidth,
+        is_eraser: isEraser,
+        is_final: action === 'end'
+      }
+    }, action !== 'move')
+  }, [publishData, room.localParticipant.identity, color, penWidth, eraserWidth])
+
+  const broadcastElementAdd = useCallback((element: WhiteboardElement) => {
+    publishData({
+      version: '2.0',
+      type: 'whiteboard_element_add',
+      sender_id: room.localParticipant.identity,
+      payload: { element }
+    }, true)
+  }, [publishData, room.localParticipant.identity])
+
+  const broadcastClearAll = useCallback(() => {
+    publishData({
+      version: '2.0',
+      type: 'draw_event',
+      sender_id: room.localParticipant.identity,
+      payload: { action: 'clear_all' }
+    }, true)
+  }, [publishData, room.localParticipant.identity])
+
+  // --- Event Handlers ---
+
   useEffect(() => {
-    const notifyOpen = () => {
-      const encoder = new TextEncoder()
-      const data = encoder.encode(JSON.stringify({
-        version: '2.0',
-        type: 'whiteboard_open',
-        sender_id: room.localParticipant.identity,
-        payload: {}
-      }))
-      void room.localParticipant.publishData(data, { 
-        reliable: true, 
-        topic: 'alem.whiteboard' 
-      })
-    }
-
-    const requestSnapshot = () => {
-      const encoder = new TextEncoder()
-      const data = encoder.encode(JSON.stringify({
-        version: '2.0',
-        type: 'whiteboard_snapshot_request',
-        sender_id: room.localParticipant.identity,
-        payload: {}
-      }))
-      void room.localParticipant.publishData(data, { 
-        reliable: true, 
-        topic: 'alem.whiteboard' 
-      })
-    }
-    
-    notifyOpen()
-    requestSnapshot()
-
-    const handleData = (payload: Uint8Array, participant?: Participant, _kind?: unknown, topic?: string) => {
+    const handleData = (payload: Uint8Array, _participant?: Participant, _kind?: DataPacket_Kind, topic?: string) => {
       if (topic !== 'alem.whiteboard') return
       
       try {
         const text = new TextDecoder().decode(payload)
         const data = JSON.parse(text)
+        const senderId = data.sender_id
+        const type = data.type
         const body = data.payload || {}
         
-        if (data.type === 'whiteboard_snapshot' && body.elements) {
-          // In a real app we'd parse elements.
-          console.log('Received whiteboard snapshot')
+        if (senderId === room.localParticipant.identity) return
+
+        switch (type) {
+          case 'whiteboard_open':
+            // Could show a notification or just ensure we're ready
+            break
+          case 'whiteboard_snapshot_request':
+            sendSnapshot(senderId)
+            break
+          case 'whiteboard_snapshot':
+            if (body.elements) setElements(body.elements)
+            if (body.background) setBackground(body.background)
+            if (body.brush_config) {
+              setPenWidth(body.brush_config.pen_width)
+              setEraserWidth(body.brush_config.eraser_width)
+            }
+            break
+          case 'draw_event':
+            const { action, stroke_id, x, y, is_eraser, color: strokeColor, stroke_width } = body
+            if (action === 'clear_all') {
+              setElements([])
+              remoteActiveElementsRef.current.clear()
+            } else if (action === 'start') {
+              remoteActiveElementsRef.current.set(stroke_id, {
+                id: stroke_id,
+                sender_id: senderId,
+                type: 'stroke',
+                color: strokeColor,
+                stroke_width: stroke_width,
+                created_at: Date.now(),
+                points: [{ x, y }],
+                is_eraser: !!is_eraser
+              })
+            } else if (action === 'move') {
+              const el = remoteActiveElementsRef.current.get(stroke_id)
+              if (el && el.points) {
+                el.points.push({ x, y })
+              }
+            } else if (action === 'end') {
+              const el = remoteActiveElementsRef.current.get(stroke_id)
+              if (el) {
+                setElements(prev => [...prev, el])
+                remoteActiveElementsRef.current.delete(stroke_id)
+              }
+            }
+            break
+          case 'whiteboard_element_add':
+            if (body.element) {
+              setElements(prev => [...prev, body.element])
+            }
+            break
+          case 'whiteboard_element_update':
+            if (body.element && body.element_id) {
+              setElements(prev => prev.map(e => e.id === body.element_id ? body.element : e))
+            }
+            break
+          case 'whiteboard_element_remove':
+            if (body.element_id) {
+              setElements(prev => prev.filter(e => e.id !== body.element_id))
+            }
+            break
+          case 'whiteboard_background_change':
+            if (body.background) setBackground(body.background)
+            break
+          case 'whiteboard_brush_config_change':
+            if (body.brush_config) {
+              setPenWidth(body.brush_config.pen_width)
+              setEraserWidth(body.brush_config.eraser_width)
+            }
+            break
         }
         
-        if (data.type === 'draw_event' && participant) {
-          const { event_type, stroke_id, x, y, is_eraser, color, width } = body
-          
-          if (event_type === 'start') {
-            const newStroke: Stroke = {
-              id: stroke_id || `${participant.identity}_${Date.now()}`,
-              points: [{ x, y }],
-              color: color || '#FFFFFF',
-              width: width || 3,
-              isEraser: !!is_eraser
-            }
-            remoteStrokesRef.current.set(newStroke.id, newStroke)
-          } else if (event_type === 'move') {
-            const stroke = remoteStrokesRef.current.get(stroke_id)
-            if (stroke) {
-              stroke.points.push({ x, y })
-            }
-          } else if (event_type === 'end') {
-            const stroke = remoteStrokesRef.current.get(stroke_id)
-            if (stroke) {
-              setStrokes(prev => [...prev, stroke])
-              remoteStrokesRef.current.delete(stroke_id)
-            }
-          } else if (event_type === 'clear_all') {
-            setStrokes([])
-            remoteStrokesRef.current.clear()
-          }
-          
-          drawAll()
-        }
-
-        if (data.type === 'whiteboard_snapshot_request' && participant) {
-            sendSnapshot(participant.identity)
-        }
-
+        drawAll()
       } catch (e) {
-        console.error('Error parsing whiteboard data', e)
+        console.error('Whiteboard sync error:', e)
       }
     }
 
     room.on(RoomEvent.DataReceived, handleData)
+    
+    // Initial sync
+    publishData({ version: '2.0', type: 'whiteboard_open', sender_id: room.localParticipant.identity, payload: {} })
+    publishData({ version: '2.0', type: 'whiteboard_snapshot_request', sender_id: room.localParticipant.identity, payload: {} })
+
     return () => {
       room.off(RoomEvent.DataReceived, handleData)
     }
-  }, [room, drawAll, sendSnapshot])
+  }, [room, sendSnapshot, publishData, drawAll])
 
-  const broadcastDrawEvent = (eventType: 'start' | 'move' | 'end', x: number, y: number, strokeId: string) => {
-    const dataObj = {
-      version: '2.0',
-      type: 'draw_event',
-      sender_id: room.localParticipant.identity,
-      payload: {
-        event_type: eventType,
-        stroke_id: strokeId,
-        x, 
-        y,
-        is_eraser: tool === 'eraser',
-        color: color,
-        width: lineWidth
+  // --- Interaction ---
+
+  const handlePointerDown = (e: React.PointerEvent) => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    canvas.setPointerCapture(e.pointerId)
+    
+    const rect = canvas.getBoundingClientRect()
+    const x = (e.clientX - rect.left) / canvas.width
+    const y = (e.clientY - rect.top) / canvas.height
+    
+    if (tool === 'text' || tool === 'sticky') {
+      setActiveTextElement({
+        id: generateId(room.localParticipant.identity),
+        text: '',
+        type: tool,
+        x, y
+      })
+      return
+    }
+
+    const id = generateId(room.localParticipant.identity)
+    const isEraser = tool === 'eraser'
+    
+    if (tool === 'stroke' || isEraser) {
+      currentLocalElementRef.current = {
+        id,
+        sender_id: room.localParticipant.identity,
+        type: 'stroke',
+        color: toHex(color),
+        stroke_width: isEraser ? eraserWidth : penWidth,
+        created_at: Date.now(),
+        points: [{ x, y }],
+        is_eraser: isEraser
+      }
+      broadcastDrawEvent('start', x, y, id, isEraser)
+    } else {
+      // Shape
+      currentLocalElementRef.current = {
+        id,
+        sender_id: room.localParticipant.identity,
+        type: tool,
+        color: toHex(color),
+        stroke_width: penWidth,
+        created_at: Date.now(),
+        start: { x, y },
+        end: { x, y }
       }
     }
-    const encoder = new TextEncoder()
-    const data = encoder.encode(JSON.stringify(dataObj))
-    void room.localParticipant.publishData(data, { 
-      reliable: eventType !== 'move', 
-      topic: 'alem.whiteboard' 
-    })
+    
+    setIsDrawing(true)
+    drawAll()
   }
 
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if (!isDrawing || !currentLocalElementRef.current) return
+    
+    const canvas = canvasRef.current
+    if (!canvas) return
+    
+    const rect = canvas.getBoundingClientRect()
+    const x = (e.clientX - rect.left) / canvas.width
+    const y = (e.clientY - rect.top) / canvas.height
+    
+    const el = currentLocalElementRef.current
+    if (el.type === 'stroke') {
+      el.points?.push({ x, y })
+      
+      const now = Date.now()
+      if (now - lastSentAtRef.current > 16) { // Throttle move events to ~60fps
+        broadcastDrawEvent('move', x, y, el.id, !!el.is_eraser)
+        lastSentAtRef.current = now
+      }
+    } else {
+      // Shape
+      el.end = { x, y }
+    }
+    
+    drawAll()
+  }
 
+  const handlePointerUp = (e: React.PointerEvent) => {
+    if (!isDrawing || !currentLocalElementRef.current) return
+    
+    const el = currentLocalElementRef.current
+    if (el.type === 'stroke') {
+      const lastPoint = el.points![el.points!.length - 1]
+      broadcastDrawEvent('end', lastPoint.x, lastPoint.y, el.id, !!el.is_eraser)
+    } else {
+      // Shape
+      broadcastElementAdd(el)
+    }
+    
+    setElements(prev => [...prev, el])
+    currentLocalElementRef.current = null
+    setIsDrawing(false)
+    drawAll()
+    
+    const canvas = canvasRef.current
+    if (canvas) canvas.releasePointerCapture(e.pointerId)
+  }
+
+  const handleTextSubmit = (text: string) => {
+    if (!activeTextElement) return
+    if (text.trim()) {
+      const el: WhiteboardElement = {
+        id: activeTextElement.id,
+        sender_id: room.localParticipant.identity,
+        type: activeTextElement.type,
+        color: toHex(color),
+        stroke_width: penWidth,
+        created_at: Date.now(),
+        position: { x: activeTextElement.x, y: activeTextElement.y },
+        text: text,
+        fill: activeTextElement.type === 'sticky' ? '#FFFFF59D' : undefined
+      }
+      setElements(prev => [...prev, el])
+      broadcastElementAdd(el)
+    }
+    setActiveTextElement(null)
+    setTimeout(drawAll, 0)
+  }
+
+  const clearAll = () => {
+    if (window.confirm('Очистить всю доску?')) {
+      setElements([])
+      remoteActiveElementsRef.current.clear()
+      broadcastClearAll()
+      drawAll()
+    }
+  }
+
+  const downloadImage = () => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const link = document.createElement('a')
+    link.download = `whiteboard-${Date.now()}.png`
+    link.href = canvas.toDataURL()
+    link.click()
+  }
+
+  // Handle resize
   useEffect(() => {
     const handleResize = () => {
       const canvas = canvasRef.current
-      if (canvas && canvas.parentElement) {
-        canvas.width = canvas.parentElement.clientWidth
-        canvas.height = canvas.parentElement.clientHeight
+      const container = containerRef.current
+      if (canvas && container) {
+        canvas.width = container.clientWidth
+        canvas.height = container.clientHeight
         drawAll()
       }
     }
@@ -226,90 +581,7 @@ export default function CallWhiteboard({ room, onClose, currentUserName }: White
     return () => window.removeEventListener('resize', handleResize)
   }, [drawAll])
 
-  const startDrawing = (e: React.MouseEvent | React.TouchEvent) => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    
-    const rect = canvas.getBoundingClientRect()
-    let clientX, clientY
-    if ('touches' in e) {
-      clientX = e.touches[0].clientX
-      clientY = e.touches[0].clientY
-    } else {
-      clientX = e.clientX
-      clientY = e.clientY
-    }
-    
-    const x = (clientX - rect.left) / canvas.width
-    const y = (clientY - rect.top) / canvas.height
-    
-    const strokeId = `${room.localParticipant.identity}_${Date.now()}`
-    const newStroke: Stroke = {
-      id: strokeId,
-      points: [{ x, y }],
-      color,
-      width: lineWidth,
-      isEraser: tool === 'eraser'
-    }
-    
-    currentLocalStrokeRef.current = newStroke
-    setIsDrawing(true)
-    broadcastDrawEvent('start', x, y, strokeId)
-    drawAll()
-  }
-
-  const drawMove = (e: React.MouseEvent | React.TouchEvent) => {
-    if (!isDrawing || !currentLocalStrokeRef.current) return
-    
-    const canvas = canvasRef.current
-    if (!canvas) return
-    
-    const rect = canvas.getBoundingClientRect()
-    let clientX, clientY
-    if ('touches' in e) {
-      clientX = e.touches[0].clientX
-      clientY = e.touches[0].clientY
-    } else {
-      clientX = e.clientX
-      clientY = e.clientY
-    }
-    
-    const x = (clientX - rect.left) / canvas.width
-    const y = (clientY - rect.top) / canvas.height
-    
-    currentLocalStrokeRef.current.points.push({ x, y })
-    broadcastDrawEvent('move', x, y, currentLocalStrokeRef.current.id)
-    drawAll()
-  }
-
-  const stopDrawing = () => {
-    if (!isDrawing || !currentLocalStrokeRef.current) return
-    
-    const stroke = currentLocalStrokeRef.current
-    setStrokes(prev => [...prev, stroke])
-    
-    const lastPoint = stroke.points[stroke.points.length - 1]
-    broadcastDrawEvent('end', lastPoint.x, lastPoint.y, stroke.id)
-    
-    currentLocalStrokeRef.current = null
-    setIsDrawing(false)
-    drawAll()
-  }
-
-  const clearAll = () => {
-    setStrokes([])
-    remoteStrokesRef.current.clear()
-    
-    const encoder = new TextEncoder()
-    const data = encoder.encode(JSON.stringify({
-      version: '2.0',
-      type: 'clear_all',
-      sender_id: room.localParticipant.identity,
-      payload: {}
-    }))
-    void room.localParticipant.publishData(data, { reliable: true, topic: 'alem.whiteboard' })
-    drawAll()
-  }
+  // --- UI Components ---
 
   return (
     <div style={{
@@ -319,7 +591,8 @@ export default function CallWhiteboard({ room, onClose, currentUserName }: White
       background: '#0F121A',
       display: 'flex',
       flexDirection: 'column',
-      color: '#FFFFFF'
+      color: '#FFFFFF',
+      fontFamily: "'Inter', sans-serif"
     }}>
       {/* Header */}
       <div style={{
@@ -328,116 +601,319 @@ export default function CallWhiteboard({ room, onClose, currentUserName }: White
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        borderBottom: '1px solid rgba(255,255,255,0.08)',
-        background: '#151924'
+        borderBottom: '1px solid rgba(255,255,255,0.06)',
+        background: '#151924',
+        boxShadow: '0 4px 20px rgba(0,0,0,0.2)'
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <Presentation size={24} style={{ color: '#3088FF' }} />
-          <span style={{ fontWeight: 700, fontSize: 18 }}>Интерактивная доска ({currentUserName})</span>
-
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <div style={{ 
+            width: 40, 
+            height: 40, 
+            borderRadius: 12, 
+            background: 'rgba(48, 136, 255, 0.1)', 
+            display: 'flex', 
+            alignItems: 'center', 
+            justifyContent: 'center' 
+          }}>
+            <Presentation size={22} style={{ color: '#3088FF' }} />
+          </div>
+          <div>
+            <div style={{ fontWeight: 800, fontSize: 16 }}>Интерактивная доска</div>
+            <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>{currentUserName} • LiveKit Sync</div>
+          </div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <button onClick={clearAll} style={toolButtonStyle}>
-            <Trash2 size={20} />
-          </button>
-          <button onClick={onClose} style={{ ...toolButtonStyle, background: '#F43F5E' }}>
-            <X size={20} />
+        
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <HeaderAction icon={<Download size={19} />} onClick={downloadImage} tooltip="Скачать PNG" />
+          <HeaderAction icon={<Trash2 size={19} />} onClick={clearAll} tooltip="Очистить всё" danger />
+          <div style={{ width: 1, height: 24, background: 'rgba(255,255,255,0.06)', margin: '0 8px' }} />
+          <button 
+            onClick={onClose} 
+            style={{ 
+              width: 38, 
+              height: 38, 
+              borderRadius: 12, 
+              background: 'rgba(244, 63, 94, 0.15)', 
+              color: '#F43F5E',
+              border: 'none',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              transition: 'all 0.2s'
+            }}
+            onMouseOver={e => (e.currentTarget.style.background = 'rgba(244, 63, 94, 0.25)')}
+            onMouseOut={e => (e.currentTarget.style.background = 'rgba(244, 63, 94, 0.15)')}
+          >
+            <X size={20} strokeWidth={2.5} />
           </button>
         </div>
       </div>
 
-      <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
+      <div ref={containerRef} style={{ flex: 1, position: 'relative', overflow: 'hidden', cursor: tool === 'stroke' ? 'crosshair' : 'default' }}>
         <canvas
           ref={canvasRef}
-          onMouseDown={startDrawing}
-          onMouseMove={drawMove}
-          onMouseUp={stopDrawing}
-          onMouseLeave={stopDrawing}
-          onTouchStart={startDrawing}
-          onTouchMove={drawMove}
-          onTouchEnd={stopDrawing}
-          style={{ cursor: tool === 'pen' ? 'crosshair' : 'default', touchAction: 'none' }}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          style={{ touchAction: 'none', width: '100%', height: '100%' }}
         />
 
-        {/* Floating Toolbar */}
+        {/* Text/Sticky Input Modal */}
+        {activeTextElement && (
+          <div style={{
+            position: 'absolute',
+            inset: 0,
+            background: 'rgba(0,0,0,0.4)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 200
+          }}>
+            <div style={{
+              background: '#1C1F26',
+              padding: 24,
+              borderRadius: 20,
+              width: 400,
+              boxShadow: '0 24px 48px rgba(0,0,0,0.5)',
+              border: '1px solid rgba(255,255,255,0.1)'
+            }}>
+              <div style={{ fontSize: 18, fontWeight: 700, marginBottom: 16 }}>
+                {activeTextElement.type === 'sticky' ? 'Добавить заметку' : 'Добавить текст'}
+              </div>
+              <textarea
+                autoFocus
+                placeholder="Введите текст..."
+                style={{
+                  width: '100%',
+                  height: 120,
+                  background: 'rgba(0,0,0,0.2)',
+                  border: '1px solid rgba(255,255,255,0.1)',
+                  borderRadius: 12,
+                  padding: 12,
+                  color: '#FFFFFF',
+                  fontSize: 15,
+                  resize: 'none',
+                  outline: 'none',
+                  marginBottom: 16
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault()
+                    handleTextSubmit(e.currentTarget.value)
+                  }
+                  if (e.key === 'Escape') setActiveTextElement(null)
+                }}
+              />
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+                <button 
+                  onClick={() => setActiveTextElement(null)}
+                  style={{ background: 'transparent', border: 'none', color: 'rgba(255,255,255,0.5)', cursor: 'pointer', padding: '8px 16px' }}
+                >
+                  Отмена
+                </button>
+                <button 
+                  onClick={() => {
+                    const ta = document.querySelector('textarea')
+                    if (ta) handleTextSubmit(ta.value)
+                  }}
+                  style={{ background: '#3088FF', border: 'none', color: '#FFFFFF', borderRadius: 10, padding: '8px 20px', fontWeight: 600, cursor: 'pointer' }}
+                >
+                  Добавить
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Floating Toolbars */}
         <div style={{
           position: 'absolute',
-          bottom: 24,
+          bottom: 32,
           left: '50%',
           transform: 'translateX(-50%)',
-          background: 'rgba(21, 25, 36, 0.9)',
-          backdropFilter: 'blur(12px)',
-          padding: '8px',
-          borderRadius: 16,
           display: 'flex',
-          gap: 8,
-          border: '1px solid rgba(255,255,255,0.1)',
-          boxShadow: '0 16px 32px rgba(0,0,0,0.4)'
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: 16,
+          pointerEvents: 'none'
         }}>
-          <ToolButton active={tool === 'pen'} onClick={() => setTool('pen')} icon={<Pen size={20} />} />
-          <ToolButton active={tool === 'eraser'} onClick={() => setTool('eraser')} icon={<Eraser size={20} />} />
-          <div style={{ width: 1, height: 24, background: 'rgba(255,255,255,0.1)', margin: 'auto 4px' }} />
-          <ToolButton active={tool === 'rect'} onClick={() => setTool('rect')} icon={<Square size={20} />} />
-          <ToolButton active={tool === 'circle'} onClick={() => setTool('circle')} icon={<Circle size={20} />} />
-          <ToolButton active={tool === 'arrow'} onClick={() => setTool('arrow')} icon={<ArrowUpRight size={20} />} />
-          <div style={{ width: 1, height: 24, background: 'rgba(255,255,255,0.1)', margin: 'auto 4px' }} />
-          <ToolButton active={tool === 'text'} onClick={() => setTool('text')} icon={<Type size={20} />} />
-          <ToolButton active={tool === 'sticky'} onClick={() => setTool('sticky')} icon={<StickyNote size={20} />} />
-          <div style={{ width: 1, height: 24, background: 'rgba(255,255,255,0.1)', margin: 'auto 4px' }} />
-          <ColorPicker color={color} onChange={setColor} />
+          {/* Settings Bar */}
+          <div style={{
+            background: 'rgba(21, 25, 36, 0.85)',
+            backdropFilter: 'blur(16px)',
+            padding: '6px 12px',
+            borderRadius: 18,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            border: '1px solid rgba(255,255,255,0.1)',
+            boxShadow: '0 8px 32px rgba(0,0,0,0.3)',
+            pointerEvents: 'auto'
+          }}>
+            <div style={{ display: 'flex', gap: 6 }}>
+              {PALETTE.map(c => (
+                <button 
+                  key={c} 
+                  onClick={() => setColor(c)} 
+                  style={{
+                    width: 20,
+                    height: 20,
+                    borderRadius: 10,
+                    background: c,
+                    border: color === c ? '2px solid #3088FF' : '1px solid rgba(255,255,255,0.2)',
+                    cursor: 'pointer',
+                    padding: 0,
+                    boxShadow: color === c ? `0 0 10px ${c}88` : 'none'
+                  }} 
+                />
+              ))}
+            </div>
+            <div style={{ width: 1, height: 16, background: 'rgba(255,255,255,0.1)' }} />
+            <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+              <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)', marginRight: 4 }}>Толщина</span>
+              {(tool === 'eraser' ? ERASER_PRESETS : PEN_PRESETS).map(p => (
+                <button
+                  key={p}
+                  onClick={() => tool === 'eraser' ? setEraserWidth(p) : setPenWidth(p)}
+                  style={{
+                    padding: '2px 8px',
+                    borderRadius: 6,
+                    background: (tool === 'eraser' ? eraserWidth === p : penWidth === p) ? 'rgba(48, 136, 255, 0.2)' : 'transparent',
+                    color: (tool === 'eraser' ? eraserWidth === p : penWidth === p) ? '#3088FF' : 'rgba(255,255,255,0.6)',
+                    border: 'none',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    cursor: 'pointer'
+                  }}
+                >
+                  {p}
+                </button>
+              ))}
+            </div>
+            <div style={{ width: 1, height: 16, background: 'rgba(255,255,255,0.1)' }} />
+            <div style={{ display: 'flex', gap: 4 }}>
+              <BgButton active={background === 'white'} onClick={() => setBackground('white')} icon={<div style={{ width: 14, height: 14, background: '#FFF', borderRadius: 3 }} />} />
+              <BgButton active={background === 'pattern'} onClick={() => setBackground('pattern')} icon={<div style={{ width: 14, height: 14, background: '#FFF', borderRadius: 3, opacity: 0.2, display: 'flex', flexWrap: 'wrap', gap: 2, padding: 2 }}>{[1,2,3,4].map(i=><div key={i} style={{width:2,height:2,background:'#FFF',borderRadius:1}}/>)}</div>} />
+              <BgButton active={background === 'grid'} onClick={() => setBackground('grid')} icon={<LayoutGrid size={14} />} />
+            </div>
+          </div>
+
+          {/* Main Toolbar */}
+          <div style={{
+            background: 'rgba(21, 25, 36, 0.9)',
+            backdropFilter: 'blur(20px)',
+            padding: '8px',
+            borderRadius: 22,
+            display: 'flex',
+            gap: 6,
+            border: '1px solid rgba(255,255,255,0.12)',
+            boxShadow: '0 20px 60px rgba(0,0,0,0.5)',
+            pointerEvents: 'auto'
+          }}>
+            <ToolButton active={tool === 'stroke'} onClick={() => setTool('stroke')} icon={<Pen size={20} />} label="Перо" />
+            <ToolButton active={tool === 'eraser'} onClick={() => setTool('eraser')} icon={<Eraser size={20} />} label="Ластик" />
+            <div style={{ width: 1, height: 28, background: 'rgba(255,255,255,0.1)', margin: 'auto 6px' }} />
+            <ToolButton active={tool === 'rectangle'} onClick={() => setTool('rectangle')} icon={<Square size={20} />} label="Квадрат" />
+            <ToolButton active={tool === 'circle'} onClick={() => setTool('circle')} icon={<Circle size={20} />} label="Круг" />
+            <ToolButton active={tool === 'arrow'} onClick={() => setTool('arrow')} icon={<ArrowUpRight size={20} />} label="Стрелка" />
+            <div style={{ width: 1, height: 28, background: 'rgba(255,255,255,0.1)', margin: 'auto 6px' }} />
+            <ToolButton active={tool === 'text'} onClick={() => setTool('text')} icon={<TextIcon size={20} />} label="Текст" />
+            <ToolButton active={tool === 'sticky'} onClick={() => setTool('sticky')} icon={<StickyNote size={20} />} label="Заметка" />
+          </div>
         </div>
       </div>
     </div>
   )
 }
 
-function ToolButton({ active, onClick, icon }: { active: boolean, onClick: () => void, icon: React.ReactNode }) {
+function ToolButton({ active, onClick, icon, label }: { active: boolean, onClick: () => void, icon: React.ReactNode, label: string }) {
   return (
-    <button onClick={onClick} style={{
-      width: 44,
-      height: 44,
-      borderRadius: 12,
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      background: active ? '#3088FF' : 'transparent',
-      color: '#FFFFFF',
-      border: 'none',
-      cursor: 'pointer',
-      transition: 'all 0.2s ease'
-    }}>
+    <button 
+      onClick={onClick} 
+      title={label}
+      style={{
+        width: 48,
+        height: 48,
+        borderRadius: 16,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        background: active ? '#3088FF' : 'transparent',
+        color: active ? '#FFFFFF' : 'rgba(255,255,255,0.7)',
+        border: 'none',
+        cursor: 'pointer',
+        transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+        position: 'relative'
+      }}
+      onMouseOver={e => !active && (e.currentTarget.style.background = 'rgba(255,255,255,0.06)')}
+      onMouseOut={e => !active && (e.currentTarget.style.background = 'transparent')}
+    >
+      {icon}
+      {active && (
+        <div style={{
+          position: 'absolute',
+          bottom: -4,
+          width: 4,
+          height: 4,
+          borderRadius: 2,
+          background: '#FFF'
+        }} />
+      )}
+    </button>
+  )
+}
+
+function HeaderAction({ icon, onClick, tooltip, danger }: { icon: React.ReactNode, onClick: () => void, tooltip: string, danger?: boolean }) {
+  return (
+    <button 
+      onClick={onClick}
+      title={tooltip}
+      style={{
+        width: 38,
+        height: 38,
+        borderRadius: 12,
+        background: 'rgba(255,255,255,0.04)',
+        color: danger ? '#F43F5E' : 'rgba(255,255,255,0.7)',
+        border: '1px solid rgba(255,255,255,0.06)',
+        cursor: 'pointer',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        transition: 'all 0.2s'
+      }}
+      onMouseOver={e => {
+        e.currentTarget.style.background = 'rgba(255,255,255,0.08)'
+        e.currentTarget.style.borderColor = 'rgba(255,255,255,0.12)'
+      }}
+      onMouseOut={e => {
+        e.currentTarget.style.background = 'rgba(255,255,255,0.04)'
+        e.currentTarget.style.borderColor = 'rgba(255,255,255,0.06)'
+      }}
+    >
       {icon}
     </button>
   )
 }
 
-function ColorPicker({ color, onChange }: { color: string, onChange: (c: string) => void }) {
-  const colors = ['#3088FF', '#F43F5E', '#10B981', '#F59E0B', '#FFFFFF', '#000000']
+function BgButton({ active, onClick, icon }: { active: boolean, onClick: () => void, icon: React.ReactNode }) {
   return (
-    <div style={{ display: 'flex', gap: 4, alignItems: 'center', padding: '0 4px' }}>
-      {colors.map(c => (
-        <button key={c} onClick={() => onChange(c)} style={{
-          width: 24,
-          height: 24,
-          borderRadius: 12,
-          background: c,
-          border: color === c ? '2px solid #FFFFFF' : 'none',
-          cursor: 'pointer'
-        }} />
-      ))}
-    </div>
+    <button 
+      onClick={onClick}
+      style={{
+        width: 28,
+        height: 28,
+        borderRadius: 8,
+        background: active ? 'rgba(48, 136, 255, 0.2)' : 'transparent',
+        color: active ? '#3088FF' : 'rgba(255,255,255,0.6)',
+        border: 'none',
+        cursor: 'pointer',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center'
+      }}
+    >
+      {icon}
+    </button>
   )
-}
-
-const toolButtonStyle: CSSProperties = {
-  width: 40,
-  height: 40,
-  borderRadius: 10,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  background: 'rgba(255,255,255,0.05)',
-  border: 'none',
-  color: '#FFFFFF',
-  cursor: 'pointer'
 }
