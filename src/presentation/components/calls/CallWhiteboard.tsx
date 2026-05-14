@@ -84,7 +84,7 @@ const toARGB = (color: string) => {
   return color
 }
 
-const generateId = (identity: string) => `${identity}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
+const generateId = (identity: string) => `${identity}-${Date.now()}`
 
 // --- Component ---
 
@@ -100,7 +100,8 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
   const [eraserWidth, setEraserWidth] = useState(22)
   const [isDrawing, setIsDrawing] = useState(false)
   const [background, setBackground] = useState<WhiteboardBackground>('pattern')
-  const [activeTextElement, setActiveTextElement] = useState<{ id: string, text: string, type: 'text' | 'sticky', x: number, y: number } | null>(null)
+  const [activeTextElement, setActiveTextElement] = useState<{ id: string, type: 'text' | 'sticky', x: number, y: number } | null>(null)
+  const [textInput, setTextInput] = useState('')
   const [draggingElementId, setDraggingElementId] = useState<string | null>(null)
   
   const currentLocalElementRef = useRef<WhiteboardElement | null>(null)
@@ -196,7 +197,7 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
       const fontWeight = isSticky ? 500 : 600
       ctx.font = `${fontWeight} ${fontSize}px Inter, sans-serif`
       ctx.textAlign = 'left'
-      ctx.textBaseline = 'alphabetic'
+      ctx.textBaseline = 'top'
       
       const words = element.text.split(' ')
       const lines: string[] = []
@@ -247,18 +248,18 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
         
         ctx.fillStyle = 'rgba(26, 26, 26, 1)' 
         visibleLines.forEach((line, i) => {
-          ctx.fillText(line, x + pad, y + pad + fontSize + i * lineHeight)
+          ctx.fillText(line, x + pad, y + pad + i * lineHeight)
         })
       } else {
         ctx.fillStyle = formatColorForWeb(element.color)
         visibleLines.forEach((line, i) => {
-          ctx.fillText(line, x, y + fontSize + i * lineHeight)
+          ctx.fillText(line, x, y + i * lineHeight)
         })
       }
     }
   }, [background])
 
-  const drawAll = useCallback(() => {
+  const drawAllWithElements = useCallback((els: WhiteboardElement[]) => {
     const canvas = canvasRef.current
     if (!canvas) return
     const ctx = canvas.getContext('2d')
@@ -266,8 +267,8 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
 
     const { width, height } = canvas
     ctx.clearRect(0, 0, width, height)
-    
-    // Background
+
+    // Draw background
     if (background === 'transparent') {
       ctx.fillStyle = 'rgba(0,0,0,0)'
     } else {
@@ -275,39 +276,28 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
     }
     ctx.fillRect(0, 0, width, height)
 
-    const isWhiteBg = background !== 'transparent'
-
-    // Grid/Pattern
     if (background === 'grid') {
-      ctx.strokeStyle = isWhiteBg ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.03)'
+      ctx.strokeStyle = 'rgba(215, 215, 215, 0.5)'
       ctx.lineWidth = 1
-      const step = 40
+      const step = 24
       for (let x = 0; x < width; x += step) {
-        ctx.beginPath()
-        ctx.moveTo(x, 0)
-        ctx.lineTo(x, height)
-        ctx.stroke()
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke()
       }
       for (let y = 0; y < height; y += step) {
-        ctx.beginPath()
-        ctx.moveTo(0, y)
-        ctx.lineTo(width, y)
-        ctx.stroke()
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke()
       }
     } else if (background === 'pattern') {
-      ctx.fillStyle = isWhiteBg ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.05)'
-      const step = 40
-      for (let x = step; x < width; x += step) {
-        for (let y = step; y < height; y += step) {
-          ctx.beginPath()
-          ctx.arc(x, y, 1, 0, Math.PI * 2)
-          ctx.fill()
+      ctx.fillStyle = 'rgba(228, 228, 228, 0.8)'
+      const step = 22
+      for (let y = 10; y < height; y += step) {
+        for (let x = 10; x < width; x += step) {
+          ctx.beginPath(); ctx.arc(x, y, 1.4, 0, Math.PI * 2); ctx.fill()
         }
       }
     }
 
     // Draw elements
-    elements.forEach(el => drawElement(ctx, el, width, height))
+    els.forEach(el => drawElement(ctx, el, width, height))
     
     // Draw remote active
     remoteActiveElementsRef.current.forEach(el => drawElement(ctx, el, width, height))
@@ -316,7 +306,11 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
     if (currentLocalElementRef.current) {
       drawElement(ctx, currentLocalElementRef.current, width, height)
     }
-  }, [elements, background, drawElement])
+  }, [background, drawElement])
+
+  const drawAll = useCallback(() => {
+    drawAllWithElements(elements)
+  }, [elements, drawAllWithElements])
 
   // Trigger drawAll whenever it changes (due to elements or background updates)
   useEffect(() => {
@@ -336,12 +330,33 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
   }, [room])
 
   const sendSnapshot = useCallback((targetIdentity?: string) => {
+    const elementsJson = elements.map(el => {
+      const elJson: any = {
+        id: el.id,
+        sender_id: el.sender_id,
+        type: el.type,
+        color: toARGB(el.color),
+        stroke_width: el.stroke_width,
+        created_at: el.created_at,
+      }
+      if (el.fill) elJson.fill = toARGB(el.fill)
+      if (el.text) elJson.text = el.text
+      if (el.position) elJson.position = { x: el.position.x, y: el.position.y }
+      if (el.start) elJson.start = { x: el.start.x, y: el.start.y }
+      if (el.end) elJson.end = { x: el.end.x, y: el.end.y }
+      if (el.points && el.points.length > 0) {
+        elJson.points = el.points.map(p => ({ x: p.x, y: p.y }))
+      }
+      if (el.is_eraser) elJson.is_eraser = true
+      return elJson
+    })
+
     publishData({
       version: '2.0',
       type: 'whiteboard_snapshot',
       sender_id: room.localParticipant.identity,
       payload: {
-        elements,
+        elements: elementsJson,
         background,
         brush_config: { pen_width: penWidth, eraser_width: eraserWidth }
       }
@@ -367,48 +382,58 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
   }, [publishData, room.localParticipant.identity, color, penWidth, eraserWidth])
 
   const broadcastElementAdd = useCallback((element: WhiteboardElement) => {
+    const elJson: any = {
+      id: element.id,
+      sender_id: element.sender_id,
+      type: element.type,
+      color: toARGB(element.color),
+      stroke_width: element.stroke_width,
+      created_at: element.created_at,
+    }
+    if (element.fill) elJson.fill = toARGB(element.fill)
+    if (element.text) elJson.text = element.text
+    if (element.position) elJson.position = { x: element.position.x, y: element.position.y }
+    if (element.start) elJson.start = { x: element.start.x, y: element.start.y }
+    if (element.end) elJson.end = { x: element.end.x, y: element.end.y }
+    if (element.points && element.points.length > 0) {
+      elJson.points = element.points.map(p => ({ x: p.x, y: p.y }))
+    }
+    if (element.is_eraser) elJson.is_eraser = true
+
     publishData({
       version: '2.0',
       type: 'whiteboard_element_add',
       sender_id: room.localParticipant.identity,
-      payload: { 
-        element: {
-          id: element.id,
-          sender_id: element.sender_id,
-          type: element.type,
-          color: toARGB(element.color),
-          fill: element.fill ? toARGB(element.fill) : undefined,
-          stroke_width: element.stroke_width,
-          created_at: element.created_at,
-          points: [],
-          position: element.position ? { x: element.position.x, y: element.position.y } : undefined,
-          text: element.text,
-          is_eraser: false
-        }
-      }
+      payload: { element: elJson }
     }, true)
   }, [publishData, room.localParticipant.identity])
 
   const broadcastElementUpdate = useCallback((element: WhiteboardElement) => {
+    const elJson: any = {
+      id: element.id,
+      sender_id: element.sender_id,
+      type: element.type,
+      color: toARGB(element.color),
+      stroke_width: element.stroke_width,
+      created_at: element.created_at,
+    }
+    if (element.fill) elJson.fill = toARGB(element.fill)
+    if (element.text) elJson.text = element.text
+    if (element.position) elJson.position = { x: element.position.x, y: element.position.y }
+    if (element.start) elJson.start = { x: element.start.x, y: element.start.y }
+    if (element.end) elJson.end = { x: element.end.x, y: element.end.y }
+    if (element.points && element.points.length > 0) {
+      elJson.points = element.points.map(p => ({ x: p.x, y: p.y }))
+    }
+    if (element.is_eraser) elJson.is_eraser = true
+
     publishData({
       version: '2.0',
       type: 'whiteboard_element_update',
       sender_id: room.localParticipant.identity,
-      payload: { 
+      payload: {
         element_id: element.id,
-        element: {
-          id: element.id,
-          sender_id: element.sender_id,
-          type: element.type,
-          color: toARGB(element.color),
-          fill: element.fill ? toARGB(element.fill) : undefined,
-          stroke_width: element.stroke_width,
-          created_at: element.created_at,
-          points: [],
-          position: element.position ? { x: element.position.x, y: element.position.y } : undefined,
-          text: element.text,
-          is_eraser: false
-        }
+        element: elJson
       }
     }, true)
   }, [publishData, room.localParticipant.identity])
@@ -597,9 +622,9 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
 
       setActiveTextElement({
         id: generateId(room.localParticipant.identity),
-        text: '',
         type: tool,
-        x, y
+        x: x,
+        y: y
       })
       return
     }
@@ -719,23 +744,29 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
 
   const handleTextSubmit = (text: string) => {
     if (!activeTextElement) return
-    if (text.trim()) {
+    const trimmed = text.trim()
+    if (trimmed) {
       const el: WhiteboardElement = {
         id: activeTextElement.id,
-        sender_id: room.localParticipant.identity,
+        sender_id: room.localParticipant.identity || 'unknown',
         type: activeTextElement.type,
         color: color,
         stroke_width: penWidth,
         created_at: Date.now(),
         position: { x: activeTextElement.x, y: activeTextElement.y },
-        text: text,
+        text: trimmed,
         fill: activeTextElement.type === 'sticky' ? '#FFFFF59D' : undefined
       }
-      setElements(prev => [...prev, el])
+      setElements(prev => {
+        const next = [...prev, el]
+        // Trigger draw immediately with the new elements to avoid delay
+        setTimeout(() => drawAllWithElements(next), 0)
+        return next
+      })
       broadcastElementAdd(el)
     }
     setActiveTextElement(null)
-    setTimeout(drawAll, 0)
+    setTextInput('')
   }
 
   const clearAll = () => {
@@ -875,6 +906,8 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
               <textarea
                 autoFocus
                 placeholder="Введите текст..."
+                value={textInput}
+                onChange={(e) => setTextInput(e.target.value)}
                 style={{
                   width: '100%',
                   height: 120,
@@ -891,23 +924,26 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault()
-                    handleTextSubmit(e.currentTarget.value)
+                    handleTextSubmit(textInput)
                   }
-                  if (e.key === 'Escape') setActiveTextElement(null)
+                  if (e.key === 'Escape') {
+                    setActiveTextElement(null)
+                    setTextInput('')
+                  }
                 }}
               />
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
                 <button 
-                  onClick={() => setActiveTextElement(null)}
+                  onClick={() => {
+                    setActiveTextElement(null)
+                    setTextInput('')
+                  }}
                   style={{ background: 'transparent', border: 'none', color: 'rgba(255,255,255,0.5)', cursor: 'pointer', padding: '8px 16px' }}
                 >
                   Отмена
                 </button>
                 <button 
-                  onClick={() => {
-                    const ta = document.querySelector('textarea')
-                    if (ta) handleTextSubmit(ta.value)
-                  }}
+                  onClick={() => handleTextSubmit(textInput)}
                   style={{ background: '#3088FF', border: 'none', color: '#FFFFFF', borderRadius: 10, padding: '8px 20px', fontWeight: 600, cursor: 'pointer' }}
                 >
                   Добавить
