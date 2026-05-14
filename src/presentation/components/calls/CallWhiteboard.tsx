@@ -98,14 +98,17 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
   const [color, setColor] = useState(PALETTE[4]) // Default blue
   const [penWidth, setPenWidth] = useState(4)
   const [eraserWidth, setEraserWidth] = useState(22)
-  const [background, setBackground] = useState<WhiteboardBackground>('white')
   const [isDrawing, setIsDrawing] = useState(false)
+  const [background, setBackground] = useState<WhiteboardBackground>('pattern')
+  const [showColorMenu, setShowColorMenu] = useState(false)
   const [activeTextElement, setActiveTextElement] = useState<{ id: string, text: string, type: 'text' | 'sticky', x: number, y: number } | null>(null)
-
-  // Refs for real-time drawing (avoiding React state latency during pan)
+  const [draggingElementId, setDraggingElementId] = useState<string | null>(null)
+  
   const currentLocalElementRef = useRef<WhiteboardElement | null>(null)
   const remoteActiveElementsRef = useRef<Map<string, WhiteboardElement>>(new Map())
   const lastSentAtRef = useRef<number>(0)
+  const dragPointerDeltaRef = useRef<{ x: number, y: number } | null>(null)
+  const didDragRef = useRef(false)
   const elementsRef = useRef<WhiteboardElement[]>([]) // Sync with elements state for ref access in callbacks
 
   useEffect(() => {
@@ -192,33 +195,71 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
       if (!element.position || !element.text) return
       const x = element.position.x * canvasWidth
       const y = element.position.y * canvasHeight
+      const maxWidth = canvasWidth * 0.5
       
-      if (element.type === 'sticky') {
-        const padding = 12
-        ctx.font = '14px Inter'
-        const metrics = ctx.measureText(element.text)
-        const lines = element.text.split('\n')
-        const width = Math.max(100, metrics.width + padding * 2)
-        const height = lines.length * 20 + padding * 2
+      const isSticky = element.type === 'sticky'
+      const fontSize = isSticky ? 16 : 18
+      const fontWeight = isSticky ? 500 : 600
+      ctx.font = `${fontWeight} ${fontSize}px Inter, sans-serif`
+      
+      // Word wrap logic
+      const words = element.text.split(' ')
+      const lines: string[] = []
+      let currentLine = ''
+      
+      for (const word of words) {
+        const testLine = currentLine ? `${currentLine} ${word}` : word
+        const metrics = ctx.measureText(testLine)
+        if (metrics.width > maxWidth && currentLine) {
+          lines.push(currentLine)
+          currentLine = word
+        } else {
+          currentLine = testLine
+        }
+      }
+      lines.push(currentLine)
+      
+      // Limit to 6 lines as per mobile
+      const visibleLines = lines.slice(0, 6)
+      const lineHeight = fontSize * 1.2
+      
+      if (isSticky) {
+        const pad = 10
+        const textWidth = Math.max(...visibleLines.map(l => ctx.measureText(l).width))
+        const textHeight = visibleLines.length * lineHeight
+        const rectWidth = textWidth + pad * 2
+        const rectHeight = textHeight + pad * 2
+        
+        // Draw rounded rect for sticky
+        const radius = 8
+        ctx.save()
+        ctx.shadowColor = 'rgba(0,0,0,0.15)'
+        ctx.shadowBlur = 10
+        ctx.shadowOffsetY = 4
+        ctx.beginPath()
+        ctx.moveTo(x + radius, y)
+        ctx.lineTo(x + rectWidth - radius, y)
+        ctx.quadraticCurveTo(x + rectWidth, y, x + rectWidth, y + radius)
+        ctx.lineTo(x + rectWidth, y + rectHeight - radius)
+        ctx.quadraticCurveTo(x + rectWidth, y + rectHeight, x + rectWidth - radius, y + rectHeight)
+        ctx.lineTo(x + radius, y + rectHeight)
+        ctx.quadraticCurveTo(x, y + rectHeight, x, y + rectHeight - radius)
+        ctx.lineTo(x, y + radius)
+        ctx.quadraticCurveTo(x, y, x + radius, y)
+        ctx.closePath()
         
         ctx.fillStyle = formatColorForWeb(element.fill || '#FFFFF59D')
-        ctx.shadowColor = 'rgba(0,0,0,0.2)'
-        ctx.shadowBlur = 4
-        ctx.shadowOffsetY = 2
-        ctx.fillRect(x, y, width, height)
-        ctx.shadowBlur = 0
-        ctx.shadowOffsetY = 0
+        ctx.fill()
+        ctx.restore()
         
-        ctx.fillStyle = '#000000'
-        lines.forEach((line, i) => {
-          ctx.fillText(line, x + padding, y + padding + 14 + i * 20)
+        ctx.fillStyle = 'rgba(26, 26, 26, 1)' // #1A1A1A
+        visibleLines.forEach((line, i) => {
+          ctx.fillText(line, x + pad, y + pad + fontSize + i * lineHeight)
         })
       } else {
-        ctx.font = '16px Inter'
         ctx.fillStyle = formatColorForWeb(element.color)
-        const lines = element.text.split('\n')
-        lines.forEach((line, i) => {
-          ctx.fillText(line, x, y + 16 + i * 20)
+        visibleLines.forEach((line, i) => {
+          ctx.fillText(line, x, y + fontSize + i * lineHeight)
         })
       }
     }
@@ -334,6 +375,22 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
       type: 'whiteboard_element_add',
       sender_id: room.localParticipant.identity,
       payload: { 
+        element: {
+          ...element,
+          color: toARGB(element.color),
+          fill: element.fill ? toARGB(element.fill) : undefined
+        }
+      }
+    }, true)
+  }, [publishData, room.localParticipant.identity])
+
+  const broadcastElementUpdate = useCallback((element: WhiteboardElement) => {
+    publishData({
+      version: '2.0',
+      type: 'whiteboard_element_update',
+      sender_id: room.localParticipant.identity,
+      payload: { 
+        element_id: element.id,
         element: {
           ...element,
           color: toARGB(element.color),
@@ -472,6 +529,59 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
     const y = (e.clientY - rect.top) / canvas.height
     
     if (tool === 'text' || tool === 'sticky') {
+      // Check for hit on existing text/sticky
+      const hit = [...elements].reverse().find(el => {
+        if (el.type !== 'text' && el.type !== 'sticky') return false
+        if (!el.position || !el.text) return false
+        
+        // Approximate hit box
+        const ex = el.position.x * canvas.width
+        const ey = el.position.y * canvas.height
+        const isSticky = el.type === 'sticky'
+        const ctx = canvas.getContext('2d')
+        if (!ctx) return false
+        
+        ctx.font = isSticky ? '500 16px Inter' : '600 18px Inter'
+        const words = el.text.split(' ')
+        const maxWidth = canvas.width * 0.5
+        let linesCount = 0
+        let currentLine = ''
+        let maxLineWidth = 0
+        
+        for (const word of words) {
+          const testLine = currentLine ? `${currentLine} ${word}` : word
+          const metrics = ctx.measureText(testLine)
+          if (metrics.width > maxWidth && currentLine) {
+            maxLineWidth = Math.max(maxLineWidth, ctx.measureText(currentLine).width)
+            linesCount++
+            currentLine = word
+          } else {
+            currentLine = testLine
+          }
+        }
+        linesCount = Math.min(6, linesCount + 1)
+        maxLineWidth = Math.max(maxLineWidth, ctx.measureText(currentLine).width)
+        
+        const pad = isSticky ? 10 : 0
+        const width = maxLineWidth + pad * 2
+        const height = linesCount * (isSticky ? 19.2 : 21.6) + pad * 2
+        
+        const mx = e.clientX - rect.left
+        const my = e.clientY - rect.top
+        return mx >= ex && mx <= ex + width && my >= ey && my <= ey + height
+      })
+
+      if (hit) {
+        setDraggingElementId(hit.id)
+        dragPointerDeltaRef.current = {
+          x: x - (hit.position?.x || 0),
+          y: y - (hit.position?.y || 0)
+        }
+        didDragRef.current = false
+        setIsDrawing(true)
+        return
+      }
+
       setActiveTextElement({
         id: generateId(room.localParticipant.identity),
         text: '',
@@ -515,7 +625,7 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
   }
 
   const handlePointerMove = (e: React.PointerEvent) => {
-    if (!isDrawing || !currentLocalElementRef.current) return
+    if (!isDrawing) return
     
     const canvas = canvasRef.current
     if (!canvas) return
@@ -523,6 +633,23 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
     const rect = canvas.getBoundingClientRect()
     const x = (e.clientX - rect.left) / canvas.width
     const y = (e.clientY - rect.top) / canvas.height
+
+    if (draggingElementId && dragPointerDeltaRef.current) {
+      didDragRef.current = true
+      const delta = dragPointerDeltaRef.current
+      const nextX = Math.max(0, Math.min(1, x - delta.x))
+      const nextY = Math.max(0, Math.min(1, y - delta.y))
+      
+      setElements(prev => prev.map(el => 
+        el.id === draggingElementId 
+          ? { ...el, position: { x: nextX, y: nextY } } 
+          : el
+      ))
+      drawAll()
+      return
+    }
+
+    if (!currentLocalElementRef.current) return
     
     const el = currentLocalElementRef.current
     if (el.type === 'stroke') {
@@ -542,7 +669,22 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
   }
 
   const handlePointerUp = (e: React.PointerEvent) => {
-    if (!isDrawing || !currentLocalElementRef.current) return
+    if (!isDrawing) return
+    
+    if (draggingElementId) {
+      if (didDragRef.current) {
+        const dragged = elements.find(el => el.id === draggingElementId)
+        if (dragged) broadcastElementUpdate(dragged)
+      }
+      setDraggingElementId(null)
+      dragPointerDeltaRef.current = null
+      setIsDrawing(false)
+      const canvas = canvasRef.current
+      if (canvas) canvas.releasePointerCapture(e.pointerId)
+      return
+    }
+
+    if (!currentLocalElementRef.current) return
     
     const el = currentLocalElementRef.current
     if (el.type === 'stroke') {
