@@ -370,9 +370,17 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
       sender_id: room.localParticipant.identity,
       payload: { 
         element: {
-          ...element,
+          id: element.id,
+          sender_id: element.sender_id,
+          type: element.type,
           color: toARGB(element.color),
-          fill: element.fill ? toARGB(element.fill) : undefined
+          fill: element.fill ? toARGB(element.fill) : undefined,
+          stroke_width: element.stroke_width,
+          created_at: element.created_at,
+          points: [],
+          position: element.position ? { x: element.position.x, y: element.position.y } : undefined,
+          text: element.text,
+          is_eraser: false
         }
       }
     }, true)
@@ -386,9 +394,17 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
       payload: { 
         element_id: element.id,
         element: {
-          ...element,
+          id: element.id,
+          sender_id: element.sender_id,
+          type: element.type,
           color: toARGB(element.color),
-          fill: element.fill ? toARGB(element.fill) : undefined
+          fill: element.fill ? toARGB(element.fill) : undefined,
+          stroke_width: element.stroke_width,
+          created_at: element.created_at,
+          points: [],
+          position: element.position ? { x: element.position.x, y: element.position.y } : undefined,
+          text: element.text,
+          is_eraser: false
         }
       }
     }, true)
