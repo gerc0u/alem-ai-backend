@@ -6,12 +6,22 @@ import { restorePrivateKeyFromBackup } from '../../../shared/utils/e2eeBackupCry
 import { getDefaultWebDeviceName } from '../../../shared/utils/e2eeDeviceCrypto'
 
 export class SsoE2eeRecoveryUseCase {
+  private readonly authRepository: AuthRepository
+  private readonly sessionStore: AuthSessionStore
+  private readonly keyStore: IndexedDbKeyStore
+  private readonly webDeviceSessionStore: WebDeviceSessionStore
+
   constructor(
-    private readonly authRepository: AuthRepository,
-    private readonly sessionStore: AuthSessionStore,
-    private readonly keyStore: IndexedDbKeyStore,
-    private readonly webDeviceSessionStore: WebDeviceSessionStore,
-  ) {}
+    authRepository: AuthRepository,
+    sessionStore: AuthSessionStore,
+    keyStore: IndexedDbKeyStore,
+    webDeviceSessionStore: WebDeviceSessionStore,
+  ) {
+    this.authRepository = authRepository
+    this.sessionStore = sessionStore
+    this.keyStore = keyStore
+    this.webDeviceSessionStore = webDeviceSessionStore
+  }
 
   async execute(masterPassword: string): Promise<void> {
     const tokens = this.sessionStore.getTokens()

@@ -13,10 +13,7 @@ import AppToast from '../../../shared/ui/AppToast'
 import CardShell from '../../../shared/ui/CardShell'
 import MaterialSymbol from '../../../shared/ui/MaterialSymbol'
 import { getErrorMessage } from '../../../shared/utils/getErrorMessage'
-import {
-  AUTH_SESSION_EXPIRED_EVENT,
-  dispatchProfileUpdated,
-} from '../../../shared/auth/authSessionEvents'
+import { dispatchProfileUpdated } from '../../../shared/auth/authSessionEvents'
 import ProfileExperienceSection from '../../components/profile/ProfileExperienceSection'
 import ProfileSettingsSection from '../../components/profile/ProfileSettingsSection'
 import ProfileSkeletons from '../../components/profile/ProfileSkeletons'
