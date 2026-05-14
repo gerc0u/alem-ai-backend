@@ -42,13 +42,13 @@ interface WhiteboardProps {
 }
 
 const PALETTE = [
-  '#FFFF5252', // Red Accent
-  '#FFFF9800', // Orange
-  '#FFFFEB3B', // Yellow
-  '#FF69F0AE', // Green Accent
-  '#FF40C4FF', // Light Blue Accent
-  '#FF000000', // Black
-  '#FFFFFFFF', // White
+  '#FF5252', // Red Accent
+  '#FF9800', // Orange
+  '#FFEB3B', // Yellow
+  '#69F0AE', // Green Accent
+  '#40C4FF', // Light Blue Accent
+  '#000000', // Black
+  '#FFFFFF', // White
 ]
 
 const PEN_PRESETS = [2, 4, 8]
@@ -489,7 +489,7 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
         id,
         sender_id: room.localParticipant.identity,
         type: 'stroke',
-        color: toARGB(color),
+        color: color,
         stroke_width: isEraser ? eraserWidth : penWidth,
         created_at: Date.now(),
         points: [{ x, y }],
@@ -502,7 +502,7 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
         id,
         sender_id: room.localParticipant.identity,
         type: tool,
-        color: toARGB(color),
+        color: color,
         stroke_width: penWidth,
         created_at: Date.now(),
         start: { x, y },
@@ -569,7 +569,7 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
         id: activeTextElement.id,
         sender_id: room.localParticipant.identity,
         type: activeTextElement.type,
-        color: toARGB(color),
+        color: color,
         stroke_width: penWidth,
         created_at: Date.now(),
         position: { x: activeTextElement.x, y: activeTextElement.y },
@@ -796,11 +796,11 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
                     width: 20,
                     height: 20,
                     borderRadius: 10,
-                    background: formatColorForWeb(c),
+                    background: c,
                     border: color === c ? '2px solid #3088FF' : '1px solid rgba(255,255,255,0.2)',
                     cursor: 'pointer',
                     padding: 0,
-                    boxShadow: color === c ? `0 0 10px ${formatColorForWeb(c)}` : 'none'
+                    boxShadow: color === c ? `0 0 10px ${c}88` : 'none'
                   }} 
                 />
               ))}
