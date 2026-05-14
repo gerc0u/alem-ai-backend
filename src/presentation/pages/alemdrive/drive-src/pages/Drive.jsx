@@ -154,8 +154,29 @@ const Drive = ({ mode = 'my-drive' }) => {
 
             if (reqId === reqIdRef.current) {
                 // Ensure data is array or extract files property
-                const filesData = data ? (Array.isArray(data) ? data : data.files || []) : [];
-                setFiles(filesData);
+                const rawData = data ? (Array.isArray(data) ? data : data.files || []) : [];
+                
+                // Transform nested DriveItem into flat structure expected by the UI
+                const flattenedData = rawData.map(item => {
+                    // Check if it's already flat (shouldn't be, but for robustness)
+                    if (item.id && (item.name || item.real_name)) return item;
+
+                    // It's a DriveItem or RecentItem
+                    const base = item.folder || item.file || item;
+                    if (!base || typeof base !== 'object') return item;
+
+                    return {
+                        ...base,
+                        type: item.type === 'folder' || item.type === 'dir' || base.mime_type === 'application/x-directory' ? 'dir' : 'file',
+                        name: base.name || base.real_name || '',
+                        // Recent items have last_accessed_at at the top level
+                        last_accessed_at: item.last_accessed_at || base.last_accessed_at,
+                        // Ensure ID is present at top level
+                        id: base.id || item.id
+                    };
+                });
+                
+                setFiles(flattenedData);
             }
         } catch (err) {
             if (reqId === reqIdRef.current) {

@@ -59,7 +59,7 @@ const Editor = () => {
 
     useEffect(() => {
         if (file) {
-            const name = file.name || '';
+            const name = file.name || file.real_name || '';
             const mime = file.mime_type || '';
 
             const pdf = name.toLowerCase().endsWith('.pdf') || mime === 'application/pdf';

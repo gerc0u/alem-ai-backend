@@ -22,8 +22,9 @@ const ImagePreviewModal = ({ isOpen, onClose, file }) => {
             setError(null);
             try {
                 // Determine file type
-                const isHeic = /\.(heic|heif)$/i.test(file.name);
-                const isPdf = file.mime_type === 'application/pdf' || /\.pdf$/i.test(file.name);
+                const fileName = file.name || file.real_name || '';
+                const isHeic = /\.(heic|heif)$/i.test(fileName);
+                const isPdf = file.mime_type === 'application/pdf' || /\.pdf$/i.test(fileName);
 
                 // Fetch file as blob using authenticated client
                 const response = await client.get(`/drive/files/${file.id}/download`, {
@@ -85,8 +86,9 @@ const ImagePreviewModal = ({ isOpen, onClose, file }) => {
 
     if (!isOpen || !file) return null;
 
-    const isPdf = file.mime_type === 'application/pdf' || /\.pdf$/i.test(file.name);
-    const isVideo = (file.mime_type && file.mime_type.startsWith('video/')) || /\.(mp4|mov|webm|avi|mkv|3gp)$/i.test(file.name);
+    const fileName = file.name || file.real_name || '';
+    const isPdf = file.mime_type === 'application/pdf' || /\.pdf$/i.test(fileName);
+    const isVideo = (file.mime_type && file.mime_type.startsWith('video/')) || /\.(mp4|mov|webm|avi|mkv|3gp)$/i.test(fileName);
 
     return (
         <AnimatePresence>
@@ -145,8 +147,8 @@ const ImagePreviewModal = ({ isOpen, onClose, file }) => {
 
                             <div className="absolute bottom-4 left-0 right-0 text-center pointer-events-none">
                                 <span className="inline-block bg-black/50 backdrop-blur px-4 py-2 rounded-full text-white pointer-events-auto">
-                                    <p className="text-lg font-medium drop-shadow-md inline mr-3">{file.name}</p>
-                                    <a href={getDownloadUrl(file.id)} download={file.name} target="_blank" rel="noreferrer" className="inline-flex items-center text-indigo-300 hover:text-indigo-200 text-sm">
+                                    <p className="text-lg font-medium drop-shadow-md inline mr-3">{file.name || file.real_name}</p>
+                                    <a href={getDownloadUrl(file.id)} download={file.name || file.real_name} target="_blank" rel="noreferrer" className="inline-flex items-center text-indigo-300 hover:text-indigo-200 text-sm">
                                         <ExternalLink className="w-4 h-4 mr-1" />
                                         Скачать
                                     </a>

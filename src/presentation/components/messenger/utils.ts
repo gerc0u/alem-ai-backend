@@ -1,4 +1,4 @@
-import type { ChatMessage, MessageType } from '../../../domain/entities/Chat'
+import type { ChatMessage, MessageType, ReplyToView } from '../../../domain/entities/Chat'
 import { normalizeBackendAssetUrl } from '../../../infrastructure/http/normalizeBackendAssetUrl'
 import { decryptChatContentWithAnyWrappedKey, isEncryptedChatPayload } from '../../../shared/utils/chatCrypto'
 import type { ChatAttachmentViewModel, CryptoState, MentionContext, MessageView, UnavailableMessageKind } from './types'
@@ -575,8 +575,9 @@ const resolveMessageAttachment = (
   }
 }
 
-const resolveMessageContentValue = async (
-  message: ChatMessage,
+const resolveDecryptedValue = async (
+  content: string,
+  encryptedKeys: Record<string, string>,
   cryptoState: CryptoState,
 ): Promise<{
   content: string
@@ -585,8 +586,8 @@ const resolveMessageContentValue = async (
   unavailableKind?: UnavailableMessageKind
   unavailableReason?: string
 }> => {
-  if (!isEncryptedChatPayload(message.content)) {
-    return { content: message.content, unavailable: false }
+  if (!isEncryptedChatPayload(content)) {
+    return { content, unavailable: false }
   }
 
   if (!cryptoState.currentDeviceId) {
@@ -613,8 +614,7 @@ const resolveMessageContentValue = async (
     }
   }
 
-  const wrappedKeys = message.encryptedKeys
-  const wrappedKeyEntries = Object.entries(wrappedKeys)
+  const wrappedKeyEntries = Object.entries(encryptedKeys)
 
   if (wrappedKeyEntries.length === 0) {
     const reason = 'encrypted_keys is empty for this message.'
@@ -630,14 +630,14 @@ const resolveMessageContentValue = async (
 
   try {
     const { plaintext } = await decryptChatContentWithAnyWrappedKey(
-      message.content,
-      wrappedKeys,
+      content,
+      encryptedKeys,
       cryptoState.privateKey,
       cryptoState.currentDeviceId,
     )
     return { content: plaintext, unavailable: false }
   } catch (error) {
-    const exactEntryMissing = !(cryptoState.currentDeviceId in wrappedKeys)
+    const exactEntryMissing = !(cryptoState.currentDeviceId in encryptedKeys)
     const unavailableKind = classifyUnavailableDecryptFailure(error, exactEntryMissing)
     const reason = exactEntryMissing
       ? `encrypted_keys has no entry for device ${cryptoState.currentDeviceId}, and none of the other wrapped keys matched the current identity key.`
@@ -652,6 +652,17 @@ const resolveMessageContentValue = async (
       unavailableKind,
       unavailableReason: reason,
     }
+  }
+}
+
+const resolveMessageContentValue = (message: ChatMessage, cryptoState: CryptoState) =>
+  resolveDecryptedValue(message.content, message.encryptedKeys, cryptoState)
+
+const resolveReplyToView = async (replyTo: ReplyToView, cryptoState: CryptoState): Promise<ReplyToView> => {
+  const resolved = await resolveDecryptedValue(replyTo.content, replyTo.encryptedKeys ?? {}, cryptoState)
+  return {
+    ...replyTo,
+    content: resolved.content,
   }
 }
 
@@ -695,7 +706,7 @@ export const toMessageView = async (
 
   return {
     raw: message,
-    replyTo: message.replyTo,
+    replyTo: message.replyTo ? await resolveReplyToView(message.replyTo, cryptoState) : null,
     kind: renderableType,
     from: message.senderId === currentUserId ? 'me' : 'them',
     senderLabel,

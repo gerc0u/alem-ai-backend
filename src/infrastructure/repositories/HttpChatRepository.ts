@@ -53,6 +53,8 @@ interface MessageDto {
     type: string
     attachment_url?: string | null
     attachment_type?: string | null
+    encrypted_keys?: Record<string, string>
+    content_hash?: string
   } | null
   content: string
   content_hash?: string
@@ -355,6 +357,8 @@ export const toChatMessage = (dto: MessageDto): ChatMessage => ({
         senderId: dto.reply_to.sender_id,
         senderFullName: dto.reply_to.sender_full_name,
         content: dto.reply_to.content,
+        contentHash: dto.reply_to.content_hash ?? '',
+        encryptedKeys: dto.reply_to.encrypted_keys ?? {},
         type: dto.reply_to.type as MessageType,
         attachmentUrl: dto.reply_to.attachment_url ?? null,
         attachmentType: dto.reply_to.attachment_type ?? null,

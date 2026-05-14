@@ -29,6 +29,8 @@ export interface ReplyToView {
   senderId: number
   senderFullName: string
   content: string
+  contentHash?: string
+  encryptedKeys?: Record<string, string>
   type: MessageType
   attachmentUrl: string | null
   attachmentType: string | null

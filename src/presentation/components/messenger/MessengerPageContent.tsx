@@ -63,6 +63,7 @@ import type {
   SelectedMessageActionState,
   TypingIndicatorState,
 } from './types'
+import { SsoE2eeRecoveryUseCase } from '../../../application/use-cases/auth/SsoE2eeRecoveryUseCase'
 import {
   formatDaySeparatorLabel,
   formatMessageTime,
@@ -461,6 +462,7 @@ export default function MessengerPageContent() {
   const smartAgentRepository = useMemo(() => new HttpSmartAgentRepository(sessionStore), [sessionStore])
   const keyStore = useMemo(() => new IndexedDbKeyStore(), [])
   const webDeviceStore = useMemo(() => new WebDeviceSessionStore(), [])
+  const ssoE2eeRecoveryUseCase = useMemo(() => new SsoE2eeRecoveryUseCase(authRepository, sessionStore, keyStore, webDeviceStore), [authRepository, sessionStore, keyStore, webDeviceStore])
   const { busyLabel: callBusyLabel, isBusy: isCallBusy, startDirectCall, startGroupCall } = useCallManager()
   const { username } = useParams<{ username?: string }>()
   const navigate = useNavigate()
@@ -514,6 +516,10 @@ export default function MessengerPageContent() {
   const [smartAgentMessages, setSmartAgentMessages] = useState<MessageView[]>([])
   const [smartAgentSessionId, setSmartAgentSessionId] = useState<string | null>(null)
   const [isSmartAgentLoading, setIsSmartAgentLoading] = useState(false)
+  const [isE2eeRestoreModalOpen, setIsE2eeRestoreModalOpen] = useState(false)
+  const [e2eeRestorePassword, setE2eeRestorePassword] = useState('')
+  const [isE2eeRestoreLoading, setIsE2eeRestoreLoading] = useState(false)
+  const [e2eeRestoreError, setE2eeRestoreError] = useState('')
   const channelViewedAtMapRef = useRef<Record<string, string>>(readChannelViewedAtMap())
 
   const toChatListItem = useCallback(
@@ -1193,6 +1199,10 @@ export default function MessengerPageContent() {
       },
       title: 'Есть сообщения, которые не удалось открыть',
       description: 'Новые сообщения будут отображаться нормально, но часть старой истории на этом устройстве недоступна.',
+      action: {
+        label: 'Введите пароль',
+        onClick: () => setIsE2eeRestoreModalOpen(true),
+      },
     }
   }, [messages])
   const imageMessages = useMemo(
@@ -2385,6 +2395,34 @@ export default function MessengerPageContent() {
       setError(getErrorMessage(err, 'Не удалось отписаться от канала.'))
     }
   }, [channelRepository, loadChats])
+
+  const handleRestoreE2ee = useCallback(async () => {
+    const password = e2eeRestorePassword.trim()
+    if (!password) {
+      setE2eeRestoreError('Введите пароль')
+      return
+    }
+
+    setIsE2eeRestoreLoading(true)
+    setE2eeRestoreError('')
+
+    try {
+      await ssoE2eeRecoveryUseCase.execute(password)
+      
+      // Successfully restored
+      setIsE2eeRestoreModalOpen(false)
+      setE2eeRestorePassword('')
+      
+      // Refresh current chat history to decrypt messages
+      if (activeChatId) {
+        await loadMessagesRef.current?.(activeChatId, activeChat?.chat.type ?? 'personal')
+      }
+    } catch (err) {
+      setE2eeRestoreError(getErrorMessage(err, 'Не удалось восстановить ключи. Проверьте пароль.'))
+    } finally {
+      setIsE2eeRestoreLoading(false)
+    }
+  }, [activeChat?.chat.type, activeChatId, e2eeRestorePassword, ssoE2eeRecoveryUseCase])
 
   const addChannelMembers = useCallback(async (channelId: string, userIds: number[]) => {
     setIsLoadingChannelMembers(true)
@@ -7650,7 +7688,7 @@ export default function MessengerPageContent() {
                 >
                   <MS name="lock" size={14} color={activeChatUnavailableSummary.tone.text} />
                 </div>
-                <div style={{ minWidth: 0 }}>
+                <div style={{ minWidth: 0, flex: 1 }}>
                   <div style={{ fontSize: 13, fontWeight: 700, color: activeChatUnavailableSummary.tone.text, lineHeight: 1.25 }}>
                     {activeChatUnavailableSummary.title}
                   </div>
@@ -7658,6 +7696,27 @@ export default function MessengerPageContent() {
                     {activeChatUnavailableSummary.description}
                   </div>
                 </div>
+                {activeChatUnavailableSummary.action ? (
+                  <button
+                    type="button"
+                    onClick={activeChatUnavailableSummary.action.onClick}
+                    style={{
+                      background: '#FFFFFF',
+                      border: `1px solid ${activeChatUnavailableSummary.tone.border}`,
+                      borderRadius: 8,
+                      padding: '6px 12px',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      color: activeChatUnavailableSummary.tone.text,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                      boxShadow: '0 1px 2px rgba(0,0,0,0.04)',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {activeChatUnavailableSummary.action.label}
+                  </button>
+                ) : null}
               </div>
             ) : null}
 
@@ -10460,6 +10519,129 @@ export default function MessengerPageContent() {
         onClose={() => setIsDrivePickerOpen(false)}
         onSelect={handleDriveFileSelect}
       />
+
+      {isE2eeRestoreModalOpen ? (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(10,22,40,0.24)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 100,
+            padding: 16,
+          }}
+          onClick={() => {
+            if (isE2eeRestoreLoading) return
+            setIsE2eeRestoreModalOpen(false)
+            setE2eeRestorePassword('')
+            setE2eeRestoreError('')
+          }}
+        >
+          <div
+            style={{
+              width: '100%',
+              maxWidth: 400,
+              background: C.surface,
+              borderRadius: 24,
+              border: `1px solid ${C.borderLight}`,
+              boxShadow: '0 24px 60px rgba(10,22,40,0.16)',
+              overflow: 'hidden',
+            }}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div style={{ padding: '24px 24px 16px', borderBottom: `1px solid ${C.borderLight}` }}>
+              <div style={{ fontSize: 18, fontWeight: 800, color: C.ink }}>Восстановление истории</div>
+              <div style={{ fontSize: 13, color: C.inkMuted, marginTop: 6, lineHeight: 1.5 }}>
+                Введите ваш пароль для восстановления ключей сквозного шифрования и доступа к старым сообщениям.
+              </div>
+            </div>
+
+            <div style={{ padding: 24 }}>
+              <div style={{ display: 'grid', gap: 16 }}>
+                <div style={{ display: 'grid', gap: 8 }}>
+                  <label style={{ fontSize: 12, fontWeight: 700, color: C.inkSub, marginLeft: 4 }}>Пароль Alem</label>
+                  <input
+                    type="password"
+                    value={e2eeRestorePassword}
+                    onChange={(e) => setE2eeRestorePassword(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && e2eeRestorePassword.trim() && !isE2eeRestoreLoading) {
+                        void handleRestoreE2ee()
+                      }
+                    }}
+                    placeholder="Введите ваш пароль"
+                    autoFocus
+                    style={{
+                      width: '100%',
+                      height: 48,
+                      borderRadius: 14,
+                      border: `1px solid ${e2eeRestoreError ? C.red : C.border}`,
+                      background: C.canvas,
+                      padding: '0 16px',
+                      outline: 'none',
+                      fontSize: 15,
+                      color: C.ink,
+                      fontFamily: 'inherit',
+                      transition: 'border-color 0.2s ease',
+                    }}
+                  />
+                  {e2eeRestoreError ? (
+                    <div style={{ fontSize: 12, color: C.red, marginLeft: 4, marginTop: 2 }}>{e2eeRestoreError}</div>
+                  ) : null}
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, marginTop: 8 }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsE2eeRestoreModalOpen(false)
+                      setE2eeRestorePassword('')
+                      setE2eeRestoreError('')
+                    }}
+                    disabled={isE2eeRestoreLoading}
+                    style={{
+                      height: 42,
+                      padding: '0 18px',
+                      borderRadius: 12,
+                      border: `1px solid ${C.borderLight}`,
+                      background: '#FFFFFF',
+                      color: C.inkMuted,
+                      fontSize: 14,
+                      fontWeight: 700,
+                      cursor: isE2eeRestoreLoading ? 'default' : 'pointer',
+                      opacity: isE2eeRestoreLoading ? 0.6 : 1,
+                    }}
+                  >
+                    Отмена
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleRestoreE2ee()}
+                    disabled={isE2eeRestoreLoading || !e2eeRestorePassword.trim()}
+                    style={{
+                      height: 42,
+                      padding: '0 20px',
+                      borderRadius: 12,
+                      border: 'none',
+                      background: `linear-gradient(135deg, ${C.blue} 0%, #4EA1FF 100%)`,
+                      color: '#FFFFFF',
+                      fontSize: 14,
+                      fontWeight: 700,
+                      cursor: isE2eeRestoreLoading || !e2eeRestorePassword.trim() ? 'default' : 'pointer',
+                      opacity: isE2eeRestoreLoading || !e2eeRestorePassword.trim() ? 0.7 : 1,
+                      boxShadow: `0 8px 20px ${C.blue}2B`,
+                    }}
+                  >
+                    {isE2eeRestoreLoading ? 'Восстановление...' : 'Восстановить'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   )
 }
