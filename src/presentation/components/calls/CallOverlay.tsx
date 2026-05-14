@@ -530,12 +530,14 @@ export default function CallOverlay({
             />
           )}
 
-          {!isMinimized && isWhiteboardVisible && room && (
-            <CallWhiteboard 
-              room={room}
-              onClose={() => onSetWhiteboardVisible(false)}
-              currentUserName={localParticipant?.name || ''}
-            />
+          {!isMinimized && room && localParticipant && (
+            <div style={{ display: isWhiteboardVisible ? 'block' : 'none', position: 'absolute', inset: 0, zIndex: 100 }}>
+              <CallWhiteboard 
+                room={room}
+                onClose={() => onSetWhiteboardVisible(false)}
+                currentUserName={localParticipant?.name || ''}
+              />
+            </div>
           )}
           
           <style>

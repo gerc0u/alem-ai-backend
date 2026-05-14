@@ -41,11 +41,11 @@ interface WhiteboardProps {
 }
 
 const PALETTE = [
-  '#FF5252', // Red
+  '#FF5252', // Red Accent
   '#FF9800', // Orange
   '#FFEB3B', // Yellow
-  '#4CAF50', // Green
-  '#2196F3', // Blue
+  '#69F0AE', // Green Accent
+  '#40C4FF', // Light Blue Accent
   '#000000', // Black
   '#FFFFFF', // White
 ]
@@ -75,7 +75,7 @@ export default function CallWhiteboard({ room, onClose, currentUserName }: White
   const [color, setColor] = useState(PALETTE[4]) // Default blue
   const [penWidth, setPenWidth] = useState(4)
   const [eraserWidth, setEraserWidth] = useState(22)
-  const [background, setBackground] = useState<WhiteboardBackground>('pattern')
+  const [background, setBackground] = useState<WhiteboardBackground>('white')
   const [isDrawing, setIsDrawing] = useState(false)
   const [activeTextElement, setActiveTextElement] = useState<{ id: string, text: string, type: 'text' | 'sticky', x: number, y: number } | null>(null)
 
@@ -211,14 +211,15 @@ export default function CallWhiteboard({ room, onClose, currentUserName }: White
     ctx.clearRect(0, 0, width, height)
     
     // Background
-    if (background === 'white') {
-      ctx.fillStyle = '#FFFFFF'
+    if (background === 'transparent') {
+      // Keep it clear or use a very subtle dark if needed, but Flutter uses white by default
+      ctx.fillStyle = 'rgba(0,0,0,0)'
     } else {
-      ctx.fillStyle = '#0F121A'
+      ctx.fillStyle = '#FFFFFF'
     }
     ctx.fillRect(0, 0, width, height)
 
-    const isWhiteBg = background === 'white'
+    const isWhiteBg = background !== 'transparent' // In this version, all patterns are on white
 
     // Grid/Pattern
     if (background === 'grid') {
