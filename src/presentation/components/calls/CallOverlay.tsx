@@ -536,6 +536,7 @@ export default function CallOverlay({
                 room={room}
                 onClose={() => onSetWhiteboardVisible(false)}
                 currentUserName={localParticipant?.name || ''}
+                isVisible={isWhiteboardVisible}
               />
             </div>
           )}

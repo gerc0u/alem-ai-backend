@@ -38,6 +38,7 @@ interface WhiteboardProps {
   room: Room
   onClose: () => void
   currentUserName: string
+  isVisible: boolean
 }
 
 const PALETTE = [
@@ -72,7 +73,7 @@ const generateId = (identity: string) => `${identity}_${Date.now()}_${Math.rando
 
 // --- Component ---
 
-export default function CallWhiteboard({ room, onClose, currentUserName }: WhiteboardProps) {
+export default function CallWhiteboard({ room, onClose, currentUserName, isVisible }: WhiteboardProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   
@@ -431,14 +432,20 @@ export default function CallWhiteboard({ room, onClose, currentUserName }: White
 
     room.on(RoomEvent.DataReceived, handleData)
     
-    // Initial sync
-    publishData({ version: '2.0', type: 'whiteboard_open', sender_id: room.localParticipant.identity, payload: {} })
+    // Request snapshot on mount (passive)
     publishData({ version: '2.0', type: 'whiteboard_snapshot_request', sender_id: room.localParticipant.identity, payload: {} })
 
     return () => {
       room.off(RoomEvent.DataReceived, handleData)
     }
   }, [room, sendSnapshot, publishData, drawAll])
+
+  // Broadcast "open" only when isVisible becomes true
+  useEffect(() => {
+    if (isVisible) {
+      publishData({ version: '2.0', type: 'whiteboard_open', sender_id: room.localParticipant.identity, payload: {} })
+    }
+  }, [isVisible, room.localParticipant.identity, publishData])
 
   // --- Interaction ---
 
