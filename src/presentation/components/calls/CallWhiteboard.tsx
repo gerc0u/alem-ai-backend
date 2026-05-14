@@ -59,12 +59,19 @@ const ERASER_PRESETS = [12, 22, 36]
 const formatColorForWeb = (color: string) => {
   if (!color) return '#000000'
   if (color.startsWith('#') && color.length === 9) {
-    // Flutter sends #AARRGGBB, Web expects #RRGGBBAA
+    // ARGB (#AARRGGBB) -> RGBA (#RRGGBBAA)
     const a = color.substring(1, 3)
     const r = color.substring(3, 5)
     const g = color.substring(5, 7)
     const b = color.substring(7, 9)
     return `#${r}${g}${b}${a}`
+  }
+  return color
+}
+
+const toARGB = (color: string) => {
+  if (color.startsWith('#') && color.length === 7) {
+    return `#FF${color.substring(1)}`
   }
   return color
 }
@@ -129,7 +136,7 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
       const h = (element.end.y - element.start.y) * canvasHeight
       ctx.strokeRect(x, y, w, h)
       if (element.fill) {
-        ctx.fillStyle = element.fill
+        ctx.fillStyle = formatColorForWeb(element.fill)
         ctx.fillRect(x, y, w, h)
       }
     } else if (element.type === 'circle') {
@@ -147,7 +154,7 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
       ctx.arc(centerX, centerY, radius, 0, Math.PI * 2)
       ctx.stroke()
       if (element.fill) {
-        ctx.fillStyle = element.fill
+        ctx.fillStyle = formatColorForWeb(element.fill)
         ctx.fill()
       }
     } else if (element.type === 'arrow') {
@@ -305,7 +312,7 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
         stroke_id: strokeId,
         x,
         y,
-        color: color,
+        color: toARGB(color),
         stroke_width: isEraser ? eraserWidth : penWidth,
         is_eraser: isEraser,
         is_final: action === 'end'
@@ -318,7 +325,13 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
       version: '2.0',
       type: 'whiteboard_element_add',
       sender_id: room.localParticipant.identity,
-      payload: { element }
+      payload: { 
+        element: {
+          ...element,
+          color: toARGB(element.color),
+          fill: element.fill ? toARGB(element.fill) : undefined
+        }
+      }
     }, true)
   }, [publishData, room.localParticipant.identity])
 
@@ -354,13 +367,7 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
             sendSnapshot(senderId)
             break
           case 'whiteboard_snapshot':
-            if (body.elements) {
-              const formattedElements = (body.elements as WhiteboardElement[]).map(el => ({
-                ...el,
-                color: formatColorForWeb(el.color)
-              }))
-              setElements(formattedElements)
-            }
+            if (body.elements) setElements(body.elements)
             if (body.background) setBackground(body.background)
             if (body.brush_config) {
               setPenWidth(body.brush_config.pen_width)
@@ -377,7 +384,7 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
                 id: stroke_id,
                 sender_id: senderId,
                 type: 'stroke',
-                color: formatColorForWeb(strokeColor),
+                color: strokeColor,
                 stroke_width: stroke_width,
                 created_at: Date.now(),
                 points: [{ x, y }],
@@ -398,9 +405,7 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
             break
           case 'whiteboard_element_add':
             if (body.element) {
-              const el = body.element as WhiteboardElement
-              el.color = formatColorForWeb(el.color)
-              setElements(prev => [...prev, el])
+              setElements(prev => [...prev, body.element])
             }
             break
           case 'whiteboard_element_update':
@@ -476,7 +481,7 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
         id,
         sender_id: room.localParticipant.identity,
         type: 'stroke',
-        color: color,
+        color: toARGB(color),
         stroke_width: isEraser ? eraserWidth : penWidth,
         created_at: Date.now(),
         points: [{ x, y }],
@@ -489,7 +494,7 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
         id,
         sender_id: room.localParticipant.identity,
         type: tool,
-        color: color,
+        color: toARGB(color),
         stroke_width: penWidth,
         created_at: Date.now(),
         start: { x, y },
@@ -556,12 +561,12 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
         id: activeTextElement.id,
         sender_id: room.localParticipant.identity,
         type: activeTextElement.type,
-        color: color,
+        color: toARGB(color),
         stroke_width: penWidth,
         created_at: Date.now(),
         position: { x: activeTextElement.x, y: activeTextElement.y },
         text: text,
-        fill: activeTextElement.type === 'sticky' ? '#FFFFF59D' : undefined
+        fill: activeTextElement.type === 'sticky' ? toARGB('#FFFFF59D') : undefined
       }
       setElements(prev => [...prev, el])
       broadcastElementAdd(el)
