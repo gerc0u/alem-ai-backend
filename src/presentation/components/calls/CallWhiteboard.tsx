@@ -55,9 +55,16 @@ const ERASER_PRESETS = [12, 22, 36]
 
 // --- Helper Functions ---
 
-const toHex = (color: string) => {
-  if (color.startsWith('#')) return color
-  // Simple conversion for basic color names if needed, but we use hex in palette
+const formatColorForWeb = (color: string) => {
+  if (!color) return '#000000'
+  if (color.startsWith('#') && color.length === 9) {
+    // Flutter sends #AARRGGBB, Web expects #RRGGBBAA
+    const a = color.substring(1, 3)
+    const r = color.substring(3, 5)
+    const g = color.substring(5, 7)
+    const b = color.substring(7, 9)
+    return `#${r}${g}${b}${a}`
+  }
   return color
 }
 
@@ -99,7 +106,7 @@ export default function CallWhiteboard({ room, onClose, currentUserName }: White
     if (element.type === 'stroke') {
       if (!element.points || element.points.length < 2) return
       ctx.beginPath()
-      ctx.strokeStyle = element.is_eraser ? (background === 'white' ? '#FFFFFF' : '#0F121A') : element.color
+      ctx.strokeStyle = element.is_eraser ? (background === 'white' ? '#FFFFFF' : '#0F121A') : formatColorForWeb(element.color)
       ctx.lineWidth = element.stroke_width
       
       const p1 = element.points[0]
@@ -113,7 +120,7 @@ export default function CallWhiteboard({ room, onClose, currentUserName }: White
     } else if (element.type === 'rectangle') {
       if (!element.start || !element.end) return
       ctx.beginPath()
-      ctx.strokeStyle = element.color
+      ctx.strokeStyle = formatColorForWeb(element.color)
       ctx.lineWidth = element.stroke_width
       const x = element.start.x * canvasWidth
       const y = element.start.y * canvasHeight
@@ -127,7 +134,7 @@ export default function CallWhiteboard({ room, onClose, currentUserName }: White
     } else if (element.type === 'circle') {
       if (!element.start || !element.end) return
       ctx.beginPath()
-      ctx.strokeStyle = element.color
+      ctx.strokeStyle = formatColorForWeb(element.color)
       ctx.lineWidth = element.stroke_width
       const x1 = element.start.x * canvasWidth
       const y1 = element.start.y * canvasHeight
@@ -150,7 +157,7 @@ export default function CallWhiteboard({ room, onClose, currentUserName }: White
       const y2 = element.end.y * canvasHeight
       
       ctx.beginPath()
-      ctx.strokeStyle = element.color
+      ctx.strokeStyle = formatColorForWeb(element.color)
       ctx.lineWidth = element.stroke_width
       ctx.moveTo(x1, y1)
       ctx.lineTo(x2, y2)
@@ -192,7 +199,7 @@ export default function CallWhiteboard({ room, onClose, currentUserName }: White
         })
       } else {
         ctx.font = '16px Inter'
-        ctx.fillStyle = element.color
+        ctx.fillStyle = formatColorForWeb(element.color)
         const lines = element.text.split('\n')
         lines.forEach((line, i) => {
           ctx.fillText(line, x, y + 16 + i * 20)
@@ -297,7 +304,7 @@ export default function CallWhiteboard({ room, onClose, currentUserName }: White
         stroke_id: strokeId,
         x,
         y,
-        color: toHex(color),
+        color: color,
         stroke_width: isEraser ? eraserWidth : penWidth,
         is_eraser: isEraser,
         is_final: action === 'end'
@@ -346,7 +353,13 @@ export default function CallWhiteboard({ room, onClose, currentUserName }: White
             sendSnapshot(senderId)
             break
           case 'whiteboard_snapshot':
-            if (body.elements) setElements(body.elements)
+            if (body.elements) {
+              const formattedElements = (body.elements as WhiteboardElement[]).map(el => ({
+                ...el,
+                color: formatColorForWeb(el.color)
+              }))
+              setElements(formattedElements)
+            }
             if (body.background) setBackground(body.background)
             if (body.brush_config) {
               setPenWidth(body.brush_config.pen_width)
@@ -363,7 +376,7 @@ export default function CallWhiteboard({ room, onClose, currentUserName }: White
                 id: stroke_id,
                 sender_id: senderId,
                 type: 'stroke',
-                color: strokeColor,
+                color: formatColorForWeb(strokeColor),
                 stroke_width: stroke_width,
                 created_at: Date.now(),
                 points: [{ x, y }],
@@ -384,7 +397,9 @@ export default function CallWhiteboard({ room, onClose, currentUserName }: White
             break
           case 'whiteboard_element_add':
             if (body.element) {
-              setElements(prev => [...prev, body.element])
+              const el = body.element as WhiteboardElement
+              el.color = formatColorForWeb(el.color)
+              setElements(prev => [...prev, el])
             }
             break
           case 'whiteboard_element_update':
@@ -454,7 +469,7 @@ export default function CallWhiteboard({ room, onClose, currentUserName }: White
         id,
         sender_id: room.localParticipant.identity,
         type: 'stroke',
-        color: toHex(color),
+        color: color,
         stroke_width: isEraser ? eraserWidth : penWidth,
         created_at: Date.now(),
         points: [{ x, y }],
@@ -467,7 +482,7 @@ export default function CallWhiteboard({ room, onClose, currentUserName }: White
         id,
         sender_id: room.localParticipant.identity,
         type: tool,
-        color: toHex(color),
+        color: color,
         stroke_width: penWidth,
         created_at: Date.now(),
         start: { x, y },
@@ -534,7 +549,7 @@ export default function CallWhiteboard({ room, onClose, currentUserName }: White
         id: activeTextElement.id,
         sender_id: room.localParticipant.identity,
         type: activeTextElement.type,
-        color: toHex(color),
+        color: color,
         stroke_width: penWidth,
         created_at: Date.now(),
         position: { x: activeTextElement.x, y: activeTextElement.y },
