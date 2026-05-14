@@ -100,7 +100,6 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
   const [eraserWidth, setEraserWidth] = useState(22)
   const [isDrawing, setIsDrawing] = useState(false)
   const [background, setBackground] = useState<WhiteboardBackground>('pattern')
-  const [showColorMenu, setShowColorMenu] = useState(false)
   const [activeTextElement, setActiveTextElement] = useState<{ id: string, text: string, type: 'text' | 'sticky', x: number, y: number } | null>(null)
   const [draggingElementId, setDraggingElementId] = useState<string | null>(null)
   
@@ -109,11 +108,6 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
   const lastSentAtRef = useRef<number>(0)
   const dragPointerDeltaRef = useRef<{ x: number, y: number } | null>(null)
   const didDragRef = useRef(false)
-  const elementsRef = useRef<WhiteboardElement[]>([]) // Sync with elements state for ref access in callbacks
-
-  useEffect(() => {
-    elementsRef.current = elements
-  }, [elements])
 
 
   // --- Rendering ---
