@@ -821,6 +821,7 @@ export default function BoardPage() {
         current_sprint_id: createTaskValue.sprintId || undefined,
         current_assignee_id: createTaskValue.assigneeIds[0] || undefined,
         current_due_at: createTaskValue.dueAt || undefined,
+        file_ids: createTaskValue.attachmentFileIds,
       })
       setAiTaskAssistResult(res)
     } catch (err) {
@@ -847,6 +848,7 @@ export default function BoardPage() {
         current_sprint_id: selectedTaskEntity.sprintId,
         current_assignee_id: selectedTaskEntity.assigneeIds[0],
         current_due_at: selectedTaskEntity.dueAt,
+        file_ids: selectedTaskEntity.attachments.map(a => a.id),
       })
       setAiTaskAssistResult(res)
     } catch (err) {

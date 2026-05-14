@@ -287,6 +287,7 @@ export class HttpAlemAiRepository {
     current_assignee_id?: number
     current_due_at?: string
     model?: string
+    file_ids?: string[]
   }): Promise<TzAiTaskAssistResponse> {
     return this.requestJson<TzAiTaskAssistResponse>(['/api/tools/tzai/task-assist'], {
       method: 'POST',

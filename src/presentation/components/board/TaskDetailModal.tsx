@@ -577,6 +577,54 @@ export default function TaskDetailModal({
     }
   }
 
+  const handlePaste = async (e: React.ClipboardEvent) => {
+    const items = e.clipboardData.items
+    for (const item of items) {
+      if (item.type.includes('image') || item.kind === 'file') {
+        const file = item.getAsFile()
+        if (file) {
+          setIsUploading(true)
+          setUploadStatus(null)
+          try {
+            await onUpload(file)
+            setUploadStatus({ type: 'success', text: `Файл «${file.name}» загружен` })
+          } catch (error) {
+            const message = error instanceof Error && error.message ? error.message : 'Не удалось загрузить файл'
+            setUploadStatus({ type: 'error', text: message })
+          } finally {
+            setIsUploading(false)
+          }
+        }
+      }
+    }
+  }
+
+  const handleDrop = async (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    const files = e.dataTransfer.files
+    if (files && files.length > 0) {
+      setIsUploading(true)
+      setUploadStatus(null)
+      try {
+        for (let i = 0; i < files.length; i++) {
+          await onUpload(files[i])
+        }
+        setUploadStatus({ type: 'success', text: `${files.length} файл(ов) загружено` })
+      } catch (error) {
+        const message = error instanceof Error && error.message ? error.message : 'Не удалось загрузить файлы'
+        setUploadStatus({ type: 'error', text: message })
+      } finally {
+        setIsUploading(false)
+      }
+    }
+  }
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
   const copyShareLink = async (value: string) => {
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(value)
@@ -638,7 +686,12 @@ export default function TaskDetailModal({
   const historyItems = activity?.history ?? []
 
   return (
-    <div className="fixed inset-0 z-[700] flex items-center justify-center bg-[#091728]/45 p-3 sm:p-6 backdrop-blur-sm">
+    <div 
+      className="fixed inset-0 z-[600] flex items-center justify-center bg-[#091728]/45 p-4 backdrop-blur-sm sm:p-6 lg:p-8"
+      onPaste={handlePaste}
+      onDrop={handleDrop}
+      onDragOver={handleDragOver}
+    >
       <div className="flex h-full w-full max-w-[1440px] flex-col overflow-hidden rounded-2xl border border-[#DCE4F1] bg-white shadow-[0_24px_70px_rgba(10,22,40,0.35)]">
         <header className="flex items-center justify-between border-b border-[#E1E7F2] bg-white px-4 py-3 sm:px-6">
           <div className="flex min-w-0 flex-1 items-center gap-3">

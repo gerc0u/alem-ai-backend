@@ -78,6 +78,50 @@ export default function CreateTaskModal({
     }
   }
 
+  const handlePaste = async (e: React.ClipboardEvent) => {
+    const items = e.clipboardData.items
+    for (const item of items) {
+      if (item.type.includes('image') || item.kind === 'file') {
+        const file = item.getAsFile()
+        if (file) {
+          setIsUploading(true)
+          setUploadError('')
+          try {
+            await onUpload(file)
+          } catch (err) {
+            setUploadError(err instanceof Error ? err.message : 'Ошибка загрузки')
+          } finally {
+            setIsUploading(false)
+          }
+        }
+      }
+    }
+  }
+
+  const handleDrop = async (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    const files = e.dataTransfer.files
+    if (files && files.length > 0) {
+      setIsUploading(true)
+      setUploadError('')
+      try {
+        for (let i = 0; i < files.length; i++) {
+          await onUpload(files[i])
+        }
+      } catch (err) {
+        setUploadError(err instanceof Error ? err.message : 'Ошибка загрузки')
+      } finally {
+        setIsUploading(false)
+      }
+    }
+  }
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
   const handleCreateLabel = async () => {
     if (!newLabelName.trim()) return
     try {
@@ -94,7 +138,12 @@ export default function CreateTaskModal({
     .map((l) => ({ value: l.id, label: l.name }))
 
   return (
-    <div className="fixed inset-0 z-[700] flex items-center justify-center bg-[#0A1628]/35 p-4">
+    <div 
+      className="fixed inset-0 z-[700] flex items-center justify-center bg-[#0A1628]/35 p-4"
+      onPaste={handlePaste}
+      onDrop={handleDrop}
+      onDragOver={handleDragOver}
+    >
       <div className="w-full max-w-xl max-h-[90vh] overflow-y-auto custom-scrollbar rounded-2xl border border-[#DDE3EE] bg-white p-5 shadow-[0_18px_60px_rgba(10,22,40,0.25)]">
         <h2 className="text-lg font-bold text-[#0A1628]">Новая задача</h2>
 
