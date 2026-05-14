@@ -42,13 +42,13 @@ interface WhiteboardProps {
 }
 
 const PALETTE = [
-  '#FF5252', // Red Accent
-  '#FF9800', // Orange
-  '#FFEB3B', // Yellow
-  '#69F0AE', // Green Accent
-  '#40C4FF', // Light Blue Accent
-  '#000000', // Black
-  '#FFFFFF', // White
+  '#FFFF5252', // Red Accent
+  '#FFFF9800', // Orange
+  '#FFFFEB3B', // Yellow
+  '#FF69F0AE', // Green Accent
+  '#FF40C4FF', // Light Blue Accent
+  '#FF000000', // Black
+  '#FFFFFFFF', // White
 ]
 
 const PEN_PRESETS = [2, 4, 8]
@@ -57,14 +57,22 @@ const ERASER_PRESETS = [12, 22, 36]
 // --- Helper Functions ---
 
 const formatColorForWeb = (color: string) => {
-  if (!color) return '#000000'
-  if (color.startsWith('#') && color.length === 9) {
-    // ARGB (#AARRGGBB) -> RGBA (#RRGGBBAA)
-    const a = color.substring(1, 3)
-    const r = color.substring(3, 5)
-    const g = color.substring(5, 7)
-    const b = color.substring(7, 9)
-    return `#${r}${g}${b}${a}`
+  if (!color) return 'rgba(0,0,0,1)'
+  if (color.startsWith('#')) {
+    if (color.length === 9) {
+      // #AARRGGBB -> rgba(r, g, b, a)
+      const a = parseInt(color.substring(1, 3), 16) / 255
+      const r = parseInt(color.substring(3, 5), 16)
+      const g = parseInt(color.substring(5, 7), 16)
+      const b = parseInt(color.substring(7, 9), 16)
+      return `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`
+    } else if (color.length === 7) {
+      // #RRGGBB -> rgba(r, g, b, 1)
+      const r = parseInt(color.substring(1, 3), 16)
+      const g = parseInt(color.substring(3, 5), 16)
+      const b = parseInt(color.substring(5, 7), 16)
+      return `rgba(${r}, ${g}, ${b}, 1)`
+    }
   }
   return color
 }
@@ -193,7 +201,7 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
         const width = Math.max(100, metrics.width + padding * 2)
         const height = lines.length * 20 + padding * 2
         
-        ctx.fillStyle = element.fill || '#FFFFF59D'
+        ctx.fillStyle = formatColorForWeb(element.fill || '#FFFFF59D')
         ctx.shadowColor = 'rgba(0,0,0,0.2)'
         ctx.shadowBlur = 4
         ctx.shadowOffsetY = 2
@@ -566,7 +574,7 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
         created_at: Date.now(),
         position: { x: activeTextElement.x, y: activeTextElement.y },
         text: text,
-        fill: activeTextElement.type === 'sticky' ? toARGB('#FFFFF59D') : undefined
+        fill: activeTextElement.type === 'sticky' ? '#FFFFF59D' : undefined
       }
       setElements(prev => [...prev, el])
       broadcastElementAdd(el)
