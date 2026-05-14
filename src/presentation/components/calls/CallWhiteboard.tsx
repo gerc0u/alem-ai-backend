@@ -195,8 +195,9 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
       const fontSize = isSticky ? 16 : 18
       const fontWeight = isSticky ? 500 : 600
       ctx.font = `${fontWeight} ${fontSize}px Inter, sans-serif`
+      ctx.textAlign = 'left'
+      ctx.textBaseline = 'alphabetic'
       
-      // Word wrap logic
       const words = element.text.split(' ')
       const lines: string[] = []
       let currentLine = ''
@@ -213,7 +214,6 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
       }
       lines.push(currentLine)
       
-      // Limit to 6 lines as per mobile
       const visibleLines = lines.slice(0, 6)
       const lineHeight = fontSize * 1.2
       
@@ -224,7 +224,6 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
         const rectWidth = textWidth + pad * 2
         const rectHeight = textHeight + pad * 2
         
-        // Draw rounded rect for sticky
         const radius = 8
         ctx.save()
         ctx.shadowColor = 'rgba(0,0,0,0.15)'
@@ -246,7 +245,7 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
         ctx.fill()
         ctx.restore()
         
-        ctx.fillStyle = 'rgba(26, 26, 26, 1)' // #1A1A1A
+        ctx.fillStyle = 'rgba(26, 26, 26, 1)' 
         visibleLines.forEach((line, i) => {
           ctx.fillText(line, x + pad, y + pad + fontSize + i * lineHeight)
         })
@@ -270,14 +269,13 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
     
     // Background
     if (background === 'transparent') {
-      // Keep it clear or use a very subtle dark if needed, but Flutter uses white by default
       ctx.fillStyle = 'rgba(0,0,0,0)'
     } else {
       ctx.fillStyle = '#FFFFFF'
     }
     ctx.fillRect(0, 0, width, height)
 
-    const isWhiteBg = background !== 'transparent' // In this version, all patterns are on white
+    const isWhiteBg = background !== 'transparent'
 
     // Grid/Pattern
     if (background === 'grid') {
@@ -319,6 +317,11 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
       drawElement(ctx, currentLocalElementRef.current, width, height)
     }
   }, [elements, background, drawElement])
+
+  // Trigger drawAll whenever it changes (due to elements or background updates)
+  useEffect(() => {
+    drawAll()
+  }, [drawAll])
 
   // --- Synchronization ---
 
