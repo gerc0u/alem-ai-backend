@@ -2,7 +2,13 @@
 // @ts-nocheck
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import {
+  detectAppLocale,
+  formatNotificationDateTime,
+  getNotificationTranslations,
+} from '../notifications/notificationPresentation'
 import { canAccessAlemContact } from '../config/alemContactAccess'
+import AppModal from './AppModal'
 import MaterialSymbol from './MaterialSymbol'
 import GradientAvatar from './GradientAvatar'
 
@@ -11,8 +17,22 @@ interface TopNavNotification {
   type: string
   title: string
   subtitle: string
+  preview?: string
   isRead: boolean
   icon: string
+  createdAt?: string
+  dateLabel?: string
+  sourceName?: string
+  sourceSystemCode?: string
+  status?: string
+  statusLabel?: string
+  statusTone?: 'success' | 'warning' | 'error' | 'neutral'
+  actionUrl?: string
+  fullMessage?: string
+  notificationType?: string
+  externalMessageId?: string
+  applicationNumber?: string
+  processedAt?: string
 }
 
 const NAV_ITEMS = [
@@ -70,8 +90,11 @@ export default function WorkspaceTopNav({
   const [notifRender, setNotifRender] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [selectedNotification, setSelectedNotification] = useState<TopNavNotification | null>(null)
   const notifRef = useRef<HTMLDivElement>(null)
   const profileRef = useRef<HTMLDivElement>(null)
+  const locale = detectAppLocale()
+  const t = getNotificationTranslations(locale)
 
   const unread = notifications.filter((n) => !n.isRead).length
   const initials =
@@ -90,6 +113,47 @@ export default function WorkspaceTopNav({
   const handleMarkAllAsRead = async () => {
     if (!onMarkAllNotificationsRead) return
     await onMarkAllNotificationsRead().catch(() => undefined)
+  }
+
+  const badgeClassName = (tone?: TopNavNotification['statusTone']) => {
+    switch (tone) {
+      case 'success':
+        return 'border-[#B7E4CC] bg-[#EAFBF2] text-[#157347]'
+      case 'warning':
+        return 'border-[#F4D8A6] bg-[#FFF7E8] text-[#9A6700]'
+      case 'error':
+        return 'border-[#F5B5B5] bg-[#FFF0F0] text-[#C53030]'
+      default:
+        return 'border-[#D9E3F0] bg-[#F5F8FC] text-[#5F728C]'
+    }
+  }
+
+  const openActionUrl = (actionUrl: string) => {
+    if (/^https?:\/\//i.test(actionUrl)) {
+      window.location.assign(actionUrl)
+      return
+    }
+
+    if (actionUrl.startsWith('/')) {
+      navigate(actionUrl)
+      setNotifOpen(false)
+      setNotifRender(false)
+      setSelectedNotification(null)
+      return
+    }
+
+    window.location.assign(actionUrl)
+  }
+
+  const handleOpenNotification = async (notification: TopNavNotification) => {
+    await handleMarkAsRead(notification.id)
+
+    if (notification.actionUrl) {
+      openActionUrl(notification.actionUrl)
+      return
+    }
+
+    setSelectedNotification(notification)
   }
 
   const handleNav = (item: typeof NAV_ITEMS[0]) => {
@@ -310,16 +374,16 @@ export default function WorkspaceTopNav({
               >
                 <div className="flex items-center justify-between border-b border-[#EAEFF8] px-4 py-3 sm:px-5">
                   <div className="flex items-center gap-2">
-                    <span className="text-[13px] font-extrabold text-[#0A1628]">Уведомления</span>
+                    <span className="text-[13px] font-extrabold text-[#0A1628]">{t.notifications}</span>
                     {unread > 0 && (
-                      <span className="rounded-lg bg-[#C53030] px-1.75 py-px text-[10px] font-bold text-white">{unread} новых</span>
+                      <span className="rounded-lg bg-[#C53030] px-1.75 py-px text-[10px] font-bold text-white">{unread} {t.newItems}</span>
                     )}
                   </div>
                   <span
                     className="cursor-pointer text-[11px] font-semibold text-[#1E88E5] hover:underline whitespace-nowrap"
                     onClick={() => { void handleMarkAllAsRead() }}
                   >
-                    Все прочитаны
+                    {t.allRead}
                   </span>
                 </div>
 
@@ -327,7 +391,7 @@ export default function WorkspaceTopNav({
                   {notifications.map((n, i) => (
                     <div
                       key={`${n.id}-${n.type}`}
-                      onClick={() => { void handleMarkAsRead(n.id) }}
+                      onClick={() => { void handleOpenNotification(n) }}
                       className={[
                         'flex cursor-pointer items-start gap-3 px-4 py-3 transition-all duration-200 hover:bg-[#F2F5FA] sm:px-5',
                         !n.isRead ? 'bg-[#F6F9FF]' : 'bg-transparent',
@@ -343,15 +407,44 @@ export default function WorkspaceTopNav({
                         <MaterialSymbol name={n.icon} size={17} color={n.isRead ? '#8497B4' : '#1E88E5'} />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className={`mb-0.5 text-xs text-[#0A1628] ${n.isRead ? 'font-medium' : 'font-bold'}`}>{n.title}</div>
-                        <div className="wrap-break-word text-[11px] text-[#8497B4]">{n.subtitle}</div>
+                        <div className="flex items-start justify-between gap-3">
+                          <div className={`min-w-0 text-xs text-[#0A1628] ${n.isRead ? 'font-semibold' : 'font-bold'}`}>{n.title}</div>
+                          <div className="shrink-0 text-[10px] font-medium text-[#7B8CA6]">
+                            {n.dateLabel || (n.createdAt ? formatNotificationDateTime(n.createdAt, locale) : '')}
+                          </div>
+                        </div>
+                        <div className="mt-1 wrap-break-word text-[11px] leading-[1.45] text-[#5F728C]">
+                          {n.preview || n.subtitle}
+                        </div>
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                          {n.sourceName ? (
+                            <span className="rounded-full border border-[#D9E3F0] bg-[#F5F8FC] px-2 py-0.5 text-[10px] font-semibold text-[#556987]">
+                              {t.source}: {n.sourceName}
+                            </span>
+                          ) : null}
+                          {n.statusLabel ? (
+                            <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${badgeClassName(n.statusTone)}`}>
+                              {t.status}: {n.statusLabel}
+                            </span>
+                          ) : null}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            void handleOpenNotification(n)
+                          }}
+                          className="mt-2 text-[11px] font-semibold text-[#1E88E5] hover:underline"
+                        >
+                          {t.details}
+                        </button>
                       </div>
                       {!n.isRead && <div className="mt-1.5 h-1.75 w-1.75 shrink-0 rounded-full bg-[#1E88E5]" />}
                     </div>
                   ))}
 
                   {notifications.length === 0 && (
-                    <div className="px-4 py-4 text-xs text-[#8497B4] sm:px-5">Нет уведомлений</div>
+                    <div className="px-4 py-4 text-xs text-[#8497B4] sm:px-5">{t.noNotifications}</div>
                   )}
                 </div>
 
@@ -420,6 +513,89 @@ export default function WorkspaceTopNav({
         </div>
         </div>
       </header>
+
+      {selectedNotification ? (
+        <AppModal title={selectedNotification.title} onClose={() => setSelectedNotification(null)} maxWidth={640}>
+          <div className="space-y-4">
+            <div className="text-[14px] font-semibold leading-6 text-[#0A1628]">
+              {selectedNotification.fullMessage || selectedNotification.preview || selectedNotification.subtitle}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {selectedNotification.sourceName ? (
+                <span className="rounded-full border border-[#D9E3F0] bg-[#F5F8FC] px-2.5 py-1 text-[11px] font-semibold text-[#556987]">
+                  {t.source}: {selectedNotification.sourceName}
+                </span>
+              ) : null}
+              {selectedNotification.statusLabel ? (
+                <span className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${badgeClassName(selectedNotification.statusTone)}`}>
+                  {t.status}: {selectedNotification.statusLabel}
+                </span>
+              ) : null}
+            </div>
+
+            <div className="grid gap-3 rounded-2xl border border-[#E7EDF6] bg-[#FBFCFE] p-4 sm:grid-cols-2">
+              <div>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#8A9BB5]">{t.receivedAt}</div>
+                <div className="mt-1 text-[13px] font-medium text-[#0A1628]">
+                  {selectedNotification.createdAt ? formatNotificationDateTime(selectedNotification.createdAt, locale) : '-'}
+                </div>
+              </div>
+              {selectedNotification.processedAt ? (
+                <div>
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#8A9BB5]">{t.processedAt}</div>
+                  <div className="mt-1 text-[13px] font-medium text-[#0A1628]">
+                    {formatNotificationDateTime(selectedNotification.processedAt, locale)}
+                  </div>
+                </div>
+              ) : null}
+              {selectedNotification.sourceName ? (
+                <div>
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#8A9BB5]">{t.sourceSystemName}</div>
+                  <div className="mt-1 text-[13px] font-medium text-[#0A1628]">{selectedNotification.sourceName}</div>
+                </div>
+              ) : null}
+              {selectedNotification.sourceSystemCode ? (
+                <div>
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#8A9BB5]">{t.sourceSystemCode}</div>
+                  <div className="mt-1 text-[13px] font-medium text-[#0A1628]">{selectedNotification.sourceSystemCode}</div>
+                </div>
+              ) : null}
+              {selectedNotification.externalMessageId ? (
+                <div>
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#8A9BB5]">{t.externalMessageId}</div>
+                  <div className="mt-1 break-all text-[13px] font-medium text-[#0A1628]">{selectedNotification.externalMessageId}</div>
+                </div>
+              ) : null}
+              {selectedNotification.applicationNumber ? (
+                <div>
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#8A9BB5]">{t.applicationNumber}</div>
+                  <div className="mt-1 text-[13px] font-medium text-[#0A1628]">{selectedNotification.applicationNumber}</div>
+                </div>
+              ) : null}
+            </div>
+
+            <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setSelectedNotification(null)}
+                className="rounded-xl border border-[#D9E3F0] px-4 py-2 text-[13px] font-semibold text-[#52637D] transition hover:bg-[#F6F8FB]"
+              >
+                {t.close}
+              </button>
+              {selectedNotification.actionUrl ? (
+                <button
+                  type="button"
+                  onClick={() => openActionUrl(selectedNotification.actionUrl!)}
+                  className="rounded-xl bg-[#1E88E5] px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-[#166FC2]"
+                >
+                  {t.open}
+                </button>
+              ) : null}
+            </div>
+          </div>
+        </AppModal>
+      ) : null}
 
       {/* Mobile Drawer */}
       <div

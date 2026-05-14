@@ -1,45 +1,37 @@
 import type { CallHistoryItem, NotificationItem } from '../../domain/entities/Notification'
-
-const monthShort = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']
-const technicalCallIdPattern = /\s*[•·]\s*call(?:_group)?_[^\s•·]+/gi
-
-const toShortDate = (iso: string): string => {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return '-'
-  return `${date.getDate()} ${monthShort[date.getMonth()]}`
-}
-
-const formatNotificationContent = (item: NotificationItem): string => {
-  const rawContent = (item.content || '').trim()
-  const isCallNotification = item.type.toLowerCase().includes('call')
-  if (!isCallNotification) {
-    return rawContent || 'Без описания'
-  }
-
-  const sanitizedContent = rawContent.replace(technicalCallIdPattern, '').trim()
-  if (sanitizedContent) {
-    return sanitizedContent
-  }
-
-  return item.title?.trim() || 'Входящий звонок'
-}
-
-const getNotificationIcon = (type: string): string => {
-  if (type.includes('calendar')) return 'event'
-  if (type.includes('kanban') || type.includes('task')) return 'task_alt'
-  if (type.includes('drive')) return 'folder'
-  if (type.includes('call')) return 'call'
-  return 'notifications'
-}
+import {
+  buildNotificationCompactMeta,
+  detectAppLocale,
+  formatNotificationDateTime,
+  getNotificationFallbackMessage,
+  getNotificationFallbackTitle,
+  getNotificationIconName,
+  getNotificationPreview,
+  getNotificationSourceName,
+  getNotificationStatusMeta,
+} from '../../shared/notifications/notificationPresentation'
 
 export interface NotificationItemViewModel {
   id: string
   type: string
   title: string
   subtitle: string
+  preview?: string
   isRead: boolean
   icon: string
   createdAt: string
+  dateLabel?: string
+  sourceName?: string
+  sourceSystemCode?: string
+  status?: string
+  statusLabel?: string
+  statusTone?: 'success' | 'warning' | 'error' | 'neutral'
+  actionUrl?: string
+  fullMessage?: string
+  notificationType?: string
+  externalMessageId?: string
+  applicationNumber?: string
+  processedAt?: string
 }
 
 export interface CallHistoryItemViewModel {
@@ -51,15 +43,38 @@ export interface CallHistoryItemViewModel {
   createdAt: string
 }
 
-export const toNotificationItemViewModel = (item: NotificationItem): NotificationItemViewModel => ({
-  id: item.id,
-  type: item.type,
-  title: item.title || 'Уведомление',
-  subtitle: `${formatNotificationContent(item)} · ${toShortDate(item.createdAt)}`,
-  isRead: item.isRead,
-  icon: getNotificationIcon(item.type),
-  createdAt: item.createdAt,
-})
+export const toNotificationItemViewModel = (item: NotificationItem): NotificationItemViewModel => {
+  const locale = detectAppLocale()
+  const title = item.title?.trim() || getNotificationFallbackTitle(item, locale)
+  const preview = getNotificationPreview(item, locale)
+  const dateLabel = formatNotificationDateTime(item.createdAt, locale)
+  const sourceName = getNotificationSourceName(item)
+  const statusMeta = getNotificationStatusMeta(item.status, locale)
+  const fullMessage = getNotificationFallbackMessage(item, locale)
+
+  return {
+    id: item.id,
+    type: item.type,
+    title,
+    subtitle: buildNotificationCompactMeta(preview, sourceName, item.createdAt, locale),
+    preview,
+    isRead: item.isRead,
+    icon: getNotificationIconName(item),
+    createdAt: item.createdAt,
+    dateLabel,
+    sourceName,
+    sourceSystemCode: item.sourceSystemCode,
+    status: item.status,
+    statusLabel: statusMeta?.label,
+    statusTone: statusMeta?.tone,
+    actionUrl: item.actionUrl,
+    fullMessage,
+    notificationType: item.notificationType,
+    externalMessageId: item.externalMessageId,
+    applicationNumber: item.applicationNumber,
+    processedAt: item.processedAt,
+  }
+}
 
 export const toCallHistoryItemViewModel = (item: CallHistoryItem): CallHistoryItemViewModel => ({
   id: item.id,

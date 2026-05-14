@@ -5,9 +5,19 @@ export interface NotificationItem {
   type: string
   title: string
   content: string
+  shortText?: string
+  messageText?: string
+  sourceSystemCode?: string
+  sourceSystemName?: string
+  notificationType?: string
+  status?: string
+  externalMessageId?: string
+  applicationNumber?: string
+  actionUrl?: string
   isRead: boolean
   metadata: Record<string, unknown>
   createdAt: string
+  processedAt?: string
 }
 
 export interface CallHistoryItem {

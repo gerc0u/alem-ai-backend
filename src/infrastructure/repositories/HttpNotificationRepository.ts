@@ -8,13 +8,36 @@ import { normalizeNotificationRestItem } from '../notifications/payloadAdapters'
 interface NotificationDto {
   id: string
   user_id?: number
+  userId?: number
   organizer_id?: number | null
-  type: string
-  title: string
-  content: string
-  is_read: boolean
+  organizerId?: number | null
+  type?: string
+  title?: string
+  content?: string
+  message_text?: string
+  messageText?: string
+  short_text?: string
+  shortText?: string
+  source_system_code?: string
+  sourceSystemCode?: string
+  source_system_name?: string
+  sourceSystemName?: string
+  notification_type?: string
+  notificationType?: string
+  status?: string
+  external_message_id?: string
+  externalMessageId?: string
+  application_number?: string
+  applicationNumber?: string
+  action_url?: string
+  actionUrl?: string
+  is_read?: boolean
+  isRead?: boolean
   metadata?: Record<string, unknown>
-  created_at: string
+  created_at?: string
+  createdAt?: string
+  processed_at?: string
+  processedAt?: string
 }
 
 interface CallHistoryDto {
@@ -33,16 +56,41 @@ interface CallHistoryDto {
   ended_at?: string
 }
 
+const pickString = (...values: unknown[]): string => {
+  for (const value of values) {
+    if (typeof value === 'string') {
+      const trimmed = value.trim()
+      if (trimmed) return trimmed
+    }
+  }
+  return ''
+}
+
 const mapNotification = (value: NotificationDto): NotificationItem => ({
   id: value.id,
-  userId: Number(value.user_id ?? 0),
-  organizerId: typeof value.organizer_id === 'number' ? value.organizer_id : null,
+  userId: Number(value.user_id ?? value.userId ?? 0),
+  organizerId:
+    typeof value.organizer_id === 'number'
+      ? value.organizer_id
+      : typeof value.organizerId === 'number'
+        ? value.organizerId
+        : null,
   type: value.type ?? '',
   title: value.title ?? '',
-  content: value.content ?? '',
-  isRead: Boolean(value.is_read),
+  content: pickString(value.message_text, value.messageText, value.content),
+  shortText: pickString(value.short_text, value.shortText),
+  messageText: pickString(value.message_text, value.messageText, value.content),
+  sourceSystemCode: pickString(value.source_system_code, value.sourceSystemCode),
+  sourceSystemName: pickString(value.source_system_name, value.sourceSystemName),
+  notificationType: pickString(value.notification_type, value.notificationType, value.type),
+  status: pickString(value.status),
+  externalMessageId: pickString(value.external_message_id, value.externalMessageId),
+  applicationNumber: pickString(value.application_number, value.applicationNumber),
+  actionUrl: pickString(value.action_url, value.actionUrl),
+  isRead: Boolean(value.is_read ?? value.isRead),
   metadata: value.metadata ?? {},
-  createdAt: value.created_at ?? '',
+  createdAt: pickString(value.created_at, value.createdAt),
+  processedAt: pickString(value.processed_at, value.processedAt),
 })
 
 const mapCall = (value: CallHistoryDto): CallHistoryItem => ({
