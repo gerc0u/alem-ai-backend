@@ -796,11 +796,11 @@ export default function CallWhiteboard({ room, onClose, currentUserName, isVisib
                     width: 20,
                     height: 20,
                     borderRadius: 10,
-                    background: c,
+                    background: formatColorForWeb(c),
                     border: color === c ? '2px solid #3088FF' : '1px solid rgba(255,255,255,0.2)',
                     cursor: 'pointer',
                     padding: 0,
-                    boxShadow: color === c ? `0 0 10px ${c}88` : 'none'
+                    boxShadow: color === c ? `0 0 10px ${formatColorForWeb(c)}` : 'none'
                   }} 
                 />
               ))}
