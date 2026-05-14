@@ -10,7 +10,12 @@ import { LocalStorageAuthSessionStore } from '../../../infrastructure/storage/Lo
 import TopNavLayout from '../../../shared/ui/TopNavLayout'
 import WorkspaceTopNav from '../../../shared/ui/WorkspaceTopNav'
 import AppToast from '../../../shared/ui/AppToast'
-import { AUTH_SESSION_EXPIRED_EVENT, type AuthSessionExpiredDetail } from '../../../shared/auth/authSessionEvents'
+import {
+  AUTH_SESSION_EXPIRED_EVENT,
+  PROFILE_UPDATED_EVENT,
+  type AuthSessionExpiredDetail,
+  type ProfileUpdatedDetail,
+} from '../../../shared/auth/authSessionEvents'
 import { consumeAuthFlashNotice, storeAuthFlashNotice, type AuthFlashNotice } from '../../../shared/auth/authFlashNotice'
 import { C } from './model/constants'
 import { createAuthController } from '../../auth/createAuthController'
@@ -551,6 +556,30 @@ export default function WorkspaceLayout() {
       window.removeEventListener(AUTH_SESSION_EXPIRED_EVENT, handleSessionExpired as EventListener)
     }
   }, [location.pathname, navigate, sessionStore])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return
+    }
+
+    const handleProfileUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<ProfileUpdatedDetail>).detail
+      if (detail.avatarUrl !== undefined) {
+        setAvatarUrl(detail.avatarUrl || '')
+      }
+      if (detail.fullName !== undefined) {
+        setUserName(detail.fullName || 'Пользователь')
+      } else if (detail.firstName !== undefined || detail.lastName !== undefined) {
+        setUserName(`${detail.firstName ?? ''} ${detail.lastName ?? ''}`.trim() || 'Пользователь')
+      }
+    }
+
+    window.addEventListener(PROFILE_UPDATED_EVENT, handleProfileUpdated as EventListener)
+
+    return () => {
+      window.removeEventListener(PROFILE_UPDATED_EVENT, handleProfileUpdated as EventListener)
+    }
+  }, [])
 
   const handleMarkNotificationRead = useCallback(async (notificationId: string) => {
     const target = notifications.find((item) => item.id === notificationId)

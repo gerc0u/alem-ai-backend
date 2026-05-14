@@ -13,6 +13,10 @@ import AppToast from '../../../shared/ui/AppToast'
 import CardShell from '../../../shared/ui/CardShell'
 import MaterialSymbol from '../../../shared/ui/MaterialSymbol'
 import { getErrorMessage } from '../../../shared/utils/getErrorMessage'
+import {
+  AUTH_SESSION_EXPIRED_EVENT,
+  dispatchProfileUpdated,
+} from '../../../shared/auth/authSessionEvents'
 import ProfileExperienceSection from '../../components/profile/ProfileExperienceSection'
 import ProfileSettingsSection from '../../components/profile/ProfileSettingsSection'
 import ProfileSkeletons from '../../components/profile/ProfileSkeletons'
@@ -177,6 +181,15 @@ export default function ProfilePage() {
         setUserError(result.userError)
         setStatsError(result.statsError)
         setSectionsError(result.sectionsError)
+
+        if (result.viewModel.user) {
+          dispatchProfileUpdated({
+            avatarUrl: result.viewModel.user.avatarUrl,
+            fullName: result.viewModel.user.fullName,
+            firstName: result.viewModel.user.firstName,
+            lastName: result.viewModel.user.lastName,
+          })
+        }
       } catch (error) {
         if (isUnauthorizedError(error)) {
           handleSessionExpired()
@@ -243,6 +256,12 @@ export default function ProfilePage() {
       setStatusValue(profile.availabilityStatus ?? targetStatus)
       setViewModel((prev) => mergeSettingsIntoProfileVm(prev, profile))
       setToast('Статус обновлен.')
+      dispatchProfileUpdated({
+        avatarUrl: profile.avatarUrl,
+        firstName: profile.firstName,
+        lastName: profile.lastName,
+        fullName: profile.fullName,
+      })
     } catch (error) {
       if (isUnauthorizedError(error)) {
         handleSessionExpired()
@@ -266,6 +285,12 @@ export default function ProfilePage() {
       const profile = await profileSettingsController.updateAvatar(undefined, file)
       setViewModel((prev) => mergeSettingsIntoProfileVm(prev, profile))
       setToast('Аватар обновлен.')
+      dispatchProfileUpdated({
+        avatarUrl: profile.avatarUrl,
+        firstName: profile.firstName,
+        lastName: profile.lastName,
+        fullName: profile.fullName,
+      })
     } catch (error) {
       if (isUnauthorizedError(error)) {
         handleSessionExpired()
