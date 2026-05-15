@@ -1114,8 +1114,7 @@ function ChartResponseView({ text }) {
                     <div className="rounded-xl border border-slate-200/90 bg-gradient-to-br from-slate-50 to-white px-4 py-3 shadow-sm ring-1 ring-slate-100">
                         <p className="text-sm font-medium text-slate-900">{title}</p>
                         <p className="mt-2 text-xs leading-relaxed text-slate-600">
-                            В источниках не нашлось числовых рядов для оси и значений. Подключите документ с таблицей или
-                            попросите модель явно выписать данные в JSON.
+                            В источниках не нашлось числовых рядов для оси и значений. Пожалуйста, добавьте в документы таблицу или список с числами (например, «Январь: 10, Февраль: 20») и повторите запрос.
                         </p>
                     </div>
                     <details className="text-xs text-slate-500">
@@ -1132,10 +1131,8 @@ function ChartResponseView({ text }) {
         return (
             <div className="space-y-3">
                 <div className="rounded-xl border border-amber-200 bg-amber-50/90 px-3 py-2 text-xs text-amber-900 leading-relaxed">
-                    Ожидается JSON в блоке <code className="rounded bg-white/80 px-1">```json</code>:{' '}
-                    <strong>kind</strong> — <code className="text-[11px]">bar</code>, <code className="text-[11px]">line</code> или{' '}
-                    <code className="text-[11px]">pie</code>, массив <strong>data</strong>, для bar/line — <strong>xKey</strong> и{' '}
-                    <strong>series</strong> с полями <strong>key</strong>.
+                    <strong>Не удалось построить график.</strong> ИИ не обнаружил в документах данных, пригодных для визуализации.
+                    Пожалуйста, убедитесь, что в источниках есть числовые данные (например, таблица или список вида «Январь: 10, Февраль: 20»), и повторите запрос.
                 </div>
                 {fallbackMd}
             </div>
