@@ -19,6 +19,7 @@ import scorebg from '../../../assets/scorebg.png'
 import { createAuthController } from '../../auth/createAuthController'
 import { createBoardController } from '../../board/createBoardController'
 import { createHomeDashboardController } from '../../dashboard/createHomeDashboardController'
+import { createNotificationController } from '../../notifications/createNotificationController'
 import { DashboardSkeleton } from '../../components/dashboard/Skeletons'
 import type { HomeDashboardViewModel } from '../../view-models/HomeDashboardViewModel'
 import { getErrorMessage } from '../../../shared/utils/getErrorMessage'
@@ -349,6 +350,7 @@ export default function DashboardPage() {
   const { homeDashboardController } = useMemo(() => createHomeDashboardController(), [])
   const { authController }          = useMemo(() => createAuthController(), [])
   const { boardController }         = useMemo(() => createBoardController(), [])
+  const { notificationController }  = useMemo(() => createNotificationController(), [])
 
   // ── Derived chart data ─────────────────────────────────────────────────────
   const weeklyData = useMemo(() => {
@@ -628,6 +630,20 @@ export default function DashboardPage() {
     })()
   }, [boardController, homeDashboardController, deleteTarget])
 
+  const handleSelectNotification = useCallback((notif: HomeDashboardViewModel['notifications'][number]) => {
+    setSelectedNotif(notif)
+    if (!notif.read) {
+      void notificationController.markAsRead(notif.id)
+      // Update local state for immediate feedback
+      setDashboardData(prev => ({
+        ...prev,
+        notifications: prev.notifications.map(n => 
+          n.id === notif.id ? { ...n, read: true } : n
+        )
+      }))
+    }
+  }, [notificationController])
+
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden" style={{ background: T.n50 }}>
@@ -882,6 +898,365 @@ export default function DashboardPage() {
                       ))}
                     </div>
                   )}
+                </div>
+              </section>
+
+              {/* Блок 2: задачи и боковая лента — отдельная карточка */}
+              <section
+                aria-label="Задачи, события и уведомления"
+                style={{
+                  borderRadius: T.rLg,
+                  border: `1px solid ${T.n200}`,
+                  background: T.white,
+                  boxShadow: T.shadowSm,
+                  overflow: 'hidden',
+                }}
+              >
+                <div style={{ padding: '16px 22px', borderBottom: `1px solid ${T.n150}` }}>
+                  <h2 style={{ fontSize: 17, fontWeight: 600, color: T.n900, margin: 0, letterSpacing: '-0.02em' }}>Задачи и лента</h2>
+                </div>
+
+                <div
+                  className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:gap-0"
+                  style={{ background: T.n50, padding: '16px 18px 20px' }}
+                >
+                {/* Tasks Registry */}
+                <div
+                  className="border-b border-solid xl:col-span-7 xl:border-b-0 xl:border-r"
+                  style={{
+                    borderColor: T.n200,
+                    background: T.white,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    minWidth: 0,
+                    borderRadius: T.rMd,
+                    overflow: 'hidden',
+                  }}
+                >
+                  <div style={{ padding: '14px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0, gap: 12, borderBottom: `1px solid ${T.n150}` }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                      <div>
+                        <p style={{ fontSize: 12, fontWeight: 600, color: T.n500, margin: 0 }}>Kanban</p>
+                        <h3 style={{ fontSize: 15, fontWeight: 600, color: T.n900, marginTop: 4, marginBottom: 0 }}>Мои задачи</h3>
+                      </div>
+                      {pending > 0 && (
+                        <span style={{
+                          padding: '2px 8px', borderRadius: T.rSm,
+                          background: T.warningLt, border: `1px solid ${T.warningBd}`,
+                          fontSize: 11, fontWeight: 600, color: T.warning,
+                        }}>
+                          {pending} в работе
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/board')}
+                      style={{
+                        display: 'inline-flex', alignItems: 'center', gap: 4,
+                        padding: '6px 0',
+                        background: 'transparent', border: 'none',
+                        fontSize: 13, fontWeight: 600, color: T.brand,
+                        cursor: 'pointer', textDecoration: 'none',
+                        borderBottom: `1px solid transparent`,
+                      }}
+                      onMouseEnter={e => { e.currentTarget.style.borderBottomColor = T.brandBd }}
+                      onMouseLeave={e => { e.currentTarget.style.borderBottomColor = 'transparent' }}
+                    >
+                      Открыть Kanban
+                      <MaterialSymbol name="chevron_right" size={16} color={T.brand} />
+                    </button>
+                  </div>
+
+                  {/* Table */}
+                  {dashboardData.tasks.length === 0 ? (
+                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
+                      <div style={{ width: 40, height: 40, borderRadius: T.rMd, background: T.n100, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 10 }}>
+                        <MaterialSymbol name="task_alt" size={20} color={T.n400} />
+                      </div>
+                      <p style={{ fontSize: 14, fontWeight: 600, color: T.n700, margin: 0 }}>Список пуст</p>
+                      <p style={{ fontSize: 13, color: T.n500, marginTop: 6, textAlign: 'center', maxWidth: 280, lineHeight: 1.45 }}>
+                        Задач из Kanban здесь нет — откройте доску и добавьте первую.
+                      </p>
+                    </div>
+                  ) : (
+                    <div style={{ flex: 1, overflowX: 'auto' }}>
+                      <table style={{ minWidth: '100%', borderCollapse: 'collapse' }} aria-label="Реестр задач">
+                        <thead>
+                          <tr style={{ background: T.n50, borderBottom: `1px solid ${T.n100}` }}>
+                            {(['Задача', 'Статус', 'Срок', ''] as const).map((h, hi) => (
+                              <th
+                                key={h || 'actions'}
+                                scope="col"
+                                style={{
+                                  padding: '9px 16px',
+                                  textAlign: 'left',
+                                  fontSize: 12,
+                                  fontWeight: 600,
+                                  color: T.n500,
+                                  whiteSpace: 'nowrap',
+                                  width: hi === 0 ? '45%' : hi === 3 ? 52 : undefined,
+                                }}
+                              >
+                                {h}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {dashboardData.tasks.slice(0, 6).map((task, idx) => {
+                            const st  = normalizeStatus(task.status)
+                            const cfg = statusCfg(st)
+                            const isLast = idx === Math.min(dashboardData.tasks.length, 6) - 1
+                            return (
+                              <tr
+                                key={task.id}
+                                style={{ borderBottom: isLast ? 'none' : `1px solid ${T.n100}`, transition: 'background 0.1s' }}
+                                onMouseEnter={e => { e.currentTarget.style.background = T.n50 }}
+                                onMouseLeave={e => { e.currentTarget.style.background = '' }}
+                              >
+                                {/* Task */}
+                                <td style={{ padding: '12px 16px' }}>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                    <span style={{ width: 7, height: 7, borderRadius: '50%', background: cfg.dot, flexShrink: 0 }} />
+                                    <span style={{ fontSize: 13, fontWeight: 600, color: T.n900, lineHeight: 1.35 }}>
+                                      {task.title}
+                                    </span>
+                                  </div>
+                                </td>
+                                {/* Status */}
+                                <td style={{ padding: '12px 16px' }}>
+                                  <span style={{
+                                    display: 'inline-flex', alignItems: 'center', gap: 5,
+                                    padding: '3px 8px',
+                                    borderRadius: 99,
+                                    background: cfg.bg, border: `1px solid ${cfg.bd}`,
+                                    fontSize: 11, fontWeight: 700, color: cfg.text,
+                                    whiteSpace: 'nowrap',
+                                  }}>
+                                    <MaterialSymbol name={cfg.icon} size={11} color={cfg.text} />
+                                    {st}
+                                  </span>
+                                </td>
+                                {/* Due */}
+                                <td style={{ padding: '12px 16px' }}>
+                                  <span style={{ fontSize: 12, fontWeight: 500, color: task.due === '—' ? T.n300 : T.n600 }}>
+                                    {task.due}
+                                  </span>
+                                </td>
+                                {/* Actions */}
+                                <td style={{ padding: '12px 16px' }}>
+                                  <div style={{ position: 'relative' }} data-task-menu>
+                                    <button
+                                      type="button"
+                                      aria-haspopup="menu"
+                                      aria-expanded={activeMenu === task.id}
+                                      aria-label="Действия"
+                                      disabled={actionTargetId === task.id || deleteLoading}
+                                      onClick={() => handleToggleMenu(task.id)}
+                                      style={{
+                                        width: 28, height: 28,
+                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                        borderRadius: T.rSm,
+                                        background: activeMenu === task.id ? T.brandLt : 'transparent',
+                                        border: `1px solid ${activeMenu === task.id ? T.brandBd : 'transparent'}`,
+                                        cursor: 'pointer', color: activeMenu === task.id ? T.brand : T.n400,
+                                        transition: 'all 0.1s',
+                                      }}
+                                      onMouseEnter={e => { if (activeMenu !== task.id) { e.currentTarget.style.background = T.n100 } }}
+                                      onMouseLeave={e => { if (activeMenu !== task.id) { e.currentTarget.style.background = 'transparent' } }}
+                                    >
+                                      <MaterialSymbol name="more_horiz" size={16} color="currentColor" />
+                                    </button>
+
+                                    {activeMenu === task.id && (
+                                      <div
+                                        role="menu"
+                                        style={{
+                                          position: 'absolute',
+                                          right: 0,
+                                          [idx >= 4 ? 'bottom' : 'top']: '100%',
+                                          marginTop: idx >= 4 ? 0 : 4,
+                                          marginBottom: idx >= 4 ? 4 : 0,
+                                          zIndex: 40,
+                                          width: 196,
+                                          background: T.white,
+                                          border: `1px solid ${T.n200}`,
+                                          borderRadius: T.rLg,
+                                          boxShadow: T.shadowXl,
+                                          padding: 6,
+                                        }}
+                                      >
+                                        <button
+                                          type="button"
+                                          role="menuitem"
+                                          onClick={() => void handleOpenInBoard(task.id)}
+                                          style={{
+                                            width: '100%', display: 'flex', alignItems: 'center', gap: 8,
+                                            padding: '8px 10px',
+                                            borderRadius: T.rMd,
+                                            fontSize: 13, fontWeight: 500, color: T.n700,
+                                            background: 'transparent', border: 'none', cursor: 'pointer',
+                                          }}
+                                          onMouseEnter={e => { e.currentTarget.style.background = T.n50 }}
+                                          onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
+                                        >
+                                          <MaterialSymbol name="open_in_new" size={15} color={T.n500} />
+                                          Открыть в Kanban
+                                        </button>
+                                        <div style={{ height: 1, background: T.n100, margin: '3px 6px' }} />
+                                        <button
+                                          type="button"
+                                          role="menuitem"
+                                          onClick={() => handleRequestDelete(task)}
+                                          style={{
+                                            width: '100%', display: 'flex', alignItems: 'center', gap: 8,
+                                            padding: '8px 10px',
+                                            borderRadius: T.rMd,
+                                            fontSize: 13, fontWeight: 500, color: T.error,
+                                            background: 'transparent', border: 'none', cursor: 'pointer',
+                                          }}
+                                          onMouseEnter={e => { e.currentTarget.style.background = T.errorLt }}
+                                          onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
+                                        >
+                                          <MaterialSymbol name="delete_outline" size={15} color={T.error} />
+                                          Удалить
+                                        </button>
+                                      </div>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            )
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+
+                {/* Календарь + уведомления — одна колонка, общий фон */}
+                <div
+                  className="flex min-h-0 min-w-0 flex-col xl:col-span-5"
+                  style={{
+                    background: T.white,
+                    borderRadius: T.rMd,
+                    overflow: 'hidden',
+                  }}
+                >
+                  <div style={{ padding: '12px 18px 10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0, borderBottom: `1px solid ${T.n150}` }}>
+                    <h3 style={{ fontSize: 14, fontWeight: 600, color: T.n900, margin: 0 }}>События и уведомления</h3>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                      <button
+                        type="button"
+                        onClick={() => navigate('/calendar')}
+                        style={{ fontSize: 12, fontWeight: 600, color: T.brand, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                      >
+                        Календарь
+                      </button>
+                      {unreadCount > 0 ? (
+                        <span style={{ fontSize: 12, fontWeight: 600, color: T.n500 }}>
+                          {unreadCount} непрочит.
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div style={{ padding: '10px 18px 8px', flexShrink: 0 }}>
+                    <p style={{ fontSize: 12, fontWeight: 600, color: T.n500, margin: '0 0 6px' }}>Ближайшие</p>
+                    {recentEvents.length === 0 ? (
+                      <p style={{ fontSize: 13, color: T.n400, margin: 0, lineHeight: 1.45 }}>
+                        Событий пока нет — загляните в календарь, когда появятся встречи.
+                      </p>
+                    ) : (
+                      <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                        {recentEvents.map((ev) => (
+                          <li
+                            key={ev.id}
+                            style={{
+                              display: 'flex',
+                              gap: 10,
+                              padding: '8px 0',
+                              borderBottom: `1px solid ${T.n100}`,
+                              fontSize: 13,
+                              color: T.n800,
+                            }}
+                          >
+                            <span style={{ fontVariantNumeric: 'tabular-nums', color: T.n500, width: 44, flexShrink: 0 }}>{ev.time}</span>
+                            <span style={{ fontWeight: 500, minWidth: 0 }}>{ev.title}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+
+                  <div style={{ height: 1, background: T.n150, flexShrink: 0 }} />
+
+                  <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+                    <div style={{ padding: '10px 18px 6px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <p style={{ fontSize: 12, fontWeight: 600, color: T.n500, margin: 0 }}>Уведомления</p>
+                      <button
+                        type="button"
+                        onClick={() => setNotifModalOpen(true)}
+                        style={{ fontSize: 12, fontWeight: 600, color: T.brand, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                      >
+                        Все
+                      </button>
+                    </div>
+                    <div
+                      className="max-h-72 xl:max-h-80"
+                      style={{ flex: 1, overflowY: 'auto', padding: '0 18px 12px' }}
+                    >
+                      {recentNotifsGrouped.length === 0 ? (
+                        <p style={{ fontSize: 13, color: T.n400, margin: '8px 0 0', lineHeight: 1.45 }}>Пока тихо — новые сообщения появятся здесь.</p>
+                      ) : (
+                        <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+                          {recentNotifsGrouped.map(({ item, count }) => {
+                            const timeStr = item.sub.split('·').pop()?.trim() ?? item.sub
+                            return (
+                              <li key={`${item.title}-${item.id}`} style={{ borderBottom: `1px solid ${T.n100}` }}>
+                                <button
+                                  type="button"
+                                  onClick={() => handleSelectNotification(item)}
+                                  style={{
+                                    display: 'flex',
+                                    width: '100%',
+                                    alignItems: 'flex-start',
+                                    gap: 10,
+                                    padding: '11px 0',
+                                    textAlign: 'left',
+                                    background: 'transparent',
+                                    border: 'none',
+                                    cursor: 'pointer',
+                                    color: T.n900,
+                                  }}
+                                  onMouseEnter={e => { e.currentTarget.style.background = T.n50 }}
+                                  onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
+                                  onFocus={e => { e.currentTarget.style.outline = `2px solid ${T.brand}`; e.currentTarget.style.outlineOffset = '2px' }}
+                                  onBlur={e => { e.currentTarget.style.outline = 'none' }}
+                                >
+                                  <MaterialSymbol name={item.icon} size={18} color={item.read ? T.n400 : T.brand} style={{ flexShrink: 0, marginTop: 1 }} />
+                                  <span style={{ flex: 1, minWidth: 0 }}>
+                                    <span style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: 8, fontSize: 13, fontWeight: item.read ? 500 : 600, lineHeight: 1.35 }}>
+                                      <span>{item.title}</span>
+                                      {count > 1 ? (
+                                        <span style={{ fontSize: 11, fontWeight: 600, color: T.n400 }}>×{count}</span>
+                                      ) : null}
+                                    </span>
+                                    <span style={{ display: 'block', fontSize: 12, color: T.n400, marginTop: 3 }}>{timeStr}</span>
+                                  </span>
+                                  {!item.read ? (
+                                    <span style={{ width: 6, height: 6, borderRadius: '50%', background: T.brand, flexShrink: 0, marginTop: 6 }} aria-label="Непрочитано" />
+                                  ) : null}
+                                </button>
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      )}
+                    </div>
+                  </div>
+                </div>
                 </div>
               </section>
 
@@ -1404,364 +1779,7 @@ export default function DashboardPage() {
                 </div>
               </section>
 
-              {/* Блок 2: задачи и боковая лента — отдельная карточка */}
-              <section
-                aria-label="Задачи, события и уведомления"
-                style={{
-                  borderRadius: T.rLg,
-                  border: `1px solid ${T.n200}`,
-                  background: T.white,
-                  boxShadow: T.shadowSm,
-                  overflow: 'hidden',
-                }}
-              >
-                <div style={{ padding: '16px 22px', borderBottom: `1px solid ${T.n150}` }}>
-                  <h2 style={{ fontSize: 17, fontWeight: 600, color: T.n900, margin: 0, letterSpacing: '-0.02em' }}>Задачи и лента</h2>
-                </div>
 
-                <div
-                  className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:gap-0"
-                  style={{ background: T.n50, padding: '16px 18px 20px' }}
-                >
-                {/* Tasks Registry */}
-                <div
-                  className="border-b border-solid xl:col-span-7 xl:border-b-0 xl:border-r"
-                  style={{
-                    borderColor: T.n200,
-                    background: T.white,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    minWidth: 0,
-                    borderRadius: T.rMd,
-                    overflow: 'hidden',
-                  }}
-                >
-                  <div style={{ padding: '14px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0, gap: 12, borderBottom: `1px solid ${T.n150}` }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                      <div>
-                        <p style={{ fontSize: 12, fontWeight: 600, color: T.n500, margin: 0 }}>Kanban</p>
-                        <h3 style={{ fontSize: 15, fontWeight: 600, color: T.n900, marginTop: 4, marginBottom: 0 }}>Мои задачи</h3>
-                      </div>
-                      {pending > 0 && (
-                        <span style={{
-                          padding: '2px 8px', borderRadius: T.rSm,
-                          background: T.warningLt, border: `1px solid ${T.warningBd}`,
-                          fontSize: 11, fontWeight: 600, color: T.warning,
-                        }}>
-                          {pending} в работе
-                        </span>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => navigate('/board')}
-                      style={{
-                        display: 'inline-flex', alignItems: 'center', gap: 4,
-                        padding: '6px 0',
-                        background: 'transparent', border: 'none',
-                        fontSize: 13, fontWeight: 600, color: T.brand,
-                        cursor: 'pointer', textDecoration: 'none',
-                        borderBottom: `1px solid transparent`,
-                      }}
-                      onMouseEnter={e => { e.currentTarget.style.borderBottomColor = T.brandBd }}
-                      onMouseLeave={e => { e.currentTarget.style.borderBottomColor = 'transparent' }}
-                    >
-                      Открыть Kanban
-                      <MaterialSymbol name="chevron_right" size={16} color={T.brand} />
-                    </button>
-                  </div>
-
-                  {/* Table */}
-                  {dashboardData.tasks.length === 0 ? (
-                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
-                      <div style={{ width: 40, height: 40, borderRadius: T.rMd, background: T.n100, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 10 }}>
-                        <MaterialSymbol name="task_alt" size={20} color={T.n400} />
-                      </div>
-                      <p style={{ fontSize: 14, fontWeight: 600, color: T.n700, margin: 0 }}>Список пуст</p>
-                      <p style={{ fontSize: 13, color: T.n500, marginTop: 6, textAlign: 'center', maxWidth: 280, lineHeight: 1.45 }}>
-                        Задач из Kanban здесь нет — откройте доску и добавьте первую.
-                      </p>
-                    </div>
-                  ) : (
-                    <div style={{ flex: 1, overflowX: 'auto' }}>
-                      <table style={{ minWidth: '100%', borderCollapse: 'collapse' }} aria-label="Реестр задач">
-                        <thead>
-                          <tr style={{ background: T.n50, borderBottom: `1px solid ${T.n100}` }}>
-                            {(['Задача', 'Статус', 'Срок', ''] as const).map((h, hi) => (
-                              <th
-                                key={h || 'actions'}
-                                scope="col"
-                                style={{
-                                  padding: '9px 16px',
-                                  textAlign: 'left',
-                                  fontSize: 12,
-                                  fontWeight: 600,
-                                  color: T.n500,
-                                  whiteSpace: 'nowrap',
-                                  width: hi === 0 ? '45%' : hi === 3 ? 52 : undefined,
-                                }}
-                              >
-                                {h}
-                              </th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {dashboardData.tasks.slice(0, 6).map((task, idx) => {
-                            const st  = normalizeStatus(task.status)
-                            const cfg = statusCfg(st)
-                            const isLast = idx === Math.min(dashboardData.tasks.length, 6) - 1
-                            return (
-                              <tr
-                                key={task.id}
-                                style={{ borderBottom: isLast ? 'none' : `1px solid ${T.n100}`, transition: 'background 0.1s' }}
-                                onMouseEnter={e => { e.currentTarget.style.background = T.n50 }}
-                                onMouseLeave={e => { e.currentTarget.style.background = '' }}
-                              >
-                                {/* Task */}
-                                <td style={{ padding: '12px 16px' }}>
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                                    <span style={{ width: 7, height: 7, borderRadius: '50%', background: cfg.dot, flexShrink: 0 }} />
-                                    <span style={{ fontSize: 13, fontWeight: 600, color: T.n900, lineHeight: 1.35 }}>
-                                      {task.title}
-                                    </span>
-                                  </div>
-                                </td>
-                                {/* Status */}
-                                <td style={{ padding: '12px 16px' }}>
-                                  <span style={{
-                                    display: 'inline-flex', alignItems: 'center', gap: 5,
-                                    padding: '3px 8px',
-                                    borderRadius: 99,
-                                    background: cfg.bg, border: `1px solid ${cfg.bd}`,
-                                    fontSize: 11, fontWeight: 700, color: cfg.text,
-                                    whiteSpace: 'nowrap',
-                                  }}>
-                                    <MaterialSymbol name={cfg.icon} size={11} color={cfg.text} />
-                                    {st}
-                                  </span>
-                                </td>
-                                {/* Due */}
-                                <td style={{ padding: '12px 16px' }}>
-                                  <span style={{ fontSize: 12, fontWeight: 500, color: task.due === '—' ? T.n300 : T.n600 }}>
-                                    {task.due}
-                                  </span>
-                                </td>
-                                {/* Actions */}
-                                <td style={{ padding: '12px 16px' }}>
-                                  <div style={{ position: 'relative' }} data-task-menu>
-                                    <button
-                                      type="button"
-                                      aria-haspopup="menu"
-                                      aria-expanded={activeMenu === task.id}
-                                      aria-label="Действия"
-                                      disabled={actionTargetId === task.id || deleteLoading}
-                                      onClick={() => handleToggleMenu(task.id)}
-                                      style={{
-                                        width: 28, height: 28,
-                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                        borderRadius: T.rSm,
-                                        background: activeMenu === task.id ? T.brandLt : 'transparent',
-                                        border: `1px solid ${activeMenu === task.id ? T.brandBd : 'transparent'}`,
-                                        cursor: 'pointer', color: activeMenu === task.id ? T.brand : T.n400,
-                                        transition: 'all 0.1s',
-                                      }}
-                                      onMouseEnter={e => { if (activeMenu !== task.id) { e.currentTarget.style.background = T.n100 } }}
-                                      onMouseLeave={e => { if (activeMenu !== task.id) { e.currentTarget.style.background = 'transparent' } }}
-                                    >
-                                      <MaterialSymbol name="more_horiz" size={16} color="currentColor" />
-                                    </button>
-
-                                    {activeMenu === task.id && (
-                                      <div
-                                        role="menu"
-                                        style={{
-                                          position: 'absolute',
-                                          right: 0,
-                                          [idx >= 4 ? 'bottom' : 'top']: '100%',
-                                          marginTop: idx >= 4 ? 0 : 4,
-                                          marginBottom: idx >= 4 ? 4 : 0,
-                                          zIndex: 40,
-                                          width: 196,
-                                          background: T.white,
-                                          border: `1px solid ${T.n200}`,
-                                          borderRadius: T.rLg,
-                                          boxShadow: T.shadowXl,
-                                          padding: 6,
-                                        }}
-                                      >
-                                        <button
-                                          type="button"
-                                          role="menuitem"
-                                          onClick={() => void handleOpenInBoard(task.id)}
-                                          style={{
-                                            width: '100%', display: 'flex', alignItems: 'center', gap: 8,
-                                            padding: '8px 10px',
-                                            borderRadius: T.rMd,
-                                            fontSize: 13, fontWeight: 500, color: T.n700,
-                                            background: 'transparent', border: 'none', cursor: 'pointer',
-                                          }}
-                                          onMouseEnter={e => { e.currentTarget.style.background = T.n50 }}
-                                          onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
-                                        >
-                                          <MaterialSymbol name="open_in_new" size={15} color={T.n500} />
-                                          Открыть в Kanban
-                                        </button>
-                                        <div style={{ height: 1, background: T.n100, margin: '3px 6px' }} />
-                                        <button
-                                          type="button"
-                                          role="menuitem"
-                                          onClick={() => handleRequestDelete(task)}
-                                          style={{
-                                            width: '100%', display: 'flex', alignItems: 'center', gap: 8,
-                                            padding: '8px 10px',
-                                            borderRadius: T.rMd,
-                                            fontSize: 13, fontWeight: 500, color: T.error,
-                                            background: 'transparent', border: 'none', cursor: 'pointer',
-                                          }}
-                                          onMouseEnter={e => { e.currentTarget.style.background = T.errorLt }}
-                                          onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
-                                        >
-                                          <MaterialSymbol name="delete_outline" size={15} color={T.error} />
-                                          Удалить
-                                        </button>
-                                      </div>
-                                    )}
-                                  </div>
-                                </td>
-                              </tr>
-                            )
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </div>
-
-                {/* Календарь + уведомления — одна колонка, общий фон */}
-                <div
-                  className="flex min-h-0 min-w-0 flex-col xl:col-span-5"
-                  style={{
-                    background: T.white,
-                    borderRadius: T.rMd,
-                    overflow: 'hidden',
-                  }}
-                >
-                  <div style={{ padding: '12px 18px 10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0, borderBottom: `1px solid ${T.n150}` }}>
-                    <h3 style={{ fontSize: 14, fontWeight: 600, color: T.n900, margin: 0 }}>События и уведомления</h3>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                      <button
-                        type="button"
-                        onClick={() => navigate('/calendar')}
-                        style={{ fontSize: 12, fontWeight: 600, color: T.brand, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
-                      >
-                        Календарь
-                      </button>
-                      {unreadCount > 0 ? (
-                        <span style={{ fontSize: 12, fontWeight: 600, color: T.n500 }}>
-                          {unreadCount} непрочит.
-                        </span>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  <div style={{ padding: '10px 18px 8px', flexShrink: 0 }}>
-                    <p style={{ fontSize: 12, fontWeight: 600, color: T.n500, margin: '0 0 6px' }}>Ближайшие</p>
-                    {recentEvents.length === 0 ? (
-                      <p style={{ fontSize: 13, color: T.n400, margin: 0, lineHeight: 1.45 }}>
-                        Событий пока нет — загляните в календарь, когда появятся встречи.
-                      </p>
-                    ) : (
-                      <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                        {recentEvents.map((ev) => (
-                          <li
-                            key={ev.id}
-                            style={{
-                              display: 'flex',
-                              gap: 10,
-                              padding: '8px 0',
-                              borderBottom: `1px solid ${T.n100}`,
-                              fontSize: 13,
-                              color: T.n800,
-                            }}
-                          >
-                            <span style={{ fontVariantNumeric: 'tabular-nums', color: T.n500, width: 44, flexShrink: 0 }}>{ev.time}</span>
-                            <span style={{ fontWeight: 500, minWidth: 0 }}>{ev.title}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-
-                  <div style={{ height: 1, background: T.n150, flexShrink: 0 }} />
-
-                  <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-                    <div style={{ padding: '10px 18px 6px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <p style={{ fontSize: 12, fontWeight: 600, color: T.n500, margin: 0 }}>Уведомления</p>
-                      <button
-                        type="button"
-                        onClick={() => setNotifModalOpen(true)}
-                        style={{ fontSize: 12, fontWeight: 600, color: T.brand, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
-                      >
-                        Все
-                      </button>
-                    </div>
-                    <div
-                      className="max-h-72 xl:max-h-80"
-                      style={{ flex: 1, overflowY: 'auto', padding: '0 18px 12px' }}
-                    >
-                      {recentNotifsGrouped.length === 0 ? (
-                        <p style={{ fontSize: 13, color: T.n400, margin: '8px 0 0', lineHeight: 1.45 }}>Пока тихо — новые сообщения появятся здесь.</p>
-                      ) : (
-                        <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-                          {recentNotifsGrouped.map(({ item, count }) => {
-                            const timeStr = item.sub.split('·').pop()?.trim() ?? item.sub
-                            return (
-                              <li key={`${item.title}-${item.id}`} style={{ borderBottom: `1px solid ${T.n100}` }}>
-                                <button
-                                  type="button"
-                                  onClick={() => setSelectedNotif(item)}
-                                  style={{
-                                    display: 'flex',
-                                    width: '100%',
-                                    alignItems: 'flex-start',
-                                    gap: 10,
-                                    padding: '11px 0',
-                                    textAlign: 'left',
-                                    background: 'transparent',
-                                    border: 'none',
-                                    cursor: 'pointer',
-                                    color: T.n900,
-                                  }}
-                                  onMouseEnter={e => { e.currentTarget.style.background = T.n50 }}
-                                  onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
-                                  onFocus={e => { e.currentTarget.style.outline = `2px solid ${T.brand}`; e.currentTarget.style.outlineOffset = '2px' }}
-                                  onBlur={e => { e.currentTarget.style.outline = 'none' }}
-                                >
-                                  <MaterialSymbol name={item.icon} size={18} color={item.read ? T.n400 : T.brand} style={{ flexShrink: 0, marginTop: 1 }} />
-                                  <span style={{ flex: 1, minWidth: 0 }}>
-                                    <span style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: 8, fontSize: 13, fontWeight: item.read ? 500 : 600, lineHeight: 1.35 }}>
-                                      <span>{item.title}</span>
-                                      {count > 1 ? (
-                                        <span style={{ fontSize: 11, fontWeight: 600, color: T.n400 }}>×{count}</span>
-                                      ) : null}
-                                    </span>
-                                    <span style={{ display: 'block', fontSize: 12, color: T.n400, marginTop: 3 }}>{timeStr}</span>
-                                  </span>
-                                  {!item.read ? (
-                                    <span style={{ width: 6, height: 6, borderRadius: '50%', background: T.brand, flexShrink: 0, marginTop: 6 }} aria-label="Непрочитано" />
-                                  ) : null}
-                                </button>
-                              </li>
-                            )
-                          })}
-                        </ul>
-                      )}
-                    </div>
-                  </div>
-                </div>
-                </div>
-              </section>
 
             </div>
           )}
@@ -1935,7 +1953,7 @@ export default function DashboardPage() {
                       <button
                         key={item.id}
                         type="button"
-                        onClick={() => { setNotifModalOpen(false); setSelectedNotif(item) }}
+                        onClick={() => { setNotifModalOpen(false); handleSelectNotification(item) }}
                         style={{
                           display: 'flex', alignItems: 'flex-start', gap: 14,
                           width: '100%',
