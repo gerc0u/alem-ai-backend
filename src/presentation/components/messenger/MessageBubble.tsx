@@ -574,7 +574,7 @@ const formatCallDurationLabel = (totalSeconds: number): string => {
   return `${minutes} мин`
 }
 
-function CallSummaryBubble({ msg, showSenderLabel, theme }: { msg: MessageView; showSenderLabel: boolean; theme?: MessageBubbleTheme }) {
+function CallSummaryBubble({ msg, showSenderLabel, theme, onReact, onUnreact }: { msg: MessageView; showSenderLabel: boolean; theme?: MessageBubbleTheme; onReact?: (messageId: string, emoji: string) => void; onUnreact?: (messageId: string, emoji: string) => void }) {
   const isMe = msg.from === 'me'
   const outgoingPalette = buildOutgoingPalette(theme?.outgoingColorHex)
   const payloads = [parseJsonRecord(msg.raw.metadata), parseJsonRecord(msg.raw.content)]
@@ -695,12 +695,19 @@ function CallSummaryBubble({ msg, showSenderLabel, theme }: { msg: MessageView; 
             </div>
           </div>
         </div>
+        <MessageReactions
+          reactions={msg.raw.reactions ?? []}
+          isMe={isMe}
+          onReact={(emoji) => onReact?.(msg.raw.id, emoji)}
+          onUnreact={(emoji) => onUnreact?.(msg.raw.id, emoji)}
+          outgoingPalette={outgoingPalette}
+        />
       </div>
     </div>
   )
 }
 
-function VoiceMessagePlayer({ msg, showSenderLabel, theme }: { msg: MessageView; showSenderLabel: boolean; theme?: MessageBubbleTheme }) {
+function VoiceMessagePlayer({ msg, showSenderLabel, theme, onReact, onUnreact }: { msg: MessageView; showSenderLabel: boolean; theme?: MessageBubbleTheme; onReact?: (messageId: string, emoji: string) => void; onUnreact?: (messageId: string, emoji: string) => void }) {
   const isMe = msg.from === 'me'
   const outgoingPalette = buildOutgoingPalette(theme?.outgoingColorHex)
   const audioRef = useRef<HTMLAudioElement | null>(null)
@@ -948,12 +955,19 @@ function VoiceMessagePlayer({ msg, showSenderLabel, theme }: { msg: MessageView;
             </div>
           </div>
         </div>
+        <MessageReactions
+          reactions={msg.raw.reactions ?? []}
+          isMe={isMe}
+          onReact={(emoji) => onReact?.(msg.raw.id, emoji)}
+          onUnreact={(emoji) => onUnreact?.(msg.raw.id, emoji)}
+          outgoingPalette={outgoingPalette}
+        />
       </div>
     </div>
   )
 }
 
-function VideoMessagePlayer({ msg, showSenderLabel, theme }: { msg: MessageView; showSenderLabel: boolean; theme?: MessageBubbleTheme }) {
+function VideoMessagePlayer({ msg, showSenderLabel, theme, onReact, onUnreact }: { msg: MessageView; showSenderLabel: boolean; theme?: MessageBubbleTheme; onReact?: (messageId: string, emoji: string) => void; onUnreact?: (messageId: string, emoji: string) => void }) {
   const isMe = msg.from === 'me'
   const outgoingPalette = buildOutgoingPalette(theme?.outgoingColorHex)
   const videoRef = useRef<HTMLVideoElement | null>(null)
@@ -1195,9 +1209,16 @@ function VideoMessagePlayer({ msg, showSenderLabel, theme }: { msg: MessageView;
             }}
           >
             <span style={{ fontSize: 11, fontWeight: 400, fontVariantNumeric: 'tabular-nums' }}>{msg.time}</span>
-            {isMe ? <MS name={msg.status === 'read' ? 'done_all' : 'done'} size={13} color={C.blue} /> : null}
+            {isMe && <MS name={msg.status === 'read' ? 'done_all' : 'done'} size={13} color={C.blue} />}
           </div>
         </div>
+        <MessageReactions
+          reactions={msg.raw.reactions ?? []}
+          isMe={isMe}
+          onReact={(emoji) => onReact?.(msg.raw.id, emoji)}
+          onUnreact={(emoji) => onUnreact?.(msg.raw.id, emoji)}
+          outgoingPalette={outgoingPalette}
+        />
       </div>
     </div>
   )
@@ -1208,11 +1229,15 @@ function VideoAttachmentBubble({
   showSenderLabel,
   onOpenVideo,
   theme,
+  onReact,
+  onUnreact,
 }: {
   msg: MessageView
   showSenderLabel: boolean
   onOpenVideo?: (message: MessageView) => void
   theme?: MessageBubbleTheme
+  onReact?: (messageId: string, emoji: string) => void
+  onUnreact?: (messageId: string, emoji: string) => void
 }) {
   const isMe = msg.from === 'me'
   const outgoingPalette = buildOutgoingPalette(theme?.outgoingColorHex)
@@ -1316,12 +1341,19 @@ function VideoAttachmentBubble({
             </div>
           )}
         </div>
+        <MessageReactions
+          reactions={msg.raw.reactions ?? []}
+          isMe={isMe}
+          onReact={(emoji) => onReact?.(msg.raw.id, emoji)}
+          onUnreact={(emoji) => onUnreact?.(msg.raw.id, emoji)}
+          outgoingPalette={outgoingPalette}
+        />
       </div>
     </div>
   )
 }
 
-function FileAttachmentBubble({ msg, showSenderLabel, theme }: { msg: MessageView; showSenderLabel: boolean; theme?: MessageBubbleTheme }) {
+function FileAttachmentBubble({ msg, showSenderLabel, theme, onReact, onUnreact }: { msg: MessageView; showSenderLabel: boolean; theme?: MessageBubbleTheme; onReact?: (messageId: string, emoji: string) => void; onUnreact?: (messageId: string, emoji: string) => void }) {
   const isMe = msg.from === 'me'
   const outgoingPalette = buildOutgoingPalette(theme?.outgoingColorHex)
   const attachment = msg.attachment
@@ -1483,6 +1515,13 @@ function FileAttachmentBubble({ msg, showSenderLabel, theme }: { msg: MessageVie
             ) : null}
           </div>
         </div>
+        <MessageReactions
+          reactions={msg.raw.reactions ?? []}
+          isMe={isMe}
+          onReact={(emoji) => onReact?.(msg.raw.id, emoji)}
+          onUnreact={(emoji) => onUnreact?.(msg.raw.id, emoji)}
+          outgoingPalette={outgoingPalette}
+        />
       </div>
     </div>
   )
@@ -1497,7 +1536,7 @@ type DriveFileBubbleMetadata = {
   fileDownloadUrl?: string
 }
 
-function DriveFileBubble({ msg, onOpenDriveFile, theme }: { msg: MessageView; onOpenDriveFile?: (file: DriveFileBubbleMetadata) => void; theme?: MessageBubbleTheme }) {
+function DriveFileBubble({ msg, onOpenDriveFile, theme, onReact, onUnreact }: { msg: MessageView; onOpenDriveFile?: (file: DriveFileBubbleMetadata) => void; theme?: MessageBubbleTheme; onReact?: (messageId: string, emoji: string) => void; onUnreact?: (messageId: string, emoji: string) => void }) {
   const isMe = msg.from === 'me'
   const outgoingPalette = buildOutgoingPalette(theme?.outgoingColorHex)
   const metadata = parseJsonRecord(msg.raw.metadata) as DriveFileBubbleMetadata | null
@@ -1577,12 +1616,19 @@ function DriveFileBubble({ msg, onOpenDriveFile, theme }: { msg: MessageView; on
             {isMe && <MS name={msg.status === 'read' ? 'done_all' : 'done'} size={12} style={{ marginLeft: 4 }} />}
           </div>
         </div>
+        <MessageReactions
+          reactions={msg.raw.reactions ?? []}
+          isMe={isMe}
+          onReact={(emoji) => onReact?.(msg.raw.id, emoji)}
+          onUnreact={(emoji) => onUnreact?.(msg.raw.id, emoji)}
+          outgoingPalette={outgoingPalette}
+        />
       </div>
     </div>
   )
 }
 
-function NoteBubble({ msg, onOpenNote, theme }: { msg: MessageView; onOpenNote?: (noteId: string) => void; theme?: MessageBubbleTheme }) {
+function NoteBubble({ msg, onOpenNote, theme, onReact, onUnreact }: { msg: MessageView; onOpenNote?: (noteId: string) => void; theme?: MessageBubbleTheme; onReact?: (messageId: string, emoji: string) => void; onUnreact?: (messageId: string, emoji: string) => void }) {
   const isMe = msg.from === 'me'
   const outgoingPalette = buildOutgoingPalette(theme?.outgoingColorHex)
   const metadata = parseJsonRecord(msg.raw.metadata) as { type: string; note_title?: string; note_summary?: string; note_url?: string; note_id?: string; noteId?: string } | null
@@ -1679,6 +1725,13 @@ function NoteBubble({ msg, onOpenNote, theme }: { msg: MessageView; onOpenNote?:
             {isMe && <MS name={msg.status === 'read' ? 'done_all' : 'done'} size={12} style={{ marginLeft: 4 }} />}
           </div>
         </div>
+        <MessageReactions
+          reactions={msg.raw.reactions ?? []}
+          isMe={isMe}
+          onReact={(emoji) => onReact?.(msg.raw.id, emoji)}
+          onUnreact={(emoji) => onUnreact?.(msg.raw.id, emoji)}
+          outgoingPalette={outgoingPalette}
+        />
       </div>
     </div>
   )
@@ -1727,29 +1780,29 @@ export default function MessageBubble({ msg, showSenderLabel, onOpenImage, onOpe
 
   const metadata = parseJsonRecord(msg.raw.metadata)
   if (metadata?.type === 'drive_file') {
-    return <DriveFileBubble msg={msg} onOpenDriveFile={onOpenDriveFile} theme={theme} />
+    return <DriveFileBubble msg={msg} onOpenDriveFile={onOpenDriveFile} theme={theme} onReact={onReact} onUnreact={onUnreact} />
   }
   
   if (metadata?.type === 'note') {
-    return <NoteBubble msg={msg} onOpenNote={onOpenNote} theme={theme} />
+    return <NoteBubble msg={msg} onOpenNote={onOpenNote} theme={theme} onReact={onReact} onUnreact={onUnreact} />
   }
 
 
 
   if (forcedVoiceUrl) {
-    return <VoiceMessagePlayer msg={{ ...msg, kind: 'voice', audioUrl: forcedVoiceUrl, videoUrl: undefined, isCall: false }} showSenderLabel={showSenderLabel} theme={theme} />
+    return <VoiceMessagePlayer msg={{ ...msg, kind: 'voice', audioUrl: forcedVoiceUrl, videoUrl: undefined, isCall: false }} showSenderLabel={showSenderLabel} theme={theme} onReact={onReact} onUnreact={onUnreact} />
   }
 
   if (msg.kind === 'video_message' && msg.videoUrl) {
-    return <VideoMessagePlayer msg={msg} showSenderLabel={showSenderLabel} theme={theme} />
+    return <VideoMessagePlayer msg={msg} showSenderLabel={showSenderLabel} theme={theme} onReact={onReact} onUnreact={onUnreact} />
   }
 
   if (msg.kind === 'video' && msg.videoUrl) {
-    return <VideoAttachmentBubble msg={msg} showSenderLabel={showSenderLabel} onOpenVideo={onOpenVideo} theme={theme} />
+    return <VideoAttachmentBubble msg={msg} showSenderLabel={showSenderLabel} onOpenVideo={onOpenVideo} theme={theme} onReact={onReact} onUnreact={onUnreact} />
   }
 
   if (msg.isCall) {
-    return <CallSummaryBubble msg={msg} showSenderLabel={showSenderLabel} theme={theme} />
+    return <CallSummaryBubble msg={msg} showSenderLabel={showSenderLabel} theme={theme} onReact={onReact} onUnreact={onUnreact} />
   }
 
   if (msg.kind === 'image' && msg.mediaUrl) {
@@ -1843,41 +1896,11 @@ export default function MessageBubble({ msg, showSenderLabel, onOpenImage, onOpe
   }
 
   if ((msg.kind === 'voice' || msg.kind === 'audio') && msg.audioUrl) {
-    return (
-      <>
-        <VoiceMessagePlayer msg={msg} showSenderLabel={showSenderLabel} theme={theme} />
-        {(msg.raw.reactions ?? []).length > 0 ? (
-          <div style={{ display: 'flex', justifyContent: isMe ? 'flex-end' : 'flex-start', paddingLeft: isMe ? 0 : 8, paddingRight: isMe ? 8 : 0, marginTop: -4, marginBottom: 4 }}>
-            <MessageReactions
-              reactions={msg.raw.reactions ?? []}
-              isMe={isMe}
-              onReact={(emoji) => onReact?.(msg.raw.id, emoji)}
-              onUnreact={(emoji) => onUnreact?.(msg.raw.id, emoji)}
-              outgoingPalette={outgoingPalette}
-            />
-          </div>
-        ) : null}
-      </>
-    )
+    return <VoiceMessagePlayer msg={msg} showSenderLabel={showSenderLabel} theme={theme} onReact={onReact} onUnreact={onUnreact} />
   }
 
   if (msg.kind === 'file' && msg.attachment) {
-    return (
-      <>
-        <FileAttachmentBubble msg={msg} showSenderLabel={showSenderLabel} theme={theme} />
-        {(msg.raw.reactions ?? []).length > 0 ? (
-          <div style={{ display: 'flex', justifyContent: isMe ? 'flex-end' : 'flex-start', paddingLeft: isMe ? 0 : 8, paddingRight: isMe ? 8 : 0, marginTop: -4, marginBottom: 4 }}>
-            <MessageReactions
-              reactions={msg.raw.reactions ?? []}
-              isMe={isMe}
-              onReact={(emoji) => onReact?.(msg.raw.id, emoji)}
-              onUnreact={(emoji) => onUnreact?.(msg.raw.id, emoji)}
-              outgoingPalette={outgoingPalette}
-            />
-          </div>
-        ) : null}
-      </>
-    )
+    return <FileAttachmentBubble msg={msg} showSenderLabel={showSenderLabel} theme={theme} onReact={onReact} onUnreact={onUnreact} />
   }
 
   return (
