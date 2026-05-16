@@ -168,7 +168,7 @@ const toRealtimeNotification = (event: Record<string, unknown>): NotificationIte
     event.sender_name,
   )
   const senderId = typeof event.from === 'number' && Number.isFinite(event.from) ? event.from : null
-  const resolvedSenderName = senderName || (senderId && senderId > 0 ? `User ${senderId}` : 'Система')
+  const resolvedSenderName = senderName || (senderId && senderId > 0 ? `User ${senderId}` : 'РЎРёСЃС‚РµРјР°')
   const roomName = typeof eventContent.room_name === 'string' ? eventContent.room_name : ''
   const title = typeof event.title === 'string' && event.title.trim() ? event.title.trim() : ''
   const content = typeof event.content === 'string' && event.content.trim() ? event.content.trim() : ''
@@ -456,15 +456,14 @@ export default function WorkspaceLayout() {
         eventTypeNorm === 'chat_message' ||
         eventTypeNorm === 'message_created'
 
+      let isMuted = false
       if (isChatWsMessage) {
         const isMention = Boolean(
           (event as { is_mention?: unknown }).is_mention ??
             parsedContent?.is_mention ??
             eventContent?.is_mention,
         )
-        if (isIncomingChatMuted(event, messengerMuteMapRef.current) && !isMention) {
-          return
-        }
+        isMuted = isIncomingChatMuted(event, messengerMuteMapRef.current) && !isMention
       }
 
       const senderId = toFiniteNumber(
@@ -476,7 +475,8 @@ export default function WorkspaceLayout() {
         eventContent?.userId ??
         event.from,
       )
-      if (currentUserId !== null && senderId === currentUserId && (eventType === 'new_message' || eventType === 'typing')) {
+      if (currentUserId !== null && senderId === currentUserId && 
+          (eventTypeNorm === 'new_message' || eventTypeNorm === 'chat_message' || eventTypeNorm === 'message_created' || eventTypeNorm === 'typing')) {
         return
       }
 
@@ -485,14 +485,32 @@ export default function WorkspaceLayout() {
       if (isEphemeralRealtimeNotification(mapped)) return
       setNotifications((prev) => mergeNotifications(prev, mapped))
 
+      // Play sound and increment count for all types of incoming chat messages
+      const isAnyChatMessage = mapped.type === 'new_message' || eventTypeNorm === 'new_message' || eventTypeNorm === 'chat_message' || eventTypeNorm === 'message_created' || eventTypeNorm === 'message'
+      if (isAnyChatMessage) {
+        // Play sound ONLY if NOT muted
+        if (!isMuted) {
+          playMessageNotificationSound()
+        }
+
+        // Increment unread count ALWAYS (even if muted) if not currently in messenger route
+        if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/messenger')) {
+          // Refresh unread count from server to be 100% accurate
+          void chatRepository.getUnifiedChats().then(chats => {
+            const total = chats.reduce((sum, chat) => sum + (chat.unreadCount ?? 0), 0)
+            setChatUnreadCount(total)
+          }).catch(() => {})
+        }
+      }
+
+      if (isMuted) return // Don't show toasts for muted chats
+
       const toast = toGlobalToast(mapped)
       if (!toast) return
       if (shownRealtimeToastIdsRef.current.has(toast.id)) return
 
       shownRealtimeToastIdsRef.current.add(toast.id)
-      if (mapped.type === 'new_message') {
-        playMessageNotificationSound()
-      }
+      
       setGlobalToasts((prev) => {
         const next = [toast, ...prev.filter((item) => item.id !== toast.id)]
         return next.slice(0, GLOBAL_TOAST_LIMIT)
