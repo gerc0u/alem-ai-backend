@@ -117,7 +117,6 @@ import {
   ClipboardCheck,
   PieChart,
   Target,
-  History,
   AlertTriangle,
   LineChart,
 } from 'lucide-react'
