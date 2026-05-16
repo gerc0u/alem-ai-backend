@@ -971,13 +971,13 @@ export default function DashboardPage() {
                         <p style={{ fontSize: 12, fontWeight: 600, color: T.n500, margin: 0 }}>Kanban</p>
                         <h3 style={{ fontSize: 15, fontWeight: 600, color: T.n900, marginTop: 4, marginBottom: 0 }}>Мои задачи</h3>
                       </div>
-                      {pending > 0 && (
+                      {inProgressTasks > 0 && (
                         <span style={{
                           padding: '5px 10px', borderRadius: 999,
                           background: T.warningLt, border: `1px solid ${T.warningBd}`,
                           fontSize: 11, fontWeight: 700, color: T.warning,
                         }}>
-                          {pending} в работе
+                          {inProgressTasks} в работе
                         </span>
                       )}
                     </div>
@@ -1545,7 +1545,7 @@ export default function DashboardPage() {
                         Выполнение задач
                       </h3>
                       <p style={{ fontSize: 12, color: T.n500, margin: '6px 0 0', lineHeight: 1.45 }}>
-                        {completedTasks} из {totalTasks} закрыто · {pending} в работе
+                        {completedTasks} из {totalTasks} закрыто · {inProgressTasks} в работе
                       </p>
                       <div style={{ marginTop: 14, height: 4, borderRadius: 99, background: T.n150, overflow: 'hidden' }}>
                         <div
