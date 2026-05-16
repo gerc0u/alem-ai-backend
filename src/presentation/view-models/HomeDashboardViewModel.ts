@@ -177,7 +177,8 @@ export const toHomeDashboardViewModel = (data: HomeDashboardData): HomeDashboard
 
   // 2. Tasks
   const tasks = (data.myTodoTasks || []).map((task) => {
-    const status = task.status?.toLowerCase() === 'todo' ? 'К выполнению' : task.status
+    const s = task.status?.toLowerCase() || ''
+    const status = (s === 'todo' || s === 'к выполнению' || s.includes('выполнению')) ? 'К выполнению' : task.status
     return {
       id: task.id,
       title: task.title,
@@ -257,7 +258,8 @@ export const toHomeDashboardViewModel = (data: HomeDashboardData): HomeDashboard
       reopenRate: data.reopenRate?.reopen_rate_percent,
       workload: data.workload?.items?.map(i => {
         let name = i.name
-        if (name === 'high') name = 'Высокий'
+        if (name === 'critical') name = 'Критический'
+        else if (name === 'high') name = 'Высокий'
         else if (name === 'medium') name = 'Средний'
         else if (name === 'low') name = 'Низкий'
         else if (name === 'none') name = 'Без приоритета'

@@ -113,6 +113,13 @@ import {
   Share2,
   Reply,
   Cloud,
+  Activity,
+  ClipboardCheck,
+  PieChart,
+  Target,
+  History,
+  AlertTriangle,
+  LineChart,
 } from 'lucide-react'
 
 interface MaterialSymbolProps {
@@ -259,6 +266,14 @@ const ICON_MAP: Record<string, LucideIcon> = {
   verified: BadgeCheck,
   summarize: NotebookText,
   cloud: Cloud,
+  monitoring: Activity,
+  assignment_turned_in: ClipboardCheck,
+  donut_large: PieChart,
+  track_changes: Target,
+  history_edu: FileText,
+  hourglass_disabled: Hourglass,
+  priority_high: AlertTriangle,
+  trending_up: LineChart,
 }
 
 export default function MaterialSymbol({

@@ -377,7 +377,7 @@ export default function WorkspaceLayout() {
         const [authModel, homeModel, notificationList, unifiedChats] = await Promise.all([
           authController.bootstrap(),
           homeDashboardController.load(),
-          notificationController.loadNotifications({ limit: 20, offset: 0 }),
+          notificationController.loadNotifications({ limit: 50, offset: 0 }),
           chatRepository.getUnifiedChats(),
         ])
 
@@ -705,7 +705,7 @@ export default function WorkspaceLayout() {
     >
       <>
         <TopNavLayout
-          background="#FFFFFF"
+          background="linear-gradient(135deg, #F4F9FF 0%, #EEF6FF 38%, #F7FBFF 68%, #EAF4FF 100%)"
           fontFamily="'Inter', sans-serif"
           outletContext={{
             activeNav: routeActiveNav,

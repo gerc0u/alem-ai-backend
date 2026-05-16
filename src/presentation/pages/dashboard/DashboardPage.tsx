@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  AreaChart, Area, BarChart, Bar, Cell,
+  AreaChart, Area, Cell,
   PieChart, Pie, LineChart, Line,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts'
@@ -41,54 +41,59 @@ function TypewriterCursor({ color }: { color: string }) {
 // ─── Design token system ──────────────────────────────────────────────────────
 const T = {
   // Brand — one primary, used sparingly
-  brand:    '#1448A0',
-  brandMid: '#1A5CC8',
-  brandLt:  '#E8F0FC',
-  brandBd:  '#BFCFED',
+  brand:    '#2E6BFF',
+  brandMid: '#1954E8',
+  brandLt:  '#EAF1FF',
+  brandBd:  '#C9D8FF',
   // Neutral scale — cool-grey, 10 steps
-  n950: '#07101C',
-  n900: '#0E1B2C',
-  n800: '#182538',
-  n700: '#2C4159',
-  n600: '#3D5470',
-  n500: '#5A7494',
-  n400: '#8599B3',
-  n300: '#B8CBDF',
-  n200: '#D8E5F0',
-  n150: '#E8EFF8',
-  n100: '#EDF3FA',
-  n50:  '#F5F8FC',
+  accent:   '#49C2F2',
+  accentLt: '#EAFBFF',
+  mint:     '#49C2F2',
+  mintLt:   '#EAFBFF',
+  n950: '#15182F',
+  n900: '#1F2340',
+  n800: '#30365F',
+  n700: '#4C537B',
+  n600: '#6A7196',
+  n500: '#8C92B4',
+  n400: '#A8ADC8',
+  n300: '#CDD1E2',
+  n200: '#E5E8F2',
+  n150: '#EEF1F7',
+  n100: '#F5F7FB',
+  n50:  '#FAFBFF',
   white:'#FFFFFF',
   // Semantic — dark variants for text, light for backgrounds
-  success:    '#0F6B42', successMid: '#1A8A55', successLt: '#E6F4EE', successBd: '#A8D9C0',
-  warning:    '#8A5700', warningMid: '#B07300', warningLt: '#FEF4E0', warningBd: '#F0C567',
-  error:      '#A21C1C', errorMid:   '#C42828', errorLt:   '#FDEAEA', errorBd:   '#F0A8A8',
+  success:    '#1E88E5', successMid: '#2B9BF0', successLt: '#EAF6FF', successBd: '#C7E6FF',
+  warning:    '#C8782A', warningMid: '#E28C2D', warningLt: '#FFF4E8', warningBd: '#FFD8AF',
+  error:      '#C74C69', errorMid:   '#D95B79', errorLt:   '#FFF0F4', errorBd:   '#F2B8C7',
   // Shadows — 3 tiers only
-  shadowSm: '0 1px 2px rgba(14,27,44,0.06)',
-  shadowMd: '0 2px 8px rgba(14,27,44,0.08), 0 1px 3px rgba(14,27,44,0.05)',
-  shadowLg: '0 8px 24px rgba(14,27,44,0.12), 0 2px 6px rgba(14,27,44,0.06)',
-  shadowXl: '0 16px 48px rgba(14,27,44,0.18)',
+  shadowSm: '0 8px 24px rgba(85,96,164,0.08)',
+  shadowMd: '0 14px 36px rgba(85,96,164,0.12)',
+  shadowLg: '0 20px 56px rgba(85,96,164,0.16)',
+  shadowXl: '0 28px 80px rgba(67,78,140,0.2)',
   // Radii — 4 values only
-  rSm: 6, rMd: 10, rLg: 14, rXl: 20,
+  rSm: 10, rMd: 16, rLg: 24, rXl: 32,
   /** Акцент прогресса в духе нативных delivery-UI: сплошное кольцо, без «пончика» из чартов */
-  progressRing: '#14C764',
+  progressRing: '#49C2F2',
+  gridBg: 'radial-gradient(circle, #D1DBE8 1px, transparent 1px)',
 } as const
 
 // ─── Business-logic helpers (logic unchanged) ─────────────────────────────────
-const normalizeStatus = (s: string): 'Ожидает' | 'В работе' | 'Проверка' | 'Готово' => {
+const normalizeStatus = (s: string): 'К выполнению' | 'В работе' | 'Проверка' | 'Готово' => {
   const v = s.trim().toLowerCase()
   if (v === 'в работе' || v === 'in progress' || v === 'in_progress' || v === 'doing' || v === 'в работе') return 'В работе'
   if (v === 'на проверке' || v === 'review' || v === 'в процессе проверки' || v === 'тест' || v === 'test') return 'Проверка'
   if (v === 'готово' || v === 'done' || v === 'completed' || v === 'завершено') return 'Готово'
-  return 'Ожидает'
+  return 'К выполнению'
 }
 
 type StatusCfg = { bg: string; text: string; bd: string; icon: string; dot: string; label: string }
 const statusCfg = (s: ReturnType<typeof normalizeStatus>): StatusCfg => ({
-  'В работе': { bg: T.warningLt, text: T.warning,  bd: T.warningBd,  icon: 'autorenew',           dot: '#F59E0B', label: 'В работе' },
-  'Проверка': { bg: T.brandLt,   text: T.brand,    bd: T.brandBd,    icon: 'manage_search',        dot: T.brand,   label: 'Проверка' },
+  'В работе': { bg: T.warningLt, text: T.warning,  bd: T.warningBd,  icon: 'refresh',           dot: '#F59E0B', label: 'В работе' },
+  'Проверка': { bg: T.brandLt,   text: T.brand,    bd: T.brandBd,    icon: 'search',        dot: T.brand,   label: 'Проверка' },
   'Готово':   { bg: T.successLt, text: T.success,  bd: T.successBd,  icon: 'check_circle_outline', dot: T.success, label: 'Готово'   },
-  'Ожидает':  { bg: T.n100,      text: T.n500,     bd: T.n200,       icon: 'radio_button_unchecked',dot: T.n400,   label: 'Ожидает'  },
+  'К выполнению': { bg: T.n100,      text: T.n500,     bd: T.n200,       icon: 'radio_button_unchecked',dot: T.n400,   label: 'К выполнению'  },
 }[s])
 
 const buildSeries = (base: number, v: number) => {
@@ -116,6 +121,11 @@ const SL = ({ children }: { children: React.ReactNode }) => (
   </p>
 )
 const Div = () => <div style={{ height: 1, background: T.n150, flexShrink: 0 }} />
+const surfaceStyle = {
+  border: `1px solid ${T.n200}`,
+  background: `linear-gradient(180deg, rgba(255,255,255,0.98) 0%, ${T.white} 100%)`,
+  boxShadow: T.shadowSm,
+} as const
 
 /** Тонкое кольцо прогресса (линия + скруглённые концы), как в delivery-приложениях */
 function WoltStyleProgressRing({
@@ -196,7 +206,7 @@ const BarTip = ({ active, payload }: { active?: boolean; payload?: Array<{ value
 
 // ─── Акценты для избранных приложений (id из каталога public-apps) ───────────
 const PRIMARY_META: Record<number, { desc: string; accent: string; bg: string }> = {
-  36: { desc: 'Планирование и события', accent: T.success,    bg: T.successLt },
+  36: { desc: 'Планирование и события', accent: T.accent,     bg: T.accentLt  },
   38: { desc: 'Управление задачами',    accent: T.brand,      bg: T.brandLt   },
   42: { desc: 'ИИ-ассистент',          accent: T.warningMid, bg: T.warningLt },
 }
@@ -214,59 +224,67 @@ function DashboardServiceCube({
   entry: ServiceMarqueeEntry
   onOpen: (svc: HomeDashboardViewModel['services'][number]) => void
 }) {
-  const { svc, accent, bg } = entry
+  const { svc, accent } = entry
   return (
     <button
       type="button"
       onClick={() => onOpen(svc)}
       aria-label={svc.label}
       style={{
-        width: 140,
-        height: 160,
+        width: 164,
+        height: 180,
         flexShrink: 0,
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: 8,
-        padding: '14px 10px 14px',
-        background: T.n50,
+        gap: 16,
+        padding: '20px 14px',
+        background: T.white,
         border: `1px solid ${T.n200}`,
-        borderRadius: T.rLg,
+        borderRadius: 24,
         cursor: 'pointer',
-        boxShadow: T.shadowSm,
-        transition: 'box-shadow 0.15s, border-color 0.15s, transform 0.15s',
+        boxShadow: '0 4px 12px rgba(85,96,164,0.03)',
+        transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+        position: 'relative',
+        overflow: 'hidden',
       }}
       onMouseEnter={(e) => {
         e.currentTarget.style.boxShadow = T.shadowMd
         e.currentTarget.style.borderColor = accent
-        e.currentTarget.style.transform = 'translateY(-2px)'
+        e.currentTarget.style.transform = 'translateY(-4px)'
       }}
       onMouseLeave={(e) => {
-        e.currentTarget.style.boxShadow = T.shadowSm
+        e.currentTarget.style.boxShadow = '0 4px 12px rgba(85,96,164,0.03)'
         e.currentTarget.style.borderColor = T.n200
         e.currentTarget.style.transform = 'translateY(0)'
       }}
-      onFocus={(e) => {
-        e.currentTarget.style.outline = `2px solid ${accent}`
-        e.currentTarget.style.outlineOffset = '2px'
-      }}
-      onBlur={(e) => {
-        e.currentTarget.style.outline = 'none'
-      }}
     >
+      {/* Soft Inner Glow */}
+      <div 
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background: `radial-gradient(circle at 50% 0%, ${accent}08, transparent 70%)`,
+          pointerEvents: 'none'
+        }}
+      />
+
       <div
         style={{
-          width: 74,
-          height: 74,
-          borderRadius: T.rMd,
-          background: bg,
+          width: 88,
+          height: 88,
+          borderRadius: 22,
+          background: T.white,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           overflow: 'hidden',
           border: `1px solid ${T.n150}`,
           flexShrink: 0,
+          boxShadow: '0 8px 20px rgba(0,0,0,0.04), inset 0 0 0 1px rgba(255,255,255,0.8)',
+          position: 'relative',
+          zIndex: 2,
         }}
       >
         {svc.appPhoto ? (
@@ -274,28 +292,33 @@ function DashboardServiceCube({
             src={svc.appPhoto}
             alt=""
             style={{
-              width: '88%',
-              height: '88%',
+              width: '72%',
+              height: '72%',
               objectFit: 'contain',
-              objectPosition: 'center',
             }}
           />
         ) : (
-          <MaterialSymbol name={svc.icon} size={32} color={accent} />
+          <div style={{ width: 44, height: 44, borderRadius: 12, background: `${accent}10`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <MaterialSymbol name={svc.icon} size={28} color={accent} />
+          </div>
         )}
       </div>
+
       <span
         style={{
           fontSize: 13,
-          fontWeight: 600,
-          color: T.n800,
+          fontWeight: 700,
+          color: T.n900,
           textAlign: 'center',
           lineHeight: 1.3,
+          width: '100%',
           display: '-webkit-box',
-          WebkitLineClamp: 3,
+          WebkitLineClamp: 2,
           WebkitBoxOrient: 'vertical',
           overflow: 'hidden',
-          maxWidth: '100%',
+          textOverflow: 'ellipsis',
+          padding: '0 4px',
+          zIndex: 2,
         }}
       >
         {svc.label}
@@ -313,7 +336,7 @@ const SERVICE_MARQUEE_CSS = `
   display: flex;
   flex-direction: row;
   align-items: stretch;
-  gap: 16px;
+  gap: 20px;
   width: max-content;
   animation: alem-dashboard-services-marquee linear infinite;
 }
@@ -337,7 +360,7 @@ export default function DashboardPage() {
   const [deleteTarget, setDeleteTarget]   = useState<DashboardTask | null>(null)
   const [actionTargetId, setActionTargetId] = useState('')
   const [deleteLoading, setDeleteLoading] = useState(false)
-  const [servicesMarqueeEnabled, setServicesMarqueeEnabled] = useState(true)
+
   const [selectedPeriod, setSelectedPeriod] = useState<'day' | 'week' | 'month'>('week')
   const [selectedBoardId, setSelectedBoardId] = useState<string>('')
   const [availableBoards, setAvailableBoards] = useState<{ id: string; name: string }[]>([])
@@ -377,15 +400,15 @@ export default function DashboardPage() {
       return dashboardData._extra.structure.stats.map(s => ({
         label: s.label,
         count: s.count,
-        color: s.label === 'Ожидает' ? T.n400 : 
+        color: (s.label === 'К выполнению' || s.label === 'Ожидает') ? T.n400 : 
                s.label === 'В работе' ? T.warningMid : 
                s.label === 'Проверка' ? T.brand : T.success
       }))
     }
-    const cnt: Record<string, number> = { 'Ожидает': 0, 'В работе': 0, 'Проверка': 0, 'Готово': 0 }
+    const cnt: Record<string, number> = { 'К выполнению': 0, 'В работе': 0, 'Проверка': 0, 'Готово': 0 }
     dashboardData.tasks.forEach(t => { cnt[normalizeStatus(t.status)]++ })
     return [
-      { label: 'Ожидает',  count: cnt['Ожидает'],  color: T.n400          },
+      { label: 'К выполнению',  count: cnt['К выполнению'],  color: T.n400          },
       { label: 'В работе', count: cnt['В работе'],  color: T.warningMid    },
       { label: 'Проверка', count: cnt['Проверка'],  color: T.brand         },
       { label: 'Готово',   count: cnt['Готово'],    color: T.success       },
@@ -436,7 +459,7 @@ export default function DashboardPage() {
 
   const serviceMarqueeItems = useMemo((): ServiceMarqueeEntry[] => {
     const colors = [T.brand, T.success, T.warningMid, T.error, T.n600]
-    const bgs = [T.brandLt, T.successLt, T.warningLt, T.errorLt, T.n100]
+    const bgs = [T.brandLt, T.accentLt, T.n100, T.errorLt, T.brandLt]
     let colorIdx = 0
     return services.map((svc) => {
       const meta = PRIMARY_META[svc.id]
@@ -448,16 +471,20 @@ export default function DashboardPage() {
       return { svc, accent: colors[j], bg: bgs[j] }
     })
   }, [services])
+
   const serviceMarqueeLoopCount = useMemo(() => {
     if (serviceMarqueeItems.length <= 2) return 6
     if (serviceMarqueeItems.length <= 4) return 4
     return 3
   }, [serviceMarqueeItems.length])
+
   const serviceMarqueeSegments = useMemo(
     () => Array.from({ length: serviceMarqueeLoopCount }, (_, index) => index),
     [serviceMarqueeLoopCount],
   )
+
   const recentEvents  = dashboardData.events.slice(0, 3)
+
   const dynamics_data = dashboardData._extra?.dynamics
   const slaData = dashboardData._extra?.sla
   const cycleTime = dashboardData._extra?.cycleTime
@@ -469,21 +496,22 @@ export default function DashboardPage() {
 
   /** Схлопываем одинаковые заголовки уведомлений в одну строку (меньше «каши» в ленте). */
   const recentNotifsGrouped = useMemo(() => {
-    const raw = (dashboardData.notifications || []).slice(0, 12)
+    const raw = (dashboardData.notifications || []).filter(n => !n.read)
     const order: string[] = []
     const map = new Map<string, { item: HomeDashboardViewModel['notifications'][number]; count: number }>()
+    
     for (const item of raw) {
       const key = item.title
       const cur = map.get(key)
       if (!cur) {
+        if (order.length >= 5) continue
         order.push(key)
         map.set(key, { item: { ...item }, count: 1 })
       } else {
         cur.count += 1
-        const unread = !cur.item.read || !item.read
-        cur.item = { ...cur.item, read: !unread, sub: item.sub }
       }
     }
+    
     return order.map((k) => map.get(k)!)
   }, [dashboardData.notifications])
   const avgLoad    = dynamics_data ? Math.round(dynamics_data.average_load) : 0
@@ -507,13 +535,7 @@ export default function DashboardPage() {
   })
 
   // ── prefers-reduced-motion: без бесконечной прокрутки ───────────────────────
-  useEffect(() => {
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const apply = () => setServicesMarqueeEnabled(!mq.matches)
-    apply()
-    mq.addEventListener('change', apply)
-    return () => mq.removeEventListener('change', apply)
-  }, [])
+
 
   // ── Load Available Boards ──────────────────────────────────────────────────
   useEffect(() => {
@@ -646,16 +668,22 @@ export default function DashboardPage() {
 
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden" style={{ background: T.n50 }}>
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden" style={{ background: T.n50, position: 'relative' }}>
       {/* ══ MAIN SCROLL AREA ════════════════════════════════════════════════ */}
       <main
         id="dashboard-main"
         className="flex-1 overflow-y-auto"
-        style={{ background: T.n50 }}
+        style={{
+          background: `
+            linear-gradient(135deg, #F4F9FF 0%, #EEF6FF 38%, #F7FBFF 68%, #EAF4FF 100%)
+          `,
+        }}
       >
         <div
           className="mx-auto w-full max-w-360"
-          style={{ padding: '24px 24px 40px' }}
+          style={{
+            padding: '24px 24px 40px',
+          }}
         >
 
           {/* Error banner */}
@@ -666,7 +694,7 @@ export default function DashboardPage() {
               role="alert"
               aria-live="assertive"
             >
-              <MaterialSymbol name="error_outline" size={17} color={T.error} />
+              <MaterialSymbol name="error" size={17} color={T.error} />
               <p style={{ fontSize: 13, fontWeight: 500, color: T.error }}>{error}</p>
             </div>
           )}
@@ -679,30 +707,29 @@ export default function DashboardPage() {
                 <div
                   style={{
                     borderRadius: T.rLg,
-                    border: `1px solid ${T.n200}`,
-                    background: T.white,
-                    boxShadow: T.shadowSm,
+                    ...surfaceStyle,
                     overflow: 'hidden',
+                    position: 'relative',
                   }}
                 >
                   <div
                     className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between"
                     style={{
-                      padding: '20px 22px 18px',
-                      borderLeft: `3px solid ${T.brand}`,
+                      padding: '24px 24px 22px',
+                      position: 'relative',
                     }}
                   >
                     <div className="min-w-0">
-                      <p style={{ fontSize: 13, fontWeight: 500, color: T.n500, marginBottom: 6 }}>
+                      <p style={{ fontSize: 13, fontWeight: 600, color: T.n600, marginBottom: 10 }}>
                         Рабочее пространство
                       </p>
                       <h1
                         aria-label={greetingText}
                         style={{
-                          fontSize: 'clamp(20px, 2.4vw, 26px)',
+                          fontSize: 'clamp(22px, 2.2vw, 32px)',
                           fontWeight: 600,
-                          color: T.n900,
-                          lineHeight: 1.25,
+                          color: T.n800,
+                          lineHeight: 1.15,
                           letterSpacing: '-0.02em',
                           minHeight: '1.35em',
                         }}
@@ -713,11 +740,12 @@ export default function DashboardPage() {
                       <p
                         aria-label={taglineText}
                         style={{
-                          fontSize: 14,
-                          color: T.n500,
-                          marginTop: 4,
+                          fontSize: 16,
+                          color: T.n600,
+                          marginTop: 8,
                           lineHeight: 1.45,
                           minHeight: '2.9em',
+                          maxWidth: 720,
                         }}
                       >
                         <span aria-hidden>{greetingTypedDone ? taglineTyped : '\u00a0'}</span>
@@ -731,19 +759,23 @@ export default function DashboardPage() {
                       )}
                     </div>
                     <div
-                      className="flex shrink-0 flex-col items-stretch gap-2 sm:items-end"
+                      className="flex shrink-0 flex-col items-stretch gap-3 sm:items-end"
                     >
                       <time
                         dateTime={new Date().toISOString().slice(0, 10)}
-                        style={{ fontSize: 13, fontWeight: 500, color: T.n600 }}
+                        style={{
+                          fontSize: 13,
+                          fontWeight: 700,
+                          color: T.n700,
+                          padding: '10px 14px',
+                          borderRadius: 999,
+                          background: 'rgba(255,255,255,0.78)',
+                          border: `1px solid ${T.n200}`,
+                          boxShadow: T.shadowSm,
+                        }}
                       >
                         {formattedShort}
                       </time>
-                      {pending > 0 && (
-                        <span style={{ fontSize: 12, fontWeight: 500, color: T.warning }}>
-                          {pending} в работе
-                        </span>
-                      )}
                     </div>
                   </div>
 
@@ -759,7 +791,7 @@ export default function DashboardPage() {
                       const deltaAbs = Math.abs(stat.delta)
                       const deltaMuted = deltaAbs < 0.0001
                       const CONF = [
-                        { icon: 'task_alt' as const },
+                        { icon: 'badge' as const },
                         { icon: 'videocam' as const },
                         { icon: 'folder_open' as const },
                         { icon: 'emoji_events' as const },
@@ -776,7 +808,9 @@ export default function DashboardPage() {
                           }}
                         >
                           <div className="flex items-center gap-2">
-                            <MaterialSymbol name={row.icon} size={16} color={T.n400} />
+                            <span style={{ width: 30, height: 30, borderRadius: 12, background: i % 2 === 0 ? T.brandLt : T.accentLt, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                              <MaterialSymbol name={row.icon} size={16} color={i % 2 === 0 ? T.brand : T.accent} />
+                            </span>
                             <p
                               style={{
                                 fontSize: 13,
@@ -827,77 +861,76 @@ export default function DashboardPage() {
                 </div>
               </section>
 
-              {/* Сервисы — кубики + горизонтальная автопрокрутка */}
+              {/* Сервисы рабочего пространства */}
               <section
-                aria-label="Сервисы"
+                aria-label="Сервисы рабочего пространства"
                 style={{
                   background: T.white,
                   border: `1px solid ${T.n200}`,
-                  borderRadius: T.rLg,
+                  borderRadius: T.rXl,
                   boxShadow: T.shadowSm,
                   overflow: 'hidden',
+                  position: 'relative',
                 }}
               >
-                <style dangerouslySetInnerHTML={{ __html: SERVICE_MARQUEE_CSS }} />
-                <div style={{ padding: '16px 20px 10px', display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10 }}>
+                <div 
+                  style={{ 
+                    padding: '24px 28px', 
+                    display: 'flex', 
+                    alignItems: 'center', 
+                    justifyContent: 'space-between', 
+                    gap: 16,
+                    position: 'relative'
+                  }}
+                >
                   <div>
-                    <SL>Навигация</SL>
-                    <h2 style={{ fontSize: 15, fontWeight: 700, color: T.n900, marginTop: 4 }}>
+                    <p style={{ fontSize: 11, fontWeight: 700, color: T.n400, letterSpacing: '0.08em', textTransform: 'uppercase', margin: 0, marginBottom: 8 }}>
+                      Навигация
+                    </p>
+                    <h2 style={{ fontSize: 22, fontWeight: 700, color: T.n900, margin: 0, letterSpacing: '-0.02em' }}>
                       Сервисы рабочего пространства
                     </h2>
                   </div>
-                  {servicesMarqueeEnabled && serviceMarqueeItems.length > 0 ? (
-                    <p style={{ fontSize: 12, color: T.n400, margin: 0 }}>Лента прокручивается сама — наведите курсор, чтобы остановить</p>
-                  ) : null}
+                  
                 </div>
-                <Div />
 
-                <div
-                  style={{
-                    padding: '14px 0 18px',
-                    background: T.n50,
-                    borderTop: `1px solid ${T.n100}`,
-                    maskImage: 'linear-gradient(90deg, transparent 0px, #000 20px, #000 calc(100% - 20px), transparent 100%)',
-                    WebkitMaskImage: 'linear-gradient(90deg, transparent 0px, #000 20px, #000 calc(100% - 20px), transparent 100%)',
+                <style dangerouslySetInnerHTML={{ __html: SERVICE_MARQUEE_CSS }} />
+                <div 
+                  style={{ 
+                    padding: '10px 0 32px', 
+                    position: 'relative',
+                    overflow: 'hidden',
                   }}
                 >
-                  {serviceMarqueeItems.length === 0 ? (
-                    <p style={{ fontSize: 13, color: T.n400, textAlign: 'center', padding: '20px 16px', margin: 0 }}>
-                      Нет доступных сервисов
-                    </p>
-                  ) : servicesMarqueeEnabled ? (
-                    <div style={{ overflow: 'hidden' }} className="px-4">
+                  <div
+                    className="alem-dashboard-services-marquee-track"
+                    style={{
+                      animationDuration: `${Math.max(40, serviceMarqueeItems.length * 6)}s`,
+                      ['--alem-dashboard-services-marquee-shift' as string]: `${-100 / serviceMarqueeLoopCount}%`,
+                    }}
+                  >
+                    {serviceMarqueeSegments.map((segmentIndex) => (
                       <div
-                        className="alem-dashboard-services-marquee-track"
-                        style={{
-                          animationDuration: `${Math.max(40, serviceMarqueeItems.length * 6)}s`,
-                          ['--alem-dashboard-services-marquee-shift' as string]: `${-100 / serviceMarqueeLoopCount}%`,
-                        }}
+                        key={`segment-${segmentIndex}`}
+                        style={{ display: 'flex', alignItems: 'stretch', gap: 20, flex: '0 0 auto' }}
+                        aria-hidden={segmentIndex > 0}
                       >
-                        {serviceMarqueeSegments.map((segmentIndex) => (
-                          <div
-                            key={`segment-${segmentIndex}`}
-                            style={{ display: 'flex', alignItems: 'stretch', gap: 16, flex: '0 0 auto' }}
-                            aria-hidden={segmentIndex > 0}
-                          >
-                            {serviceMarqueeItems.map((entry) => (
-                              <DashboardServiceCube
-                                key={`m-${segmentIndex}-${entry.svc.id}`}
-                                entry={entry}
-                                onOpen={handleOpenService}
-                              />
-                            ))}
+                        {serviceMarqueeItems.length === 0 ? (
+                          <div style={{ width: 400, padding: '40px 0', textAlign: 'center', background: T.n50, borderRadius: T.rLg, border: `1px dashed ${T.n200}` }}>
+                            <p style={{ fontSize: 14, color: T.n400 }}>Нет доступных сервисов</p>
                           </div>
-                        ))}
+                        ) : (
+                          serviceMarqueeItems.map((entry) => (
+                            <DashboardServiceCube
+                              key={`m-${segmentIndex}-${entry.svc.id}`}
+                              entry={entry}
+                              onOpen={handleOpenService}
+                            />
+                          ))
+                        )}
                       </div>
-                    </div>
-                  ) : (
-                    <div className="flex flex-wrap justify-center gap-4 px-4 py-1">
-                      {serviceMarqueeItems.map((entry) => (
-                        <DashboardServiceCube key={`static-${entry.svc.id}`} entry={entry} onOpen={handleOpenService} />
-                      ))}
-                    </div>
-                  )}
+                    ))}
+                  </div>
                 </div>
               </section>
 
@@ -905,35 +938,34 @@ export default function DashboardPage() {
               <section
                 aria-label="Задачи, события и уведомления"
                 style={{
-                  borderRadius: T.rLg,
-                  border: `1px solid ${T.n200}`,
-                  background: T.white,
-                  boxShadow: T.shadowSm,
+                  borderRadius: T.rXl,
+                  ...surfaceStyle,
                   overflow: 'hidden',
                 }}
               >
-                <div style={{ padding: '16px 22px', borderBottom: `1px solid ${T.n150}` }}>
+                <div style={{ padding: '18px 24px', borderBottom: `1px solid ${T.n150}` }}>
                   <h2 style={{ fontSize: 17, fontWeight: 600, color: T.n900, margin: 0, letterSpacing: '-0.02em' }}>Задачи и лента</h2>
                 </div>
 
                 <div
-                  className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:gap-0"
-                  style={{ background: T.n50, padding: '16px 18px 20px' }}
+                  className="grid grid-cols-1 gap-5 xl:grid-cols-12"
+                  style={{ background: 'linear-gradient(180deg, #F8FCFF 0%, #F2F8FF 100%)', padding: '18px' }}
                 >
                 {/* Tasks Registry */}
                 <div
                   className="border-b border-solid xl:col-span-7 xl:border-b-0 xl:border-r"
                   style={{
-                    borderColor: T.n200,
+                    border: `1px solid ${T.n150}`,
                     background: T.white,
                     display: 'flex',
                     flexDirection: 'column',
                     minWidth: 0,
-                    borderRadius: T.rMd,
+                    borderRadius: T.rLg,
                     overflow: 'hidden',
+                    boxShadow: T.shadowSm,
                   }}
                 >
-                  <div style={{ padding: '14px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0, gap: 12, borderBottom: `1px solid ${T.n150}` }}>
+                  <div style={{ padding: '14px 18px 13px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0, gap: 12, borderBottom: `1px solid ${T.n150}` }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                       <div>
                         <p style={{ fontSize: 12, fontWeight: 600, color: T.n500, margin: 0 }}>Kanban</p>
@@ -941,9 +973,9 @@ export default function DashboardPage() {
                       </div>
                       {pending > 0 && (
                         <span style={{
-                          padding: '2px 8px', borderRadius: T.rSm,
+                          padding: '5px 10px', borderRadius: 999,
                           background: T.warningLt, border: `1px solid ${T.warningBd}`,
-                          fontSize: 11, fontWeight: 600, color: T.warning,
+                          fontSize: 11, fontWeight: 700, color: T.warning,
                         }}>
                           {pending} в работе
                         </span>
@@ -953,12 +985,12 @@ export default function DashboardPage() {
                       type="button"
                       onClick={() => navigate('/board')}
                       style={{
-                        display: 'inline-flex', alignItems: 'center', gap: 4,
-                        padding: '6px 0',
+                        display: 'inline-flex', alignItems: 'center', gap: 6,
+                        padding: '0',
                         background: 'transparent', border: 'none',
-                        fontSize: 13, fontWeight: 600, color: T.brand,
+                        fontSize: 14, fontWeight: 700, color: T.brand,
                         cursor: 'pointer', textDecoration: 'none',
-                        borderBottom: `1px solid transparent`,
+                        borderBottom: 'none',
                       }}
                       onMouseEnter={e => { e.currentTarget.style.borderBottomColor = T.brandBd }}
                       onMouseLeave={e => { e.currentTarget.style.borderBottomColor = 'transparent' }}
@@ -972,7 +1004,7 @@ export default function DashboardPage() {
                   {dashboardData.tasks.length === 0 ? (
                     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 20px' }}>
                       <div style={{ width: 40, height: 40, borderRadius: T.rMd, background: T.n100, display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 10 }}>
-                        <MaterialSymbol name="task_alt" size={20} color={T.n400} />
+                        <MaterialSymbol name="check_circle" size={20} color={T.n400} />
                       </div>
                       <p style={{ fontSize: 14, fontWeight: 600, color: T.n700, margin: 0 }}>Список пуст</p>
                       <p style={{ fontSize: 13, color: T.n500, marginTop: 6, textAlign: 'center', maxWidth: 280, lineHeight: 1.45 }}>
@@ -983,19 +1015,19 @@ export default function DashboardPage() {
                     <div style={{ flex: 1, overflowX: 'auto' }}>
                       <table style={{ minWidth: '100%', borderCollapse: 'collapse' }} aria-label="Реестр задач">
                         <thead>
-                          <tr style={{ background: T.n50, borderBottom: `1px solid ${T.n100}` }}>
+                          <tr style={{ borderBottom: `1px solid ${T.n150}` }}>
                             {(['Задача', 'Статус', 'Срок', ''] as const).map((h, hi) => (
                               <th
                                 key={h || 'actions'}
                                 scope="col"
                                 style={{
-                                  padding: '9px 16px',
+                                  padding: '11px 16px',
                                   textAlign: 'left',
                                   fontSize: 12,
                                   fontWeight: 600,
                                   color: T.n500,
                                   whiteSpace: 'nowrap',
-                                  width: hi === 0 ? '45%' : hi === 3 ? 52 : undefined,
+                                  width: hi === 0 ? '47%' : hi === 3 ? 44 : undefined,
                                 }}
                               >
                                 {h}
@@ -1012,23 +1044,23 @@ export default function DashboardPage() {
                               <tr
                                 key={task.id}
                                 style={{ borderBottom: isLast ? 'none' : `1px solid ${T.n100}`, transition: 'background 0.1s' }}
-                                onMouseEnter={e => { e.currentTarget.style.background = T.n50 }}
-                                onMouseLeave={e => { e.currentTarget.style.background = '' }}
+                                onMouseEnter={e => { e.currentTarget.style.background = '#FBFCFF' }}
+                                onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
                               >
                                 {/* Task */}
-                                <td style={{ padding: '12px 16px' }}>
+                                <td style={{ padding: '14px 16px' }}>
                                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                                    <span style={{ width: 7, height: 7, borderRadius: '50%', background: cfg.dot, flexShrink: 0 }} />
+                                    <span style={{ width: 7, height: 7, borderRadius: '50%', background: T.n400, flexShrink: 0 }} />
                                     <span style={{ fontSize: 13, fontWeight: 600, color: T.n900, lineHeight: 1.35 }}>
                                       {task.title}
                                     </span>
                                   </div>
                                 </td>
                                 {/* Status */}
-                                <td style={{ padding: '12px 16px' }}>
+                                <td style={{ padding: '14px 16px' }}>
                                   <span style={{
                                     display: 'inline-flex', alignItems: 'center', gap: 5,
-                                    padding: '3px 8px',
+                                    padding: '5px 10px',
                                     borderRadius: 99,
                                     background: cfg.bg, border: `1px solid ${cfg.bd}`,
                                     fontSize: 11, fontWeight: 700, color: cfg.text,
@@ -1039,13 +1071,13 @@ export default function DashboardPage() {
                                   </span>
                                 </td>
                                 {/* Due */}
-                                <td style={{ padding: '12px 16px' }}>
+                                <td style={{ padding: '14px 16px' }}>
                                   <span style={{ fontSize: 12, fontWeight: 500, color: task.due === '—' ? T.n300 : T.n600 }}>
                                     {task.due}
                                   </span>
                                 </td>
                                 {/* Actions */}
-                                <td style={{ padding: '12px 16px' }}>
+                                <td style={{ padding: '14px 16px' }}>
                                   <div style={{ position: 'relative' }} data-task-menu>
                                     <button
                                       type="button"
@@ -1139,51 +1171,53 @@ export default function DashboardPage() {
                 <div
                   className="flex min-h-0 min-w-0 flex-col xl:col-span-5"
                   style={{
+                    border: `1px solid ${T.n150}`,
                     background: T.white,
-                    borderRadius: T.rMd,
+                    borderRadius: T.rLg,
                     overflow: 'hidden',
+                    boxShadow: T.shadowSm,
                   }}
                 >
-                  <div style={{ padding: '12px 18px 10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0, borderBottom: `1px solid ${T.n150}` }}>
+                  <div style={{ padding: '14px 18px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0, borderBottom: `1px solid ${T.n150}` }}>
                     <h3 style={{ fontSize: 14, fontWeight: 600, color: T.n900, margin: 0 }}>События и уведомления</h3>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                       <button
                         type="button"
                         onClick={() => navigate('/calendar')}
-                        style={{ fontSize: 12, fontWeight: 600, color: T.brand, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                        style={{ fontSize: 14, fontWeight: 700, color: T.brand, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
                       >
                         Календарь
                       </button>
                       {unreadCount > 0 ? (
-                        <span style={{ fontSize: 12, fontWeight: 600, color: T.n500 }}>
+                        <span style={{ fontSize: 13, fontWeight: 600, color: T.n500 }}>
                           {unreadCount} непрочит.
                         </span>
                       ) : null}
                     </div>
                   </div>
 
-                  <div style={{ padding: '10px 18px 8px', flexShrink: 0 }}>
+                  <div style={{ padding: '12px 18px 10px', flexShrink: 0 }}>
                     <p style={{ fontSize: 12, fontWeight: 600, color: T.n500, margin: '0 0 6px' }}>Ближайшие</p>
                     {recentEvents.length === 0 ? (
                       <p style={{ fontSize: 13, color: T.n400, margin: 0, lineHeight: 1.45 }}>
                         Событий пока нет — загляните в календарь, когда появятся встречи.
                       </p>
                     ) : (
-                      <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                        {recentEvents.map((ev) => (
+                      <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                        {recentEvents.map((ev, index) => (
                           <li
                             key={ev.id}
                             style={{
                               display: 'flex',
                               gap: 10,
-                              padding: '8px 0',
-                              borderBottom: `1px solid ${T.n100}`,
+                              paddingBottom: index === recentEvents.length - 1 ? 0 : 10,
+                              borderBottom: index === recentEvents.length - 1 ? 'none' : `1px solid ${T.n100}`,
                               fontSize: 13,
                               color: T.n800,
                             }}
                           >
-                            <span style={{ fontVariantNumeric: 'tabular-nums', color: T.n500, width: 44, flexShrink: 0 }}>{ev.time}</span>
-                            <span style={{ fontWeight: 500, minWidth: 0 }}>{ev.title}</span>
+                            <span style={{ fontVariantNumeric: 'tabular-nums', fontSize: 12, fontWeight: 600, color: T.n500, width: 44, flexShrink: 0 }}>{ev.time}</span>
+                            <span style={{ fontWeight: 500, minWidth: 0, lineHeight: 1.4 }}>{ev.title}</span>
                           </li>
                         ))}
                       </ul>
@@ -1193,19 +1227,18 @@ export default function DashboardPage() {
                   <div style={{ height: 1, background: T.n150, flexShrink: 0 }} />
 
                   <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-                    <div style={{ padding: '10px 18px 6px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <div style={{ padding: '12px 18px 8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                       <p style={{ fontSize: 12, fontWeight: 600, color: T.n500, margin: 0 }}>Уведомления</p>
                       <button
                         type="button"
                         onClick={() => setNotifModalOpen(true)}
-                        style={{ fontSize: 12, fontWeight: 600, color: T.brand, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                        style={{ fontSize: 13, fontWeight: 700, color: T.brand, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
                       >
                         Все
                       </button>
                     </div>
                     <div
-                      className="max-h-72 xl:max-h-80"
-                      style={{ flex: 1, overflowY: 'auto', padding: '0 18px 12px' }}
+                      style={{ padding: '0 18px 12px 18px' }}
                     >
                       {recentNotifsGrouped.length === 0 ? (
                         <p style={{ fontSize: 13, color: T.n400, margin: '8px 0 0', lineHeight: 1.45 }}>Пока тихо — новые сообщения появятся здесь.</p>
@@ -1222,20 +1255,22 @@ export default function DashboardPage() {
                                     display: 'flex',
                                     width: '100%',
                                     alignItems: 'flex-start',
-                                    gap: 10,
-                                    padding: '11px 0',
+                                    gap: 12,
+                                    padding: '12px 6px 12px 0',
                                     textAlign: 'left',
                                     background: 'transparent',
                                     border: 'none',
                                     cursor: 'pointer',
                                     color: T.n900,
                                   }}
-                                  onMouseEnter={e => { e.currentTarget.style.background = T.n50 }}
+                                  onMouseEnter={e => { e.currentTarget.style.background = '#FBFCFF' }}
                                   onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
                                   onFocus={e => { e.currentTarget.style.outline = `2px solid ${T.brand}`; e.currentTarget.style.outlineOffset = '2px' }}
                                   onBlur={e => { e.currentTarget.style.outline = 'none' }}
                                 >
-                                  <MaterialSymbol name={item.icon} size={18} color={item.read ? T.n400 : T.brand} style={{ flexShrink: 0, marginTop: 1 }} />
+                                  <span style={{ width: 22, display: 'inline-flex', justifyContent: 'center', flexShrink: 0, marginTop: 1 }}>
+                                    <MaterialSymbol name={item.icon} size={18} color={item.read ? T.n400 : T.brand} />
+                                  </span>
                                   <span style={{ flex: 1, minWidth: 0 }}>
                                     <span style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: 8, fontSize: 13, fontWeight: item.read ? 500 : 600, lineHeight: 1.35 }}>
                                       <span>{item.title}</span>
@@ -1243,7 +1278,7 @@ export default function DashboardPage() {
                                         <span style={{ fontSize: 11, fontWeight: 600, color: T.n400 }}>×{count}</span>
                                       ) : null}
                                     </span>
-                                    <span style={{ display: 'block', fontSize: 12, color: T.n400, marginTop: 3 }}>{timeStr}</span>
+                                    <span style={{ display: 'block', fontSize: 12, color: T.n400, marginTop: 5 }}>{timeStr}</span>
                                   </span>
                                   {!item.read ? (
                                     <span style={{ width: 6, height: 6, borderRadius: '50%', background: T.brand, flexShrink: 0, marginTop: 6 }} aria-label="Непрочитано" />
@@ -1264,72 +1299,72 @@ export default function DashboardPage() {
               <section
                 aria-label="Графики сводки недели"
                 style={{
-                  borderRadius: T.rLg,
+                  borderRadius: T.rXl,
                   border: `1px solid ${T.n200}`,
                   background: T.white,
                   boxShadow: T.shadowSm,
                   overflow: 'hidden',
+                  position: 'relative',
                 }}
               >
+                {/* Subtle Grid Background */}
+                <div 
+                  aria-hidden
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    backgroundImage: `radial-gradient(circle, #D1DBE8 1px, transparent 1px)`,
+                    backgroundSize: '24px 24px',
+                    opacity: 0.15,
+                    pointerEvents: 'none',
+                  }}
+                />
+
                 <div
-                  className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between"
-                  style={{ padding: '20px 24px 18px', borderBottom: `1px solid ${T.n150}` }}
+                  className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between"
+                  style={{ padding: '24px 28px', borderBottom: `1px solid ${T.n150}`, position: 'relative' }}
                 >
                   <div>
-                    <p style={{ fontSize: 11, fontWeight: 650, color: T.n500, letterSpacing: '0.06em', textTransform: 'uppercase', margin: 0 }}>
-                      Неделя
-                    </p>
-                    <h2 style={{ fontSize: 21, fontWeight: 700, color: T.n900, margin: '6px 0 0', letterSpacing: '-0.02em' }}>
-                      Сводка
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                      <MaterialSymbol name="leaderboard" size={18} color={T.brand} />
+                      <p style={{ fontSize: 11, fontWeight: 700, color: T.n500, letterSpacing: '0.06em', textTransform: 'uppercase', margin: 0 }}>
+                        Неделя
+                      </p>
+                    </div>
+                    <h2 style={{ fontSize: 24, fontWeight: 700, color: T.n900, margin: 0, letterSpacing: '-0.02em' }}>
+                      Сводка активности
                     </h2>
-                    <p style={{ fontSize: 13, color: T.n500, margin: '6px 0 0', lineHeight: 1.45, maxWidth: 560 }}>
-                      Нагрузка по дням, статусы и доля закрытых задач.
-                    </p>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" style={{ minWidth: 0 }}>
+                  <div className="flex flex-wrap gap-3">
                     {[
-                      { label: 'Всего задач', value: totalTasks, icon: 'task_alt', color: T.brand, bg: T.brandLt },
-                      { label: 'В работе', value: inProgressTasks, icon: 'autorenew', color: T.warning, bg: T.warningLt },
-                      { label: 'Проверка', value: reviewTasks, icon: 'manage_search', color: T.brandMid, bg: T.n100 },
+                      { label: 'Всего задач', value: totalTasks, icon: 'badge', color: T.brand, bg: T.brandLt },
+                      { label: 'В работе', value: inProgressTasks, icon: 'refresh', color: T.warning, bg: T.warningLt },
+                      { label: 'Проверка', value: reviewTasks, icon: 'search', color: T.brandMid, bg: T.n100 },
                       { label: 'Готово', value: completedTasks, icon: 'check_circle', color: T.success, bg: T.successLt },
                     ].map((item) => (
                       <div
                         key={item.label}
                         style={{
-                          minWidth: 108,
-                          borderRadius: T.rMd,
-                          border: `1px solid ${T.n150}`,
-                          background: T.n50,
-                          padding: '10px 12px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 12,
+                          padding: '8px 14px',
+                          background: T.white,
+                          border: `1px solid ${T.n200}`,
+                          borderRadius: 999,
+                          boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
                         }}
                       >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                          <span
-                            style={{
-                              width: 26,
-                              height: 26,
-                              borderRadius: 8,
-                              background: item.bg,
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              flexShrink: 0,
-                            }}
-                          >
-                            <MaterialSymbol name={item.icon} size={15} color={item.color} />
-                          </span>
-                          <span style={{ fontSize: 11, fontWeight: 600, color: T.n500, whiteSpace: 'nowrap' }}>{item.label}</span>
-                        </div>
-                        <p style={{ fontSize: 22, fontWeight: 700, color: T.n900, margin: '8px 0 0', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
-                          {item.value}
-                        </p>
+                        <MaterialSymbol name={item.icon} size={16} color={item.color} />
+                        <span style={{ fontSize: 13, fontWeight: 600, color: T.n700 }}>{item.value}</span>
+                        <span style={{ fontSize: 12, color: T.n400 }}>{item.label}</span>
                       </div>
                     ))}
                   </div>
                 </div>
 
-                <div style={{ padding: '18px', background: T.n50 }}>
+                <div style={{ padding: '24px', background: 'transparent', position: 'relative' }}>
                   <div
                     className="grid grid-cols-1 gap-4 xl:grid-cols-12"
                     style={{
@@ -1371,13 +1406,13 @@ export default function DashboardPage() {
                       </span>
                     </div>
                   </div>
-                  <div style={{ flex: 1, padding: '4px 8px 12px 2px' }}>
-                    <ResponsiveContainer width="100%" height={270} minWidth={0} minHeight={0}>
-                      <AreaChart data={weeklyData} margin={{ top: 12, right: 18, bottom: 4, left: -22 }}>
+                  <div style={{ flex: 1, padding: '4px 8px 0 2px', minHeight: 340 }}>
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={weeklyData} margin={{ top: 12, right: 18, bottom: 0, left: -20 }}>
                         <defs>
                           <linearGradient id="ag-current" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%"   stopColor={T.brand} stopOpacity={0.14} />
-                            <stop offset="70%"  stopColor={T.brand} stopOpacity={0.04} />
+                            <stop offset="0%"   stopColor={T.brand} stopOpacity={0.15} />
+                            <stop offset="60%"  stopColor={T.brand} stopOpacity={0.05} />
                             <stop offset="100%" stopColor={T.brand} stopOpacity={0} />
                           </linearGradient>
                         </defs>
@@ -1387,8 +1422,15 @@ export default function DashboardPage() {
                           tick={{ fontSize: 11, fill: T.n400, fontWeight: 600 }}
                           axisLine={false}
                           tickLine={false}
+                          dy={8}
                         />
-                        <YAxis hide />
+                        <YAxis 
+                          hide={false}
+                          axisLine={false}
+                          tickLine={false}
+                          tick={{ fontSize: 10, fill: T.n300, fontWeight: 500 }}
+                          width={30}
+                        />
                         <Tooltip content={<AreaTip />} cursor={{ stroke: T.n200, strokeWidth: 1 }} />
                         <Area
                           type="monotone"
@@ -1399,18 +1441,35 @@ export default function DashboardPage() {
                           fill="none"
                           dot={false}
                           activeDot={false}
+                          isAnimationActive={false}
                         />
                         <Area
                           type="monotone"
                           dataKey="Текущая"
                           stroke={T.brand}
-                          strokeWidth={2}
+                          strokeWidth={2.5}
                           fill="url(#ag-current)"
-                          dot={{ r: 3, fill: T.white, stroke: T.brand, strokeWidth: 1.5 }}
-                          activeDot={{ r: 4.5, fill: T.brand, stroke: T.white, strokeWidth: 2 }}
+                          dot={{ r: 4, fill: T.white, stroke: T.brand, strokeWidth: 2 }}
+                          activeDot={{ r: 6, fill: T.brand, stroke: T.white, strokeWidth: 2.5 }}
                         />
                       </AreaChart>
                     </ResponsiveContainer>
+                  </div>
+
+                  <div style={{ padding: '16px 20px', borderTop: `1px solid ${T.n100}`, background: '#F9FBFF', display: 'flex', gap: 24 }}>
+                    <div>
+                      <div style={{ fontSize: 10, fontWeight: 700, color: T.n400, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Макс. нагрузка</div>
+                      <div style={{ fontSize: 16, fontWeight: 800, color: T.n800, marginTop: 4 }}>
+                        {Math.max(...weeklyData.map(d => Number(d['Текущая']) || 0), 0)}
+                      </div>
+                    </div>
+                    <div style={{ width: 1, height: 24, background: T.n150, alignSelf: 'center' }} />
+                    <div>
+                      <div style={{ fontSize: 10, fontWeight: 700, color: T.n400, textTransform: 'uppercase', letterSpacing: '0.05em' }}>SLA</div>
+                      <div style={{ fontSize: 16, fontWeight: 800, color: T.success, marginTop: 4 }}>
+                        {dashboardData._extra?.sla?.compliance ?? 0}%
+                      </div>
+                    </div>
                   </div>
                 </div>
 
@@ -1501,7 +1560,7 @@ export default function DashboardPage() {
                     </div>
                   </div>
 
-                  {/* BarChart — task status distribution */}
+                  {/* Progress Indicators — "My Goals" Style */}
                   <div
                     style={{
                       background: T.white,
@@ -1512,51 +1571,45 @@ export default function DashboardPage() {
                       flexDirection: 'column',
                       minWidth: 0,
                       overflow: 'hidden',
+                      padding: '24px',
                     }}
                   >
-                    <div style={{ padding: '16px 18px 0' }}>
-                      <p style={{ fontSize: 12, fontWeight: 700, color: T.n500, margin: 0 }}>Структура</p>
-                      <h3 style={{ fontSize: 17, fontWeight: 800, color: T.n900, margin: '5px 0 0', letterSpacing: '-0.02em' }}>
-                        Статусы задач
-                      </h3>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <MaterialSymbol name="leaderboard" size={22} color={T.brand} />
+                        <h3 style={{ fontSize: 18, fontWeight: 700, color: T.n900, margin: 0, letterSpacing: '-0.02em' }}>
+                          Статусы задач
+                        </h3>
+                      </div>
+                      <span style={{ fontSize: 13, fontWeight: 600, color: T.n400 }}>{totalTasks} всего</span>
                     </div>
-                    <div style={{ flex: 1, padding: '8px 8px 6px 0' }}>
-                      <ResponsiveContainer width="100%" height={190} minWidth={0} minHeight={0}>
-                        <BarChart
-                          data={taskStatusData}
-                          layout="vertical"
-                          margin={{ top: 6, right: 18, bottom: 4, left: 8 }}
-                          barSize={16}
-                        >
-                          <CartesianGrid horizontal={false} stroke={T.n150} strokeDasharray="4 6" />
-                          <XAxis type="number" hide />
-                          <YAxis
-                            type="category"
-                            dataKey="label"
-                            width={76}
-                            tick={{ fontSize: 11, fill: T.n500, fontWeight: 700 }}
-                            axisLine={false}
-                            tickLine={false}
-                          />
-                          <Tooltip content={<BarTip />} cursor={{ fill: T.n50 }} />
-                          <Bar dataKey="count" radius={[0, 6, 6, 0]} background={{ fill: T.n100, radius: 6 }}>
-                            {taskStatusData.map((entry, idx) => (
-                              <Cell key={`bar-${idx}`} fill={entry.color} />
-                            ))}
-                          </Bar>
-                        </BarChart>
-                      </ResponsiveContainer>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" style={{ padding: '0 16px 16px' }}>
-                      {taskStatusData.map((item) => (
-                        <div key={item.label} style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                          <span style={{ width: 8, height: 8, borderRadius: '50%', background: item.color, flexShrink: 0 }} />
-                          <span style={{ fontSize: 11, color: T.n500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {item.label}
-                          </span>
-                          <span style={{ fontSize: 11, fontWeight: 800, color: T.n800, marginLeft: 'auto' }}>{item.count}</span>
-                        </div>
-                      ))}
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+                      {taskStatusData.map((item) => {
+                        const pct = totalTasks > 0 ? Math.round((item.count / totalTasks) * 100) : 0
+                        return (
+                          <div key={item.label}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                              <span style={{ fontSize: 14, fontWeight: 600, color: T.n700 }}>{item.label}</span>
+                              <span style={{ fontSize: 14, fontWeight: 700, color: T.n900 }}>{pct}%</span>
+                            </div>
+                            <div style={{ height: 8, borderRadius: 99, background: T.n100, overflow: 'hidden' }}>
+                              <div
+                                style={{
+                                  width: `${pct}%`,
+                                  height: '100%',
+                                  borderRadius: 99,
+                                  background: item.color,
+                                  transition: 'width 1.2s cubic-bezier(0.34, 1.56, 0.64, 1)',
+                                }}
+                              />
+                            </div>
+                            <p style={{ fontSize: 12, color: T.n400, marginTop: 6, margin: 0 }}>
+                              {item.count} задач в этом статусе
+                            </p>
+                          </div>
+                        )
+                      })}
                     </div>
                   </div>
                 </div>
@@ -1564,49 +1617,112 @@ export default function DashboardPage() {
                 </div>
               </section>
 
+
               {/* Блок: Аналитика производительности — углубленные метрики Kanban */}
               <section
                 aria-label="Аналитика производительности"
                 style={{
-                  borderRadius: T.rLg,
+                  borderRadius: T.rXl,
                   border: `1px solid ${T.n200}`,
                   background: T.white,
                   boxShadow: T.shadowSm,
                   overflow: 'hidden',
+                  position: 'relative',
                 }}
               >
-                <div style={{ padding: '16px 22px', borderBottom: `1px solid ${T.n150}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+                {/* Subtle Grid Background */}
+                <div 
+                  aria-hidden
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    backgroundImage: `radial-gradient(circle, #D1DBE8 1px, transparent 1px)`,
+                    backgroundSize: '24px 24px',
+                    opacity: 0.12,
+                    pointerEvents: 'none',
+                  }}
+                />
+
+                <div 
+                  style={{ 
+                    padding: '24px 28px', 
+                    borderBottom: `1px solid ${T.n150}`, 
+                    display: 'flex', 
+                    flexWrap: 'wrap',
+                    alignItems: 'center', 
+                    justifyContent: 'space-between', 
+                    gap: 16,
+                    position: 'relative'
+                  }}
+                >
                   <div>
-                    <h2 style={{ fontSize: 17, fontWeight: 700, color: T.n900, margin: 0, letterSpacing: '-0.02em' }}>Аналитика производительности</h2>
-                    <p style={{ fontSize: 13, color: T.n500, margin: '4px 0 0' }}>SLA, время выполнения и распределение нагрузки.</p>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                      <MaterialSymbol name="leaderboard" size={18} color={T.brand} />
+                      <p style={{ fontSize: 11, fontWeight: 700, color: T.n500, letterSpacing: '0.06em', textTransform: 'uppercase', margin: 0 }}>
+                        Аналитика
+                      </p>
+                    </div>
+                    <h2 style={{ fontSize: 24, fontWeight: 700, color: T.n900, margin: 0, letterSpacing: '-0.02em' }}>
+                      Производительность Kanban
+                    </h2>
                   </div>
                   
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', background: T.n100, borderRadius: T.rSm, padding: '2px', border: `1px solid ${T.n200}` }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                    <div 
+                      style={{ 
+                        display: 'flex', 
+                        alignItems: 'center', 
+                        background: T.white, 
+                        borderRadius: 999, 
+                        padding: '4px 6px', 
+                        border: `1px solid ${T.n200}`,
+                        boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
+                      }}
+                    >
+                      <MaterialSymbol name="filter_list" size={16} color={T.n400} style={{ marginLeft: 6 }} />
                       <select 
                         value={selectedBoardId} 
                         onChange={e => setSelectedBoardId(e.target.value)}
-                        style={{ background: 'transparent', border: 'none', fontSize: 12, fontWeight: 600, color: T.n700, padding: '4px 8px', outline: 'none', cursor: 'pointer', maxWidth: 140 }}
+                        style={{ 
+                          background: 'transparent', 
+                          border: 'none', 
+                          fontSize: 13, 
+                          fontWeight: 600, 
+                          color: T.n700, 
+                          padding: '6px 10px', 
+                          outline: 'none', 
+                          cursor: 'pointer', 
+                          maxWidth: 160 
+                        }}
                       >
                         <option value="">Все доски</option>
                         {availableBoards.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
                       </select>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', background: T.n100, borderRadius: T.rSm, padding: '2px', border: `1px solid ${T.n200}` }}>
+                    <div 
+                      style={{ 
+                        display: 'flex', 
+                        alignItems: 'center', 
+                        background: T.white, 
+                        borderRadius: 999, 
+                        padding: '4px', 
+                        border: `1px solid ${T.n200}`,
+                        boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
+                      }}
+                    >
                       {(['day', 'week', 'month'] as const).map(p => (
                         <button
                           key={p}
                           onClick={() => setSelectedPeriod(p)}
                           style={{
-                            padding: '4px 10px',
-                            fontSize: 11,
+                            padding: '6px 16px',
+                            fontSize: 12,
                             fontWeight: 700,
-                            borderRadius: T.rSm - 2,
+                            borderRadius: 999,
                             border: 'none',
-                            background: selectedPeriod === p ? T.white : 'transparent',
-                            color: selectedPeriod === p ? T.brand : T.n500,
-                            boxShadow: selectedPeriod === p ? T.shadowSm : 'none',
+                            background: selectedPeriod === p ? T.brand : 'transparent',
+                            color: selectedPeriod === p ? T.white : T.n500,
                             cursor: 'pointer',
                             transition: 'all 0.2s'
                           }}
@@ -1615,119 +1731,176 @@ export default function DashboardPage() {
                         </button>
                       ))}
                     </div>
-                    <div style={{ width: 1, height: 20, background: T.n200, margin: '0 4px' }} />
-                    <MaterialSymbol name="analytics" size={20} color={T.n400} />
                   </div>
                 </div>
 
-                <div style={{ padding: '20px', background: T.n50 }}>
-                  <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+                <div style={{ padding: '28px', background: 'transparent', position: 'relative' }}>
+                  <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
                     
-                    {/* SLA & Cycle Time */}
-                    <div className="xl:col-span-4 flex flex-col gap-4">
-                      <div style={{ background: T.white, border: `1px solid ${T.n200}`, borderRadius: T.rMd, padding: '16px', boxShadow: T.shadowSm }}>
-                        <SL>Исполнение SLA</SL>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginTop: 12 }}>
-                          <div style={{ position: 'relative', width: 80, height: 80 }}>
-                             <WoltStyleProgressRing pct={slaData?.compliance ?? 0} size={80} stroke={6} />
-                             <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, fontWeight: 800, color: T.n900 }}>
+                    {/* SLA & Cycle Time & Reopen Rate */}
+                    <div className="xl:col-span-4 flex flex-col gap-6">
+                      <div 
+                        style={{ 
+                          background: T.white, 
+                          border: `1px solid ${T.n200}`, 
+                          borderRadius: T.rLg, 
+                          padding: '24px', 
+                          boxShadow: T.shadowSm,
+                          position: 'relative',
+                          overflow: 'hidden'
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
+                          <MaterialSymbol name="check_circle" size={18} color={T.success} />
+                          <SL>Исполнение SLA</SL>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
+                          <div style={{ position: 'relative', width: 90, height: 90, flexShrink: 0 }}>
+                             <WoltStyleProgressRing pct={slaData?.compliance ?? 0} size={90} stroke={7} />
+                             <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 800, color: T.n900 }}>
                                {Math.round(slaData?.compliance ?? 0)}%
                              </div>
                           </div>
                           <div>
-                            <p style={{ fontSize: 13, fontWeight: 600, color: T.n800 }}>Соблюдение сроков</p>
-                            <p style={{ fontSize: 12, color: T.n500, marginTop: 2 }}>
-                              <span style={{ color: T.success, fontWeight: 700 }}>{slaData?.onTime ?? 0}</span> вовремя · <span style={{ color: T.error, fontWeight: 700 }}>{slaData?.overdue ?? 0}</span> просрочено
+                            <p style={{ fontSize: 14, fontWeight: 700, color: T.n800, margin: 0 }}>Соблюдение сроков</p>
+                            <p style={{ fontSize: 12, color: T.n500, marginTop: 6, lineHeight: 1.5 }}>
+                              <span style={{ color: T.success, fontWeight: 700 }}>{slaData?.onTime ?? 0}</span> вовремя<br/>
+                              <span style={{ color: T.error, fontWeight: 700 }}>{slaData?.overdue ?? 0}</span> просрочено
                             </p>
                           </div>
                         </div>
                       </div>
 
-                      <div style={{ background: T.white, border: `1px solid ${T.n200}`, borderRadius: T.rMd, padding: '16px', boxShadow: T.shadowSm }}>
-                        <SL>Средний цикл (Cycle Time)</SL>
-                        <div style={{ marginTop: 12 }}>
-                          <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-                            <span style={{ fontSize: 28, fontWeight: 800, color: T.n900 }}>{cycleTime?.days.toFixed(1) ?? '0.0'}</span>
-                            <span style={{ fontSize: 14, fontWeight: 600, color: T.n500 }}>дней</span>
-                          </div>
-                          <p style={{ fontSize: 12, color: T.n400, marginTop: 4 }}>
-                            Среднее время от «В работе» до «Готово».
-                          </p>
+                      <div 
+                        style={{ 
+                          background: T.white, 
+                          border: `1px solid ${T.n200}`, 
+                          borderRadius: T.rLg, 
+                          padding: '24px', 
+                          boxShadow: T.shadowSm 
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
+                          <MaterialSymbol name="schedule" size={18} color={T.brand} />
+                          <SL>Средний цикл (Cycle Time)</SL>
                         </div>
+                        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+                          <span style={{ fontSize: 36, fontWeight: 800, color: T.n900, letterSpacing: '-0.04em' }}>{cycleTime?.days.toFixed(1) ?? '0.0'}</span>
+                          <span style={{ fontSize: 16, fontWeight: 600, color: T.n500 }}>дней</span>
+                        </div>
+                        <p style={{ fontSize: 12, color: T.n400, marginTop: 8, margin: 0 }}>
+                          Среднее время от «В работе» до «Готово».
+                        </p>
                       </div>
 
-                      <div style={{ background: T.white, border: `1px solid ${T.n200}`, borderRadius: T.rMd, padding: '16px', boxShadow: T.shadowSm }}>
-                        <SL>Качество (Reopen Rate)</SL>
-                        <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                          <div style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
-                            <span style={{ fontSize: 24, fontWeight: 800, color: (dashboardData._extra?.reopenRate ?? 0) > 15 ? T.error : T.n900 }}>
+                      <div 
+                        style={{ 
+                          background: T.white, 
+                          border: `1px solid ${T.n200}`, 
+                          borderRadius: T.rLg, 
+                          padding: '24px', 
+                          boxShadow: T.shadowSm 
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
+                          <MaterialSymbol name="description" size={18} color={T.warningMid} />
+                          <SL>Качество (Reopen Rate)</SL>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                          <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+                            <span style={{ fontSize: 32, fontWeight: 800, color: (dashboardData._extra?.reopenRate ?? 0) > 15 ? T.error : T.n900 }}>
                               {Math.round(dashboardData._extra?.reopenRate ?? 0)}%
                             </span>
-                            <span style={{ fontSize: 12, fontWeight: 600, color: T.n400 }}>возвратов</span>
+                            <span style={{ fontSize: 13, fontWeight: 600, color: T.n400 }}>возвратов</span>
                           </div>
-                          <div style={{ height: 6, width: 60, borderRadius: 3, background: T.n150, overflow: 'hidden' }}>
-                            <div style={{ width: `${Math.min(100, (dashboardData._extra?.reopenRate ?? 0) * 2)}%`, height: '100%', background: (dashboardData._extra?.reopenRate ?? 0) > 15 ? T.error : T.brand }} />
+                          <div style={{ height: 8, width: 80, borderRadius: 99, background: T.n100, overflow: 'hidden' }}>
+                            <div 
+                              style={{ 
+                                width: `${Math.min(100, (dashboardData._extra?.reopenRate ?? 0) * 2)}%`, 
+                                height: '100%', 
+                                background: (dashboardData._extra?.reopenRate ?? 0) > 15 ? T.error : T.brand,
+                                borderRadius: 99,
+                                transition: 'width 1s ease-out'
+                              }} 
+                            />
                           </div>
                         </div>
                       </div>
                     </div>
 
                     {/* Workload Distribution Pie */}
-                    <div className="xl:col-span-4" style={{ background: T.white, border: `1px solid ${T.n200}`, borderRadius: T.rMd, padding: '16px', boxShadow: T.shadowSm, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-                      <SL>Распределение нагрузки</SL>
-                      <div style={{ flex: 'none', height: 200, marginTop: 10, position: 'relative', minWidth: 0 }}>
+                    <div className="xl:col-span-4" style={{ background: T.white, border: `1px solid ${T.n200}`, borderRadius: T.rLg, padding: '24px', boxShadow: T.shadowSm, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 20 }}>
+                        <MaterialSymbol name="leaderboard" size={18} color={T.brand} />
+                        <SL>Распределение нагрузки</SL>
+                      </div>
+                      <div style={{ flex: 1, height: 220, position: 'relative', minWidth: 0 }}>
                         <ResponsiveContainer width="100%" height="100%" debounce={100} minWidth={0} minHeight={0}>
                           <PieChart>
                             <Pie
                               data={workload || [{ name: 'Нет данных', value: 1 }]}
                               cx="50%"
                               cy="50%"
-                              innerRadius={60}
-                              outerRadius={80}
-                              paddingAngle={5}
+                              innerRadius={65}
+                              outerRadius={85}
+                              paddingAngle={6}
                               dataKey="value"
+                              stroke="none"
                             >
                               {(workload || [{ name: 'None', value: 1 }]).map((_, index) => (
                                 <Cell key={`cell-${index}`} fill={[T.brand, T.warningMid, T.error, T.success, T.n400][index % 5]} />
                               ))}
                             </Pie>
-                            <Tooltip />
+                            <Tooltip content={<BarTip />} />
                           </PieChart>
                         </ResponsiveContainer>
                       </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 12 }}>
-                        {workload?.slice(0, 4).map((item, index) => (
-                          <div key={item.name} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                            <span style={{ width: 8, height: 8, borderRadius: '50%', background: [T.brand, T.warningMid, T.error, T.success, T.n400][index % 5] }} />
-                            <span style={{ fontSize: 11, color: T.n600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.name}</span>
-                            <span style={{ fontSize: 11, fontWeight: 700, color: T.n900, marginLeft: 'auto' }}>{item.value}</span>
-                          </div>
-                        ))}
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 12, marginTop: 24 }}>
+                        {workload?.slice(0, 4).map((item, index) => {
+                          const colors = [T.brand, T.warningMid, T.error, T.success, T.n400];
+                          return (
+                            <div key={item.name} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                              <span style={{ width: 10, height: 10, borderRadius: '50%', background: colors[index % colors.length] }} />
+                              <span style={{ fontSize: 13, fontWeight: 500, color: T.n600, flex: 1 }}>{item.name}</span>
+                              <span style={{ fontSize: 13, fontWeight: 700, color: T.n900 }}>{item.value}</span>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
 
                     {/* Efficiency Trend Line */}
-                    <div className="xl:col-span-4" style={{ background: T.white, border: `1px solid ${T.n200}`, borderRadius: T.rMd, padding: '16px', boxShadow: T.shadowSm, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-                      <SL>Тренд эффективности</SL>
-                      <div style={{ flex: 'none', height: 200, marginTop: 12, position: 'relative', minWidth: 0 }}>
+                    <div className="xl:col-span-4" style={{ background: T.white, border: `1px solid ${T.n200}`, borderRadius: T.rLg, padding: '24px', boxShadow: T.shadowSm, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 20 }}>
+                        <MaterialSymbol name="leaderboard" size={18} color={T.brand} />
+                        <SL>Тренд эффективности</SL>
+                      </div>
+                      <div style={{ flex: 1, height: 220, position: 'relative', minWidth: 0 }}>
                         <ResponsiveContainer width="100%" height="100%" debounce={100} minWidth={0} minHeight={0}>
-                          <LineChart data={efficiencyTrend} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                            <CartesianGrid vertical={false} stroke={T.n100} strokeDasharray="3 3" />
+                          <LineChart data={efficiencyTrend} margin={{ top: 10, right: 14, left: -20, bottom: 10 }}>
+                            <CartesianGrid vertical={false} stroke={T.n100} strokeDasharray="6 6" />
                             <XAxis dataKey="date" hide />
                             <YAxis domain={[0, 100]} hide />
                             <Tooltip />
-                            <Line type="monotone" dataKey="value" stroke={T.brand} strokeWidth={3} dot={{ r: 4, fill: T.brand, strokeWidth: 2, stroke: T.white }} activeDot={{ r: 6 }} />
+                            <Line 
+                              type="monotone" 
+                              dataKey="value" 
+                              stroke={T.brand} 
+                              strokeWidth={3} 
+                              dot={{ r: 5, fill: T.white, strokeWidth: 2, stroke: T.brand }} 
+                              activeDot={{ r: 7, fill: T.brand, stroke: T.white, strokeWidth: 2 }} 
+                            />
                           </LineChart>
                         </ResponsiveContainer>
                       </div>
-                      <div style={{ marginTop: 12, padding: '10px', background: T.n50, borderRadius: T.rSm, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <div style={{ marginTop: 24, padding: '16px', background: T.n50, borderRadius: T.rMd, border: `1px solid ${T.n150}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                         <div>
-                          <p style={{ fontSize: 11, fontWeight: 600, color: T.n500 }}>Загрузка мощностей</p>
-                          <p style={{ fontSize: 15, fontWeight: 800, color: T.n900 }}>{Math.round(capacity?.usage ?? 0)}%</p>
+                          <p style={{ fontSize: 12, fontWeight: 600, color: T.n500, margin: 0 }}>Загрузка мощностей</p>
+                          <p style={{ fontSize: 18, fontWeight: 800, color: T.n900, margin: '4px 0 0' }}>{Math.round(capacity?.usage ?? 0)}%</p>
                         </div>
                         <div style={{ textAlign: 'right' }}>
-                          <p style={{ fontSize: 11, fontWeight: 600, color: T.n500 }}>Лимит WIP</p>
-                          <p style={{ fontSize: 15, fontWeight: 800, color: T.n900 }}>{capacity?.active ?? 0} активных</p>
+                          <p style={{ fontSize: 12, fontWeight: 600, color: T.n500, margin: 0 }}>Лимит WIP</p>
+                          <p style={{ fontSize: 18, fontWeight: 800, color: T.n900, margin: '4px 0 0' }}>{capacity?.active ?? 0} активных</p>
                         </div>
                       </div>
                     </div>
@@ -1735,41 +1908,121 @@ export default function DashboardPage() {
                   </div>
 
                   {/* Overdue & Stale Tasks Grid */}
-                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 mt-4">
-                    <div style={{ background: T.white, border: `1px solid ${T.n200}`, borderRadius: T.rMd, padding: '16px', boxShadow: T.shadowSm }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-                        <SL>Просроченные ({overdueTasks.length})</SL>
-                        {overdueTasks.length > 0 && <span style={{ width: 8, height: 8, borderRadius: '50%', background: T.error, animation: 'pulse 2s infinite' }} />}
+                  <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mt-6">
+                    <div 
+                      style={{ 
+                        background: T.white, 
+                        border: `1px solid ${T.n200}`, 
+                        borderRadius: T.rLg, 
+                        padding: '24px', 
+                        boxShadow: T.shadowSm,
+                        position: 'relative',
+                        overflow: 'hidden'
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          <div style={{ width: 32, height: 32, borderRadius: 10, background: T.errorLt, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            <MaterialSymbol name="error" size={18} color={T.error} />
+                          </div>
+                          <SL>Просроченные ({overdueTasks.length})</SL>
+                        </div>
+                        <div style={{ width: 8, height: 8, borderRadius: '50%', background: T.error }} />
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                         {overdueTasks.length === 0 ? (
-                          <p style={{ fontSize: 13, color: T.n400, padding: '10px 0' }}>Просроченных задач нет. Отличная работа!</p>
+                          <div style={{ padding: '24px 0', textAlign: 'center', background: T.n50, borderRadius: T.rMd, border: `1px dashed ${T.n200}` }}>
+                            <p style={{ fontSize: 13, color: T.n400, margin: 0 }}>Просроченных задач нет</p>
+                          </div>
                         ) : (
                           overdueTasks.slice(0, 3).map(t => (
-                            <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px', background: T.errorLt, borderRadius: T.rSm, border: `1px solid ${T.errorBd}` }}>
-                              <MaterialSymbol name="warning" size={16} color={T.error} />
-                              <span style={{ fontSize: 13, fontWeight: 600, color: T.error, flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.title}</span>
-                              <span style={{ fontSize: 11, fontWeight: 700, color: T.error }}>+{t.days}д</span>
+                            <div 
+                              key={t.id} 
+                              style={{ 
+                                display: 'flex', 
+                                alignItems: 'center', 
+                                gap: 12, 
+                                padding: '12px 14px', 
+                                background: T.white, 
+                                borderRadius: T.rMd, 
+                                border: `1px solid ${T.errorBd}44`,
+                                transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+                                cursor: 'pointer'
+                              }}
+                              onMouseEnter={e => {
+                                e.currentTarget.style.transform = 'translateY(-2px)';
+                                e.currentTarget.style.boxShadow = '0 4px 12px rgba(239, 68, 68, 0.08)';
+                                e.currentTarget.style.borderColor = T.errorBd;
+                              }}
+                              onMouseLeave={e => {
+                                e.currentTarget.style.transform = 'none';
+                                e.currentTarget.style.boxShadow = 'none';
+                                e.currentTarget.style.borderColor = `${T.errorBd}44`;
+                              }}
+                            >
+                              <MaterialSymbol name="warning" size={16} color={T.error} style={{ opacity: 0.8 }} />
+                              <span style={{ fontSize: 14, fontWeight: 600, color: T.n800, flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.title}</span>
+                              <span style={{ fontSize: 11, fontWeight: 800, color: T.error, background: T.errorLt, padding: '4px 10px', borderRadius: 99, letterSpacing: '0.02em' }}>+{t.days}д</span>
                             </div>
                           ))
                         )}
                       </div>
                     </div>
 
-                    <div style={{ background: T.white, border: `1px solid ${T.n200}`, borderRadius: T.rMd, padding: '16px', boxShadow: T.shadowSm }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-                        <SL>Зависшие ({staleTasks.length})</SL>
-                        {staleTasks.length > 0 && <span style={{ width: 8, height: 8, borderRadius: '50%', background: T.warningMid }} />}
+                    <div 
+                      style={{ 
+                        background: T.white, 
+                        border: `1px solid ${T.n200}`, 
+                        borderRadius: T.rLg, 
+                        padding: '24px', 
+                        boxShadow: T.shadowSm,
+                        position: 'relative',
+                        overflow: 'hidden'
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          <div style={{ width: 32, height: 32, borderRadius: 10, background: T.warningLt, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            <MaterialSymbol name="history" size={18} color={T.warning} />
+                          </div>
+                          <SL>Зависшие ({staleTasks.length})</SL>
+                        </div>
+                        <div style={{ width: 8, height: 8, borderRadius: '50%', background: T.warningMid }} />
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                         {staleTasks.length === 0 ? (
-                          <p style={{ fontSize: 13, color: T.n400, padding: '10px 0' }}>Все задачи в активном движении.</p>
+                          <div style={{ padding: '24px 0', textAlign: 'center', background: T.n50, borderRadius: T.rMd, border: `1px dashed ${T.n200}` }}>
+                            <p style={{ fontSize: 13, color: T.n400, margin: 0 }}>Все задачи в движении</p>
+                          </div>
                         ) : (
                           staleTasks.slice(0, 3).map(t => (
-                            <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px', background: T.warningLt, borderRadius: T.rSm, border: `1px solid ${T.warningBd}` }}>
-                              <MaterialSymbol name="hourglass_empty" size={16} color={T.warning} />
-                              <span style={{ fontSize: 13, fontWeight: 600, color: T.warning, flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.title}</span>
-                              <span style={{ fontSize: 11, fontWeight: 700, color: T.warning }}>{t.days}д</span>
+                            <div 
+                              key={t.id} 
+                              style={{ 
+                                display: 'flex', 
+                                alignItems: 'center', 
+                                gap: 12, 
+                                padding: '12px 14px', 
+                                background: T.white, 
+                                borderRadius: T.rMd, 
+                                border: `1px solid ${T.warningBd}44`,
+                                transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+                                cursor: 'pointer'
+                              }}
+                              onMouseEnter={e => {
+                                e.currentTarget.style.transform = 'translateY(-2px)';
+                                e.currentTarget.style.boxShadow = '0 4px 12px rgba(245, 158, 11, 0.08)';
+                                e.currentTarget.style.borderColor = T.warningBd;
+                              }}
+                              onMouseLeave={e => {
+                                e.currentTarget.style.transform = 'none';
+                                e.currentTarget.style.boxShadow = 'none';
+                                e.currentTarget.style.borderColor = `${T.warningBd}44`;
+                              }}
+                            >
+                              <MaterialSymbol name="hourglass_empty" size={16} color={T.warning} style={{ opacity: 0.8 }} />
+                              <span style={{ fontSize: 14, fontWeight: 600, color: T.n800, flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.title}</span>
+                              <span style={{ fontSize: 11, fontWeight: 800, color: T.warning, background: T.warningLt, padding: '4px 10px', borderRadius: 99, letterSpacing: '0.02em' }}>{t.days}д</span>
                             </div>
                           ))
                         )}
@@ -1778,6 +2031,7 @@ export default function DashboardPage() {
                   </div>
                 </div>
               </section>
+
 
 
 

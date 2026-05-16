@@ -26,7 +26,7 @@ export class LoadHomeDashboardUseCase {
       sla, cycleTime, reopenRate, workload, capacity, efficiencyTrend, overdueTasks, staleTasks
     ] = await Promise.all([
       this.homeRepository.getFavorites(),
-      this.homeRepository.getNotifications(12, 0),
+      this.homeRepository.getNotifications(50, 0),
       this.homeRepository.getUpcomingEvents(),
       this.homeRepository.getSharedItemsSummary(),
       this.homeRepository.getWeekEventsSummary(timezoneOffset),

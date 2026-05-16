@@ -226,7 +226,7 @@ export default function WorkspaceTopNav({
         <div className="fixed inset-0 z-[490] bg-black/5 lg:hidden" onClick={handleOverlayClick} />
       )}
 
-      <header className="sticky top-0 z-[500] bg-white px-2.5 py-2">
+      <header className="sticky top-0 z-[500] bg-transparent px-2.5 py-2">
         <div className="mx-auto flex h-20 max-w-[1780px] items-center rounded-2xl border border-[#E8EDF5] bg-white px-3 shadow-[0_6px_20px_rgba(10,22,40,0.06)]">
         <div className="flex items-center gap-2 lg:gap-4 flex-1 lg:flex-initial">
           <button
