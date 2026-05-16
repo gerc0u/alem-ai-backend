@@ -39,6 +39,7 @@ const emptyEventForm: EventFormState = {
 
 const HOUR_ROW_HEIGHT = 60
 const HOURS = Array.from({ length: 24 }).map((_, index) => index)
+const MINI_CALENDAR_MAX_DOTS = 3
 const REMINDER_CUSTOM_VALUE = '__custom__'
 const REMINDER_PRESET_OPTIONS: AppSelectOption[] = [
   { value: '', label: 'Без уведомления' },
@@ -132,6 +133,12 @@ const isReminderPresetValue = (value: string): boolean =>
   value === '' || REMINDER_PRESET_OPTIONS.some((option) => option.value === value && option.value !== REMINDER_CUSTOM_VALUE)
 
 const getReminderEditorValue = (value: string): string => (isReminderPresetValue(value) ? value : REMINDER_CUSTOM_VALUE)
+
+const getMiniCalendarEventDots = (events: CalendarEventViewModel[]) =>
+  events.slice(0, MINI_CALENDAR_MAX_DOTS).map((event, index) => ({
+    key: `${event.id}-${index}`,
+    color: event.color || '#1A73E8',
+  }))
 
 const buildQuickReminderOptions = (value: string): AppSelectOption[] => {
   const baseOptions = REMINDER_PRESET_OPTIONS.filter((option) => option.value !== REMINDER_CUSTOM_VALUE)
@@ -238,6 +245,15 @@ const getRangeForMode = (mode: CalendarMode, anchorDate: Date): { from: Date; to
     from: toStartOfDay(anchorDate),
     to: toEndOfDay(anchorDate),
     periodLabel: formatDayTitle(anchorDate),
+  }
+}
+
+const getMonthRange = (anchorDate: Date): { from: Date; to: Date } => {
+  const from = new Date(anchorDate.getFullYear(), anchorDate.getMonth(), 1)
+  const to = new Date(anchorDate.getFullYear(), anchorDate.getMonth() + 1, 0)
+  return {
+    from: toStartOfDay(from),
+    to: toEndOfDay(to),
   }
 }
 
@@ -520,6 +536,7 @@ export default function CalendarPage() {
 
 
   const range = useMemo(() => getRangeForMode(mode, anchorDate), [mode, anchorDate])
+  const eventsLoadRange = useMemo(() => getMonthRange(anchorDate), [anchorDate])
 
   const loadCalendar = useCallback(
     async (options?: { force?: boolean; refresh?: boolean }) => {
@@ -531,8 +548,8 @@ export default function CalendarPage() {
       }
 
       const result = await calendarController.loadPage({
-        fromIso: range.from.toISOString(),
-        toIso: range.to.toISOString(),
+        fromIso: eventsLoadRange.from.toISOString(),
+        toIso: eventsLoadRange.to.toISOString(),
         force,
         userId: targetUserId ?? undefined,
       })
@@ -546,7 +563,7 @@ export default function CalendarPage() {
         setIsLoading(false)
       }
     },
-    [calendarController, range.from, range.to, targetUserId],
+    [calendarController, eventsLoadRange.from, eventsLoadRange.to, targetUserId],
   )
 
 
@@ -1785,7 +1802,7 @@ export default function CalendarPage() {
                 <div className="mb-2 flex items-center justify-between px-1">
                   <p className="text-sm font-bold tracking-tight text-[#2A4263]">{formatMonthTitle(anchorDate)}</p>
                 </div>
-                <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-[#8A9BB4]">
+                <div className="mb-2 grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-[#8A9BB4]">
                   {['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((day) => (
                     <span key={day}>{day}</span>
                   ))}
@@ -1795,18 +1812,47 @@ export default function CalendarPage() {
                     <button
                       key={`mini-${cell.dateKey}`}
                       type="button"
+                      aria-label={`${cell.dateKey}${cell.events.length > 0 ? `, событий: ${cell.events.length}` : ''}`}
                       onClick={() => {
                         setSelectedDayKey(cell.dateKey)
                         setAnchorDate(parseDayKey(cell.dateKey))
                       }}
                       className={[
-                        'h-7 rounded-full text-xs transition',
-                        cell.isSelected ? 'bg-[#DDEBFF] text-[#1458A8]' : 'text-[#5C6F8D] hover:bg-[#EFF4FD]',
-                        cell.isToday && !cell.isSelected ? 'font-bold text-[#1A73E8]' : '',
-                        cell.inCurrentMonth ? '' : 'opacity-50',
+                        'flex h-11 flex-col items-center justify-center rounded-2xl px-1 py-1 text-xs transition',
+                        cell.isSelected ? 'bg-[#2E6BFF] text-white shadow-[0_10px_20px_rgba(46,107,255,0.28)]' : 'text-[#243B53] hover:bg-[#EFF4FD]',
+                        cell.inCurrentMonth ? '' : 'opacity-45',
                       ].join(' ')}
                     >
-                      {cell.dayNumber}
+                      <span
+                        className={[
+                          'flex h-5 items-center text-[13px] font-semibold leading-none',
+                          cell.isToday && !cell.isSelected ? 'font-bold text-[#1A73E8]' : '',
+                        ].join(' ')}
+                      >
+                        {cell.dayNumber}
+                      </span>
+                      <span className="mt-1 flex min-h-[6px] items-center justify-center gap-[3px]">
+                        {getMiniCalendarEventDots(cell.events).map((dot) => (
+                          <span
+                            key={dot.key}
+                            className={[
+                              'h-[4px] w-[4px] rounded-full',
+                              cell.isSelected ? 'bg-white/90' : '',
+                            ].join(' ')}
+                            style={cell.isSelected ? undefined : { backgroundColor: dot.color }}
+                            aria-hidden
+                          />
+                        ))}
+                        {cell.events.length > MINI_CALENDAR_MAX_DOTS ? (
+                          <span
+                            className={[
+                              'h-[4px] w-[4px] rounded-full',
+                              cell.isSelected ? 'bg-white/70' : 'bg-[#9DB0C9]',
+                            ].join(' ')}
+                            aria-hidden
+                          />
+                        ) : null}
+                      </span>
                     </button>
                   ))}
                 </div>
