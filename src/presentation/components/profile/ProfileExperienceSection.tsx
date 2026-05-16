@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react'
 import type {
   CreateEducationInput,
   CreateLicenseCertificationInput,
@@ -6,7 +6,6 @@ import type {
   UpdateLicenseCertificationInput,
 } from '../../../domain/entities/profile-settings/ProfileSectionsModels'
 import AppConfirmDialog from '../../../shared/ui/AppConfirmDialog'
-import CardShell from '../../../shared/ui/CardShell'
 import MaterialSymbol from '../../../shared/ui/MaterialSymbol'
 import type {
   ProfileEducationViewModel,
@@ -100,17 +99,34 @@ function EntityAvatar({
   imageUrl: string
   tone: string
 }) {
-  if (imageUrl) {
+  const [imageFailed, setImageFailed] = useState(false)
+  const normalizedUrl = imageUrl.trim()
+
+  useEffect(() => {
+    setImageFailed(false)
+  }, [normalizedUrl])
+
+  const handleImageError = (event: SyntheticEvent<HTMLImageElement>) => {
+    event.currentTarget.onerror = null
+    setImageFailed(true)
+  }
+
+  if (normalizedUrl && !imageFailed) {
     return (
-      <div className="h-16 w-16 overflow-hidden rounded-2xl border border-white/70 bg-white shadow-sm">
-        <img src={imageUrl} alt={label} className="h-full w-full object-cover" />
+      <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E5E7EB] bg-white p-1 shadow-sm">
+        <img
+          src={normalizedUrl}
+          alt={label}
+          className="h-full w-full object-contain"
+          onError={handleImageError}
+        />
       </div>
     )
   }
 
   return (
     <div
-      className={`flex h-16 w-16 items-center justify-center rounded-2xl border border-white/70 ${tone} text-lg font-bold text-[#1D4ED8] shadow-sm`}
+      className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#E5E7EB] ${tone} text-[12px] font-semibold text-[#2563EB]`}
     >
       {getInitials(label)}
     </div>
@@ -119,45 +135,27 @@ function EntityAvatar({
 
 function SectionHeader({
   title,
-  count,
-  icon,
   actionLabel,
   onAction,
   disabled,
 }: {
   title: string
-  count: number
-  icon: string
   actionLabel: string
   onAction: () => void
   disabled?: boolean
 }) {
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-      <div>
-        <h3 className="text-[28px] font-semibold tracking-[-0.03em] text-[#111827]">{title}</h3>
-        <p className="mt-1 text-sm text-[#64748B]">
-          Аккуратно оформленная история обучения и подтвержденных квалификаций.
-        </p>
-      </div>
-
-      <div className="flex items-center gap-3 self-start">
-        <div className="rounded-full border border-[#D7E3F4] bg-[#F8FBFF] px-3 py-1 text-xs font-semibold text-[#35558A]">
-          {count}
-        </div>
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EFF6FF] text-[#2563EB]">
-          <MaterialSymbol name={icon} size={24} color="currentColor" />
-        </div>
-        <button
-          type="button"
-          onClick={onAction}
-          disabled={disabled}
-          className="inline-flex h-12 items-center gap-2 rounded-2xl bg-[#1E293B] px-4 text-sm font-semibold text-white transition-all hover:bg-[#0F172A] disabled:opacity-50"
-        >
-          <MaterialSymbol name="add" size={18} color="#fff" />
-          {actionLabel}
-        </button>
-      </div>
+    <div className="flex items-center justify-between gap-3">
+      <h4 className="text-[14px] font-semibold text-[#111827]">{title}</h4>
+      <button
+        type="button"
+        onClick={onAction}
+        disabled={disabled}
+        className="inline-flex items-center gap-1 text-[13px] font-medium text-[#2563EB] transition hover:text-[#1D4ED8] disabled:opacity-50"
+      >
+        <MaterialSymbol name="add" size={16} color="currentColor" />
+        {actionLabel}
+      </button>
     </div>
   )
 }
@@ -176,7 +174,7 @@ function EmptyState({
   onAction: () => void
 }) {
   return (
-    <div className="rounded-[28px] border border-dashed border-[#D6E2F2] bg-[#FAFCFF] px-6 py-10 text-center">
+    <div className="rounded-xl border border-dashed border-[#D6E2F2] bg-[#FAFCFF] px-6 py-10 text-center">
       <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-[#94A3B8] shadow-sm">
         <MaterialSymbol name={icon} size={26} color="currentColor" />
       </div>
@@ -185,7 +183,7 @@ function EmptyState({
       <button
         type="button"
         onClick={onAction}
-        className="mt-5 inline-flex h-11 items-center gap-2 rounded-xl border border-[#CBD5E1] bg-white px-5 text-sm font-semibold text-[#0F172A] transition-all hover:bg-[#F8FAFC]"
+        className="mt-5 inline-flex h-11 items-center gap-2 rounded-xl border border-[#CBD5E1] bg-white px-5 text-[12px] font-medium text-[#0F172A] transition-all hover:bg-[#F8FAFC]"
       >
         <MaterialSymbol name="add" size={18} color="currentColor" />
         {actionLabel}
@@ -211,7 +209,7 @@ function CardActions({
         type="button"
         onClick={onEdit}
         disabled={disabled || isDeleting}
-        className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#D8E3F0] bg-white px-3 text-sm font-semibold text-[#334155] transition-all hover:bg-[#F8FAFC] disabled:opacity-50"
+        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#D8E3F0] bg-white px-3 text-[12px] font-medium text-[#334155] transition-all hover:bg-[#F8FAFC] disabled:opacity-50"
       >
         <MaterialSymbol name="edit" size={18} color="currentColor" />
         Редактировать
@@ -220,7 +218,7 @@ function CardActions({
         type="button"
         onClick={onDelete}
         disabled={disabled || isDeleting}
-        className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#F3D0D0] bg-[#FFF6F6] px-3 text-sm font-semibold text-[#B42318] transition-all hover:bg-[#FEECEC] disabled:opacity-50"
+        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#F3D0D0] bg-[#FFF6F6] px-3 text-[12px] font-medium text-[#B42318] transition-all hover:bg-[#FEECEC] disabled:opacity-50"
       >
         <MaterialSymbol name="delete" size={18} color="currentColor" />
         {isDeleting ? 'Удаление...' : 'Удалить'}
@@ -246,14 +244,14 @@ function EducationCard({
   const period = formatDateRange(item.startDate, item.endDate)
 
   return (
-    <article className="rounded-[28px] border border-[#E5EDF7] bg-gradient-to-br from-white via-white to-[#F8FBFF] p-7 shadow-[0_14px_40px_-26px_rgba(30,64,175,0.26)]">
+    <article className="rounded-xl border border-[#E5E7EB] bg-[#FAFBFC] p-4">
       <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
         <EntityAvatar label={item.schoolName} imageUrl={item.schoolAvatarUrl} tone="bg-[#DBEAFE]" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <h4 className="truncate text-[26px] font-semibold tracking-[-0.03em] text-[#111827]">{item.schoolName}</h4>
-              {subtitle ? <p className="mt-1 text-[15px] text-[#334155]">{subtitle}</p> : null}
+              <h4 className="truncate text-[15px] font-semibold text-[#111827]">{item.schoolName}</h4>
+              {subtitle ? <p className="mt-1 text-[13px] text-[#6B7280]">{subtitle}</p> : null}
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
               {period ? (
@@ -291,8 +289,8 @@ function LicenseCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <h4 className="truncate text-[26px] font-semibold tracking-[-0.03em] text-[#111827]">{item.name}</h4>
-              <p className="mt-1 text-[15px] text-[#334155]">{item.issuingOrganization}</p>
+              <h4 className="truncate text-[15px] font-semibold text-[#111827]">{item.name}</h4>
+              <p className="mt-1 text-[13px] text-[#6B7280]">{item.issuingOrganization}</p>
               {issueDate ? <p className="mt-1 text-sm text-[#64748B]">{issueDate}</p> : null}
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
@@ -595,12 +593,10 @@ export default function ProfileExperienceSection({
 
   return (
     <div className="space-y-5">
-      <CardShell className="border-[#DCE6F4] bg-white p-8">
+      <div className="border-t border-[#F3F4F6] pt-6 first:border-t-0 first:pt-0">
         <SectionHeader
           title="Образование"
-          count={educations.length}
-          icon="school"
-          actionLabel="Добавить"
+          actionLabel="Добавить образование"
           onAction={openEducationCreate}
           disabled={isEducationSaving}
         />
@@ -636,7 +632,7 @@ export default function ProfileExperienceSection({
                 <button
                   type="button"
                   onClick={() => educationAvatarInputRef.current?.click()}
-                  className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#D8E3F0] bg-[#F8FAFC] px-4 text-sm font-semibold text-[#334155]"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#D8E3F0] bg-[#F8FAFC] px-4 text-sm font-semibold text-[#334155]"
                 >
                   <MaterialSymbol name="image" size={18} color="currentColor" />
                   {visibleEducationAvatar ? 'Заменить аватар' : 'Добавить аватар'}
@@ -652,7 +648,7 @@ export default function ProfileExperienceSection({
                         educationAvatarInputRef.current.value = ''
                       }
                     }}
-                    className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#F3D0D0] bg-[#FFF6F6] px-4 text-sm font-semibold text-[#B42318]"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#F3D0D0] bg-[#FFF6F6] px-4 text-sm font-semibold text-[#B42318]"
                   >
                     <MaterialSymbol name="delete" size={18} color="currentColor" />
                     Убрать
@@ -762,14 +758,12 @@ export default function ProfileExperienceSection({
             />
           )}
         </div>
-      </CardShell>
+      </div>
 
-      <CardShell className="border-[#DCE6F4] bg-white p-8">
+      <div className="border-t border-[#F3F4F6] pt-6 first:border-t-0 first:pt-0">
         <SectionHeader
           title="Лицензии и сертификаты"
-          count={licenses.length}
-          icon="workspace_premium"
-          actionLabel="Добавить"
+          actionLabel="Добавить сертификат"
           onAction={openLicenseCreate}
           disabled={isLicenseSaving}
         />
@@ -801,7 +795,7 @@ export default function ProfileExperienceSection({
                 <button
                   type="button"
                   onClick={() => licenseAvatarInputRef.current?.click()}
-                  className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#D8E3F0] bg-[#F8FAFC] px-4 text-sm font-semibold text-[#334155]"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#D8E3F0] bg-[#F8FAFC] px-4 text-sm font-semibold text-[#334155]"
                 >
                   <MaterialSymbol name="image" size={18} color="currentColor" />
                   {visibleLicenseAvatar ? 'Заменить аватар' : 'Добавить аватар'}
@@ -817,7 +811,7 @@ export default function ProfileExperienceSection({
                         licenseAvatarInputRef.current.value = ''
                       }
                     }}
-                    className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#F3D0D0] bg-[#FFF6F6] px-4 text-sm font-semibold text-[#B42318]"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#F3D0D0] bg-[#FFF6F6] px-4 text-sm font-semibold text-[#B42318]"
                   >
                     <MaterialSymbol name="delete" size={18} color="currentColor" />
                     Убрать
@@ -900,7 +894,7 @@ export default function ProfileExperienceSection({
                       <button
                         type="button"
                         onClick={() => attachmentInputRef.current?.click()}
-                        className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#D8E3F0] bg-[#F8FAFC] px-4 text-sm font-semibold text-[#334155]"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#D8E3F0] bg-[#F8FAFC] px-4 text-sm font-semibold text-[#334155]"
                       >
                         <MaterialSymbol name="description" size={18} color="currentColor" />
                         {visibleAttachmentName ? 'Заменить файл' : 'Выбрать файл'}
@@ -918,7 +912,7 @@ export default function ProfileExperienceSection({
                               attachmentInputRef.current.value = ''
                             }
                           }}
-                          className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#F3D0D0] bg-[#FFF6F6] px-4 text-sm font-semibold text-[#B42318]"
+                          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#F3D0D0] bg-[#FFF6F6] px-4 text-sm font-semibold text-[#B42318]"
                         >
                           <MaterialSymbol name="delete" size={18} color="currentColor" />
                           Убрать
@@ -929,7 +923,7 @@ export default function ProfileExperienceSection({
                           href={visibleAttachmentUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#D8E3F0] bg-white px-4 text-sm font-semibold text-[#1D4ED8]"
+                          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#D8E3F0] bg-white px-4 text-sm font-semibold text-[#1D4ED8]"
                         >
                           <MaterialSymbol name="open_in_new" size={18} color="currentColor" />
                           Открыть
@@ -993,7 +987,7 @@ export default function ProfileExperienceSection({
             />
           )}
         </div>
-      </CardShell>
+      </div>
 
       <AppConfirmDialog
         open={Boolean(confirmDeleteEducation)}

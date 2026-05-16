@@ -150,7 +150,7 @@ export default function ProfileUserCard({
   ) : null
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-[#DDE3EE] bg-white shadow-sm">
+    <section className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
       <input
         ref={avatarInputRef}
         type="file"
@@ -159,8 +159,9 @@ export default function ProfileUserCard({
         onChange={handleAvatarFileChange}
       />
 
-      <div className="relative h-18 bg-gradient-to-r from-[#1E88E5] to-[#4FA8EE]">
-        <div className="absolute -bottom-9 left-5">
+      <div className="relative h-24 bg-[linear-gradient(135deg,#3B82F6_0%,#60A5FA_45%,#93C5FD_100%)]">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(255,255,255,0.35),transparent_45%),radial-gradient(circle_at_80%_0%,rgba(255,255,255,0.2),transparent_40%)]" />
+        <div className="absolute -bottom-10 left-5">
           <div
             role="button"
             tabIndex={0}
@@ -171,7 +172,7 @@ export default function ProfileUserCard({
                 handleOpenAvatarPreview()
               }
             }}
-            className={`relative block rounded-2xl border-4 border-white bg-white shadow-md transition hover:shadow-lg ${
+            className={`relative block rounded-2xl border-[3px] border-white bg-white shadow-[0_8px_24px_rgba(15,23,42,0.12)] transition hover:shadow-lg ${
               isAvatarSaving ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
             }`}
             aria-label="Изменить фото профиля"
@@ -181,11 +182,11 @@ export default function ProfileUserCard({
               <img
                 src={user.avatarUrl}
                 alt={user.fullName || user.username}
-                className="h-18 w-18 rounded-xl object-cover"
+                className="h-20 w-20 rounded-xl object-cover"
                 onError={() => setAvatarBroken(true)}
               />
             ) : (
-              <GradientAvatar initials={initials} size={72} seed={0} borderRadius="12px" />
+              <GradientAvatar initials={initials} size={80} seed={0} borderRadius="12px" />
             )}
             <button
               type="button"
@@ -202,17 +203,17 @@ export default function ProfileUserCard({
         </div>
       </div>
 
-      <div className="px-5 pb-5 pt-11">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="px-5 pb-5 pt-12">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-[22px] font-bold tracking-tight text-[#0A1628]">{user.fullName || user.username}</h2>
-            <div className="mt-0.5 flex flex-col gap-0.5">
-              <p className="text-sm font-medium text-[#4E6485]">@{user.username}</p>
-              <p className="truncate text-xs text-[#8497B4]">{user.email}</p>
-            </div>
+            <h2 className="truncate text-[18px] font-semibold text-[#111827]">{user.fullName || user.username}</h2>
+            <p className="mt-0.5 text-[13px] font-medium text-[#6B7280]">@{user.username}</p>
+            <p className="truncate text-[12px] text-[#9CA3AF]">{user.email}</p>
           </div>
-          <div className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${statusTone[statusValue]}`}>
-            <span className={`h-1.5 w-1.5 rounded-full animate-pulse ${statusValue === 'online' ? 'bg-[#059669]' : (statusValue === 'offline' ? 'bg-[#64748B]' : (statusValue === 'sick' ? 'bg-[#D97706]' : 'bg-[#2563EB]'))}`} />
+          <div className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${statusTone[statusValue]}`}>
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${statusValue === 'online' ? 'bg-[#059669]' : statusValue === 'offline' ? 'bg-[#9CA3AF]' : statusValue === 'sick' ? 'bg-[#D97706]' : 'bg-[#2563EB]'}`}
+            />
             {statusLabel[statusValue]}
           </div>
         </div>
@@ -273,51 +274,57 @@ export default function ProfileUserCard({
           </div>
         )}
 
-        <div className="mt-5 border-t border-[#EAEFF8] pt-5">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-[#64748B]">Текущий статус</p>
+        <div className="mt-5 border-t border-[#F3F4F6] pt-5">
+          <p className="text-[11px] font-medium uppercase tracking-wide text-[#9CA3AF]">Текущий статус</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {availabilityStatuses.map((status) => {
               const active = statusValue === status
+              const inactiveClass =
+                status === 'sick'
+                  ? 'border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]'
+                  : status === 'vacation'
+                    ? 'border-[#BFDBFE] bg-white text-[#2563EB]'
+                    : 'border-[#E5E7EB] bg-white text-[#6B7280]'
+
               return (
                 <button
                   key={status}
                   type="button"
                   onClick={() => onSelectStatusWrapper(status)}
                   disabled={isStatusSaving}
-                  className={`flex items-center gap-1.5 rounded-full border border-[#DDE3EE] px-3 py-1.5 text-xs font-medium transition-all ${
-                    active 
-                      ? 'bg-[#1E88E5] text-white border-[#1E88E5] shadow-sm'
-                      : 'bg-white text-[#475569] hover:border-[#1E88E5]/35 hover:bg-[#F8FBFF]'
-                  }`}
+                  className={[
+                    'rounded-full border px-3 py-1.5 text-[12px] font-medium transition',
+                    active ? 'border-[#2563EB] bg-[#2563EB] text-white shadow-sm' : inactiveClass,
+                  ].join(' ')}
                 >
-                  <span className={`h-1.5 w-1.5 rounded-full shadow-sm ${active ? 'bg-white' : (status === 'online' ? 'bg-[#10B981]' : (status === 'offline' ? 'bg-[#64748B]' : (status === 'sick' ? 'bg-[#F59E0B]' : 'bg-[#3B82F6]')))}`} />
                   {statusLabel[status]}
                 </button>
               )
             })}
           </div>
-          {statusError && <p className="mt-2 text-xs font-medium text-[#DC2626]">{statusError}</p>}
+          {statusError ? <p className="mt-2 text-xs font-medium text-[#DC2626]">{statusError}</p> : null}
         </div>
 
-        <div className="mt-5 space-y-3 rounded-xl bg-[#F8FBFF] p-4 ring-1 ring-[#EAEFF8]">
-          <div className="flex items-center justify-between gap-3 text-xs">
-            <span className="font-medium text-[#64748B]">ИИН</span>
-            <span className="font-bold text-[#1E293B]">{user.iin || '-'}</span>
-          </div>
-          <div className="flex items-center justify-between gap-3 text-xs">
-            <span className="font-medium text-[#64748B]">Регистрация</span>
-            <span className="font-bold text-[#1E293B]">{toReadableDate(user.createdAt)}</span>
-          </div>
-          <div className="flex items-center justify-between gap-3 text-xs">
-            <span className="font-medium text-[#64748B]">Последний вход</span>
-            <span className="font-bold text-[#1E293B]">{toReadableDate(user.lastLoginAt)}</span>
-          </div>
-          <div className="flex items-center justify-between gap-3 text-xs">
-            <span className="font-medium text-[#64748B]">Статус аккаунта</span>
-            <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ${user.isActive ? 'text-[#059669]' : 'text-[#DC2626]'}`}>
-              {user.isActive ? 'Активен' : 'Отключен'}
-            </span>
-          </div>
+        <div className="mt-5 space-y-3">
+          {[
+            { icon: 'badge', label: 'ИИН', value: user.iin || '-' },
+            { icon: 'calendar_today', label: 'Регистрация', value: toReadableDate(user.createdAt) },
+            { icon: 'login', label: 'Последний вход', value: toReadableDate(user.lastLoginAt) },
+            {
+              icon: 'person',
+              label: 'Статус аккаунта',
+              value: user.isActive ? 'Активен' : 'Отключен',
+              valueClass: user.isActive ? 'text-[#059669]' : 'text-[#DC2626]',
+            },
+          ].map((row) => (
+            <div key={row.label} className="flex items-center justify-between gap-3 text-[12px]">
+              <span className="inline-flex items-center gap-2 font-medium text-[#6B7280]">
+                <MaterialSymbol name={row.icon} size={15} color="#9CA3AF" />
+                {row.label}
+              </span>
+              <span className={`font-medium text-[#111827] ${row.valueClass ?? ''}`}>{row.value}</span>
+            </div>
+          ))}
         </div>
       </div>
 

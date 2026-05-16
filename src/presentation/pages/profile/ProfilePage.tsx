@@ -14,11 +14,10 @@ import CardShell from '../../../shared/ui/CardShell'
 import MaterialSymbol from '../../../shared/ui/MaterialSymbol'
 import { getErrorMessage } from '../../../shared/utils/getErrorMessage'
 import { dispatchProfileUpdated } from '../../../shared/auth/authSessionEvents'
+import ProfileAnalyticsSection from '../../components/profile/ProfileAnalyticsSection'
 import ProfileExperienceSection from '../../components/profile/ProfileExperienceSection'
 import ProfileSettingsSection from '../../components/profile/ProfileSettingsSection'
 import ProfileSkeletons from '../../components/profile/ProfileSkeletons'
-import ProfileSkillsSection from '../../components/profile/ProfileSkillsSection'
-import ProfileStatsCard from '../../components/profile/ProfileStatsCard'
 import ProfileUserCard from '../../components/profile/ProfileUserCard'
 import { createProfileController } from '../../profile/createProfileController'
 import type { CurrentProfileViewModel, ProfilePageViewModel } from '../../view-models/ProfileViewModel'
@@ -108,6 +107,7 @@ export default function ProfilePage() {
   const [statusValue, setStatusValue] = useState<AvailabilityStatus>('online')
   const [oldPasswordValue, setOldPasswordValue] = useState('')
   const [newPasswordValue, setNewPasswordValue] = useState('')
+  const [confirmPasswordValue, setConfirmPasswordValue] = useState('')
   const [backupPasswordValue, setBackupPasswordValue] = useState('')
   const [mustChangePasswordNotice, setMustChangePasswordNotice] = useState(() => {
     const fromState = (location.state as { mustChangePassword?: boolean })?.mustChangePassword
@@ -320,6 +320,11 @@ export default function ProfilePage() {
       return
     }
 
+    if (customOld === undefined && customNew === undefined && newPass !== confirmPasswordValue) {
+      setPasswordError('Новый пароль и подтверждение не совпадают.')
+      return
+    }
+
     setIsPasswordSaving(true)
     try {
       const result = await profileSettingsController.changePassword(oldPass, newPass)
@@ -331,7 +336,10 @@ export default function ProfilePage() {
       setMustChangePasswordNotice(false)
 
       if (!customOld) setOldPasswordValue('')
-      if (!customNew) setNewPasswordValue('')
+      if (!customNew) {
+        setNewPasswordValue('')
+        setConfirmPasswordValue('')
+      }
 
       if (!result.backupRotated) {
         setToastWarning(
@@ -356,7 +364,7 @@ export default function ProfilePage() {
     } finally {
       setIsPasswordSaving(false)
     }
-  }, [handleSessionExpired, newPasswordValue, oldPasswordValue, profileSettingsController, sessionStore])
+  }, [confirmPasswordValue, handleSessionExpired, newPasswordValue, oldPasswordValue, profileSettingsController, sessionStore])
 
   const handleBackupSyncSubmit = useCallback(async () => {
     setBackupSyncError('')
@@ -569,19 +577,21 @@ export default function ProfilePage() {
   const hasFullError = !viewModel.user && !viewModel.stats && (userError || statsError)
 
   return (
-    <main className="min-h-0 flex-1 overflow-y-auto bg-[#F2F5FA]" style={{ fontFamily: '"Roboto", Arial, sans-serif' }}>
+    <main className="min-h-0 flex-1 overflow-y-auto bg-[#F8F9FA]">
       <div className="mx-auto w-full max-w-[1360px] px-4 py-6 sm:px-6 xl:px-8">
-        <header className="mb-6 overflow-hidden rounded-3xl border border-[#DDE3EE] bg-gradient-to-r from-[#FFFFFF] via-[#FFFFFF] to-[#F4F8FF] p-6 shadow-sm">
-          <div className="flex flex-wrap items-start justify-between gap-5">
-            <div className="flex flex-col gap-2">
-              <nav className="flex items-center gap-2 text-xs font-semibold text-[#8497B4]">
+        <header className="mb-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <nav className="mb-2 flex items-center gap-1.5 text-[12px] text-[#9CA3AF]">
                 <span>Личный кабинет</span>
                 <MaterialSymbol name="chevron_right" size={14} color="currentColor" />
-                <span className="text-[#1E88E5]">Профиль</span>
+                <span className="font-medium text-[#2563EB]">Профиль</span>
               </nav>
-              <h1 className="text-[34px] font-bold tracking-tight text-[#0A1628]">Профессиональный профиль</h1>
-              <p className="max-w-2xl text-sm text-[#4E6485] sm:text-base">
-                Управляйте личными данными, достижениями, рейтингом и безопасностью аккаунта в едином структурированном пространстве.
+              <h1 className="text-[28px] font-semibold tracking-[-0.02em] text-[#111827] sm:text-[32px]">
+                Профессиональный профиль
+              </h1>
+              <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-[#6B7280]">
+                Управляйте личными данными, достижениями, рейтингом и безопасностью аккаунта в едином пространстве.
               </p>
               {viewModel.hrProfile ? (
                 <div className="mt-1 inline-flex w-fit items-center gap-2 rounded-full border border-[#BFE4C7] bg-[#EAF8EE] px-3 py-1 text-[11px] font-semibold text-[#1E7A34]">
@@ -594,7 +604,7 @@ export default function ProfilePage() {
               type="button"
               disabled={isLoading || isRefreshing}
               onClick={() => void loadPage(true)}
-              className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#DDE3EE] bg-white px-5 text-sm font-semibold text-[#374C6B] shadow-sm transition-all hover:bg-[#F8FBFF] hover:shadow-md active:scale-95 disabled:opacity-50"
+              className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#E5E7EB] bg-white px-4 text-[13px] font-medium text-[#374151] transition hover:bg-[#F9FAFB] disabled:opacity-50"
             >
               <MaterialSymbol name="refresh" size={18} color="currentColor" />
               {isRefreshing ? 'Обновление...' : 'Обновить данные'}
@@ -685,20 +695,12 @@ export default function ProfilePage() {
 
               {viewModel.stats ? (
                 <>
-                  <section className="rounded-2xl border border-[#E0E8F4] bg-white px-5 py-3 shadow-sm">
-                    <div className="flex items-center gap-2 text-sm font-bold text-[#0A1628]">
-                      <MaterialSymbol name="analytics" size={17} color="#1E88E5" />
-                      Аналитика и оценка профиля
+                  <ProfileAnalyticsSection stats={viewModel.stats} />
+                  <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                    <div className="mb-5 flex items-center gap-2">
+                      <MaterialSymbol name="school" size={18} color="#2563EB" />
+                      <h3 className="text-[15px] font-semibold text-[#111827]">Опыт, образование и подтверждения</h3>
                     </div>
-                  </section>
-                  <ProfileStatsCard stats={viewModel.stats} />
-                  <ProfileSkillsSection stats={viewModel.stats} />
-                  <section className="rounded-2xl border border-[#E0E8F4] bg-white px-5 py-3 shadow-sm">
-                    <div className="flex items-center gap-2 text-sm font-bold text-[#0A1628]">
-                      <MaterialSymbol name="school" size={17} color="#1E88E5" />
-                      Опыт, образование и подтверждения
-                    </div>
-                  </section>
                   {viewModel.sections ? (
                     <ProfileExperienceSection
                       educations={viewModel.sections.educations}
@@ -727,10 +729,11 @@ export default function ProfilePage() {
                       }}
                     />
                   ) : sectionsError ? (
-                    <CardShell className="border-[#F4C8C8] bg-[#FFF6F6] p-4 text-sm text-[#C53030]">
+                    <CardShell className="border-[#FECACA] bg-[#FEF2F2] p-4 text-sm text-[#DC2626]">
                       {sectionsError}
                     </CardShell>
                   ) : null}
+                  </section>
                 </>
               ) : (
                 <CardShell className="border-[#F4C8C8] bg-[#FFF6F6] p-4 text-sm text-[#C53030]">
@@ -744,15 +747,10 @@ export default function ProfilePage() {
                 </CardShell>
               ) : (
                 <>
-                  <section className="rounded-2xl border border-[#E0E8F4] bg-white px-5 py-3 shadow-sm">
-                    <div className="flex items-center gap-2 text-sm font-bold text-[#0A1628]">
-                      <MaterialSymbol name="lock" size={17} color="#1E88E5" />
-                      Безопасность и доступ
-                    </div>
-                  </section>
                   <ProfileSettingsSection
                     oldPasswordValue={oldPasswordValue}
                     newPasswordValue={newPasswordValue}
+                    confirmPasswordValue={confirmPasswordValue}
                     backupPasswordValue={backupPasswordValue}
                     passwordError={passwordError}
                     backupSyncError={backupSyncError}
@@ -765,6 +763,10 @@ export default function ProfilePage() {
                     onNewPasswordChange={(value) => {
                       setPasswordError('')
                       setNewPasswordValue(value)
+                    }}
+                    onConfirmPasswordChange={(value) => {
+                      setPasswordError('')
+                      setConfirmPasswordValue(value)
                     }}
                     onBackupPasswordChange={(value) => {
                       setBackupSyncError('')

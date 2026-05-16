@@ -68,73 +68,100 @@ export default function BoardToolsMenu({
   return (
     <div
       ref={menuRef}
-      className="absolute right-0 top-full z-[520] mt-2 w-64 origin-top-right flex flex-col overflow-y-auto rounded-2xl border border-[#EFE0D5] bg-[#FDF5F0] shadow-2xl animate-in fade-in zoom-in duration-200 max-h-[60vh] pb-2 custom-scrollbar overscroll-contain"
+      className="custom-scrollbar absolute right-0 top-full z-[520] mt-2 flex max-h-[min(60vh,520px)] w-60 origin-top-right flex-col overflow-y-auto overscroll-contain rounded-xl border border-[#E5E7EB] bg-white py-1 shadow-[0_8px_30px_rgba(15,23,42,0.10)] animate-in fade-in zoom-in duration-150"
     >
       <MenuItem icon="group" label="Участники" onClick={() => { onOpenMembers(); onClose(); }} />
       <Divider />
       <MenuItem icon="analytics" label="Статистика" onClick={() => { onOpenStats(); onClose(); }} />
       <Divider />
       <MenuItem icon="add" label="Создать доску" onClick={() => { onOpenCreateBoard(); onClose(); }} />
-      {canModifyBoard && (
+      {canModifyBoard ? (
         <>
           <Divider />
-          <MenuItem icon="add_circle" label="Создать Колонку" onClick={() => { onOpenCreateColumn(); onClose(); }} />
+          <MenuItem icon="add_circle" label="Создать колонку" onClick={() => { onOpenCreateColumn(); onClose(); }} />
           <Divider />
-          <MenuItem icon="timer" label="Создать Спринт" onClick={() => { onOpenCreateSprint(); onClose(); }} />
+          <MenuItem icon="timer" label="Создать спринт" onClick={() => { onOpenCreateSprint(); onClose(); }} />
           <Divider />
-          <MenuItem icon="delete_sweep" label="Удалить выбранный спринт" onClick={() => { onOpenDeleteSprint(); onClose(); }} danger disabled={!canDeleteSprint} />
+          <MenuItem
+            icon="error"
+            label="Удалить выбранный спринт"
+            onClick={() => { onOpenDeleteSprint(); onClose(); }}
+            danger
+            disabled={!canDeleteSprint}
+          />
           <Divider />
-          <MenuItem icon="auto_awesome" label="Создать с Alem AI" onClick={() => { onOpenAlemAI(); onClose(); }} isAI />
+          <MenuItem
+            icon="auto_awesome"
+            label="Создать с Alem AI"
+            onClick={() => { onOpenAlemAI(); onClose(); }}
+            accent="ai"
+          />
           <Divider />
           <MenuItem icon="label" label="Метки" onClick={() => { onOpenLabels(); onClose(); }} />
         </>
-      )}
-      {isOwner && (
+      ) : null}
+      {isOwner ? (
         <>
           <Divider />
-          <MenuItem icon="image" label="Настройка Фона" onClick={() => { onOpenBackground(); onClose(); }} />
+          <MenuItem icon="image" label="Настройка фона" onClick={() => { onOpenBackground(); onClose(); }} />
           <Divider />
           <MenuItem icon="edit" label="Редактировать доску" onClick={() => { onOpenEditBoard(); onClose(); }} />
           <Divider />
           <MenuItem icon="delete" label="Удалить доску" onClick={() => { onOpenDeleteBoard(); onClose(); }} danger />
         </>
-      )}
+      ) : null}
     </div>
   )
 }
+
+type MenuItemAccent = 'default' | 'ai' | 'danger'
 
 function MenuItem({
   icon,
   label,
   onClick,
-  isAI = false,
+  accent = 'default',
   danger = false,
   disabled = false,
 }: {
   icon: string
   label: string
   onClick: () => void
-  isAI?: boolean
+  accent?: MenuItemAccent
   danger?: boolean
   disabled?: boolean
 }) {
+  const resolvedAccent: MenuItemAccent = danger ? 'danger' : accent
+
+  const iconWrapClass = {
+    default: 'bg-[#F3F4F6] text-[#4B5563]',
+    ai: 'bg-[#EEF2FF] text-[#6366F1]',
+    danger: 'bg-[#FEF2F2] text-[#DC2626]',
+  }[resolvedAccent]
+
+  const labelClass = {
+    default: 'text-[#374151]',
+    ai: 'text-[#4F46E5]',
+    danger: 'text-[#DC2626]',
+  }[resolvedAccent]
+
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="group flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-[#F3E6DA] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+      className="group flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition hover:bg-[#F9FAFB] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent"
     >
-      <div className={`flex h-8 w-8 items-center justify-center rounded-lg ${isAI ? 'bg-gradient-to-br from-[#FF9D66] to-[#FF5E62] text-white' : danger ? 'bg-red-50 text-red-600' : 'text-[#374C6B]'}`}>
-        <MaterialSymbol name={icon} size={20} color="currentColor" />
-      </div>
-      <span className={`text-sm font-semibold ${isAI ? 'bg-gradient-to-r from-[#FF9D66] to-[#FF5E62] bg-clip-text text-transparent' : danger ? 'text-red-600' : 'text-[#0A1628]'}`}>
-        {label}
+      <span
+        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md ${iconWrapClass}`}
+      >
+        <MaterialSymbol name={icon} size={18} color="currentColor" />
       </span>
+      <span className={`text-[13px] font-normal leading-snug ${labelClass}`}>{label}</span>
     </button>
   )
 }
 
 function Divider() {
-  return <div className="h-px bg-[#EFE0D5]" />
+  return <div className="mx-3 h-px bg-[#F3F4F6]" />
 }

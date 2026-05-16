@@ -22,6 +22,7 @@ import AiTaskAssistModal from '../../components/board/AiTaskAssistModal'
 import TaskDetailModal from '../../components/board/TaskDetailModal'
 import BoardPickerGrid from '../../components/board/BoardPickerGrid'
 import BoardToolsMenu from '../../components/board/BoardToolsMenu'
+import { KANBAN_PAGE_BG } from '../../components/board/kanbanTheme'
 import BoardStatsDashboard from '../../components/board/BoardStatsDashboard'
 import MultiBoardStatsModal from '../../components/board/MultiBoardStatsModal'
 import MultiBoardStatsSection from '../../components/board/MultiBoardStatsSection'
@@ -1216,7 +1217,13 @@ export default function BoardPage() {
     }
   }
   const boardSurfaceStyle = useMemo<CSSProperties | undefined>(() => {
-    if (!boardDetails?.background || !isBoardOwner) return undefined
+    if (boardView === 'kanban' && !boardDetails?.background) {
+      return { backgroundColor: KANBAN_PAGE_BG }
+    }
+
+    if (!boardDetails?.background || !isBoardOwner) {
+      return boardView === 'kanban' ? { backgroundColor: KANBAN_PAGE_BG } : undefined
+    }
 
     const mode = (boardDetails.background.mode || '').toLowerCase()
     const isPresetMode = mode.includes('preset') || mode.includes('color')
@@ -1247,7 +1254,7 @@ export default function BoardPage() {
     }
 
     return undefined
-  }, [boardDetails, isBoardOwner, resolvedBackgroundImageUrl])
+  }, [boardView, boardDetails, isBoardOwner, resolvedBackgroundImageUrl])
 
 
   const handleUpdateBoard = async () => {
@@ -1418,14 +1425,20 @@ export default function BoardPage() {
   return (
     <main
       ref={mainContainerRef}
-      className={`custom-scrollbar min-h-0 flex-1 flex flex-col ${boardView === 'kanban' ? 'overflow-hidden' : 'overflow-y-auto'} bg-white`}
+      className={`custom-scrollbar min-h-0 flex-1 flex flex-col ${boardView === 'kanban' ? 'overflow-hidden' : 'overflow-y-auto'} ${boardView === 'kanban' ? '' : 'bg-white'}`}
       style={boardSurfaceStyle}
     >
 
-      <div className="flex min-h-0 flex-1 w-full flex-col px-4 py-6 md:px-6 lg:px-8 lg:py-8">
+      <div className={`flex min-h-0 flex-1 w-full flex-col ${boardView === 'kanban' ? 'px-4 py-5 md:px-8 md:py-6' : 'px-4 py-6 md:px-6 lg:px-8 lg:py-8'}`}>
       {/* Sticky Toolbar */}
       {(boardView === 'kanban' || boards.length === 0) && (
-        <div className="relative z-[460] isolate flex shrink-0 items-center gap-2 rounded-2xl border border-[#DDE3EE] bg-white/95 px-4 py-2.5 shadow-[0_2px_8px_rgba(10,22,40,0.10)] backdrop-blur-md md:px-5">
+        <div
+          className={
+            boardView === 'kanban'
+              ? 'relative z-[460] isolate mb-1 flex shrink-0 flex-wrap items-center gap-3'
+              : 'relative z-[460] isolate flex shrink-0 items-center gap-2 rounded-2xl border border-[#DDE3EE] bg-white/95 px-4 py-2.5 shadow-[0_2px_8px_rgba(10,22,40,0.10)] backdrop-blur-md md:px-5'
+          }
+        >
           {boards.length > 0 ? (
             <>
               {boardView === 'kanban' ? (
@@ -1433,13 +1446,14 @@ export default function BoardPage() {
                   type="button"
                   onClick={openBoardPicker}
                   aria-label="К списку AlemBoard"
-                  className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-[#DDE3EE] bg-white px-2.5 text-[12px] font-semibold text-[#374C6B] transition hover:border-[#1E88E5] hover:text-[#1E88E5] md:px-3"
+                  className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-[#E5E7EB] bg-white px-3 text-[13px] font-normal text-[#4B5563] transition hover:bg-[#FAFAFA] md:px-3.5"
                 >
                   <MaterialSymbol name="arrow_back" size={18} color="currentColor" />
                   <span className="hidden sm:inline">AlemBoard</span>
                 </button>
               ) : null}
               <BoardFilters
+                appearance={boardView === 'kanban' ? 'modern' : 'classic'}
                 boards={boards}
                 users={boardMembersAsUsers}
                 selectedBoardId={selectedBoardId}
@@ -1467,6 +1481,21 @@ export default function BoardPage() {
                 isRefreshing={isRefreshing}
                 onRefresh={() => { void handleRefresh() }}
               />
+              {boardView === 'kanban' && currentUserRole !== 'member' ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const firstColumn = filteredColumns[0] ?? boardDetails?.columns[0]
+                    if (!firstColumn) return
+                    setCreateTaskColumnId(firstColumn.id)
+                    setShowCreateTaskModal(true)
+                  }}
+                  className="ml-auto inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[#1A1C23] px-4 text-[13px] font-medium text-white transition hover:bg-[#0F1117]"
+                >
+                  <MaterialSymbol name="add" size={18} color="#fff" />
+                  <span className="hidden sm:inline">Новая задача</span>
+                </button>
+              ) : null}
             </>
           ) : (
             <BoardHeader
@@ -1484,11 +1513,13 @@ export default function BoardPage() {
               <button
                 type="button"
                 onClick={() => setShowToolsMenu((prev) => !prev)}
-                className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition ${
+                className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E5E7EB] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition ${
                   showToolsMenu
-                    ? 'border-[#1E88E5] bg-[#EBF4FE] text-[#1E88E5]'
-                    : 'border-[#DDE3EE] bg-white text-[#374C6B] hover:border-[#1E88E5] hover:text-[#1E88E5]'
-                }`}
+                    ? 'text-[#00897B] ring-2 ring-[#B2DFDB]'
+                    : 'text-[#455A64] hover:shadow-[0_4px_12px_rgba(15,23,42,0.08)]'
+                } ${boardView !== 'kanban' ? '!h-8 !w-8 !rounded-lg !border-[#DDE3EE] !shadow-none' : ''} ${
+                  boardView !== 'kanban' && showToolsMenu ? '!border-[#1E88E5] !bg-[#EBF4FE] !text-[#1E88E5] !ring-0' : ''
+                } ${boardView !== 'kanban' && !showToolsMenu ? 'hover:!border-[#1E88E5] hover:!text-[#1E88E5]' : ''}`}
               >
                 <MaterialSymbol name="more_vert" size={20} color="currentColor" />
               </button>
@@ -1586,19 +1617,20 @@ export default function BoardPage() {
         {!contentIsLoading && boardView === 'kanban' && boardDetails && filteredColumns.length > 0 ? (
           <section 
             ref={columnsScrollRef}
-            className="flex min-h-0 flex-1 flex-col gap-4 overflow-x-auto pb-5 [scrollbar-color:#C8D5E8_transparent] [scrollbar-width:thin] md:flex-row md:items-stretch md:pb-6 md:snap-x md:snap-mandatory"
+            className="flex min-h-0 flex-1 flex-col gap-4 overflow-x-auto pb-2 [scrollbar-color:rgba(0,0,0,0.12)_transparent] [scrollbar-width:thin] md:flex-row md:items-stretch md:gap-5 md:pb-4 md:snap-x md:snap-mandatory"
           >
 
-            {filteredColumns.map((column) => (
+            {filteredColumns.map((column, columnIndex) => (
               <div
                 key={column.id}
                 ref={(node) => {
                   setColumnCardRef(column.id, node)
                 }}
-                className="h-full w-full transition-transform duration-200 ease-out md:w-auto md:snap-start"
+                className="flex h-full min-h-0 w-full transition-transform duration-200 ease-out md:h-full md:max-h-full md:w-auto md:snap-start"
               >
                 <BoardColumnCard
                   column={column}
+                  columnIndex={columnIndex}
                   assigneeNamesById={knownUsersById}
                   activeDragColumnId={dragColumnId}
                   columnDropTargetId={columnDropTargetId}
@@ -1673,7 +1705,7 @@ export default function BoardPage() {
                     setColumnPromptValue('')
                     setColumnPromptKey('TODO')
                   }}
-                  className="flex h-12 w-full items-center justify-center rounded-2xl border-2 border-dashed border-[#DFE7F2] bg-white/50 text-sm font-bold text-[#8497B4] transition-all hover:border-[#1E88E5] hover:bg-white hover:text-[#1E88E5] hover:shadow-md active:scale-[0.98]"
+                  className="flex h-12 w-full items-center justify-center rounded-2xl border-2 border-dashed border-[#D1D5DB] bg-[#F4F4F5]/80 text-sm font-semibold text-[#9CA3AF] transition-all hover:border-[#9CA3AF] hover:bg-white hover:text-[#6B7280] active:scale-[0.98]"
                 >
                   <span className="inline-flex items-center gap-2">
                     <MaterialSymbol name="add_circle" size={20} color="currentColor" />

@@ -29,6 +29,7 @@ interface BoardFiltersProps {
   totalTasks?: number
   isRefreshing?: boolean
   onRefresh?: () => void
+  appearance?: 'classic' | 'modern'
 }
 
 type FilterChipProps = {
@@ -88,7 +89,13 @@ export default function BoardFilters({
   totalTasks = 0,
   isRefreshing = false,
   onRefresh,
+  appearance = 'classic',
 }: BoardFiltersProps) {
+  const isModern = appearance === 'modern'
+  const pillBtn =
+    'inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-white px-3.5 text-[13px] font-normal text-[#4B5563] shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:border-[#D1D5DB]'
+  const pillBtnActive =
+    'inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#D1D5DB] bg-white px-3.5 text-[13px] font-medium text-[#374151] shadow-[0_1px_2px_rgba(15,23,42,0.04)]'
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [desktopFilterOpen, setDesktopFilterOpen] = useState(false)
   const desktopFilterRef = useRef<HTMLDivElement | null>(null)
@@ -155,10 +162,10 @@ export default function BoardFilters({
   return (
     <>
       {/* ── Desktop toolbar ─────────────────────────────────────────── */}
-      <div className="flex min-w-0 flex-1 items-center gap-2">
+      <div className={`flex min-w-0 items-center ${isModern ? 'min-w-0 flex-1 gap-3' : 'flex-1 gap-2'}`}>
 
         {/* Board name breadcrumb */}
-        <div className="hidden shrink-0 items-center gap-2 sm:flex">
+        <div className={`hidden shrink-0 items-center gap-2 sm:flex ${isModern ? '!hidden' : ''}`}>
           <div className="flex h-7 items-center gap-1.5 rounded-lg bg-[#F0F4FA] px-2.5">
             <MaterialSymbol name="view_kanban" size={14} color="#1E88E5" />
             <span className="max-w-[140px] truncate text-xs font-semibold text-[#0A1628]">{boardName}</span>
@@ -166,10 +173,10 @@ export default function BoardFilters({
           </div>
         </div>
 
-        <div className="hidden h-4 w-px bg-[#DDE3EE] sm:block" />
+        <div className={`hidden h-4 w-px bg-[#DDE3EE] sm:block ${isModern ? '!hidden' : ''}`} />
 
         {/* Board selector */}
-        <div className="hidden lg:block">
+        <div className={`hidden lg:block ${isModern ? '!hidden' : ''}`}>
           <FilterSection label="Выбор доски" active={false}>
             <AppSelect
               value={selectedBoardId}
@@ -185,28 +192,48 @@ export default function BoardFilters({
         </div>
 
         {/* Sprint chip */}
-        <div className="hidden lg:block">
-          <FilterSection label="Выбор спринта" active={Boolean(selectedSprintId)}>
-            <AppSelect
-              value={selectedSprintId}
-              options={[{ value: '', label: 'Все спринты' }, ...sprintOptions.map((s) => ({ value: s.id, label: s.name }))]}
-              onChange={onSprintChange}
-              ariaLabel="Спринт"
-              buttonClassName="!h-8 !rounded-lg !border-0 !bg-transparent !px-2 !text-xs !font-medium !text-[#374C6B] hover:!text-[#1E88E5] min-w-[90px]"
-            />
-          </FilterSection>
+        <div className={`${isModern ? 'order-2 hidden md:block' : 'hidden lg:block'}`}>
+          {isModern ? (
+            <div className={selectedSprintId ? pillBtnActive : pillBtn}>
+              <span className="font-normal text-[#9CA3AF]">Сортировка:</span>
+              <AppSelect
+                value={selectedSprintId}
+                options={[{ value: '', label: 'Этап' }, ...sprintOptions.map((s) => ({ value: s.id, label: s.name }))]}
+                onChange={onSprintChange}
+                ariaLabel="Спринт"
+                buttonClassName="!h-8 !min-w-0 !rounded-full !border-0 !bg-transparent !px-1 !text-[13px] !font-normal !text-[#374151] hover:!text-[#111827]"
+              />
+              <MaterialSymbol name="expand_more" size={18} color="#90A4AE" />
+            </div>
+          ) : (
+            <FilterSection label="Выбор спринта" active={Boolean(selectedSprintId)}>
+              <AppSelect
+                value={selectedSprintId}
+                options={[{ value: '', label: 'Все спринты' }, ...sprintOptions.map((s) => ({ value: s.id, label: s.name }))]}
+                onChange={onSprintChange}
+                ariaLabel="Спринт"
+                buttonClassName="!h-8 !rounded-lg !border-0 !bg-transparent !px-2 !text-xs !font-medium !text-[#374C6B] hover:!text-[#1E88E5] min-w-[90px]"
+              />
+            </FilterSection>
+          )}
         </div>
 
         {/* Jira-like filter dropdown */}
-        <div className="relative hidden lg:block" ref={desktopFilterRef}>
+        <div className={`relative ${isModern ? 'order-3 hidden sm:block' : 'hidden lg:block'}`} ref={desktopFilterRef}>
           <button
             type="button"
             onClick={() => setDesktopFilterOpen((prev) => !prev)}
-            className={`relative inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition ${
-              compactFiltersCount > 0
-                ? 'border-[#1E88E5] bg-[#EBF4FE] text-[#1E88E5]'
-                : 'border-[#DDE3EE] bg-white text-[#374C6B] hover:border-[#1E88E5] hover:text-[#1E88E5]'
-            }`}
+            className={
+              isModern
+                ? compactFiltersCount > 0
+                  ? pillBtnActive
+                  : pillBtn
+                : `relative inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition ${
+                    compactFiltersCount > 0
+                      ? 'border-[#1E88E5] bg-[#EBF4FE] text-[#1E88E5]'
+                      : 'border-[#DDE3EE] bg-white text-[#374C6B] hover:border-[#1E88E5] hover:text-[#1E88E5]'
+                  }`
+            }
           >
             <MaterialSymbol name="filter_list" size={14} color="currentColor" />
             Фильтр
@@ -306,13 +333,19 @@ export default function BoardFilters({
         </div>
 
         {/* Search — always visible */}
-        <div className="flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-lg border border-[#DDE3EE] bg-white px-2.5 transition focus-within:border-[#1E88E5] focus-within:shadow-[0_0_0_2px_rgba(30,136,229,0.12)]">
-          <MaterialSymbol name="search" size={14} color="#8497B4" />
+        <div
+          className={
+            isModern
+              ? 'order-1 flex h-9 min-w-0 max-w-md flex-1 items-center gap-2 rounded-lg border border-[#E5E7EB] bg-white px-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition focus-within:border-[#D1D5DB]'
+              : 'flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-lg border border-[#DDE3EE] bg-white px-2.5 transition focus-within:border-[#1E88E5] focus-within:shadow-[0_0_0_2px_rgba(30,136,229,0.12)]'
+          }
+        >
+          <MaterialSymbol name="search" size={isModern ? 18 : 14} color="#90A4AE" />
           <input
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Поиск задач..."
-            className="h-full w-full min-w-0 border-none bg-transparent text-xs text-[#0A1628] outline-none placeholder:text-[#A2AEC2]"
+            placeholder={isModern ? 'Поиск задач' : 'Поиск задач...'}
+            className={`h-full w-full min-w-0 border-none bg-transparent font-normal text-[#374151] outline-none placeholder:font-normal placeholder:text-[#9CA3AF] ${isModern ? 'text-[13px]' : 'text-xs'}`}
           />
           {search ? (
             <button
@@ -327,7 +360,7 @@ export default function BoardFilters({
         </div>
 
         {/* Apply & clear */}
-        <div className="hidden shrink-0 items-center gap-1.5 lg:flex">
+        <div className={`hidden shrink-0 items-center gap-1.5 lg:flex ${isModern ? '!hidden' : ''}`}>
           <button
             type="button"
             onClick={onApplyFilters}

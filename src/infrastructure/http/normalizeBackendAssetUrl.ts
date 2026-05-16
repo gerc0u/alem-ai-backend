@@ -48,3 +48,21 @@ export const normalizeBackendAssetUrl = (
     return result
   }
 }
+
+export const resolveProfileAssetUrl = (
+  rawUrl: string | null | undefined,
+  objectName: string | null | undefined,
+): string | null => {
+  const normalizedUrl = normalizeBackendAssetUrl(rawUrl ?? null)
+  if (typeof normalizedUrl === 'string' && normalizedUrl.trim()) {
+    return normalizedUrl.trim()
+  }
+
+  const trimmedObjectName = objectName?.trim()
+  if (!trimmedObjectName) {
+    return null
+  }
+
+  const downloadPath = `/api/v1/files/download?object_name=${encodeURIComponent(trimmedObjectName)}`
+  return normalizeBackendAssetUrl(downloadPath) ?? downloadPath
+}

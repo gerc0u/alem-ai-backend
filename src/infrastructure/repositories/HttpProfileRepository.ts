@@ -31,7 +31,7 @@ import type {
 import type { ProfileRepository } from '../../domain/repositories/ProfileRepository'
 import type { AuthSessionStore } from '../../domain/services/AuthSessionStore'
 import { authorizedFetch } from '../http/authorizedFetch'
-import { normalizeBackendAssetUrl } from '../http/normalizeBackendAssetUrl'
+import { normalizeBackendAssetUrl, resolveProfileAssetUrl } from '../http/normalizeBackendAssetUrl'
 
 interface CurrentProfileDto {
   id: number
@@ -324,7 +324,7 @@ const toUserEducationItem = (dto: UserEducationItemDto): UserEducationItem => ({
   id: Number(dto.id ?? 0),
   userId: Number(dto.user_id ?? 0),
   schoolName: dto.school_name ?? '',
-  schoolAvatarUrl: normalizeBackendAssetUrl(dto.school_avatar_url ?? null) ?? null,
+  schoolAvatarUrl: resolveProfileAssetUrl(dto.school_avatar_url, dto.school_avatar_object_name),
   schoolAvatarObjectName: dto.school_avatar_object_name ?? null,
   degree: dto.degree ?? null,
   fieldOfStudy: dto.field_of_study ?? '',
@@ -348,7 +348,7 @@ const toUserLicenseCertificationItem = (
   name: dto.name ?? '',
   issuingOrganization: dto.issuing_organization ?? '',
   skillName: dto.skill_name ?? '',
-  avatarUrl: normalizeBackendAssetUrl(dto.avatar_url ?? null) ?? null,
+  avatarUrl: resolveProfileAssetUrl(dto.avatar_url, dto.avatar_object_name),
   avatarObjectName: dto.avatar_object_name ?? null,
   issueDate: dto.issue_date ?? '',
   expirationDate: dto.expiration_date ?? null,

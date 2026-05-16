@@ -4,8 +4,8 @@ import CardShell from '../../../shared/ui/CardShell'
 import MaterialSymbol from '../../../shared/ui/MaterialSymbol'
 import AppToast from '../../../shared/ui/AppToast'
 import { getErrorMessage } from '../../../shared/utils/getErrorMessage'
-import cardBg from '../../../assets/cardbg.png'
 import WorkspaceAppCard from '../../components/workspace/WorkspaceAppCard'
+import WorkdayHub from '../../components/workspace/WorkdayHub'
 import WorkspaceSkeletons from '../../components/workspace/WorkspaceSkeletons'
 import { createHomeDashboardController } from '../../dashboard/createHomeDashboardController'
 import { createWorkspaceFavoritesController } from '../../workspace/createWorkspaceFavoritesController'
@@ -25,7 +25,6 @@ const moveItem = <T,>(items: T[], fromIndex: number, toIndex: number): T[] => {
 
 const normalizePositions = (apps: WorkspaceFavoriteAppViewModel[]): WorkspaceFavoriteAppViewModel[] =>
   apps.map((app, index) => ({ ...app, position: index + 1 }))
-const HUB_WEEK_DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
 
 export default function WorkspacePage() {
   const navigate = useNavigate()
@@ -101,40 +100,7 @@ export default function WorkspacePage() {
       return app.appName.toLowerCase().includes(normalizedQuery)
     })
   }, [apps, query])
-  const sideApp = filteredApps[0] ?? null
-  const remainingApps = filteredApps.slice(1)
-
   const reorderAllowed = query.trim().length === 0
-  const currentDateLabel = useMemo(
-    () =>
-      new Intl.DateTimeFormat('ru-RU', {
-        day: 'numeric',
-        month: 'long',
-      }).format(new Date()),
-    [],
-  )
-  const currentDayOfMonth = useMemo(() => new Date().getDate(), [])
-  const monthGrid = useMemo(() => {
-    const now = new Date()
-    const year = now.getFullYear()
-    const month = now.getMonth()
-    const firstDay = new Date(year, month, 1)
-    const daysInMonth = new Date(year, month + 1, 0).getDate()
-    const startOffset = (firstDay.getDay() + 6) % 7
-
-    const cells: Array<number | null> = []
-    for (let i = 0; i < startOffset; i += 1) {
-      cells.push(null)
-    }
-    for (let day = 1; day <= daysInMonth; day += 1) {
-      cells.push(day)
-    }
-    while (cells.length < 35) {
-      cells.push(null)
-    }
-
-    return cells
-  }, [])
 
   const handleDrop = async (targetAppId: number) => {
     if (!reorderAllowed || isReordering || draggedAppId === null || draggedAppId === targetAppId) {
@@ -266,7 +232,7 @@ export default function WorkspacePage() {
   }
 
   return (
-    <main className="custom-scrollbar min-h-0 flex-1 overflow-y-auto bg-white">
+    <main className="custom-scrollbar min-h-0 flex-1 overflow-y-auto bg-[#F8F9FA]">
       {error ? <AppToast variant="error" message={error} onClose={() => setError('')} /> : null}
       {toast ? <AppToast variant="success" message={toast} onClose={() => setToast('')} /> : null}
 
@@ -275,15 +241,15 @@ export default function WorkspacePage() {
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-[32px] font-extrabold leading-none tracking-[-0.03em] text-[#0A1628] sm:text-[38px]">
+                <h1 className="text-[28px] font-semibold leading-none tracking-[-0.02em] text-[#111827] sm:text-[32px]">
                   Workspace
                 </h1>
-                <span className="inline-flex items-center rounded-full border border-[#D4E1F5] bg-white px-3 py-1 text-[13px] font-bold text-[#2C61C7] shadow-sm">
+                <span className="inline-flex items-center rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-2.5 py-0.5 text-[12px] font-medium text-[#2563EB]">
                   {filteredApps.length} приложений
                 </span>
               </div>
-              <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-[#5A6F8E]">
-                Персональный набор инструментов, задач и встреч для рабочего дня.
+              <p className="mt-2 max-w-xl text-[14px] leading-relaxed text-[#6B7280]">
+                Ваш центр продуктивности. Все важное — под рукой.
               </p>
             </div>
 
@@ -293,7 +259,7 @@ export default function WorkspacePage() {
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="Поиск инструментов..."
-                  className="h-11 w-full rounded-full border border-[#D8E1EF] bg-white pl-10 pr-3 text-[14px] font-semibold text-[#294869] shadow-sm outline-none transition placeholder:text-[#8CA0BE] focus:border-[#9EC2F8] focus:ring-2 focus:ring-[#D9E8FF]"
+                  className="h-10 w-full rounded-full border border-[#E5E7EB] bg-white pl-10 pr-3 text-[13px] font-normal text-[#374151] outline-none transition placeholder:text-[#9CA3AF] focus:border-[#93C5FD] focus:ring-2 focus:ring-[#DBEAFE]"
                 />
                 <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#8CA0BE]">
                   <MaterialSymbol name="search" size={17} color="currentColor" />
@@ -303,10 +269,10 @@ export default function WorkspacePage() {
               <button
                 type="button"
                 onClick={() => navigate('/alemstore')}
-                className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[#2E63D6] px-5 text-[14px] font-bold text-white shadow-[0_8px_18px_rgba(46,99,214,0.22)] transition hover:bg-[#2457C9]"
+                className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#2563EB] px-4 text-[13px] font-medium text-white shadow-[0_4px_14px_rgba(37,99,235,0.25)] transition hover:bg-[#1D4ED8]"
               >
                 <MaterialSymbol name="add" size={18} color="#fff" />
-                Добавить приложение
+                + Добавить приложение
               </button>
             </div>
           </div>
@@ -324,171 +290,21 @@ export default function WorkspacePage() {
           </CardShell>
         ) : null}
 
-        {!isLoading && apps.length > 0 && filteredApps.length === 0 ? (
-          <CardShell className="mt-6 p-10 text-center">
-            <h2 className="text-lg font-bold text-[#0A1628]">Ничего не найдено</h2>
-            <p className="mt-2 text-sm text-[#8497B4]">Измените поисковый запрос.</p>
-          </CardShell>
-        ) : null}
+        {!isLoading && apps.length > 0 ? (
+          <section className="mt-6 space-y-8">
+            <WorkdayHub hubData={hubData} />
 
-        {!isLoading && filteredApps.length > 0 ? (
-          <section className="mt-8 space-y-10">
-            <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12 lg:gap-5">
-              <article className="relative isolate overflow-hidden rounded-[24px] border border-[#C8D8F0] p-5 shadow-[0_20px_50px_rgba(30,60,120,0.10)] sm:p-6 lg:col-span-8">
-                <div className="pointer-events-none absolute inset-0 z-0">
-                  <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${cardBg})` }} />
-                  {/* <div className="absolute inset-0 bg-[linear-gradient(135deg,rgba(232,239,255,0.92)_0%,rgba(244,247,255,0.86)_46%,rgba(238,246,255,0.90)_100%)]" /> */}
-                </div>
+            {filteredApps.length === 0 ? (
+              <CardShell className="p-8 text-center">
+                <h2 className="text-base font-semibold text-[#111827]">Ничего не найдено</h2>
+                <p className="mt-1 text-sm text-[#6B7280]">Измените поисковый запрос.</p>
+              </CardShell>
+            ) : null}
 
-                <div className="relative z-10 mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div>
-                    <span className="inline-flex rounded-full border border-[#C5D4EF] bg-white/70 px-3 py-0.5 text-[11px] font-bold uppercase tracking-[0.04em] text-[#3B5C87]">
-                      Рабочий день
-                    </span>
-                    <h2 className="mt-3 text-[24px] font-extrabold leading-tight tracking-[-0.03em] text-[#0A1628] sm:text-[30px]">
-                      Единое пространство
-                    </h2>
-                    <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-[#4A5F7A]">
-                      Быстрый доступ к календарю, задачам и закрепленным сервисам.
-                    </p>
-                  </div>
-                  <div className="rounded-2xl border border-[#D4DFF0]/80 bg-white/60 px-4 py-3 text-right shadow-sm backdrop-blur-sm">
-                    <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#7A8EAA]">Сегодня</p>
-                    <p className="mt-1 text-[16px] font-extrabold text-[#12243D]">{currentDateLabel}</p>
-                  </div>
-                </div>
-
-                <div className="relative z-10 grid grid-cols-1 gap-3 md:grid-cols-3">
-                  <section className="rounded-2xl border border-white/55 bg-white/48 p-4 shadow-[0_4px_16px_rgba(15,31,58,0.04)] backdrop-blur-[2px]">
-                    <div className="mb-3 flex items-center justify-between">
-                      <h3 className="text-[12px] font-extrabold uppercase tracking-[0.08em] text-[#334B70]">Календарь</h3>
-                      <MaterialSymbol name="calendar_today" size={17} color="#2E60B8" />
-                    </div>
-                    <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-extrabold text-[#4F6790]">
-                      {HUB_WEEK_DAYS.map((day) => (
-                        <span key={day}>{day}</span>
-                      ))}
-                    </div>
-                    <div className="mt-1 grid grid-cols-7 gap-1 text-center text-[12px]">
-                      {monthGrid.map((day, index) => (
-                        <span
-                          key={`${day ?? 'empty'}-${index}`}
-                          className={[
-                            'inline-flex h-7 items-center justify-center rounded-md font-bold',
-                            day === null ? 'opacity-0' : 'text-[#3F5A82]',
-                            day === currentDayOfMonth ? 'bg-[#1E88E5] text-white shadow-sm' : '',
-                          ].join(' ')}
-                        >
-                          {day ?? '•'}
-                        </span>
-                      ))}
-                    </div>
-                  </section>
-                  <section
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => navigate('/calendar')}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault()
-                        navigate('/calendar')
-                      }
-                    }}
-                    className="cursor-pointer rounded-2xl border border-white/55 bg-white/48 p-4 shadow-[0_4px_16px_rgba(15,31,58,0.04)] backdrop-blur-[2px] transition hover:border-white/80 hover:bg-white/60 active:scale-[0.995]"
-                  >
-                    <div className="mb-3 flex items-center justify-between">
-                      <h3 className="text-[12px] font-extrabold uppercase tracking-[0.08em] text-[#334B70]">Встречи</h3>
-                      <MaterialSymbol name="event" size={17} color="#2E60B8" />
-                    </div>
-                    <div className="mt-3 space-y-3">
-                      {hubData.events.slice(0, 3).map((event) => (
-                        <div key={event.id} className="flex items-start gap-3 rounded-xl bg-[#F4F8FF] px-3 py-2">
-                          <span className="w-12 text-[13px] font-bold text-[#2E60B8]">{event.time}</span>
-                          <span className="h-6 w-0.5 rounded bg-[#68D6B6]" />
-                          <span className="truncate text-[14px] font-bold text-[#0F1F36]">{event.title}</span>
-                        </div>
-                      ))}
-                      {hubData.events.length === 0 ? (
-                        <p className="text-[13px] font-semibold text-[#3F5A82]">На сегодня встреч нет</p>
-                      ) : null}
-                    </div>
-                  </section>
-                  <section
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => navigate('/board')}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault()
-                        navigate('/board')
-                      }
-                    }}
-                    className="cursor-pointer rounded-2xl border border-white/55 bg-white/48 p-4 shadow-[0_4px_16px_rgba(15,31,58,0.04)] backdrop-blur-[2px] transition hover:border-white/80 hover:bg-white/60 active:scale-[0.995]"
-                  >
-                    <div className="mb-3 flex items-center justify-between">
-                      <h3 className="text-[12px] font-extrabold uppercase tracking-[0.08em] text-[#334B70]">Задачи</h3>
-                      <MaterialSymbol name="view_kanban" size={17} color="#2E60B8" />
-                    </div>
-                    <div className="mt-3 space-y-2.5">
-                      {hubData.tasks.slice(0, 3).map((task) => (
-                        <div key={task.id} className="flex items-center justify-between gap-3 rounded-xl bg-[#F4F8FF] px-3 py-2">
-                          <div className="flex min-w-0 items-center gap-2">
-                            <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#1E88E5]" />
-                            <span className="truncate text-[14px] font-bold text-[#0F1F36]">{task.title}</span>
-                          </div>
-                          <span className="shrink-0 rounded-md bg-white px-2 py-0.5 text-[11px] font-bold text-[#5A6F8E]">
-                            {task.status}
-                          </span>
-                        </div>
-                      ))}
-                      {hubData.tasks.length === 0 ? (
-                        <p className="text-[13px] font-semibold text-[#3F5A82]">Активных задач нет</p>
-                      ) : null}
-                    </div>
-                  </section>
-                </div>
-              </article>
-
-              {sideApp ? (
-                <div
-                  className={[
-                    dragOverAppId === sideApp.id ? 'rounded-2xl ring-2 ring-[#1E88E5]/35 ring-offset-2 ring-offset-white' : '',
-                    'lg:col-span-4',
-                  ].join(' ')}
-                >
-                  <WorkspaceAppCard
-                    app={sideApp}
-                    variant="rail"
-                    draggable={reorderAllowed && !isReordering && removingId === null}
-                    isRemoving={removingId === sideApp.id}
-                    isRatingPending={pendingRatingId === sideApp.id}
-                    onOpen={handleOpen}
-                    onRate={(target, rating) => {
-                      void handleRate(target, rating)
-                    }}
-                    onClearRating={(target) => {
-                      void handleClearRating(target)
-                    }}
-                    onDragStart={setDraggedAppId}
-                    onDragOver={setDragOverAppId}
-                    onDrop={(targetId) => {
-                      void handleDrop(targetId)
-                    }}
-                    onDragEnd={() => {
-                      setDraggedAppId(null)
-                      setDragOverAppId(null)
-                    }}
-                    onRemove={(appId) => {
-                      void handleRemove(appId)
-                    }}
-                  />
-                </div>
-              ) : null}
-            </div>
-
+            {filteredApps.length > 0 ? (
             <section className="flex flex-col gap-3">
               <div className="flex flex-wrap items-end justify-between gap-2">
-                <h2 className="text-[20px] font-extrabold tracking-[-0.02em] text-[#12243D] sm:text-[22px]">
+                <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-[#111827]">
                   Закрепленные приложения
                 </h2>
                 {!reorderAllowed ? (
@@ -496,8 +312,8 @@ export default function WorkspacePage() {
                 ) : null}
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {remainingApps.map((app) => (
-                  <div key={app.id} className={dragOverAppId === app.id ? 'rounded-2xl ring-2 ring-[#1E88E5]/35 ring-offset-2 ring-offset-white' : ''}>
+                {filteredApps.map((app) => (
+                  <div key={app.id} className={dragOverAppId === app.id ? 'rounded-2xl ring-2 ring-[#2563EB]/30 ring-offset-2 ring-offset-white' : ''}>
                     <WorkspaceAppCard
                       app={app}
                       variant="compact"
@@ -530,16 +346,16 @@ export default function WorkspacePage() {
                 <button
                   type="button"
                   onClick={() => navigate('/alemstore')}
-                  className="flex h-full min-h-[240px] flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-[#CEDAEA] bg-white text-center shadow-[0_1px_6px_rgba(15,31,58,0.04)] transition hover:border-[#9DB7DF] hover:bg-[#F9FBFF]"
+                  className="flex min-h-[168px] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[#D1D5DB] bg-white p-6 text-center transition hover:border-[#93C5FD] hover:bg-[#F9FAFB]"
                 >
-                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl border border-[#D8E2F0] bg-[#FBFDFF] text-[#7B90AF]">
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#EFF6FF] text-[#2563EB]">
                     <MaterialSymbol name="add" size={20} color="currentColor" />
                   </span>
-                  <h3 className="text-[22px] font-bold text-[#1A2B46] sm:text-[20px]">Добавить приложение</h3>
-                  <p className="max-w-[220px] text-[14px] text-[#6F84A4]">Откройте каталог, чтобы закрепить новые инструменты.</p>
+                  <p className="text-[14px] font-medium text-[#374151]">Добавить приложение</p>
                 </button>
               </div>
             </section>
+            ) : null}
           </section>
         ) : null}
       </div>

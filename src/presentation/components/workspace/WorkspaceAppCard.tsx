@@ -77,7 +77,7 @@ export default function WorkspaceAppCard({
   const hasPhoto = Boolean(app.appPhoto)
   const canOpen = app.id === 36 || app.id === 38 || app.id === 42 || Boolean(app.link)
   const summary = getDescription(app.isGlobal)
-  const ratingLabel = app.ratingCount > 0 ? `${app.averageRating.toFixed(1)} ★ (${app.ratingCount})` : 'Нет оценок'
+  const ratingLabel = app.ratingCount > 0 ? `${app.averageRating.toFixed(1)} (${app.ratingCount})` : null
   const collapsedCompactTags = app.tags.slice(0, 3)
   const visibleCompactTags = isTagsExpanded ? app.tags : collapsedCompactTags
   const hiddenCompactTagsCount = Math.max(app.tags.length - collapsedCompactTags.length, 0)
@@ -89,7 +89,7 @@ export default function WorkspaceAppCard({
     ? 'p-7 pb-24 min-h-[500px] shadow-[0_3px_12px_rgba(15,31,58,0.06)]'
     : isRail
       ? 'bg-white p-4 min-h-full shadow-[0_1px_3px_rgba(15,31,58,0.04)]'
-      : 'p-3.5 min-h-[156px] shadow-[0_1px_3px_rgba(15,31,58,0.04)]'
+      : 'p-4 min-h-[168px] shadow-[0_1px_2px_rgba(15,23,42,0.04)]'
 
   const today = useMemo(() => new Date(), [])
   const currentDay = today.getDate()
@@ -161,7 +161,7 @@ export default function WorkspaceAppCard({
       onClick={handleArticleClick}
       aria-label={!isFeatured && canOpen ? `Открыть приложение: ${app.appName}` : undefined}
       className={[
-        'group relative isolate flex flex-col overflow-hidden rounded-2xl border border-[#E2EAF5] bg-white transition',
+        'group relative isolate flex flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white transition',
         isCompact ? 'h-full' : '',
         shellClass,
         !isFeatured && canOpen ? 'cursor-pointer hover:border-[#C8D6EA] hover:shadow-[0_8px_22px_rgba(15,31,58,0.07)]' : '',
@@ -244,7 +244,7 @@ export default function WorkspaceAppCard({
               <h3
                 className={[
                   'font-bold text-[#13233E]',
-                  isRail ? 'text-[19px] leading-tight' : 'truncate whitespace-nowrap text-[14px] leading-tight',
+                  isRail ? 'text-[19px] leading-tight' : 'truncate whitespace-nowrap text-[15px] font-semibold leading-tight',
                 ].join(' ')}
                 style={
                   isRail
@@ -388,11 +388,18 @@ export default function WorkspaceAppCard({
             </p>
           ) : null}
 
-          <div className={isRail ? 'mt-4 flex items-center justify-between gap-2' : isCompact ? 'mt-2.5 flex items-center gap-3 text-[12px] text-[#6F84A4]' : 'mt-3 flex items-center justify-between gap-2'}>
-            <p className="text-[12px] font-semibold text-[#4A5F7A]">{ratingLabel}</p>
+          <div className={isRail ? 'mt-4 flex items-center justify-between gap-2' : isCompact ? 'mt-3 flex items-center gap-3' : 'mt-3 flex items-center justify-between gap-2'}>
+            {ratingLabel ? (
+              <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[#6B7280]">
+                <MaterialSymbol name="star" size={14} color="#F59E0B" />
+                {ratingLabel}
+              </span>
+            ) : (
+              <span className="text-[12px] font-medium text-[#9CA3AF]">Нет оценок</span>
+            )}
             {isCompact && app.favoriteCount > 0 ? (
-              <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#6F84A4]">
-                <MaterialSymbol name="group" size={14} color="#8AA2C4" />
+              <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[#6B7280]">
+                <MaterialSymbol name="group" size={14} color="#9CA3AF" />
                 {app.favoriteCount}
               </span>
             ) : null}
@@ -400,8 +407,8 @@ export default function WorkspaceAppCard({
 
           {isCompact ? (
             <div className="mt-2.5">
-              <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.06em] text-[#7B8FAA]">
-                <MaterialSymbol name="label" size={12} color="#8AA2C4" />
+              <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[#9CA3AF]">
+                <MaterialSymbol name="label" size={12} color="#9CA3AF" />
                 Теги
               </div>
               <div className="flex min-h-8 items-start gap-2">

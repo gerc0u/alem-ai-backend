@@ -1,6 +1,6 @@
 import type { AuthSessionStore } from '../../domain/services/AuthSessionStore'
 import { authorizedFetch } from '../http/authorizedFetch'
-import { normalizeBackendAssetUrl } from '../http/normalizeBackendAssetUrl'
+import { normalizeBackendAssetUrl, resolveProfileAssetUrl } from '../http/normalizeBackendAssetUrl'
 
 export interface UserDirectoryEducationItem {
   id: number
