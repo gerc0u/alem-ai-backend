@@ -1985,6 +1985,11 @@ export default function CalendarPage() {
                       onSelectDay={(dayKey) => {
                         setSelectedDayKey(dayKey)
                       }}
+                      onOpenDay={(dayKey) => {
+                        setSelectedDayKey(dayKey)
+                        setAnchorDate(parseDayKey(dayKey))
+                        setMode('day')
+                      }}
                       onSelectEvent={openEventPreview}
                     />
                   </div>
@@ -2059,7 +2064,14 @@ export default function CalendarPage() {
                       <div className="relative border-r border-[#E5ECF7] bg-white">
                         {HOURS.map((hour) => (
                           <div key={`time-${hour}`} className="relative border-b border-[#EEF2F8]" style={{ height: `${HOUR_ROW_HEIGHT}px` }}>
-                            <span className="absolute -top-2 right-1 text-[10px] text-[#8EA0BA] md:right-2 md:text-[11px]">{toHourLabel(hour)}</span>
+                            <span
+                              className={[
+                                'absolute right-1 text-[10px] text-[#8EA0BA] md:right-2 md:text-[11px]',
+                                hour === 0 ? 'top-1' : '-top-2',
+                              ].join(' ')}
+                            >
+                              {toHourLabel(hour)}
+                            </span>
                             {/* 30 min dash marker */}
                             <div className="absolute top-1/2 right-0 w-1 border-t border-[#EEF2F8]" />
                           </div>
