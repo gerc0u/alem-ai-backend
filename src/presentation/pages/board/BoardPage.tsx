@@ -492,7 +492,7 @@ export default function BoardPage() {
       setColumnHasMore(hasMore)
       setColumnOffsets(offsets)
     } catch (error) {
-      setApiError(error, 'Не удалось загрузить kanban-доску. Попробуйте еще раз.')
+      setApiError(error, 'Не удалось загрузить доску. Попробуйте еще раз.')
     } finally {
       setIsBoardLoading(false)
     }
@@ -587,7 +587,7 @@ export default function BoardPage() {
 
       setSelectedBoardId((prev) => prev || nextSelected)
     } catch (error) {
-      setApiError(error, 'Не удалось загрузить данные Alem Board.')
+      setApiError(error, 'Не удалось загрузить данные доски.')
     } finally {
       setIsBootstrapLoading(false)
     }
@@ -1476,7 +1476,7 @@ export default function BoardPage() {
                   setToast('Фильтры применены')
                 }}
                 onResetFilters={handleResetFilters}
-                boardName={boardDetails?.boardName ?? 'Alem Board'}
+                boardName={boardDetails?.boardName ?? 'Доска'}
                 totalTasks={boardDetails?.totalTasks ?? 0}
                 isRefreshing={isRefreshing}
                 onRefresh={() => { void handleRefresh() }}
@@ -1499,7 +1499,7 @@ export default function BoardPage() {
             </>
           ) : (
             <BoardHeader
-              boardName={boardDetails?.boardName ?? 'Alem Board'}
+              boardName={boardDetails?.boardName ?? 'Доска'}
               totalTasks={boardDetails?.totalTasks ?? 0}
               boardsCount={boards.length}
               isRefreshing={isRefreshing}
@@ -1750,7 +1750,7 @@ export default function BoardPage() {
                 <MaterialSymbol name="dashboard_customize" size={24} color="#1E88E5" />
               </div>
               <p className="text-sm font-bold text-[#0A1628]">Создайте первую доску</p>
-              <p className="mt-1.5 text-sm text-[#8497B4]">Нажмите кнопку ниже, чтобы начать работу с Kanban.</p>
+              <p className="mt-1.5 text-sm text-[#8497B4]">Нажмите кнопку ниже, чтобы начать работу с доской.</p>
               <button
                 type="button"
                 onClick={() => setShowCreateBoardModal(true)}

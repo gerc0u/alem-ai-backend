@@ -146,7 +146,7 @@ export default function BoardPickerGrid({
         <div>
           <h1 className="text-[26px] font-extrabold tracking-[-0.03em] text-[#0A1628] sm:text-[32px]">AlemBoard</h1>
           <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-[#5A6F8E]">
-            Канбан-пространства для задач команды. Ниже — недавние доски и полный список: откройте доску или создайте
+            Пространства досок для задач команды. Ниже — недавние доски и полный список: откройте доску или создайте
             новую.
           </p>
         </div>
@@ -273,7 +273,7 @@ export default function BoardPickerGrid({
                         <p>
                           <span className="font-semibold text-[#4A5F7A]">Создано:</span> {formatCreatedLabel(board.createdAt)}
                         </p>
-                        <p className="text-[10px] text-[#94A3B8]">Нажмите, чтобы открыть канбан</p>
+                        <p className="text-[10px] text-[#94A3B8]">Нажмите, чтобы открыть доску</p>
                       </div>
                       <Sparkline values={spark} />
                     </div>
@@ -290,7 +290,7 @@ export default function BoardPickerGrid({
           <MaterialSymbol name="auto_awesome" size={18} color="currentColor" />
         </span>
         <p>
-          <span className="font-bold text-[#12243D]">Совет:</span> на канбане можно перетаскивать карточки между
+          <span className="font-bold text-[#12243D]">Совет:</span> на доске можно перетаскивать карточки между
           колонками — так удобнее вести задачи по стадиям.
         </p>
       </div>

@@ -19,7 +19,7 @@ export default function BoardHeader({
     <header className="rounded-2xl border border-[#DDE3EE] bg-white p-4 shadow-[0_1px_2px_rgba(10,22,40,0.04)] md:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#8497B4]">Alem Board</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#8497B4]">Доска</p>
           <h1 className="mt-1 text-2xl font-extrabold tracking-[-0.03em] text-[#0A1628]">{boardName || 'Kanban Board'}</h1>
           <p className="mt-2 text-sm text-[#6B7280]">Досок: {boardsCount} · Задач: {totalTasks}</p>
         </div>

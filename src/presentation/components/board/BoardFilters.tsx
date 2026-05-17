@@ -85,7 +85,7 @@ export default function BoardFilters({
   onFilterLabelChange,
   onApplyFilters,
   onResetFilters,
-  boardName = 'Alem Board',
+  boardName = 'Доска',
   totalTasks = 0,
   isRefreshing = false,
   onRefresh,

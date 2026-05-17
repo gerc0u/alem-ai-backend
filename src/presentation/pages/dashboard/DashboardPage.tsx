@@ -46,10 +46,10 @@ const T = {
   brandLt:  '#EAF1FF',
   brandBd:  '#C9D8FF',
   // Neutral scale — cool-grey, 10 steps
-  accent:   '#49C2F2',
-  accentLt: '#EAFBFF',
-  mint:     '#49C2F2',
-  mintLt:   '#EAFBFF',
+  accent:   '#1E88E5',
+  accentLt: '#EAF6FF',
+  mint:     '#1E88E5',
+  mintLt:   '#EAF6FF',
   n950: '#15182F',
   n900: '#1F2340',
   n800: '#30365F',
@@ -75,7 +75,7 @@ const T = {
   // Radii — 4 values only
   rSm: 10, rMd: 16, rLg: 24, rXl: 32,
   /** Акцент прогресса в духе нативных delivery-UI: сплошное кольцо, без «пончика» из чартов */
-  progressRing: '#49C2F2',
+  progressRing: '#1E88E5',
   gridBg: 'radial-gradient(circle, #D1DBE8 1px, transparent 1px)',
 } as const
 
@@ -626,7 +626,7 @@ export default function DashboardPage() {
       const params = new URLSearchParams({ boardId: t.boardId, taskId: t.id })
       navigate(`/board?${params.toString()}`)
     } catch (e) {
-      setError(getErrorMessage(e, 'Не удалось открыть задачу в Kanban.'))
+      setError(getErrorMessage(e, 'Не удалось открыть задачу на доске.'))
     } finally { setActionTargetId('') }
   }, [boardController, navigate])
 
@@ -961,7 +961,7 @@ export default function DashboardPage() {
                   <div style={{ padding: '14px 18px 13px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0, gap: 12, borderBottom: `1px solid ${T.n150}` }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                       <div>
-                        <p style={{ fontSize: 12, fontWeight: 600, color: T.n500, margin: 0 }}>Kanban</p>
+                        <p style={{ fontSize: 12, fontWeight: 600, color: T.n500, margin: 0 }}>Доска</p>
                         <h3 style={{ fontSize: 15, fontWeight: 600, color: T.n900, marginTop: 4, marginBottom: 0 }}>Мои задачи</h3>
                       </div>
                       {inProgressTasks > 0 && (
@@ -988,7 +988,7 @@ export default function DashboardPage() {
                       onMouseEnter={e => { e.currentTarget.style.borderBottomColor = T.brandBd }}
                       onMouseLeave={e => { e.currentTarget.style.borderBottomColor = 'transparent' }}
                     >
-                      Открыть Kanban
+                      Открыть доску
                       <MaterialSymbol name="chevron_right" size={16} color={T.brand} />
                     </button>
                   </div>
@@ -1001,7 +1001,7 @@ export default function DashboardPage() {
                       </div>
                       <p style={{ fontSize: 14, fontWeight: 600, color: T.n700, margin: 0 }}>Список пуст</p>
                       <p style={{ fontSize: 13, color: T.n500, marginTop: 6, textAlign: 'center', maxWidth: 280, lineHeight: 1.45 }}>
-                        Задач из Kanban здесь нет — откройте доску и добавьте первую.
+                        Задач на доске здесь нет — откройте доску и добавьте первую.
                       </p>
                     </div>
                   ) : (
@@ -1127,7 +1127,7 @@ export default function DashboardPage() {
                                           onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
                                         >
                                           <MaterialSymbol name="open_in_new" size={15} color={T.n500} />
-                                          Открыть в Kanban
+                                          Открыть на доске
                                         </button>
                                         <div style={{ height: 1, background: T.n100, margin: '3px 6px' }} />
                                         <button
@@ -1177,9 +1177,19 @@ export default function DashboardPage() {
                       <button
                         type="button"
                         onClick={() => navigate('/calendar')}
-                        style={{ fontSize: 14, fontWeight: 700, color: T.brand, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                        style={{
+                          display: 'inline-flex', alignItems: 'center', gap: 6,
+                          padding: '0',
+                          background: 'transparent', border: 'none',
+                          fontSize: 14, fontWeight: 700, color: T.brand,
+                          cursor: 'pointer', textDecoration: 'none',
+                          borderBottom: 'none',
+                        }}
+                        onMouseEnter={e => { e.currentTarget.style.borderBottomColor = T.brandBd }}
+                        onMouseLeave={e => { e.currentTarget.style.borderBottomColor = 'transparent' }}
                       >
-                        Календарь
+                        Открыть календарь
+                        <MaterialSymbol name="chevron_right" size={16} color={T.brand} />
                       </button>
                       {unreadCount > 0 ? (
                         <span style={{ fontSize: 13, fontWeight: 600, color: T.n500 }}>
@@ -1325,7 +1335,7 @@ export default function DashboardPage() {
                       </p>
                     </div>
                     <h2 style={{ fontSize: 24, fontWeight: 700, color: T.n900, margin: 0, letterSpacing: '-0.02em' }}>
-                      Сводка активности
+                      Сводка активности по Доске
                     </h2>
                   </div>
 
@@ -1611,7 +1621,7 @@ export default function DashboardPage() {
               </section>
 
 
-              {/* Блок: Аналитика производительности — углубленные метрики Kanban */}
+              {/* Блок: Аналитика производительности — углубленные метрики доски */}
               <section
                 aria-label="Аналитика производительности"
                 style={{
@@ -1656,7 +1666,7 @@ export default function DashboardPage() {
                       </p>
                     </div>
                     <h2 style={{ fontSize: 24, fontWeight: 700, color: T.n900, margin: 0, letterSpacing: '-0.02em' }}>
-                      Производительность Kanban
+                      Производительность доски
                     </h2>
                   </div>
                   

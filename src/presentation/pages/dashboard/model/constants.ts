@@ -126,7 +126,7 @@ export const WEEK_DAYS = [
 export const SERVICES = [
   { icon: "videocam", label: "Meetings", count: "3 сегодня", color: C.blue },
   { icon: "folder", label: "Хранилище", count: "14 файлов", color: C.green },
-  { icon: "view_kanban", label: "Kanban", count: "5 задач", color: C.purple },
+  { icon: "view_kanban", label: "Доска", count: "5 задач", color: C.purple },
   { icon: "mail", label: "Почта", count: "12 писем", color: C.amber },
   { icon: "bar_chart_4_bars", label: "Аналитика", count: "Обновлено", color: C.red },
   { icon: "auto_awesome", label: "AI-чат", count: "Онлайн", color: C.blue },

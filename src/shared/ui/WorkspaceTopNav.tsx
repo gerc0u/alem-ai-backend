@@ -38,8 +38,8 @@ interface TopNavNotification {
 const NAV_ITEMS = [
   { id: 'home', icon: 'home', label: 'Главная', route: '/dashboard' },
   { id: 'workspace', icon: 'apps', label: 'Workspace', route: '/workspace' },
-  { id: 'board', icon: 'view_kanban', label: 'Board', route: '/board' },
-  { id: 'calendar', icon: 'calendar_today', label: 'Calendar', route: '/calendar' },
+  { id: 'board', icon: 'view_kanban', label: 'Доска', route: '/board' },
+  { id: 'calendar', icon: 'calendar_today', label: 'Календарь', route: '/calendar' },
   { id: 'alemstore', icon: 'storefront', label: 'AlemStore', route: '/alemstore' },
   { id: 'alem-rag', icon: 'auto_awesome', label: 'Alem AI', route: '/alem-rag' },
   { id: 'alemdrive', icon: 'folder_open', label: 'Alem Drive', route: '/drive' },
