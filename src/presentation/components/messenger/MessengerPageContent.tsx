@@ -785,6 +785,7 @@ export default function MessengerPageContent() {
   const pendingMessagesScrollBehaviorRef = useRef<ScrollBehavior | null>('auto')
   const chatSearchRequestIdRef = useRef(0)
   const highlightedSearchMessageTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const lastResolvedUsernameRef = useRef<string | null>(null)
 
   const activeChat = useMemo(() => {
     if (activeChatId === 'smart-agent') {
@@ -2293,48 +2294,6 @@ export default function MessengerPageContent() {
       bottomRef.current?.scrollIntoView({ behavior, block: 'end' })
     }
   }, [messages, isLoadingMessages])
-
-  useEffect(() => {
-    if (!username || !currentUser) return
-
-    const resolveIdentifier = async () => {
-      const isHandle = username.startsWith('@')
-      const cleanIdentifier = isHandle ? username.slice(1) : username
-      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cleanIdentifier)
-      
-      // If it's neither a handle nor a UUID, it's not a valid channel identifier
-      if (!isHandle && !isUuid) {
-        if (window.location.pathname.startsWith('/messenger/')) {
-          navigate('/messenger')
-        }
-        return
-      }
-
-      try {
-        let channel: ChannelView
-        if (isUuid) {
-          channel = await channelRepository.getChannel(cleanIdentifier)
-        } else {
-          channel = await channelRepository.getChannelByUsername(cleanIdentifier)
-        }
-
-        setResolvedChannel(channel)
-        setActiveChatId(channel.id)
-        setFilter((prev) => (prev !== 'all' ? 'channels' : prev))
-        setError('')
-      } catch (err) {
-        console.error('Failed to resolve channel identifier', err)
-        setError('Канал не найден или недоступен')
-        
-        // If resolution fails and we are on a channel-like path, go back to main view
-        if (window.location.pathname.startsWith('/messenger/') || window.location.pathname.includes(username)) {
-          navigate('/messenger')
-        }
-      }
-    }
-
-    void resolveIdentifier()
-  }, [username, currentUser, channelRepository, navigate])
 
   const handleQrAuthenticated = useCallback(
     async (tokens: AuthTokens): Promise<void> => {
@@ -6381,6 +6340,72 @@ export default function MessengerPageContent() {
     },
     [chats, currentUser],
   )
+
+  useEffect(() => {
+    if (!username || !currentUser) {
+      lastResolvedUsernameRef.current = null
+      return
+    }
+
+    if (username === lastResolvedUsernameRef.current) {
+      return
+    }
+
+    const resolveIdentifier = async () => {
+      lastResolvedUsernameRef.current = username
+      const isHandle = username.startsWith('@')
+      const cleanIdentifier = isHandle ? username.slice(1) : username
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cleanIdentifier)
+      
+      // If it's neither a handle nor a UUID, it's not a valid channel identifier
+      if (!isHandle && !isUuid) {
+        if (window.location.pathname.startsWith('/messenger/')) {
+          navigate('/messenger')
+        }
+        return
+      }
+
+      try {
+        if (!isUuid) {
+          const directoryUsersList = await userDirectoryRepository.getUsers()
+          const matchedUser = directoryUsersList.find(
+            (u) => u.username && u.username.toLowerCase() === cleanIdentifier.toLowerCase()
+          )
+
+          if (matchedUser) {
+            createDraftChat(matchedUser)
+            return
+          }
+        }
+      } catch (userErr) {
+        console.error('Failed to lookup user in directory', userErr)
+      }
+
+      try {
+        let channel: ChannelView
+        if (isUuid) {
+          channel = await channelRepository.getChannel(cleanIdentifier)
+        } else {
+          channel = await channelRepository.getChannelByUsername(cleanIdentifier)
+        }
+
+        setResolvedChannel(channel)
+        setActiveChatId(channel.id)
+        setFilter((prev) => (prev !== 'all' ? 'channels' : prev))
+        setError('')
+      } catch (err) {
+        console.error('Failed to resolve channel identifier', err)
+        setError('Канал не найден или недоступен')
+        
+        // If resolution fails and we are on a channel-like path, go back to main view
+        if (window.location.pathname.startsWith('/messenger/') || window.location.pathname.includes(username)) {
+          navigate('/messenger')
+        }
+      }
+    }
+
+    void resolveIdentifier()
+  }, [username, currentUser, channelRepository, userDirectoryRepository, createDraftChat, navigate])
 
   const resetChatCreationModal = useCallback(() => {
     setChatCreationMode('personal')
