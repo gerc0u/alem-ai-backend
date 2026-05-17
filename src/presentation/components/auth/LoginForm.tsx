@@ -25,12 +25,10 @@ export function LoginForm({
   error,
   onSubmit,
   onKeycloakLogin,
-  onUseFreshKeyFallback,
-  onUseQrFallback,
 }: LoginFormProps) {
   const [login, setLogin] = useState('')
   const [password, setPassword] = useState('')
-  const [restoreHistory, setRestoreHistory] = useState(true)
+  const [restoreHistory] = useState(true)
   const [showPassword, setShowPassword] = useState(false)
   const [loginError, setLoginError] = useState('')
 
