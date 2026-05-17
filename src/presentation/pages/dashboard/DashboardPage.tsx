@@ -451,9 +451,7 @@ export default function DashboardPage() {
     return dashboardData.tasks.filter(t => normalizeStatus(t.status) === 'Проверка').length
   }, [dashboardData])
 
-  const pending = useMemo(() => {
-    return totalTasks - completedTasks
-  }, [totalTasks, completedTasks])
+  
   /** Порядок как в ответе /api/v1/public-apps/favorites (через LoadHomeDashboard → favorites → view model). */
   const services = dashboardData.services
 
@@ -751,12 +749,7 @@ export default function DashboardPage() {
                         <span aria-hidden>{greetingTypedDone ? taglineTyped : '\u00a0'}</span>
                         {greetingTypedDone && !taglineTypedDone ? <TypewriterCursor color={T.n400} /> : null}
                       </p>
-                      {pending > 0 && (
-                        <p style={{ fontSize: 13, color: T.n600, marginTop: 10 }}>
-                          Открытых задач:{' '}
-                          <span style={{ color: T.n900, fontWeight: 600 }}>{pending}</span>
-                        </p>
-                      )}
+                      
                     </div>
                     <div
                       className="flex shrink-0 flex-col items-stretch gap-3 sm:items-end"
