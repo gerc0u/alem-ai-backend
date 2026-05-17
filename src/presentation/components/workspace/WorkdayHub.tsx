@@ -268,12 +268,14 @@ export default function WorkdayHub({ hubData }: WorkdayHubProps) {
               tasks.map((task) => {
                 const status = normalizeTaskStatus(task.status)
                 return (
-                  <div
+                  <button
                     key={task.id}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-[#F3F4F6] bg-[#FAFBFC] px-3 py-2.5"
+                    type="button"
+                    onClick={() => navigate(`/board?task=${task.id}`)}
+                    className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#F3F4F6] bg-[#FAFBFC] px-3 py-2.5 text-left transition duration-200 hover:border-[#93C5FD] hover:bg-[#F0F7FF] active:scale-[0.99]"
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <span className="inline-flex h-4 w-4 shrink-0 rounded-full border-2 border-[#D1D5DB] bg-white" />
+                      <MaterialSymbol name="check_circle_outline" size={16} color="#9CA3AF" />
                       <p className="truncate text-[13px] font-medium text-[#111827]">{task.title}</p>
                     </div>
                     <span
@@ -284,7 +286,7 @@ export default function WorkdayHub({ hubData }: WorkdayHubProps) {
                     >
                       {status.label}
                     </span>
-                  </div>
+                  </button>
                 )
               })
             ) : (
