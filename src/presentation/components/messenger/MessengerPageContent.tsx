@@ -9320,7 +9320,7 @@ export default function MessengerPageContent() {
           style={{
             position: 'fixed',
             inset: 0,
-            zIndex: 240,
+            zIndex: 9999,
             background: 'rgba(7,11,18,0.92)',
             backdropFilter: 'blur(18px)',
             display: 'flex',
@@ -9497,7 +9497,7 @@ export default function MessengerPageContent() {
           style={{
             position: 'fixed',
             inset: 0,
-            zIndex: 241,
+            zIndex: 9999,
             background: 'rgba(7,11,18,0.94)',
             backdropFilter: 'blur(18px)',
             display: 'flex',
