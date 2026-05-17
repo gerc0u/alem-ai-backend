@@ -171,7 +171,14 @@ const toRealtimeNotification = (event: Record<string, unknown>): NotificationIte
   const resolvedSenderName = senderName || (senderId && senderId > 0 ? `User ${senderId}` : 'РЎРёСЃС‚РµРјР°')
   const roomName = typeof eventContent.room_name === 'string' ? eventContent.room_name : ''
   const title = typeof event.title === 'string' && event.title.trim() ? event.title.trim() : ''
-  const content = typeof event.content === 'string' && event.content.trim() ? event.content.trim() : ''
+  const content =
+    typeof event.content === 'string' && event.content.trim()
+      ? event.content.trim()
+      : typeof event.body === 'string' && event.body.trim()
+        ? event.body.trim()
+        : typeof eventContent.content === 'string' && eventContent.content.trim()
+          ? eventContent.content.trim()
+          : ''
   const idParts = [
     eventType,
     typeof event.id === 'string' ? event.id : '',
@@ -269,6 +276,7 @@ const toRealtimeNotification = (event: Record<string, unknown>): NotificationIte
         isRead: false,
         icon: getRealtimeIcon(eventType),
         createdAt,
+        metadata: eventContent,
       }
   }
 }

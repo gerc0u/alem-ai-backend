@@ -32,6 +32,7 @@ export interface NotificationItemViewModel {
   externalMessageId?: string
   applicationNumber?: string
   processedAt?: string
+  metadata?: Record<string, any>
 }
 
 export interface CallHistoryItemViewModel {
@@ -73,6 +74,7 @@ export const toNotificationItemViewModel = (item: NotificationItem): Notificatio
     externalMessageId: item.externalMessageId,
     applicationNumber: item.applicationNumber,
     processedAt: item.processedAt,
+    metadata: item.metadata,
   }
 }
 

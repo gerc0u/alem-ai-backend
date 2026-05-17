@@ -33,6 +33,7 @@ interface TopNavNotification {
   externalMessageId?: string
   applicationNumber?: string
   processedAt?: string
+  metadata?: Record<string, any>
 }
 
 const NAV_ITEMS = [
@@ -91,6 +92,54 @@ export default function WorkspaceTopNav({
   const [profileOpen, setProfileOpen] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [selectedNotification, setSelectedNotification] = useState<TopNavNotification | null>(null)
+
+  const [rsvpLoading, setRsvpLoading] = useState(false)
+  const [rsvpSuccess, setRsvpSuccess] = useState('')
+  const [rsvpError, setRsvpError] = useState('')
+
+  useEffect(() => {
+    setRsvpLoading(false)
+    setRsvpSuccess('')
+    setRsvpError('')
+  }, [selectedNotification])
+
+  const handleCalendarRsvp = async (status: 'accepted' | 'declined') => {
+    const eventId = selectedNotification?.metadata?.event_id || selectedNotification?.metadata?.eventId
+    if (!eventId) {
+      setRsvpError('Не удалось определить ID встречи.')
+      return
+    }
+    setRsvpLoading(true)
+    setRsvpError('')
+    setRsvpSuccess('')
+
+    try {
+      const { LocalStorageAuthSessionStore } = await import('../../infrastructure/storage/LocalStorageAuthSessionStore')
+      const { authorizedFetch } = await import('../../infrastructure/http/authorizedFetch')
+      const sessionStore = new LocalStorageAuthSessionStore()
+
+      await authorizedFetch(sessionStore, `/api/v1/calendar/events/${eventId}/respond`, {
+        method: 'POST',
+        body: JSON.stringify({ status, comment: '' }),
+      })
+
+      setRsvpSuccess(
+        status === 'accepted'
+          ? 'Вы успешно приняли приглашение на встречу!'
+          : 'Вы отклонили приглашение на встречу.'
+      )
+
+      if (onMarkNotificationRead && selectedNotification?.id) {
+        void onMarkNotificationRead(selectedNotification.id)
+      }
+    } catch (err: any) {
+      console.error(err)
+      setRsvpError(err?.message || 'Не удалось отправить ответ на приглашение.')
+    } finally {
+      setRsvpLoading(false)
+    }
+  }
+
   const notifRef = useRef<HTMLDivElement>(null)
   const profileRef = useRef<HTMLDivElement>(null)
   const locale = detectAppLocale()
@@ -516,23 +565,88 @@ export default function WorkspaceTopNav({
 
       {selectedNotification ? (
         <AppModal title={selectedNotification.title} onClose={() => setSelectedNotification(null)} maxWidth={640}>
-          <div className="space-y-4">
-            <div className="text-[14px] font-semibold leading-6 text-[#0A1628]">
-              {selectedNotification.fullMessage || selectedNotification.preview || selectedNotification.subtitle}
-            </div>
+          {(() => {
+            const isCalendarInvite =
+              (selectedNotification.type === 'calendar_invite' ||
+                selectedNotification.notificationType === 'calendar_invite' ||
+                selectedNotification.type === 'calendar_event_created' ||
+                selectedNotification.type === 'calendar_event_updated') &&
+              Boolean(selectedNotification.metadata?.event_id || selectedNotification.metadata?.eventId)
 
-            <div className="flex flex-wrap items-center gap-2">
-              {selectedNotification.sourceName ? (
-                <span className="rounded-full border border-[#D9E3F0] bg-[#F5F8FC] px-2.5 py-1 text-[11px] font-semibold text-[#556987]">
-                  {t.source}: {selectedNotification.sourceName}
-                </span>
-              ) : null}
-              {selectedNotification.statusLabel ? (
-                <span className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${badgeClassName(selectedNotification.statusTone)}`}>
-                  {t.status}: {selectedNotification.statusLabel}
-                </span>
-              ) : null}
-            </div>
+            return (
+              <div className="space-y-4">
+                <div className="text-[14px] font-semibold leading-6 text-[#0A1628]">
+                  {selectedNotification.fullMessage || selectedNotification.preview || selectedNotification.subtitle}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {selectedNotification.sourceName ? (
+                    <span className="rounded-full border border-[#D9E3F0] bg-[#F5F8FC] px-2.5 py-1 text-[11px] font-semibold text-[#556987]">
+                      {t.source}: {selectedNotification.sourceName}
+                    </span>
+                  ) : null}
+                  {selectedNotification.statusLabel ? (
+                    <span className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${badgeClassName(selectedNotification.statusTone)}`}>
+                      {t.status}: {selectedNotification.statusLabel}
+                    </span>
+                  ) : null}
+                </div>
+
+                {isCalendarInvite && (
+                  <div className="rounded-2xl border border-[#E7EDF6] bg-[#F8FAFC] p-4 space-y-3">
+                    <div className="flex items-center gap-2 text-xs font-extrabold text-[#374C6B]">
+                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-100 text-[#1E88E5]">
+                        <MaterialSymbol name="event" size={14} color="currentColor" />
+                      </span>
+                      ВАШ ОТВЕТ НА ПРИГЛАШЕНИЕ
+                    </div>
+
+                    {rsvpSuccess ? (
+                      <div className="flex items-center gap-2 text-[13px] font-semibold text-emerald-600 bg-emerald-50 border border-emerald-200 rounded-xl p-3">
+                        <MaterialSymbol name="check_circle" size={18} color="currentColor" />
+                        {rsvpSuccess}
+                      </div>
+                    ) : (
+                      <>
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            disabled={rsvpLoading}
+                            onClick={() => handleCalendarRsvp('accepted')}
+                            className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold text-xs py-2.5 transition-all duration-200 shadow-sm hover:shadow"
+                          >
+                            {rsvpLoading ? (
+                              <span className="h-3 w-3 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                            ) : (
+                              <MaterialSymbol name="check" size={14} color="currentColor" />
+                            )}
+                            Принять встречу
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={rsvpLoading}
+                            onClick={() => handleCalendarRsvp('declined')}
+                            className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-rose-50 hover:bg-rose-100 disabled:opacity-60 border border-rose-200 text-rose-600 font-bold text-xs py-2.5 transition-all duration-200"
+                          >
+                            {rsvpLoading ? (
+                              <span className="h-3 w-3 animate-spin rounded-full border-2 border-rose-600 border-t-transparent" />
+                            ) : (
+                              <MaterialSymbol name="close" size={14} color="currentColor" />
+                            )}
+                            Отклонить встречу
+                          </button>
+                        </div>
+
+                        {rsvpError && (
+                          <div className="text-[11px] font-semibold text-rose-600 bg-rose-50 border border-rose-100 rounded-lg p-2.5">
+                            {rsvpError}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
 
             <div className="grid gap-3 rounded-2xl border border-[#E7EDF6] bg-[#FBFCFE] p-4 sm:grid-cols-2">
               <div>
@@ -594,6 +708,8 @@ export default function WorkspaceTopNav({
               ) : null}
             </div>
           </div>
+            )
+          })()}
         </AppModal>
       ) : null}
 

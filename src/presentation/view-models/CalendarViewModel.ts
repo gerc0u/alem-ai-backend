@@ -1,4 +1,4 @@
-import type { CalendarEvent } from '../../domain/entities/CalendarEvent'
+import type { CalendarEvent, CalendarRsvpStatus } from '../../domain/entities/CalendarEvent'
 import type { CalendarHostUser } from '../../domain/entities/CalendarHostUser'
 
 export type CalendarMode = 'day' | 'week' | 'month'
@@ -11,7 +11,7 @@ export interface CalendarEventViewModel {
   color: string
   attendeesCount: number
   attendeeIds: number[]
-  attendees: Array<{ id: number; fullName: string; email: string }>
+  attendees: Array<{ id: number; fullName: string; email: string; status: CalendarRsvpStatus }>
   organizerUserId: number | null
   organizerName: string
   isOnline: boolean
@@ -93,6 +93,7 @@ export const toCalendarEventViewModel = (event: CalendarEvent, viewerId?: number
         id,
         fullName: a.user?.fullName || a.user?.email || `User ${id}`,
         email: a.user?.email || '',
+        status: a.status || 'needs_action',
       }
     }),
     organizerUserId: event.userId,
@@ -108,8 +109,8 @@ export const toCalendarEventViewModel = (event: CalendarEvent, viewerId?: number
     endTime: event.endTime,
     dayKey: toDayKey(fallbackStart),
     timeLabel: toTimeLabel(event),
-    isDeclined: viewerId ? event.attendees.some((a) => Number(a.userId) === Number(viewerId) && a.status === 'declined') : false,
-    myRsvpStatus: viewerId ? (event.attendees.find((a) => Number(a.userId) === Number(viewerId))?.status || 'needs_action') : 'needs_action',
+    isDeclined: viewerId ? event.attendees.some((a) => Number(a.userId || a.user?.id || 0) === Number(viewerId) && a.status === 'declined') : false,
+    myRsvpStatus: viewerId ? (event.attendees.find((a) => Number(a.userId || a.user?.id || 0) === Number(viewerId))?.status || 'needs_action') : 'needs_action',
   }
 }
 

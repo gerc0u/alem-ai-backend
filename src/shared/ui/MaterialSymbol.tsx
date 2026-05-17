@@ -120,6 +120,8 @@ import {
   AlertTriangle,
   LineChart,
   Zap,
+  XCircle,
+  HelpCircle,
 } from 'lucide-react'
 
 interface MaterialSymbolProps {
@@ -132,6 +134,8 @@ interface MaterialSymbolProps {
 
 const ICON_MAP: Record<string, LucideIcon> = {
   bolt: Zap,
+  cancel: XCircle,
+  help: HelpCircle,
   add: Plus,
   apps: LayoutGrid,
   grid_view: LayoutGrid,
