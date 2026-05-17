@@ -10,7 +10,7 @@ import { HttpChatRepository, toChatMessage } from '../../../infrastructure/repos
 import { HttpChatThemeRepository } from '../../../infrastructure/repositories/HttpChatThemeRepository'
 import { HttpChannelRepository, toChannelPost } from '../../../infrastructure/repositories/HttpChannelRepository'
 import type { ChannelPostViewDto } from '../../../infrastructure/repositories/HttpChannelRepository'
-import type { ChannelView, UpdateChannelInput } from '../../../domain/entities/Channel'
+import type { ChannelView, UpdateChannelInput, ChannelPostView } from '../../../domain/entities/Channel'
 import {
   HttpUserDirectoryRepository,
   type CreateUserReviewInput,
@@ -1356,7 +1356,7 @@ export default function MessengerPageContent() {
     }
   }, [chatThemeRepository])
   const filteredChats = useMemo(() => {
-    return chats.filter((item) => {
+    const filtered = chats.filter((item) => {
       if (selectedFolderId) {
         const assignedChatIds = new Set(folderChatAssignments[selectedFolderId] ?? [])
         if (!assignedChatIds.has(item.chat.id)) {
@@ -1382,6 +1382,29 @@ export default function MessengerPageContent() {
 
       const query = search.toLowerCase()
       return item.title.toLowerCase().includes(query) || item.subtitle.toLowerCase().includes(query)
+    })
+
+    return filtered.sort((left, right) => {
+      // Support chats always go to the absolute top
+      const leftIsSupport = left.chat.type === 'support'
+      const rightIsSupport = right.chat.type === 'support'
+      if (leftIsSupport !== rightIsSupport) {
+        return leftIsSupport ? -1 : 1
+      }
+
+      if (left.chat.isPinned !== right.chat.isPinned) {
+        return left.chat.isPinned ? -1 : 1
+      }
+
+      const leftTime = left.chat.lastMessage?.createdAt
+        ? new Date(left.chat.lastMessage.createdAt).getTime()
+        : new Date(left.chat.updatedAt || left.chat.createdAt).getTime()
+
+      const rightTime = right.chat.lastMessage?.createdAt
+        ? new Date(right.chat.lastMessage.createdAt).getTime()
+        : new Date(right.chat.updatedAt || right.chat.createdAt).getTime()
+
+      return rightTime - leftTime
     })
   }, [chats, filter, folderChatAssignments, search, selectedFolderId])
 
@@ -1541,7 +1564,7 @@ export default function MessengerPageContent() {
       reactions: [],
     })
 
-    const toPinnedChannelMessage = (post: ChannelPostViewDto): ChatMessage => ({
+    const toPinnedChannelMessage = (post: ChannelPostView): ChatMessage => ({
       id: post.id,
       conversationId: post.channelId,
       senderId: post.authorId,
@@ -1567,12 +1590,21 @@ export default function MessengerPageContent() {
       expiresAt: null,
       senderUsername: '',
       senderFullName: post.authorName,
-      senderAvatar: null,
+      senderAvatar: post.authorAvatar,
       originalSenderFullName: null,
       readByCount: 0,
       deliveredCount: 0,
       isRead: post.isViewed,
-      reactions: post.reactions || [],
+      reactions: (post.reactions || []).map((r) => ({
+        reaction: r.reaction,
+        count: r.count,
+        reacted: r.reacted,
+        users: (r.users || []).map((u) => ({
+          id: u.id,
+          fullName: u.fullName,
+          avatar: u.avatar,
+        })),
+      })),
     })
 
     const hydratePinnedViews = async () => {
@@ -7685,27 +7717,28 @@ export default function MessengerPageContent() {
                 backdropFilter: activeThemeConfig.backgroundType === 'default' ? undefined : 'blur(14px)',
               }}
             >
-              {isMobileLayout ? (
-                <button
-                  type="button"
-                  onClick={handleBackToChatList}
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 10,
-                    border: `1px solid ${C.borderLight}`,
-                    background: '#FFFFFF',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                    flexShrink: 0,
-                  }}
-                  title="Назад к списку чатов"
-                >
-                  <MS name="arrow_back" size={18} color={C.inkMuted} />
-                </button>
-              ) : null}
+              <button
+                type="button"
+                onClick={handleBackToChatList}
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 10,
+                  border: `1px solid ${C.borderLight}`,
+                  background: '#FFFFFF',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                  boxShadow: '0 2px 6px rgba(0,0,0,0.04)',
+                  transition: 'all 0.2s ease',
+                }}
+                className="hover:scale-105 active:scale-95 hover:bg-slate-50"
+                title="Закрыть чат"
+              >
+                <MS name="arrow_back" size={18} color={C.inkMuted} />
+              </button>
               {activePeerId !== null ? (
                 <button
                   type="button"
