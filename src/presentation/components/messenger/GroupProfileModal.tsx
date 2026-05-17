@@ -285,32 +285,6 @@ export default function GroupProfileModal({
 
             {/* Members Section */}
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, paddingLeft: 6 }}>
-                <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: '0.08em', color: C.inkMuted }}>
-                  УЧАСТНИКИ ({groupMembers.length})
-                </div>
-                {canManageGroupMembers && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsAddMembersOpen(!isAddMembersOpen)
-                      if (!isAddMembersOpen && directoryUsers.length === 0) onLoadDirectoryUsers()
-                    }}
-                    style={{
-                      fontSize: 12,
-                      fontWeight: 800,
-                      color: C.blue,
-                      background: 'transparent',
-                      border: 'none',
-                      cursor: 'pointer',
-                      padding: '4px 8px',
-                    }}
-                  >
-                    {isAddMembersOpen ? 'Закрыть поиск' : 'Добавить участника'}
-                  </button>
-                )}
-              </div>
-
               {isAddMembersOpen && (
                 <div style={{ marginBottom: 16, background: '#FFFFFF', borderRadius: 20, padding: 18, border: `1px solid ${C.blue}33`, boxShadow: '0 10px 30px rgba(37,99,235,0.06)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12, background: '#F5F7FB', borderRadius: 14, padding: '0 14px', marginBottom: 12 }}>
@@ -370,6 +344,32 @@ export default function GroupProfileModal({
                   </div>
                 </div>
               )}
+
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, paddingLeft: 6 }}>
+                <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: '0.08em', color: C.inkMuted }}>
+                  УЧАСТНИКИ ({groupMembers.length})
+                </div>
+                {canManageGroupMembers && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsAddMembersOpen(!isAddMembersOpen)
+                      if (!isAddMembersOpen && directoryUsers.length === 0) onLoadDirectoryUsers()
+                    }}
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 800,
+                      color: C.blue,
+                      background: 'transparent',
+                      border: 'none',
+                      cursor: 'pointer',
+                      padding: '4px 8px',
+                    }}
+                  >
+                    {isAddMembersOpen ? 'Закрыть поиск' : 'Добавить участника'}
+                  </button>
+                )}
+              </div>
 
               <div style={{ background: '#FFFFFF', borderRadius: 20, overflow: 'hidden', border: `1px solid ${C.borderLight}` }}>
                 {groupMembersError ? <div style={{ padding: 18, color: C.red, fontSize: 13 }}>{groupMembersError}</div> : null}
