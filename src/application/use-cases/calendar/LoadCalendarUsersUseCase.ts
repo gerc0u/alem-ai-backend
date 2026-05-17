@@ -8,7 +8,7 @@ export class LoadCalendarUsersUseCase {
     this.calendarRepository = calendarRepository
   }
 
-  async execute(): Promise<CalendarSelectableUser[]> {
-    return this.calendarRepository.listUsers()
+  async execute(query?: string): Promise<CalendarSelectableUser[]> {
+    return this.calendarRepository.listUsers(query)
   }
 }

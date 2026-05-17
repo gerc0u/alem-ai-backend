@@ -468,6 +468,9 @@ export default function CalendarPage() {
   const [searchLoading, setSearchLoading] = useState(false)
   const [calendarUsers, setCalendarUsers] = useState<CalendarSelectableUser[]>([])
   const [calendarUsersLoading, setCalendarUsersLoading] = useState(false)
+  const [calendarGuestSearch, setCalendarGuestSearch] = useState('')
+  const [calendarGuestSearchResults, setCalendarGuestSearchResults] = useState<CalendarSelectableUser[]>([])
+  const [calendarSidebarSearchResults, setCalendarSidebarSearchResults] = useState<CalendarSelectableUser[]>([])
   const [upcomingEvents, setUpcomingEvents] = useState<CalendarEventViewModel[]>([])
   const [todaySummary, setTodaySummary] = useState<CalendarTodaySummary | null>(null)
   const [todayLoading, setTodayLoading] = useState(false)
@@ -521,13 +524,8 @@ export default function CalendarPage() {
 
   const filteredUsers = useMemo(() => {
     if (!userSearch.trim()) return []
-    const q = userSearch.toLowerCase()
-    return calendarUsers.filter(
-      (u) =>
-        u.fullName.toLowerCase().includes(q) ||
-        u.email.toLowerCase().includes(q),
-    )
-  }, [calendarUsers, userSearch])
+    return calendarSidebarSearchResults
+  }, [calendarSidebarSearchResults, userSearch])
 
   const targetUser = useMemo(
     () => calendarUsers.find((u) => u.id === targetUserId) || null,
@@ -618,17 +616,34 @@ export default function CalendarPage() {
     setFieldErrors({})
   }, [])
 
-  const loadCalendarUsers = useCallback(async () => {
+  const mergeCalendarUsers = useCallback((users: CalendarSelectableUser[]) => {
+    setCalendarUsers((prev) => {
+      const next = new Map(prev.map((user) => [user.id, user]))
+      users.forEach((user) => next.set(user.id, user))
+      return Array.from(next.values())
+    })
+  }, [])
+
+  const loadCalendarUsers = useCallback(async (query = '', target: 'sidebar' | 'guest' = 'sidebar') => {
     setCalendarUsersLoading(true)
     try {
-      const users = await calendarController.loadUsers()
-      setCalendarUsers(users)
+      const users = await calendarController.loadUsers(query)
+      mergeCalendarUsers(users)
+      if (target === 'guest') {
+        setCalendarGuestSearchResults(users)
+      } else {
+        setCalendarSidebarSearchResults(users)
+      }
     } catch {
-      setCalendarUsers([])
+      if (target === 'guest') {
+        setCalendarGuestSearchResults([])
+      } else {
+        setCalendarSidebarSearchResults([])
+      }
     } finally {
       setCalendarUsersLoading(false)
     }
-  }, [calendarController])
+  }, [calendarController, mergeCalendarUsers])
 
   const [activeEdit, setActiveEdit] = useState<ActiveCalendarEdit | null>(null)
   const suppressNextPreviewRef = useRef(false)
@@ -959,8 +974,25 @@ export default function CalendarPage() {
   }, [loadSecondaryData])
 
   useEffect(() => {
-    void loadCalendarUsers()
+    void loadCalendarUsers('', 'sidebar')
+    void loadCalendarUsers('', 'guest')
   }, [loadCalendarUsers])
+
+  useEffect(() => {
+    const handle = window.setTimeout(() => {
+      void loadCalendarUsers(userSearch.trim(), 'sidebar')
+    }, 250)
+
+    return () => window.clearTimeout(handle)
+  }, [loadCalendarUsers, userSearch])
+
+  useEffect(() => {
+    const handle = window.setTimeout(() => {
+      void loadCalendarUsers(calendarGuestSearch.trim(), 'guest')
+    }, 250)
+
+    return () => window.clearTimeout(handle)
+  }, [calendarGuestSearch, loadCalendarUsers])
 
   useEffect(() => {
     if (!isEventEditorOpen) {
@@ -1671,7 +1703,10 @@ export default function CalendarPage() {
 
   const guestSelectOptions = useMemo(
     () => {
-      const baseOptions = calendarUsers.map((user) => ({
+      const sourceUsers = calendarGuestSearchResults.length || calendarGuestSearch.trim()
+        ? calendarGuestSearchResults
+        : calendarUsers
+      const baseOptions = sourceUsers.map((user) => ({
         value: String(user.id),
         label: user.fullName || user.email || `User ${user.id}`,
         disabled: organizerUserId !== null && user.id === organizerUserId,
@@ -1691,7 +1726,7 @@ export default function CalendarPage() {
 
       return baseOptions
     },
-    [calendarUsers, organizerUserId, selectedEvent],
+    [calendarGuestSearch, calendarGuestSearchResults, calendarUsers, organizerUserId, selectedEvent],
   )
 
   const selectedGuestUsers = useMemo(() => {
@@ -2689,6 +2724,7 @@ export default function CalendarPage() {
                       options={guestSelectOptions}
                       onChange={() => {}}
                       searchable
+                      onSearchChange={setCalendarGuestSearch}
                       multiple
                       selectedValues={eventForm.attendeeIds.map(String)}
                       onSelectedValuesChange={(values) => {

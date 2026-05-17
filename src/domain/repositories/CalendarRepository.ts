@@ -27,6 +27,6 @@ export interface CalendarRepository {
   respondToEvent(eventId: string, status: CalendarRespondStatus, comment?: string): Promise<void>
   batchCreateEvents(payload: BatchCreateCalendarEventsPayload): Promise<CalendarBatchCreateResult>
   getTodaySummary(timezoneOffsetMinutes?: number): Promise<CalendarTodaySummary>
-  listUsers(): Promise<CalendarSelectableUser[]>
+  listUsers(query?: string): Promise<CalendarSelectableUser[]>
   getCurrentHostUser(): Promise<CalendarHostUser>
 }

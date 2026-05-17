@@ -362,10 +362,20 @@ export class HttpCalendarRepository implements CalendarRepository {
     }
   }
 
-  async listUsers(): Promise<CalendarSelectableUser[]> {
-    const data = await this.requestJson<CalendarUserDto[]>(['/api/v1/users', '/api/users', '/users'])
+  async listUsers(query?: string): Promise<CalendarSelectableUser[]> {
+    const params = new URLSearchParams()
+    if (typeof query === 'string') {
+      params.set('q', query)
+    }
+    const suffix = params.toString() ? `?${params.toString()}` : ''
+    const data = await this.requestJson<CalendarUserDto[] | { users?: CalendarUserDto[] }>([
+      `/api/v1/calendar/users/search${suffix}`,
+      `/api/calendar/users/search${suffix}`,
+      `/calendar/users/search${suffix}`,
+    ])
+    const users = Array.isArray(data) ? data : data?.users ?? []
 
-    return (data ?? [])
+    return (users ?? [])
       .filter((user): user is CalendarUserDto & { id: number } => typeof user.id === 'number')
       .map((user) => ({
         id: user.id,

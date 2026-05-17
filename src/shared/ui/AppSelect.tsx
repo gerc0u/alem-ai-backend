@@ -21,6 +21,7 @@ interface AppSelectProps {
   ariaLabel?: string
   searchable?: boolean
   searchPlaceholder?: string
+  onSearchChange?: (value: string) => void
   multiple?: boolean
   selectedValues?: string[]
   onSelectedValuesChange?: (values: string[]) => void
@@ -64,6 +65,7 @@ export default function AppSelect({
   ariaLabel,
   searchable = false,
   searchPlaceholder = 'Поиск...',
+  onSearchChange,
   multiple = false,
   selectedValues,
   onSelectedValuesChange,
@@ -100,6 +102,7 @@ export default function AppSelect({
   const closeMenu = () => {
     setOpen(false)
     setSearch('')
+    onSearchChange?.('')
   }
 
   useEffect(() => {
@@ -137,6 +140,7 @@ export default function AppSelect({
             const next = !prev
             if (!next) {
               setSearch('')
+              onSearchChange?.('')
             }
             return next
           })
@@ -189,7 +193,7 @@ export default function AppSelect({
                 <input
                   autoFocus
                   value={search}
-                  onChange={(event) => setSearch(event.target.value)}
+                  onChange={(event) => { const nextValue = event.target.value; setSearch(nextValue); onSearchChange?.(nextValue) }}
                   placeholder={searchPlaceholder}
                   className="h-full w-full border-none bg-transparent text-xs text-[#0A1628] outline-none placeholder:text-[#94A3B8]"
                 />
@@ -269,3 +273,4 @@ export default function AppSelect({
     </div>
   )
 }
+

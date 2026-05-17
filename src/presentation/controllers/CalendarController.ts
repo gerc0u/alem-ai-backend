@@ -208,8 +208,8 @@ export class CalendarController {
     return this.loadCalendarTodaySummaryUseCase.execute(timezoneOffsetMinutes)
   }
 
-  async loadUsers(): Promise<CalendarSelectableUser[]> {
-    return this.loadCalendarUsersUseCase.execute()
+  async loadUsers(query?: string): Promise<CalendarSelectableUser[]> {
+    return this.loadCalendarUsersUseCase.execute(query)
   }
 
   toEventViewModel(event: CalendarEvent, viewerId?: number | null) {
