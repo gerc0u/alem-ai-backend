@@ -1095,6 +1095,7 @@ export default function MessengerPageContent() {
         backgroundImage: `linear-gradient(180deg, rgba(255,255,255,0.56) 0%, rgba(255,255,255,0.8) 100%), url(${activeThemeConfig.backgroundImageUrl})`,
         backgroundSize: 'cover',
         backgroundPosition: 'center',
+        backgroundRepeat: 'no-repeat',
       }
     }
 
@@ -8157,9 +8158,6 @@ export default function MessengerPageContent() {
                   flexDirection: 'column',
                   gap: 2,
                   transition: 'padding-right 0.18s ease',
-                  ...themedChatCanvasStyle,
-                  backgroundRepeat: 'no-repeat',
-                  backgroundAttachment: 'local',
                 }}
               >
               <div
@@ -8928,7 +8926,7 @@ export default function MessengerPageContent() {
                                   onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = '#F1F5F9' }}
                                   onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = 'transparent' }}
                                 >
-                                  <MS name="devices" size={18} color={C.inkMuted} />
+                                  <MS name="insert_drive_file" size={18} color={C.inkMuted} />
                                   С устройства
                                 </button>
                                 <button
@@ -8955,7 +8953,7 @@ export default function MessengerPageContent() {
                                   onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = '#EFF6FF' }}
                                   onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = 'transparent' }}
                                 >
-                                  <MS name="add_to_drive" size={18} color={C.blue} />
+                                  <MS name="cloud" size={18} color={C.blue} />
                                   Из Alem Drive
                                 </button>
                               </div>
