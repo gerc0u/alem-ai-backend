@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { formatDistanceToNow } from 'date-fns';
 import { ru } from 'date-fns/locale';
 import {
-    X, Loader2, FileText, Send, Key, BookOpen, Lightbulb, Search, ChevronDown, Plus,
+    ArrowLeft, X, Loader2, FileText, Send, Key, BookOpen, Lightbulb, Search, ChevronDown, Plus,
     Layers, ClipboardList, Table2, FileBarChart, Workflow, Copy, Check,
     PanelLeftClose, PanelLeft, MessageCircleMore,
     Presentation, ChevronLeft, ChevronRight, BarChart2, Download, Upload, CloudUpload,
@@ -1507,6 +1507,7 @@ const NotebookLlmContent = ({
     onChatSearchChange = () => {},
     onImportNotebookFile = null,
     notebookImportBusy = false,
+    onBack = null,
 }) => {
     const [loadingDocs, setLoadingDocs] = useState(false);
     const [docChunks, setDocChunks] = useState([]);
@@ -2074,6 +2075,16 @@ const NotebookLlmContent = ({
             <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden bg-[#f8f9fa] text-gray-900 rounded-none shadow-none">
                 <header className="flex-shrink-0 flex items-center justify-between gap-3 px-4 py-2.5 border-b border-gray-200/90 bg-white">
                     <div className="flex items-center gap-3 min-w-0">
+                        {onBack && (
+                            <button
+                                type="button"
+                                onClick={onBack}
+                                className="mr-1 p-1.5 rounded-xl text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition-all flex items-center justify-center"
+                                title="Назад к блокнотам"
+                            >
+                                <ArrowLeft className="w-5 h-5" />
+                            </button>
+                        )}
                         <div className="flex-shrink-0 w-9 h-9 rounded-full bg-gradient-to-br from-slate-700 to-slate-900 flex items-center justify-center text-white font-semibold text-sm shadow-sm">
                             A
                         </div>

@@ -121,15 +121,27 @@ export default function AlemStorePage() {
     return apps.filter((app) => app.tags.some((tag) => selectedTags.includes(tag)))
   }, [apps, selectedTags])
 
-  const showStoreHero = filteredApps.length >= 4
   const heroApps = useMemo(
-    () => (showStoreHero ? filteredApps.slice(0, 4) : []),
-    [filteredApps, showStoreHero],
+    () =>
+      [...filteredApps]
+        .sort((left, right) => {
+          if (left.averageRating !== right.averageRating) {
+            return right.averageRating - left.averageRating
+          }
+          if (left.ratingCount !== right.ratingCount) {
+            return right.ratingCount - left.ratingCount
+          }
+          if (left.position !== right.position) {
+            return left.position - right.position
+          }
+          return left.appName.localeCompare(right.appName, 'ru')
+        })
+        .slice(0, 3),
+    [filteredApps],
   )
-  const listApps = useMemo(
-    () => (showStoreHero ? filteredApps.slice(4) : filteredApps),
-    [filteredApps, showStoreHero],
-  )
+  const heroIds = useMemo(() => new Set(heroApps.map((app) => app.id)), [heroApps])
+  const showStoreHero = heroApps.length === 3
+  const listApps = useMemo(() => filteredApps.filter((app) => !heroIds.has(app.id)), [filteredApps, heroIds])
 
   const catalogGroups = useMemo(() => groupAppsBySubcategory(listApps), [listApps])
 
