@@ -138,7 +138,7 @@ export default function MessengerThemePanel({
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 280,
+        zIndex: 9999,
         background: 'rgba(10,22,40,0.26)',
         display: 'flex',
         justifyContent: isMobile ? 'center' : 'flex-end',
