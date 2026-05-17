@@ -1786,6 +1786,8 @@ export default function MessengerPageContent() {
     setFolderChatAssignments(readFolderChatAssignments())
   }, [])
 
+
+
   useEffect(() => {
     if (selectedFolderId && !folders.some((folder) => folder.id === selectedFolderId)) {
       setSelectedFolderId(null)
@@ -1877,6 +1879,22 @@ export default function MessengerPageContent() {
       console.error('Failed to load channels', channelErr)
     }
   }, [authRepository, channelRepository, chatRepository, keyStore, sessionStore, toChatListItem, webDeviceStore])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return
+    }
+
+    const handleRefreshChats = () => {
+      console.log('[Messenger WS] Triggering loadChats due to messenger:refresh-chats event')
+      void loadChats()
+    }
+
+    window.addEventListener('messenger:refresh-chats', handleRefreshChats)
+    return () => {
+      window.removeEventListener('messenger:refresh-chats', handleRefreshChats)
+    }
+  }, [loadChats])
 
   const loadChannels = useCallback(async () => {
     try {
@@ -3200,8 +3218,14 @@ export default function MessengerPageContent() {
 
   const updateChatPreview = useCallback(async (rawMessage: ChatMessage) => {
     const preview = await resolveMessageText(rawMessage, cryptoRef.current, { compact: true })
-    setChats((prev) =>
-      prev.map((item) =>
+    setChats((prev) => {
+      const hasChat = prev.some((item) => item.chat.id === rawMessage.conversationId)
+      if (!hasChat) {
+        void loadChats()
+        return prev
+      }
+
+      return prev.map((item) =>
         item.chat.id === rawMessage.conversationId
           ? {
               ...item,
@@ -3214,9 +3238,9 @@ export default function MessengerPageContent() {
               time: formatTimeLabel(rawMessage.createdAt),
             }
           : item,
-      ),
-    )
-  }, [])
+      )
+    })
+  }, [loadChats])
 
   const updateChatPreviewForEditedMessage = useCallback((messageId: string, content: string, isEdited = true) => {
     setChats((prev) => {
@@ -4641,6 +4665,23 @@ export default function MessengerPageContent() {
             message_id?: string
             from?: number
             conversation_id?: string
+          }
+
+          console.log('[Messenger WS] Received payload:', payload)
+
+          const isStructuralEvent =
+            payload.type &&
+            payload.type !== 'new_message' &&
+            payload.type !== 'new_channel_post' &&
+            payload.type !== 'typing' &&
+            payload.type !== 'user_status' &&
+            payload.type !== 'initial_online_list' &&
+            payload.type !== 'message_reactions_updated' &&
+            payload.type !== 'pong'
+
+          if (isStructuralEvent) {
+            console.log('[Messenger WS] Triggering loadChats from direct WS handler for event type:', payload.type)
+            void loadChats()
           }
 
           if (payload.type === 'initial_online_list') {

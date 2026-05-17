@@ -453,6 +453,20 @@ export default function WorkspaceLayout() {
     const unsubscribeEvents = notificationRealtimeClient.subscribe((event) => {
       const eventType = typeof event.type === 'string' ? event.type : ''
       const eventTypeNorm = eventType.toLowerCase()
+
+      const shouldRefreshChats =
+        eventTypeNorm !== 'typing' &&
+        eventTypeNorm !== 'user_status' &&
+        eventTypeNorm !== 'initial_online_list' &&
+        eventTypeNorm !== 'message_reactions_updated' &&
+        eventTypeNorm !== 'pong'
+
+      if (shouldRefreshChats) {
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('messenger:refresh-chats', { detail: event }))
+        }
+      }
+
       const parsedContent = getRealtimeContentRecord(event)
       const eventContent =
         event.content && typeof event.content === 'object' && !Array.isArray(event.content)
