@@ -12,6 +12,7 @@ import { getErrorMessage } from '../../../shared/utils/getErrorMessage'
 import { C } from '../../pages/dashboard/model/constants'
 import MessengerAvatar from './MessengerAvatar'
 import { getInitials, getSeed } from './utils'
+import AvatarLightbox from './AvatarLightbox'
 import { MESSENGER_VIDEO_CALLS_ENABLED } from './featureFlags'
 
 interface UserProfileModalProps {
@@ -807,6 +808,7 @@ export default function UserProfileModal({
   const [reviewError, setReviewError] = useState('')
   const [reviewNotice, setReviewNotice] = useState<{ tone: ReviewNoticeTone; message: string } | null>(null)
   const [isSubmittingReview, setIsSubmittingReview] = useState(false)
+  const [isAvatarZoomed, setIsAvatarZoomed] = useState(false)
 
   useEffect(() => {
     if (!isOpen) {
@@ -815,6 +817,7 @@ export default function UserProfileModal({
       setReviewError('')
       setReviewNotice(null)
       setIsSubmittingReview(false)
+      setIsAvatarZoomed(false)
       return
     }
 
@@ -823,6 +826,7 @@ export default function UserProfileModal({
     setReviewError('')
     setReviewNotice(null)
     setIsSubmittingReview(false)
+    setIsAvatarZoomed(false)
   }, [isOpen, user?.id])
 
   const title = user?.fullName || user?.username || (user ? `User ${user.id}` : 'Профиль')
@@ -1017,13 +1021,34 @@ export default function UserProfileModal({
                     gap: 14,
                   }}
                 >
-                  <MessengerAvatar
-                    initials={getInitials(title)}
-                    imageUrl={user.avatarUrl}
-                    size={96}
-                    seed={getSeed(title)}
-                    online={isOnline}
-                  />
+                  <button
+                    type="button"
+                    onClick={() => setIsAvatarZoomed(true)}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      padding: 0,
+                      cursor: 'pointer',
+                      borderRadius: '50%',
+                      outline: 'none',
+                      transition: 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.transform = 'scale(1.05)'
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.transform = 'scale(1)'
+                    }}
+                    title="Нажмите, чтобы увеличить аватарку"
+                  >
+                    <MessengerAvatar
+                      initials={getInitials(title)}
+                      imageUrl={user.avatarUrl}
+                      size={96}
+                      seed={getSeed(title)}
+                      online={isOnline}
+                    />
+                  </button>
 
                   <div style={{ textAlign: 'center' }}>
                     <div style={{ fontSize: 20, fontWeight: 900, color: C.ink }}>{title}</div>
@@ -1572,6 +1597,16 @@ export default function UserProfileModal({
           </div>
         </div>
       ) : null}
+      {user && (
+        <AvatarLightbox
+          isOpen={isAvatarZoomed}
+          imageUrl={user.avatarUrl}
+          initials={getInitials(title)}
+          seed={getSeed(title)}
+          title={title}
+          onClose={() => setIsAvatarZoomed(false)}
+        />
+      )}
     </>
   )
 }

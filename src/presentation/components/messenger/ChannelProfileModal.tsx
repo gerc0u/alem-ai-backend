@@ -6,6 +6,7 @@ import { C } from '../../pages/dashboard/model/constants'
 import MessengerAvatar from './MessengerAvatar'
 import type { ChatListItem } from './types'
 import { getInitials, getSeed } from './utils'
+import AvatarLightbox from './AvatarLightbox'
 
 interface ChannelProfileModalProps {
   isOpen: boolean
@@ -131,6 +132,12 @@ export default function ChannelProfileModal({
   const [editDescription, setEditDescription] = useState('')
   const [editUsername, setEditUsername] = useState('')
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false)
+  const [zoomedAvatar, setZoomedAvatar] = useState<{
+    imageUrl?: string | null
+    initials: string
+    seed: number
+    title: string
+  } | null>(null)
   const [avatarError, setAvatarError] = useState('')
   const avatarInputRef = useRef<HTMLInputElement>(null)
 
@@ -154,6 +161,7 @@ export default function ChannelProfileModal({
       setIsAddMembersOpen(false)
       setMemberSearch('')
       setIsEditing(false)
+      setZoomedAvatar(null)
     }
   }, [isOpen])
 
@@ -279,7 +287,40 @@ export default function ChannelProfileModal({
         {/* Profile Header */}
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '12px 0 28px' }}>
           <div style={{ position: 'relative', marginBottom: 16 }}>
-            <MessengerAvatar initials={activeChat.avatar} imageUrl={activeChat.avatarUrl} size={100} seed={activeChat.seed} />
+            <button
+              type="button"
+              disabled={isEditing}
+              onClick={() => {
+                if (!isEditing) {
+                  setZoomedAvatar({
+                    imageUrl: activeChat.avatarUrl,
+                    initials: activeChat.avatar,
+                    seed: activeChat.seed,
+                    title: activeChat.title,
+                  })
+                }
+              }}
+              style={{
+                background: 'none',
+                border: 'none',
+                padding: 0,
+                cursor: isEditing ? 'default' : 'pointer',
+                borderRadius: '50%',
+                outline: 'none',
+                transition: 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+              }}
+              onMouseEnter={(e) => {
+                if (!isEditing) {
+                  e.currentTarget.style.transform = 'scale(1.05)'
+                }
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.transform = 'scale(1)'
+              }}
+              title={isEditing ? undefined : "Нажмите, чтобы увеличить аватарку"}
+            >
+              <MessengerAvatar initials={activeChat.avatar} imageUrl={activeChat.avatarUrl} size={100} seed={activeChat.seed} />
+            </button>
             {isEditing && (
               <div
                 style={{
@@ -601,9 +642,35 @@ export default function ChannelProfileModal({
                     borderBottom: index === list.length - 1 ? 'none' : `1px solid ${C.borderLight}66`,
                   }}
                 >
-                  <div onClick={() => onOpenUserProfile(member.userId)} style={{ cursor: 'pointer' }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setZoomedAvatar({
+                        imageUrl: member.userAvatar,
+                        initials: getInitials(member.userFullName || 'U'),
+                        seed: getSeed(String(member.userId)),
+                        title: member.userFullName || 'Пользователь',
+                      })
+                    }}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      padding: 0,
+                      cursor: 'pointer',
+                      borderRadius: '50%',
+                      outline: 'none',
+                      transition: 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.transform = 'scale(1.08)'
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.transform = 'scale(1)'
+                    }}
+                    title="Нажмите, чтобы увеличить аватарку"
+                  >
                     <MessengerAvatar initials={getInitials(member.userFullName || 'U')} imageUrl={member.userAvatar} size={42} seed={getSeed(String(member.userId))} />
-                  </div>
+                  </button>
                   <div style={{ flex: 1, minWidth: 0, cursor: 'pointer' }} onClick={() => onOpenUserProfile(member.userId)}>
                     <div style={{ fontSize: 16, fontWeight: 500, color: C.ink }}>
                       {member.userFullName || 'Пользователь'} {isMe && '(Вы)'}
@@ -804,6 +871,14 @@ export default function ChannelProfileModal({
             </div>
           </div>
         )}
+        <AvatarLightbox
+          isOpen={zoomedAvatar !== null}
+          imageUrl={zoomedAvatar?.imageUrl}
+          initials={zoomedAvatar?.initials ?? ''}
+          seed={zoomedAvatar?.seed ?? 0}
+          title={zoomedAvatar?.title ?? ''}
+          onClose={() => setZoomedAvatar(null)}
+        />
       </div>
     </div>
   )

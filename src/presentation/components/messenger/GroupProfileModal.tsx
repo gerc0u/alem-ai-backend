@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import type { ChatGroupDetails, ChatGroupMember } from '../../../domain/entities/Chat'
 import type { UserDirectoryUser } from '../../../infrastructure/repositories/HttpUserDirectoryRepository'
 import MS from '../../../shared/ui/MaterialSymbol'
@@ -6,6 +6,7 @@ import { C } from '../../pages/dashboard/model/constants'
 import MessengerAvatar from './MessengerAvatar'
 import type { ChatListItem } from './types'
 import { getInitials, getSeed } from './utils'
+import AvatarLightbox from './AvatarLightbox'
 import { MESSENGER_VIDEO_CALLS_ENABLED } from './featureFlags'
 
 interface GroupProfileModalProps {
@@ -60,6 +61,18 @@ export default function GroupProfileModal({
 }: GroupProfileModalProps) {
   const [isAddMembersOpen, setIsAddMembersOpen] = useState(false)
   const [memberSearch, setMemberSearch] = useState('')
+  const [zoomedAvatar, setZoomedAvatar] = useState<{
+    imageUrl?: string | null
+    initials: string
+    seed: number
+    title: string
+  } | null>(null)
+
+  useEffect(() => {
+    if (!isOpen) {
+      setZoomedAvatar(null)
+    }
+  }, [isOpen])
 
   if (!isOpen || !activeChat) {
     return null
@@ -151,13 +164,41 @@ export default function GroupProfileModal({
               gap: 16,
             }}
           >
-            <MessengerAvatar
-              initials={activeChat.avatar}
-              imageUrl={activeChat.avatarUrl}
-              size={96}
-              seed={activeChat.seed}
-              online={false}
-            />
+            <button
+              type="button"
+              onClick={() => {
+                setZoomedAvatar({
+                  imageUrl: activeChat.avatarUrl,
+                  initials: activeChat.avatar,
+                  seed: activeChat.seed,
+                  title: activeChat.title,
+                })
+              }}
+              style={{
+                background: 'none',
+                border: 'none',
+                padding: 0,
+                cursor: 'pointer',
+                borderRadius: '50%',
+                outline: 'none',
+                transition: 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.transform = 'scale(1.05)'
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.transform = 'scale(1)'
+              }}
+              title="Нажмите, чтобы увеличить аватарку"
+            >
+              <MessengerAvatar
+                initials={activeChat.avatar}
+                imageUrl={activeChat.avatarUrl}
+                size={96}
+                seed={activeChat.seed}
+                online={false}
+              />
+            </button>
 
             <div style={{ textAlign: 'center' }}>
               <div style={{ fontSize: 22, fontWeight: 900, color: C.ink }}>{activeChat.title}</div>
@@ -341,7 +382,35 @@ export default function GroupProfileModal({
                     <div key={member.id}>
                       {idx > 0 && <div style={{ height: 1, background: C.borderLight, margin: '0 18px' }} />}
                       <div style={{ padding: '12px 18px', display: 'flex', alignItems: 'center', gap: 14 }}>
-                        <MessengerAvatar initials={getInitials(title)} imageUrl={member.avatarUrl} size={42} seed={getSeed(title)} />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setZoomedAvatar({
+                              imageUrl: member.avatarUrl,
+                              initials: getInitials(title),
+                              seed: getSeed(title),
+                              title: title,
+                            })
+                          }}
+                          style={{
+                            background: 'none',
+                            border: 'none',
+                            padding: 0,
+                            cursor: 'pointer',
+                            borderRadius: '50%',
+                            outline: 'none',
+                            transition: 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+                          }}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.transform = 'scale(1.08)'
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.transform = 'scale(1)'
+                          }}
+                          title="Нажмите, чтобы увеличить аватарку"
+                        >
+                          <MessengerAvatar initials={getInitials(title)} imageUrl={member.avatarUrl} size={42} seed={getSeed(title)} />
+                        </button>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                             <span style={{ fontSize: 15, fontWeight: 700, color: C.ink }}>{title}</span>
@@ -441,6 +510,14 @@ export default function GroupProfileModal({
             </button>
           </div>
         )}
+        <AvatarLightbox
+          isOpen={zoomedAvatar !== null}
+          imageUrl={zoomedAvatar?.imageUrl}
+          initials={zoomedAvatar?.initials ?? ''}
+          seed={zoomedAvatar?.seed ?? 0}
+          title={zoomedAvatar?.title ?? ''}
+          onClose={() => setZoomedAvatar(null)}
+        />
       </div>
     </div>
   )
