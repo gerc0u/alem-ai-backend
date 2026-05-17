@@ -12,6 +12,20 @@ import { createWorkspaceFavoritesController } from '../../workspace/createWorksp
 import type { WorkspaceFavoriteAppViewModel } from '../../view-models/WorkspaceFavoritesViewModel'
 import { getDefaultHomeDashboardViewModel, type HomeDashboardViewModel } from '../../view-models/HomeDashboardViewModel'
 
+const getGreeting = () => {
+  const hour = new Date().getHours()
+  if (hour >= 6 && hour < 12) {
+    return 'Доброе утро! Желаем отличного и продуктивного дня.'
+  }
+  if (hour >= 12 && hour < 18) {
+    return 'Добрый день! Желаем отличного и продуктивного дня.'
+  }
+  if (hour >= 18 && hour < 24) {
+    return 'Добрый вечер! Желаем отличного и продуктивного дня.'
+  }
+  return 'Доброй ночи! Желаем отличного и продуктивного дня.'
+}
+
 const moveItem = <T,>(items: T[], fromIndex: number, toIndex: number): T[] => {
   if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) {
     return items
@@ -244,12 +258,9 @@ export default function WorkspacePage() {
                 <h1 className="text-[28px] font-semibold leading-none tracking-[-0.02em] text-[#111827] sm:text-[32px]">
                   Workspace
                 </h1>
-                <span className="inline-flex items-center rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-2.5 py-0.5 text-[12px] font-medium text-[#2563EB]">
-                  {filteredApps.length} приложений
-                </span>
               </div>
               <p className="mt-2 max-w-xl text-[14px] leading-relaxed text-[#6B7280]">
-                Ваш центр продуктивности. Все важное — под рукой.
+                {getGreeting()}
               </p>
             </div>
 
@@ -272,7 +283,7 @@ export default function WorkspacePage() {
                 className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#2563EB] px-4 text-[13px] font-medium text-white shadow-[0_4px_14px_rgba(37,99,235,0.25)] transition hover:bg-[#1D4ED8]"
               >
                 <MaterialSymbol name="add" size={18} color="#fff" />
-                + Добавить приложение
+                Добавить приложение
               </button>
             </div>
           </div>

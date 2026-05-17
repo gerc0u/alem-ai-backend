@@ -108,10 +108,10 @@ const buildMonthGrid = (date: Date): Array<number | null> => {
 }
 
 const QUICK_ACTIONS = [
-  { icon: 'add_task', label: 'Создать задачу', route: '/board' },
+  { icon: 'checklist', label: 'Создать задачу', route: '/board' },
   { icon: 'event', label: 'Запланировать встречу', route: '/calendar' },
-  { icon: 'edit_note', label: 'Создать заметку', route: '/notes' },
-  { icon: 'upload_file', label: 'Загрузить файл', route: '/drive' },
+  { icon: 'notes', label: 'Создать заметку', route: '/notes' },
+  { icon: 'attach_file', label: 'Загрузить файл', route: '/drive' },
 ] as const
 
 export default function WorkdayHub({ hubData }: WorkdayHubProps) {
@@ -166,21 +166,9 @@ export default function WorkdayHub({ hubData }: WorkdayHubProps) {
             {datePill}
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-3 py-1.5 text-[12px] font-medium text-[#4B5563]">
-            <MaterialSymbol name="location_on" size={14} color="#6B7280" />
-            Алматы, +20°C
-          </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-3 py-1.5 text-[12px] font-medium text-[#4B5563]">
             <MaterialSymbol name="schedule" size={14} color="#6B7280" />
             {timeLabel}
           </span>
-          <button
-            type="button"
-            onClick={() => navigate('/calendar')}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-3 py-1.5 text-[12px] font-medium text-[#374151] transition hover:border-[#D1D5DB] hover:bg-[#F9FAFB]"
-          >
-            <MaterialSymbol name="settings" size={14} color="#6B7280" />
-            Настроить
-          </button>
         </div>
       </div>
 
@@ -317,9 +305,7 @@ export default function WorkdayHub({ hubData }: WorkdayHubProps) {
         <article className="flex flex-col rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h3 className="text-[13px] font-semibold text-[#111827]">Быстрые действия</h3>
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#EFF6FF] text-[#2563EB]">
-              <MaterialSymbol name="bolt" size={16} color="currentColor" />
-            </span>
+            <MaterialSymbol name="bolt" size={18} color="#9CA3AF" />
           </div>
 
           <ul className="flex flex-1 flex-col gap-1">

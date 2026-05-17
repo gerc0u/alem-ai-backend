@@ -119,6 +119,7 @@ import {
   Target,
   AlertTriangle,
   LineChart,
+  Zap,
 } from 'lucide-react'
 
 interface MaterialSymbolProps {
@@ -130,6 +131,7 @@ interface MaterialSymbolProps {
 }
 
 const ICON_MAP: Record<string, LucideIcon> = {
+  bolt: Zap,
   add: Plus,
   apps: LayoutGrid,
   grid_view: LayoutGrid,
