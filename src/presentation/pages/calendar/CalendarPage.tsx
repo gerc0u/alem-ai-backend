@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import MaterialSymbol from '../../../shared/ui/MaterialSymbol'
 import AppSelect, { type AppSelectOption } from '../../../shared/ui/AppSelect'
 import AppTimePicker from '../../../shared/ui/AppTimePicker'
@@ -442,6 +443,8 @@ const layoutDayEvents = (events: CalendarEventViewModel[], dayKey: string, activ
 }
 
 export default function CalendarPage() {
+  const location = useLocation()
+  const processedEventIdRef = useRef<string | null>(null)
   const [viewModel, setViewModel] = useState<CalendarViewModel>(emptyCalendarViewModel)
   const [isLoading, setIsLoading] = useState(true)
   const [hostError, setHostError] = useState('')
@@ -1028,6 +1031,57 @@ export default function CalendarPage() {
     openEventPreview(searchFocusEvent)
     setSearchFocusEvent(null)
   }, [anchorDate, openEventPreview, searchFocusEvent, searchTitle, selectedDayKey])
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    const eventId = params.get('event') || params.get('eventId')
+    if (!eventId) {
+      processedEventIdRef.current = null
+      return
+    }
+
+    if (!viewModel.events.length) return
+    if (processedEventIdRef.current === eventId) return
+    processedEventIdRef.current = eventId
+
+    const match = viewModel.events.find((e) => e.id === eventId)
+    if (match) {
+      const eventDate = parseDayKey(match.dayKey)
+      setSelectedDayKey(match.dayKey)
+      setAnchorDate(eventDate)
+      openEventPreview(match)
+
+      const cleanParams = new URLSearchParams(location.search)
+      cleanParams.delete('event')
+      cleanParams.delete('eventId')
+      const searchStr = cleanParams.toString()
+      window.history.replaceState(null, '', `${location.pathname}${searchStr ? '?' + searchStr : ''}`)
+    } else {
+      let isCancelled = false
+      void calendarController
+        .getEvent(eventId)
+        .then((loaded) => {
+          if (isCancelled) return
+          const view = calendarController.toEventViewModel(loaded, viewModel.host?.id)
+          const eventDate = parseDayKey(view.dayKey)
+          setSelectedDayKey(view.dayKey)
+          setAnchorDate(eventDate)
+          openEventPreview(view)
+
+          const cleanParams = new URLSearchParams(location.search)
+          cleanParams.delete('event')
+          cleanParams.delete('eventId')
+          const searchStr = cleanParams.toString()
+          window.history.replaceState(null, '', `${location.pathname}${searchStr ? '?' + searchStr : ''}`)
+        })
+        .catch((err) => {
+          console.error('Failed to pre-select event from URL query parameter', err)
+        })
+      return () => {
+        isCancelled = true
+      }
+    }
+  }, [location.search, viewModel.events, viewModel.host?.id, calendarController, openEventPreview])
 
   const toEventPayload = useCallback((): CreateCalendarEventPayload | UpdateCalendarEventPayload | null => {
     const allDayRange = eventForm.isAllDay ? toAllDayRange(eventForm.startAt, eventForm.endAt) : null

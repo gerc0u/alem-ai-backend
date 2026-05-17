@@ -218,9 +218,11 @@ export default function WorkdayHub({ hubData }: WorkdayHubProps) {
               meetings.map((event) => {
                 const status = getMeetingStatus(event.time, event.end)
                 return (
-                  <div
+                  <button
                     key={event.id}
-                    className="flex items-start justify-between gap-2 rounded-xl border border-[#F3F4F6] bg-[#FAFBFC] px-3 py-2.5"
+                    type="button"
+                    onClick={() => navigate(`/calendar?event=${event.id}`)}
+                    className="flex w-full items-start justify-between gap-2 rounded-xl border border-[#F3F4F6] bg-[#FAFBFC] px-3 py-2.5 text-left transition duration-200 hover:border-[#93C5FD] hover:bg-[#F0F7FF] active:scale-[0.99]"
                   >
                     <div className="min-w-0">
                       <p className="text-[12px] font-medium text-[#6B7280]">{event.time}</p>
@@ -234,7 +236,7 @@ export default function WorkdayHub({ hubData }: WorkdayHubProps) {
                     >
                       {meetingStatusLabel[status]}
                     </span>
-                  </div>
+                  </button>
                 )
               })
             ) : (
