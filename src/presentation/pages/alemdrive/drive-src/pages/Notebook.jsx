@@ -206,7 +206,7 @@ const Notebook = () => {
             {chatNameModalOpen &&
                 createPortal(
                     <div
-                        className="fixed inset-0 z-[200] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
+                        className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
                         role="dialog"
                         aria-modal="true"
                         aria-labelledby="notebook-new-chat-title"
