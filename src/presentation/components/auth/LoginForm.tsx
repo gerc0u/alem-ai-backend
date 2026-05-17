@@ -122,45 +122,6 @@ export function LoginForm({
             <MaterialSymbol name="error" size={18} color="#ef4444" />
             <p className="text-sm leading-relaxed text-red-600">{error}</p>
           </div>
-
-          {restoreHistory ? (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
-              <div className="flex items-start gap-2.5">
-                <MaterialSymbol name="info" size={18} color="#d97706" />
-                <div className="min-w-0">
-                  <p className="text-sm leading-relaxed text-amber-700">
-                    Если recovery backup не расшифровывается, не продолжайте с guessed identity key. Переключитесь на
-                    fresh-key login или QR linked-device flow.
-                  </p>
-
-                  <div className="mt-3 flex flex-wrap gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRestoreHistory(false)
-                        onUseFreshKeyFallback?.()
-                      }}
-                      className="inline-flex h-9 items-center rounded-lg border border-amber-300 bg-white px-3 text-xs font-semibold text-amber-700 transition-colors hover:bg-amber-100"
-                    >
-                      Войти как новое web-устройство
-                    </button>
-
-                    {onUseQrFallback ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onUseQrFallback()
-                        }}
-                        className="inline-flex h-9 items-center rounded-lg border border-blue-200 bg-white px-3 text-xs font-semibold text-[#1E88E5] transition-colors hover:bg-blue-50"
-                      >
-                        Перейти к QR
-                      </button>
-                    ) : null}
-                  </div>
-                </div>
-              </div>
-            </div>
-          ) : null}
         </div>
       ) : null}
 
