@@ -7,66 +7,58 @@ export interface AppTagTone {
 const TAG_TONES: ReadonlyArray<AppTagTone> = [
   {
     chipStyle: {
-      background: 'linear-gradient(180deg, #F7FBFF 0%, #CFE1FF 100%)',
-      borderColor: '#78A7FF',
-      color: '#1B4D98',
-      boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.76), 0 6px 14px rgba(82, 142, 255, 0.18)',
+      background: '#EFF6FF',
+      borderColor: '#DBEAFE',
+      color: '#1E40AF',
     },
   },
   {
     chipStyle: {
-      background: 'linear-gradient(180deg, #F9FFF3 0%, #D5F0BE 100%)',
-      borderColor: '#91CB6F',
-      color: '#2F6320',
-      boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.76), 0 6px 14px rgba(98, 173, 62, 0.18)',
+      background: '#ECFDF5',
+      borderColor: '#D1FAE5',
+      color: '#065F46',
     },
   },
   {
     chipStyle: {
-      background: 'linear-gradient(180deg, #FFF9F2 0%, #FFD4AF 100%)',
-      borderColor: '#FFAD70',
-      color: '#91470E',
-      boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.76), 0 6px 14px rgba(255, 150, 66, 0.18)',
+      background: '#FFF3E0',
+      borderColor: '#FFE0B2',
+      color: '#E65100',
     },
   },
   {
     chipStyle: {
-      background: 'linear-gradient(180deg, #FBF7FF 0%, #DDCCFF 100%)',
-      borderColor: '#B18AFF',
-      color: '#5C319E',
-      boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.76), 0 6px 14px rgba(142, 92, 255, 0.18)',
+      background: '#F3E5F5',
+      borderColor: '#E1BEE7',
+      color: '#4A148C',
     },
   },
   {
     chipStyle: {
-      background: 'linear-gradient(180deg, #FFFCEF 0%, #FADB85 100%)',
-      borderColor: '#DFBC45',
-      color: '#75590A',
-      boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.76), 0 6px 14px rgba(226, 181, 40, 0.18)',
+      background: '#FFFDE7',
+      borderColor: '#FFF9C4',
+      color: '#F57F17',
     },
   },
   {
     chipStyle: {
-      background: 'linear-gradient(180deg, #F3FFFB 0%, #C8F0E2 100%)',
-      borderColor: '#72CEAE',
-      color: '#1F6657',
-      boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.76), 0 6px 14px rgba(65, 180, 143, 0.18)',
+      background: '#E0F2F1',
+      borderColor: '#B2DFDB',
+      color: '#004D40',
     },
   },
   {
     chipStyle: {
-      background: 'linear-gradient(180deg, #FFF7FA 0%, #FFD1E0 100%)',
-      borderColor: '#EF92B5',
-      color: '#9A2B5B',
-      boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.76), 0 6px 14px rgba(229, 101, 154, 0.18)',
+      background: '#FCE4EC',
+      borderColor: '#F8BBD0',
+      color: '#880E4F',
     },
   },
   {
     chipStyle: {
-      background: 'linear-gradient(180deg, #F4FCFD 0%, #CBE8EF 100%)',
-      borderColor: '#7FC2D2',
-      color: '#275D76',
-      boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.76), 0 6px 14px rgba(78, 162, 188, 0.18)',
+      background: '#E0F7FA',
+      borderColor: '#B2EBF2',
+      color: '#006064',
     },
   },
 ]

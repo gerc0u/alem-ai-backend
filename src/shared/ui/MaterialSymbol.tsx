@@ -164,6 +164,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
   error: CircleAlert,
   error_outline: CircleAlert,
   expand_more: ChevronDown,
+  keyboard_arrow_down: ChevronDown,
   filter_alt: Funnel,
   filter_alt_off: FunnelX,
   filter_list: ListFilter,

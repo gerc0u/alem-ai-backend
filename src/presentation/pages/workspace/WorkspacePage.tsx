@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import CardShell from '../../../shared/ui/CardShell'
 import MaterialSymbol from '../../../shared/ui/MaterialSymbol'
@@ -44,7 +44,21 @@ export default function WorkspacePage() {
   const navigate = useNavigate()
   const [apps, setApps] = useState<WorkspaceFavoriteAppViewModel[]>([])
   const [query, setQuery] = useState('')
+  const [selectedTag, setSelectedTag] = useState<string | null>(null)
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false)
+  const dropdownRef = useRef<HTMLDivElement | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+
+  useEffect(() => {
+    if (!isDropdownOpen) return
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setIsDropdownOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [isDropdownOpen])
   const [error, setError] = useState('')
   const [toast, setToast] = useState('')
   const [draggedAppId, setDraggedAppId] = useState<number | null>(null)
@@ -103,17 +117,27 @@ export default function WorkspacePage() {
     void loadFavorites()
   }, [loadFavorites])
 
+  const allTags = useMemo(() => {
+    const tagsSet = new Set<string>()
+    apps.forEach((app) => {
+      app.tags.forEach((tag) => {
+        if (tag.trim()) {
+          tagsSet.add(tag.trim())
+        }
+      })
+    })
+    return Array.from(tagsSet)
+  }, [apps])
+
   const filteredApps = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase()
 
     return apps.filter((app) => {
-      if (!normalizedQuery) {
-        return true
-      }
-
-      return app.appName.toLowerCase().includes(normalizedQuery)
+      const matchesQuery = !normalizedQuery || app.appName.toLowerCase().includes(normalizedQuery)
+      const matchesTag = !selectedTag || app.tags.some((tag) => tag.trim() === selectedTag)
+      return matchesQuery && matchesTag
     })
-  }, [apps, query])
+  }, [apps, query, selectedTag])
   const reorderAllowed = query.trim().length === 0
 
   const handleDrop = async (targetAppId: number) => {
@@ -265,17 +289,84 @@ export default function WorkspacePage() {
             </div>
 
             <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
-              <label className="relative w-full sm:w-[320px]">
+              <label className="relative w-full sm:w-[220px]">
                 <input
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="Поиск инструментов..."
                   className="h-10 w-full rounded-full border border-[#E5E7EB] bg-white pl-10 pr-3 text-[13px] font-normal text-[#374151] outline-none transition placeholder:text-[#9CA3AF] focus:border-[#93C5FD] focus:ring-2 focus:ring-[#DBEAFE]"
                 />
-                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#8CA0BE]">
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8CA0BE]">
                   <MaterialSymbol name="search" size={17} color="currentColor" />
                 </span>
               </label>
+
+              {allTags.length > 0 ? (
+                <div ref={dropdownRef} className="relative w-full sm:w-[150px]">
+                  <button
+                    type="button"
+                    onClick={() => setIsDropdownOpen((prev) => !prev)}
+                    className={[
+                      'flex h-10 w-full items-center justify-between rounded-full border bg-white pl-10 pr-4 text-[13px] font-semibold outline-none transition-all duration-200 select-none text-left',
+                      isDropdownOpen
+                        ? 'border-[#93C5FD] ring-2 ring-[#DBEAFE] text-[#1E88E5]'
+                        : 'border-[#E5E7EB] text-[#4B5563] hover:border-[#D1D5DB] hover:bg-[#F9FAFB] hover:text-[#111827]',
+                    ].join(' ')}
+                  >
+                    <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9CA3AF]">
+                      <MaterialSymbol name="filter_list" size={16} color="currentColor" />
+                    </span>
+                    <span className="truncate pr-1">{selectedTag || 'Все теги'}</span>
+                    <MaterialSymbol
+                      name="keyboard_arrow_down"
+                      size={16}
+                      color="currentColor"
+                      style={{
+                        transform: isDropdownOpen ? 'rotate(180deg)' : 'none',
+                        transition: 'transform 200ms ease',
+                      }}
+                    />
+                  </button>
+
+                  {isDropdownOpen && (
+                    <div className="absolute right-0 top-full z-50 mt-1.5 w-full min-w-[160px] overflow-hidden rounded-2xl border border-[#E2EAF5] bg-white py-1.5 shadow-[0_12px_34px_rgba(15,31,58,0.14)] animate-in fade-in slide-in-from-top-2 duration-200">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedTag(null)
+                          setIsDropdownOpen(false)
+                        }}
+                        className={[
+                          'flex w-full items-center px-4 py-2 text-left text-[13px] transition-colors',
+                          !selectedTag
+                            ? 'bg-[#EFF6FF] font-bold text-[#2563EB]'
+                            : 'font-medium text-[#4B5563] hover:bg-[#F3F4F6] hover:text-[#111827]',
+                        ].join(' ')}
+                      >
+                        Все теги
+                      </button>
+                      {allTags.map((tag) => (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() => {
+                            setSelectedTag(tag)
+                            setIsDropdownOpen(false)
+                          }}
+                          className={[
+                            'flex w-full items-center px-4 py-2 text-left text-[13px] transition-colors',
+                            selectedTag === tag
+                              ? 'bg-[#EFF6FF] font-bold text-[#2563EB]'
+                              : 'font-medium text-[#4B5563] hover:bg-[#F3F4F6] hover:text-[#111827]',
+                          ].join(' ')}
+                        >
+                          {tag}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : null}
 
               <button
                 type="button"
@@ -305,15 +396,7 @@ export default function WorkspacePage() {
           <section className="mt-6 space-y-8">
             <WorkdayHub hubData={hubData} />
 
-            {filteredApps.length === 0 ? (
-              <CardShell className="p-8 text-center">
-                <h2 className="text-base font-semibold text-[#111827]">Ничего не найдено</h2>
-                <p className="mt-1 text-sm text-[#6B7280]">Измените поисковый запрос.</p>
-              </CardShell>
-            ) : null}
-
-            {filteredApps.length > 0 ? (
-            <section className="flex flex-col gap-3">
+            <section className="flex flex-col gap-5">
               <div className="flex flex-wrap items-end justify-between gap-2">
                 <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-[#111827]">
                   Закрепленные приложения
@@ -322,51 +405,61 @@ export default function WorkspacePage() {
                   <p className="text-[13px] font-medium text-[#6B7F9A]">Перетаскивание доступно без поиска</p>
                 ) : null}
               </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {filteredApps.map((app) => (
-                  <div key={app.id} className={dragOverAppId === app.id ? 'rounded-2xl ring-2 ring-[#2563EB]/30 ring-offset-2 ring-offset-white' : ''}>
-                    <WorkspaceAppCard
-                      app={app}
-                      variant="compact"
-                      draggable={reorderAllowed && !isReordering && removingId === null}
-                      isRemoving={removingId === app.id}
-                      isRatingPending={pendingRatingId === app.id}
-                      onOpen={handleOpen}
-                      onRate={(target, rating) => {
-                        void handleRate(target, rating)
-                      }}
-                      onClearRating={(target) => {
-                        void handleClearRating(target)
-                      }}
-                      onDragStart={setDraggedAppId}
-                      onDragOver={setDragOverAppId}
-                      onDrop={(targetId) => {
-                        void handleDrop(targetId)
-                      }}
-                      onDragEnd={() => {
-                        setDraggedAppId(null)
-                        setDragOverAppId(null)
-                      }}
-                      onRemove={(appId) => {
-                        void handleRemove(appId)
-                      }}
-                    />
-                  </div>
-                ))}
 
-                <button
-                  type="button"
-                  onClick={() => navigate('/alemstore')}
-                  className="flex min-h-[168px] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[#D1D5DB] bg-white p-6 text-center transition hover:border-[#93C5FD] hover:bg-[#F9FAFB]"
-                >
-                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#EFF6FF] text-[#2563EB]">
-                    <MaterialSymbol name="add" size={20} color="currentColor" />
-                  </span>
-                  <p className="text-[14px] font-medium text-[#374151]">Добавить приложение</p>
-                </button>
-              </div>
+              {filteredApps.length === 0 ? (
+                <CardShell className="p-10 text-center">
+                  <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[#F3F4F6]">
+                    <MaterialSymbol name="search" size={24} color="#6B7280" />
+                  </div>
+                  <h2 className="text-base font-semibold text-[#111827]">Ничего не найдено</h2>
+                  <p className="mt-1 text-sm text-[#6B7280]">Измените параметры поиска или выбранные теги.</p>
+                </CardShell>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                  {filteredApps.map((app) => (
+                    <div key={app.id} className={dragOverAppId === app.id ? 'rounded-2xl ring-2 ring-[#2563EB]/30 ring-offset-2 ring-offset-white' : ''}>
+                      <WorkspaceAppCard
+                        app={app}
+                        variant="compact"
+                        draggable={reorderAllowed && !isReordering && removingId === null}
+                        isRemoving={removingId === app.id}
+                        isRatingPending={pendingRatingId === app.id}
+                        onOpen={handleOpen}
+                        onRate={(target, rating) => {
+                          void handleRate(target, rating)
+                        }}
+                        onClearRating={(target) => {
+                          void handleClearRating(target)
+                        }}
+                        onDragStart={setDraggedAppId}
+                        onDragOver={setDragOverAppId}
+                        onDrop={(targetId) => {
+                          void handleDrop(targetId)
+                        }}
+                        onDragEnd={() => {
+                          setDraggedAppId(null)
+                          setDragOverAppId(null)
+                        }}
+                        onRemove={(appId) => {
+                          void handleRemove(appId)
+                        }}
+                      />
+                    </div>
+                  ))}
+
+                  <button
+                    type="button"
+                    onClick={() => navigate('/alemstore')}
+                    className="flex min-h-[168px] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[#D1D5DB] bg-white p-6 text-center transition hover:border-[#93C5FD] hover:bg-[#F9FAFB]"
+                  >
+                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#EFF6FF] text-[#2563EB]">
+                      <MaterialSymbol name="add" size={20} color="currentColor" />
+                    </span>
+                    <p className="text-[14px] font-medium text-[#374151]">Добавить приложение</p>
+                  </button>
+                </div>
+              )}
             </section>
-            ) : null}
           </section>
         ) : null}
       </div>

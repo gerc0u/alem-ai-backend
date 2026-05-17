@@ -405,76 +405,63 @@ export default function WorkspaceAppCard({
             ) : null}
           </div>
 
-          {isCompact ? (
-            <div className="mt-2.5">
-              <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[#9CA3AF]">
-                <MaterialSymbol name="label" size={12} color="#9CA3AF" />
-                Теги
-              </div>
-              <div className="flex min-h-8 items-start gap-2">
-                <div className="flex min-w-0 flex-1 flex-wrap content-start gap-2">
-                  {visibleCompactTags.length > 0 ? (
-                    <>
-                      {visibleCompactTags.map((tag) => {
-                        const tone = getAppTagTone(tag)
-
-                        return (
-                          <span
-                            key={`${app.id}-${tag}`}
-                            className="inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-semibold"
-                            style={tone.chipStyle}
-                          >
-                            {tag}
-                          </span>
-                        )
-                      })}
-                    </>
-                  ) : (
-                    <span className="inline-flex items-center rounded-full border border-dashed border-[#DCE6F3] bg-[#FAFCFF] px-2.5 py-1 text-[10px] font-medium text-[#8A9BB4]">
-                      Без тегов
-                    </span>
-                  )}
+          {isCompact && app.tags.length > 0 ? (
+            <div className="mt-3">
+              <div className="flex min-h-6 items-start gap-2">
+                <div className="flex min-w-0 flex-1 flex-wrap content-start gap-1.5">
+                  {visibleCompactTags.map((tag) => {
+                    const tone = getAppTagTone(tag)
+                    return (
+                      <span
+                        key={`${app.id}-${tag}`}
+                        className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-semibold tracking-wide transition duration-150 hover:opacity-85"
+                        style={tone.chipStyle}
+                      >
+                        {tag}
+                      </span>
+                    )
+                  })}
                 </div>
                 {hiddenCompactTagsCount > 0 || isTagsExpanded ? (
                   <button
                     type="button"
-                    onClick={() => setIsTagsExpanded((prev) => !prev)}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#D8E4F6] bg-[#F8FBFF] px-2 py-1 text-[11px] font-semibold text-[#3B5C87] transition hover:bg-[#EEF4FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9EC2F8]"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setIsTagsExpanded((prev) => !prev)
+                    }}
+                    className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-[#D8E4F6] bg-[#F8FBFF] px-1.5 py-0.5 text-[9px] font-bold text-[#3B5C87] transition hover:bg-[#EEF4FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9EC2F8]"
                   >
                     <MaterialSymbol
                       name="keyboard_double_arrow_right"
-                      size={14}
+                      size={10}
                       color="currentColor"
                       style={{
                         transform: isTagsExpanded ? 'rotate(-90deg)' : 'rotate(90deg)',
                         transition: 'transform 180ms ease',
                       }}
                     />
-                    {isTagsExpanded ? 'Скрыть' : `Все (+${hiddenCompactTagsCount})`}
+                    {isTagsExpanded ? 'Скрыть' : `+${hiddenCompactTagsCount}`}
                   </button>
                 ) : null}
               </div>
             </div>
-          ) : app.tags.length > 0 ? (
+          ) : null}
+
+          {!isCompact && app.tags.length > 0 ? (
             <div className={isRail ? 'mt-4' : 'mt-3'}>
-              <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-[#7B8FAA]">
-                <MaterialSymbol name="label" size={12} color="#8AA2C4" />
-                Теги
-              </div>
               <div
                 className="relative overflow-hidden transition-[max-height] duration-300 ease-out"
                 style={{
                   maxHeight: isTagsExpanded ? `${Math.max(tagsContentHeight, collapsedTagsHeight)}px` : `${collapsedTagsHeight}px`,
                 }}
               >
-                <div ref={tagsContentRef} className="flex flex-wrap gap-2">
+                <div ref={tagsContentRef} className="flex flex-wrap gap-1.5">
                   {app.tags.map((tag) => {
                     const tone = getAppTagTone(tag)
-
                     return (
                       <span
                         key={`${app.id}-${tag}`}
-                        className="inline-flex items-center rounded-full border px-3 py-1 text-[11px] font-semibold"
+                        className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tracking-wide transition duration-150 hover:opacity-85"
                         style={tone.chipStyle}
                       >
                         {tag}
@@ -490,12 +477,15 @@ export default function WorkspaceAppCard({
                 <div className="mt-2 flex">
                   <button
                     type="button"
-                    onClick={() => setIsTagsExpanded((prev) => !prev)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#D8E4F6] bg-[#F8FBFF] px-2.5 py-1 text-[12px] font-semibold text-[#3B5C87] transition hover:bg-[#EEF4FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9EC2F8]"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setIsTagsExpanded((prev) => !prev)
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#D8E4F6] bg-[#F8FBFF] px-2 py-0.5 text-[11px] font-semibold text-[#3B5C87] transition hover:bg-[#EEF4FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9EC2F8]"
                   >
                     <MaterialSymbol
                       name={isTagsExpanded ? 'keyboard_double_arrow_left' : 'keyboard_double_arrow_right'}
-                      size={14}
+                      size={12}
                       color="currentColor"
                       style={{
                         transform: isTagsExpanded ? 'rotate(-90deg)' : 'rotate(90deg)',
@@ -507,8 +497,8 @@ export default function WorkspaceAppCard({
                 </div>
               ) : null}
             </div>
-          ) : null}
-
+          ) : null}
+
           {!isFeatured && canOpen ? (
             <button
               type="button"
