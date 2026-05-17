@@ -1256,7 +1256,7 @@ function BlockEditor({ block, readOnly, activeMarks, attachment, onChange, onIns
   )
 }
 
-function TableEditor({ block, onChange, onRemove }: any) {
+function TableEditor({ block, readOnly, onChange, onRemove }: any) {
   const [menu, setMenu] = useState<{ type: 'row' | 'col'; index: number; x: number; y: number } | null>(null)
   const [hoveredRow, setHoveredRow] = useState<number | null>(null)
   const [hoveredCol, setHoveredCol] = useState<number | null>(null)
