@@ -661,6 +661,7 @@ export default function MessengerPageContent() {
   const [profileUserId, setProfileUserId] = useState<number | null>(null)
   const [profileUser, setProfileUser] = useState<UserDirectoryUserDetails | null>(null)
   const [pinnedMessages, setPinnedMessages] = useState<PinnedMessage[]>([])
+  const [resolvedPinnedMessageViews, setResolvedPinnedMessageViews] = useState<Record<string, MessageView>>({})
   const [activePinnedIndex, setActivePinnedIndex] = useState(0)
   const [isPinnedMessagesPanelOpen, setIsPinnedMessagesPanelOpen] = useState(false)
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
@@ -1151,8 +1152,13 @@ export default function MessengerPageContent() {
   )
   const pinnedMessageIds = useMemo(() => new Set(pinnedMessages.map((message) => message.messageId)), [pinnedMessages])
   const activePinnedMessageView = useMemo(
-    () => (activePinnedMessage ? messages.find((message) => message.raw.id === activePinnedMessage.messageId) ?? null : null),
-    [activePinnedMessage, messages],
+    () =>
+      activePinnedMessage
+        ? messages.find((message) => message.raw.id === activePinnedMessage.messageId) ??
+          resolvedPinnedMessageViews[activePinnedMessage.messageId] ??
+          null
+        : null,
+    [activePinnedMessage, messages, resolvedPinnedMessageViews],
   )
   const activeChatUnavailableSummary = useMemo(() => {
     const unavailableMessages = messages.filter((message) => message.unavailable)
@@ -1455,10 +1461,197 @@ export default function MessengerPageContent() {
   }, [activeChatId])
 
   useEffect(() => {
+    setResolvedPinnedMessageViews({})
+  }, [activeChatId])
+
+  useEffect(() => {
     if (!activeChat) {
       setShowInfo(false)
     }
   }, [activeChat])
+
+  useEffect(() => {
+    if (!activeChat || pinnedMessages.length === 0 || !currentUserRef.current) {
+      return
+    }
+
+    const loadedById = new Map(messages.map((message) => [message.raw.id, message] as const))
+    const missingPinned = pinnedMessages.filter(
+      (pinned) => !loadedById.has(pinned.messageId) && !resolvedPinnedMessageViews[pinned.messageId],
+    )
+
+    if (missingPinned.length === 0) {
+      const hydratedFromLoaded = pinnedMessages.reduce<Record<string, MessageView>>((acc, pinned) => {
+        const view = loadedById.get(pinned.messageId)
+        if (view) {
+          acc[pinned.messageId] = view
+        }
+        return acc
+      }, {})
+
+      if (Object.keys(hydratedFromLoaded).length > 0) {
+        setResolvedPinnedMessageViews((prev) => {
+          let changed = false
+          const next = { ...prev }
+          for (const [messageId, view] of Object.entries(hydratedFromLoaded)) {
+            if (next[messageId] !== view) {
+              next[messageId] = view
+              changed = true
+            }
+          }
+          return changed ? next : prev
+        })
+      }
+      return
+    }
+
+    let isCancelled = false
+
+    const toPinnedFallbackMessage = (pinned: PinnedMessage): ChatMessage => ({
+      id: pinned.messageId,
+      conversationId: pinned.chatId,
+      senderId: pinned.pinnedBy,
+      replyToId: null,
+      replyTo: null,
+      content: pinned.content,
+      contentHash: '',
+      encryptedKeys: {},
+      type: pinned.type,
+      attachmentUrl: null,
+      attachmentType: null,
+      attachmentSize: null,
+      metadata: null,
+      isEdited: false,
+      isForwarded: false,
+      originalSenderId: null,
+      isDeleted: false,
+      createdAt: pinned.createdAt,
+      updatedAt: pinned.createdAt,
+      editedAt: null,
+      isEphemeral: false,
+      ttlSeconds: null,
+      expiresAt: null,
+      senderUsername: '',
+      senderFullName: '',
+      senderAvatar: null,
+      originalSenderFullName: null,
+      readByCount: 0,
+      deliveredCount: 0,
+      isRead: true,
+      reactions: [],
+    })
+
+    const toPinnedChannelMessage = (post: ChannelPostViewDto): ChatMessage => ({
+      id: post.id,
+      conversationId: post.channelId,
+      senderId: post.authorId,
+      replyToId: null,
+      replyTo: null,
+      content: post.content || '',
+      contentHash: '',
+      encryptedKeys: {},
+      type: resolveMessageTypeFromAttachment(post.attachmentType),
+      attachmentUrl: post.attachmentUrl,
+      attachmentType: post.attachmentType,
+      attachmentSize: post.attachmentSize,
+      metadata: post.metadata,
+      isEdited: false,
+      isForwarded: false,
+      originalSenderId: null,
+      isDeleted: false,
+      createdAt: post.createdAt,
+      updatedAt: post.updatedAt,
+      editedAt: null,
+      isEphemeral: false,
+      ttlSeconds: null,
+      expiresAt: null,
+      senderUsername: '',
+      senderFullName: post.authorName,
+      senderAvatar: null,
+      originalSenderFullName: null,
+      readByCount: 0,
+      deliveredCount: 0,
+      isRead: post.isViewed,
+      reactions: post.reactions || [],
+    })
+
+    const hydratePinnedViews = async () => {
+      const currentUserId = currentUserRef.current?.id ?? 0
+      const pendingIds = new Set(missingPinned.map((pinned) => pinned.messageId))
+      const resolvedBatch: Record<string, MessageView> = {}
+
+      const resolveRawMessage = async (raw: ChatMessage) => {
+        if (!pendingIds.has(raw.id)) {
+          return
+        }
+        const view = await toMessageView(raw, currentUserId, cryptoRef.current)
+        resolvedBatch[raw.id] = view
+        pendingIds.delete(raw.id)
+      }
+
+      try {
+        const maxPages = 8
+        let offset = 0
+
+        for (let pageIndex = 0; pageIndex < maxPages && pendingIds.size > 0; pageIndex += 1) {
+          if (activeChat.chat.type === 'channel') {
+            const posts = await channelRepository.getPosts(activeChat.chat.id, { limit: CHAT_HISTORY_PAGE_SIZE, offset })
+            for (const post of posts) {
+              await resolveRawMessage(toPinnedChannelMessage(post))
+            }
+            if (posts.length < CHAT_HISTORY_PAGE_SIZE) {
+              break
+            }
+            offset += posts.length
+            continue
+          }
+
+          const page =
+            activeChat.chat.type === 'group'
+              ? await chatRepository.getGroupMessages(activeChat.chat.id, { limit: CHAT_HISTORY_PAGE_SIZE, offset })
+              : await chatRepository.getConversationMessages(activeChat.chat.id, { limit: CHAT_HISTORY_PAGE_SIZE, offset })
+
+          for (const raw of page.messages) {
+            await resolveRawMessage(raw)
+          }
+
+          if (page.count < CHAT_HISTORY_PAGE_SIZE) {
+            break
+          }
+          offset += page.count
+        }
+      } catch {
+        // fallback below
+      }
+
+      for (const pinned of missingPinned) {
+        if (resolvedBatch[pinned.messageId]) {
+          continue
+        }
+        resolvedBatch[pinned.messageId] = await toMessageView(toPinnedFallbackMessage(pinned), currentUserId, cryptoRef.current)
+      }
+
+      if (!isCancelled && Object.keys(resolvedBatch).length > 0) {
+        setResolvedPinnedMessageViews((prev) => {
+          let changed = false
+          const next = { ...prev }
+          for (const [messageId, view] of Object.entries(resolvedBatch)) {
+            if (next[messageId] !== view) {
+              next[messageId] = view
+              changed = true
+            }
+          }
+          return changed ? next : prev
+        })
+      }
+    }
+
+    void hydratePinnedViews()
+
+    return () => {
+      isCancelled = true
+    }
+  }, [activeChat, channelRepository, chatRepository, messages, pinnedMessages, resolvedPinnedMessageViews])
 
   useEffect(() => {
     setIsChatSearchOpen(false)
@@ -3335,6 +3528,9 @@ export default function MessengerPageContent() {
     const removed = new Set(messageIds)
     setMessages((prev) => prev.filter((message) => !removed.has(message.raw.id)))
     setPinnedMessages((prev) => prev.filter((message) => !removed.has(message.messageId)))
+    setResolvedPinnedMessageViews((prev) =>
+      Object.fromEntries(Object.entries(prev).filter(([messageId]) => !removed.has(messageId))),
+    )
     setSelectedMessages((prev) => ({
       ids: prev.ids.filter((id) => !removed.has(id)),
       anchorId: prev.anchorId && removed.has(prev.anchorId) ? null : prev.anchorId,
@@ -3345,8 +3541,10 @@ export default function MessengerPageContent() {
     try {
       const nextPinnedMessages = await chatRepository.getPinnedMessages(chatId, chatType)
       setPinnedMessages(nextPinnedMessages)
+      setResolvedPinnedMessageViews({})
     } catch {
       setPinnedMessages([])
+      setResolvedPinnedMessageViews({})
     }
   }, [chatRepository])
 
@@ -9426,16 +9624,21 @@ export default function MessengerPageContent() {
             >
               <div style={{ width: '100%', maxWidth: 760, margin: '0 auto', display: 'grid', gap: 16 }}>
                 {pinnedMessages.map((pinned, index) => {
-                  const message = messages.find((item) => item.raw.id === pinned.messageId) ?? null
+                  const message =
+                    messages.find((item) => item.raw.id === pinned.messageId) ??
+                    resolvedPinnedMessageViews[pinned.messageId] ??
+                    null
                   const previousPinned = index > 0 ? pinnedMessages[index - 1] : null
                   const previousDate = previousPinned
-                    ? messages.find((item) => item.raw.id === previousPinned.messageId)?.raw.createdAt ?? previousPinned.createdAt
+                    ? messages.find((item) => item.raw.id === previousPinned.messageId)?.raw.createdAt ??
+                      resolvedPinnedMessageViews[previousPinned.messageId]?.raw.createdAt ??
+                      previousPinned.createdAt
                     : null
                   const senderName =
                     message?.senderLabel ??
                     (pinned.pinnedBy === currentUser?.id ? currentUser?.name : `Пользователь #${pinned.pinnedBy}`)
                   const messageDate = message?.raw.createdAt ?? pinned.createdAt
-                  const preview = message?.text?.trim() || `Сообщение #${pinned.messageId}`
+                  const preview = message?.text?.trim() || pinned.content?.trim() || `Сообщение #${pinned.messageId}`
                   const shouldShowDateChip = !previousDate || !isSameCalendarDate(previousDate, messageDate)
                   const isMine = message?.from === 'me'
 

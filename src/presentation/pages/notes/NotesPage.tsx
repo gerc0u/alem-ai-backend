@@ -138,6 +138,7 @@ export default function NotesPage() {
   const [renameFolderModal, setRenameFolderModal] = useState<Folder | null>(null)
   const [renameFolderName, setRenameFolderName] = useState('')
   const [activeMarks, setActiveMarks] = useState<string[]>([])
+  const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null)
   const [shareToast, setShareToast] = useState<{ message: string; variant: 'success' | 'error' | 'info' } | null>(null)
   const showError = useCallback((msg: string) => setShareToast({ message: msg, variant: 'error' }), [])
   const showSuccess = useCallback((msg: string) => setShareToast({ message: msg, variant: 'success' }), [])
@@ -961,6 +962,7 @@ export default function NotesPage() {
                         attachment={note.attachments?.find((a) => a.id === (b as any).attachmentId || a.file_id === (b as any).attachmentId)}
                         onChange={(next) => mode !== 'trash' && patchBlock(b.id, next)}
                         onInsertAfter={(nextBlock) => insertBlockAfter(b.id, nextBlock)}
+                        onImageClick={setPreviewImageUrl}
                         onTextSelect={(range) => {
                           selectedText.current = range
                           if (range && range.start !== range.end && b.type === 'paragraph') {
@@ -1165,12 +1167,100 @@ export default function NotesPage() {
             }}
           />
         )}
+
+        {/* Fullscreen premium image preview/lightbox */}
+        {previewImageUrl && (
+          <div 
+            onClick={() => setPreviewImageUrl(null)}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 9999,
+              background: 'rgba(0, 0, 0, 0.85)',
+              backdropFilter: 'blur(8px)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'zoom-out',
+              animation: 'fadeIn 0.2s ease-out'
+            }}
+          >
+            <div 
+              style={{
+                position: 'absolute',
+                top: 20,
+                right: 20,
+                zIndex: 10000,
+                display: 'flex',
+                gap: 12
+              }}
+            >
+              <a
+                href={previewImageUrl}
+                download
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: '50%',
+                  background: 'rgba(255, 255, 255, 0.1)',
+                  color: '#fff',
+                  border: 'none',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  transition: 'background 0.2s',
+                  textDecoration: 'none'
+                }}
+                title="Скачать изображение"
+              >
+                <MaterialSymbol name="download" size={24} />
+              </a>
+
+              <button
+                onClick={() => setPreviewImageUrl(null)}
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: '50%',
+                  background: 'rgba(255, 255, 255, 0.1)',
+                  color: '#fff',
+                  border: 'none',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  transition: 'background 0.2s'
+                }}
+                title="Закрыть"
+              >
+                <MaterialSymbol name="close" size={24} />
+              </button>
+            </div>
+            
+            <img 
+              src={previewImageUrl} 
+              alt="Увеличенное изображение" 
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                maxWidth: '90vw',
+                maxHeight: '90vh',
+                objectFit: 'contain',
+                borderRadius: 16,
+                boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
+                cursor: 'default',
+                userSelect: 'none'
+              }} 
+            />
+          </div>
+        )}
       </div>
     </>
   )
 }
 
-function BlockEditor({ block, readOnly, activeMarks, attachment, onChange, onInsertAfter, onTextSelect, onRemove }: any) {
+function BlockEditor({ block, readOnly, activeMarks, attachment, onChange, onInsertAfter, onTextSelect, onRemove, onImageClick }: any) {
   if (block.type === 'paragraph') return <ParagraphEditor block={block} readOnly={readOnly} activeMarks={activeMarks} onChange={onChange} onTextSelect={onTextSelect} onRemove={onRemove} />
   
   if (block.type === 'checklist') return (
@@ -1247,8 +1337,12 @@ function BlockEditor({ block, readOnly, activeMarks, attachment, onChange, onIns
   return (
     <div className="editor-block">
       {url ? (
-        <div style={{ position: 'relative', borderRadius: 12, overflow: 'hidden', background: '#f8fafc', marginBottom: 16 }}>
-          <img src={url} alt={block.alt || attachment?.real_name} style={{ display: 'block', width: '100%', maxHeight: 500, objectFit: 'contain' }} />
+        <div 
+          onClick={() => onImageClick?.(url)}
+          style={{ position: 'relative', borderRadius: 12, overflow: 'hidden', background: '#f8fafc', marginBottom: 16, cursor: 'zoom-in' }}
+          title="Нажмите, чтобы увеличить"
+        >
+          <img src={url} alt={block.alt || attachment?.real_name} style={{ display: 'block', width: '100%', maxHeight: 500, objectFit: 'contain', transition: 'transform 0.2s' }} />
         </div>
       ) : <div style={{ padding: 40, textAlign: 'center', color: c.muted, fontWeight: 600 }}>[ Изображение загружается... ]</div>}
       {!readOnly && <button className="editor-btn" onClick={onRemove} style={{ color: c.danger, borderColor: 'transparent' }}>Удалить изображение</button>}
