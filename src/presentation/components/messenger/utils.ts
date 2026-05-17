@@ -190,7 +190,7 @@ const getSpecialMessageText = (type: MessageType): string => {
     case 'file':
       return 'Файл'
     case 'audio':
-      return 'Аудио'
+      return 'Аудиосообщение'
     case 'voice':
       return 'Голосовое сообщение'
     case 'video_message':
@@ -678,10 +678,7 @@ export const resolveMessageText = async (
   const resolved = await resolveMessageContentValue(message, cryptoState)
 
   if (message.type !== 'text') {
-    if (resolved.content && !resolved.unavailable) {
-      return { text: resolved.content, unavailable: false }
-    }
-    return { text: options?.compact ? getSpecialMessageText(message.type) : '', unavailable: false }
+    return { text: getSpecialMessageText(message.type), unavailable: false }
   }
 
   return {

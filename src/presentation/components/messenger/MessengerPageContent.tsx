@@ -80,6 +80,31 @@ import {
   writeFolderChatAssignments,
 } from './utils'
 
+const getFriendlyMessageText = (text: string | null | undefined, type: string): string => {
+  if (!text) return 'Сообщение'
+  const normalized = text.toLowerCase()
+  const isUrl = normalized.startsWith('http') || normalized.startsWith('/api/') || normalized.includes('object_name=')
+  if (isUrl) {
+    switch (type) {
+      case 'image':
+        return 'Изображение'
+      case 'video':
+        return 'Видео'
+      case 'video_message':
+        return 'Видеосообщение'
+      case 'voice':
+        return 'Голосовое сообщение'
+      case 'audio':
+        return 'Аудиосообщение'
+      case 'file':
+        return 'Файл'
+      default:
+        return 'Сообщение'
+    }
+  }
+  return text
+}
+
 const CHAT_FOLDERS_RAIL_WIDTH = 76
 const DEFAULT_CHAT_LIST_PANEL_WIDTH = 420
 const MIN_CHAT_LIST_PANEL_WIDTH = 340
@@ -5007,6 +5032,17 @@ export default function MessengerPageContent() {
             }
             return
           }
+
+          if (payload.type === 'pinned_messages_updated' && payload.conversation_id) {
+            const chatId = payload.conversation_id
+            const chatContent = typeof payload.content === 'object' && payload.content ? (payload.content as any) : null
+            const chatType = chatContent?.chat_type
+
+            if (activeChatRef.current === chatId && chatType) {
+              void loadPinnedMessagesRef.current?.(chatId, chatType)
+            }
+            return
+          }
         } catch {
           return
         }
@@ -8065,7 +8101,10 @@ export default function MessengerPageContent() {
                       textOverflow: 'ellipsis',
                     }}
                   >
-                    {activePinnedMessageView?.text?.trim() || activePinnedMessage?.content?.trim() || 'Закрепленное сообщение'}
+                    {getFriendlyMessageText(
+                      activePinnedMessageView?.text?.trim() || activePinnedMessage?.content?.trim(),
+                      activePinnedMessage?.type || activePinnedMessageView?.kind || 'text'
+                    )}
                   </div>
                 </button>
                 <button
@@ -9577,11 +9616,11 @@ export default function MessengerPageContent() {
       {isPinnedMessagesPanelOpen ? (
         <div
           style={{
-            position: 'absolute',
+            position: 'fixed',
             inset: 0,
             background: 'rgba(242,245,250,0.72)',
             backdropFilter: 'blur(10px)',
-            zIndex: 65,
+            zIndex: 9999,
             padding: '52px 24px 24px',
             display: 'flex',
             alignItems: 'flex-start',
@@ -9671,7 +9710,8 @@ export default function MessengerPageContent() {
                     message?.senderLabel ??
                     (pinned.pinnedBy === currentUser?.id ? currentUser?.name : `Пользователь #${pinned.pinnedBy}`)
                   const messageDate = message?.raw.createdAt ?? pinned.createdAt
-                  const preview = message?.text?.trim() || pinned.content?.trim() || `Сообщение #${pinned.messageId}`
+                  const rawPreview = message?.text?.trim() || pinned.content?.trim() || `Сообщение #${pinned.messageId}`
+                  const preview = getFriendlyMessageText(rawPreview, pinned.type || message?.kind || 'text')
                   const shouldShowDateChip = !previousDate || !isSameCalendarDate(previousDate, messageDate)
                   const isMine = message?.from === 'me'
 
