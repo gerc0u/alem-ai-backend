@@ -51,27 +51,7 @@ interface ReviewCriterion {
   tint: string
 }
 
-const ROLE_LABELS: Record<string, string> = {
-  admin: 'Администратор',
-  prime_minister: 'Премьер-министр',
-  deputy_prime_minister: 'Заместитель премьер-министра',
-  ministry_leader: 'Руководитель министерства',
-  state_body_leader: 'Руководитель государственного органа',
-  department_leader: 'Руководитель департамента',
-  division_leader: 'Руководитель подразделения',
-  head_of_staff: 'Руководитель аппарата',
-  first_deputy_head_of_staff: 'Первый заместитель руководителя аппарата',
-  user: 'Пользователь',
-  owner: 'Владелец',
-  moderator: 'Модератор',
-  member: 'Участник',
-  department_admin: 'Администратор департамента',
-  department_member: 'Сотрудник департамента',
-  state_body_admin: 'Администратор государственного органа',
-  ministry_admin: 'Администратор министерства',
-  super_admin: 'Суперадминистратор',
-  assistant: 'Smart AI',
-}
+
 
 const REVIEW_CRITERIA: ReviewCriterion[] = [
   {
@@ -170,10 +150,6 @@ const formatDateTime = (value: string | null | undefined): string => {
   })
 }
 
-const formatRoleLabel = (value: string): string => {
-  const normalized = value.trim().toLowerCase()
-  return ROLE_LABELS[normalized] ?? value ?? '-'
-}
 
 const formatReviewPeriod = (value: string): string => {
   switch (value) {
@@ -801,7 +777,6 @@ export default function UserProfileModal({
   onOpenUserProfile,
   onSubmitReview,
   onCall,
-  personalChatMute = null,
 }: UserProfileModalProps) {
   const [isReviewSheetOpen, setIsReviewSheetOpen] = useState(false)
   const [reviewDraft, setReviewDraft] = useState<ReviewDraft>(() => createEmptyReviewDraft())
@@ -1098,49 +1073,6 @@ export default function UserProfileModal({
                       <ActionCard icon="videocam" label="Видеозвонок" interactive={false} />
                     )}
                   </div>
-
-                  {personalChatMute ? (
-                    <button
-                      type="button"
-                      disabled={personalChatMute.busy}
-                      onClick={personalChatMute.onToggle}
-                      style={{
-                        width: '100%',
-                        maxWidth: 340,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 12,
-                        padding: '14px 16px',
-                        borderRadius: 16,
-                        border: `1px solid ${C.borderLight}`,
-                        background: '#FFFFFF',
-                        cursor: personalChatMute.busy ? 'default' : 'pointer',
-                        opacity: personalChatMute.busy ? 0.75 : 1,
-                        boxShadow: '0 8px 20px rgba(10,22,40,0.04)',
-                        marginTop: 4,
-                      }}
-                    >
-                      <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                        <MS
-                          name={personalChatMute.isMuted ? 'notifications_off' : 'notifications'}
-                          size={22}
-                          color={personalChatMute.isMuted ? C.inkMuted : C.blue}
-                        />
-                        <span style={{ textAlign: 'left' }}>
-                          <div style={{ fontSize: 14, fontWeight: 800, color: C.ink }}>
-                            Уведомления в личном чате
-                          </div>
-                          <div style={{ fontSize: 12, color: C.inkMuted, marginTop: 2, fontWeight: 600 }}>
-                            {personalChatMute.isMuted ? 'Push выключены (упоминания @ всё равно придут)' : 'Push включены'}
-                          </div>
-                        </span>
-                      </span>
-                      <span style={{ fontSize: 12, fontWeight: 800, color: C.blue, flexShrink: 0 }}>
-                        {personalChatMute.isMuted ? 'Включить' : 'Выключить'}
-                      </span>
-                    </button>
-                  ) : null}
                 </div>
 
                 <div style={{ padding: '14px 18px 8px', fontSize: 12, fontWeight: 900, letterSpacing: '0.08em', color: C.inkMuted }}>
@@ -1157,8 +1089,6 @@ export default function UserProfileModal({
                   <InfoRow label="Email" value={user.email || '-'} />
                   <div style={{ height: 1, background: C.borderLight, margin: '0 18px' }} />
                   <InfoRow label="ИИН" value={isVirtualProfile ? 'Не применяется' : user.iin || '-'} />
-                  <div style={{ height: 1, background: C.borderLight, margin: '0 18px' }} />
-                  <InfoRow label="Роль" value={formatRoleLabel(user.role)} />
                   <div style={{ height: 1, background: C.borderLight, margin: '0 18px' }} />
                   <InfoRow label="Гос. орган" value={user.stateBodyName || 'Не указано'} />
                   <div style={{ height: 1, background: C.borderLight, margin: '0 18px' }} />

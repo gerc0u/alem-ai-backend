@@ -4,7 +4,7 @@ import type { ChangeEvent, CSSProperties, FormEvent, MouseEvent as ReactMouseEve
 import { useLayoutEffect } from 'react'
 import type { AuthTokens } from '../../../domain/entities/AuthTokens'
 import type { ChatTheme, ChatThemeConfigInput } from '../../../domain/entities/ChatTheme'
-import type { ChatFolder, ChatGroupDetails, ChatGroupMember, ChatMessage, MessageType, MessageViewer, PinnedMessage, ReplyToView, UnifiedChat, UploadedChatFile, ChatType } from '../../../domain/entities/Chat'
+import type { ChatFolder, ChatGroupDetails, ChatGroupMember, ChatMessage, MessageType, MessageViewer, PinnedMessage, ReplyToView, UnifiedChat, ChatType } from '../../../domain/entities/Chat'
 import { HttpAuthRepository } from '../../../infrastructure/repositories/HttpAuthRepository'
 import { HttpChatRepository, toChatMessage } from '../../../infrastructure/repositories/HttpChatRepository'
 import { HttpChatThemeRepository } from '../../../infrastructure/repositories/HttpChatThemeRepository'
@@ -78,6 +78,7 @@ import {
   resolveMessageTypeFromAttachment,
   toMessageView,
   writeFolderChatAssignments,
+  parseJsonRecord,
 } from './utils'
 
 const getFriendlyMessageText = (text: string | null | undefined, type: string): string => {
@@ -290,18 +291,6 @@ const classifyAttachmentFile = (file: File): MessengerAttachmentSelection => {
     limitLabel: formatAttachmentLimit(GENERIC_ATTACHMENT_LIMIT_BYTES),
   }
 }
-
-const buildAttachmentMetadata = (uploaded: UploadedChatFile, selection: MessengerAttachmentSelection): string =>
-  JSON.stringify({
-    attachment: {
-      object_name: uploaded.objectName,
-      filename: uploaded.filename,
-      size: uploaded.size,
-      mime: selection.mime || 'application/octet-stream',
-      ext: selection.ext || getAttachmentExtension(uploaded.filename),
-      upload_type: selection.uploadType,
-    },
-  })
 
 const clampChatListPanelWidth = (value: number): number => {
   const viewportCap = typeof window === 'undefined' ? MAX_CHAT_LIST_PANEL_WIDTH : Math.max(MIN_CHAT_LIST_PANEL_WIDTH, window.innerWidth - 420)
@@ -528,7 +517,6 @@ export default function MessengerPageContent() {
   const [isMobileLayout, setIsMobileLayout] = useState(() => (typeof window === 'undefined' ? false : window.innerWidth < MOBILE_MESSENGER_BREAKPOINT))
   const [isChatListPanelResizing, setIsChatListPanelResizing] = useState(false)
   const [isSending, setIsSending] = useState(false)
-  const [isUploadingImage, setIsUploadingImage] = useState(false)
   const [isRecordingVoice, setIsRecordingVoice] = useState(false)
   const [recordingDurationSeconds, setRecordingDurationSeconds] = useState(0)
   const [isRecordingVideoMessage, setIsRecordingVideoMessage] = useState(false)
@@ -538,6 +526,8 @@ export default function MessengerPageContent() {
   const [isRecordLockHintVisible, setIsRecordLockHintVisible] = useState(false)
   const [attachmentToUpload, setAttachmentToUpload] = useState<File | null>(null)
   const [attachmentPreviewUrl, setAttachmentPreviewUrl] = useState<string | null>(null)
+  const [attachmentsToUpload, setAttachmentsToUpload] = useState<File[]>([])
+  const [attachmentPreviewUrls, setAttachmentPreviewUrls] = useState<string[]>([])
   const [smartAgentMessages, setSmartAgentMessages] = useState<MessageView[]>([])
   const [smartAgentSessionId, setSmartAgentSessionId] = useState<string | null>(null)
   const [isSmartAgentLoading, setIsSmartAgentLoading] = useState(false)
@@ -1237,10 +1227,27 @@ export default function MessengerPageContent() {
       },
     }
   }, [messages])
-  const imageMessages = useMemo(
-    () => messages.filter((message) => message.kind === 'image' && Boolean(message.mediaUrl)),
-    [messages],
-  )
+  const imageMessages = useMemo(() => {
+    const list: MessageView[] = []
+    messages.forEach((message) => {
+      const metadata = parseJsonRecord(message.raw.metadata)
+      if (metadata && Array.isArray(metadata.gallery) && metadata.gallery.length > 0) {
+        metadata.gallery.forEach((file: any, index: number) => {
+          list.push({
+            ...message,
+            raw: {
+              ...message.raw,
+              id: `${message.raw.id}_album_${index}`,
+            },
+            mediaUrl: file.url,
+          })
+        })
+      } else if (message.kind === 'image' && Boolean(message.mediaUrl)) {
+        list.push(message)
+      }
+    })
+    return list
+  }, [messages])
   const openedImageIndex = useMemo(
     () => (openedImageMessageId ? imageMessages.findIndex((message) => message.raw.id === openedImageMessageId) : -1),
     [imageMessages, openedImageMessageId],
@@ -5464,7 +5471,7 @@ export default function MessengerPageContent() {
 
   const sendMessage = useCallback(async () => {
     const composerRaw = messageInputRef.current?.value ?? messageDraftRef.current ?? ''
-    if (!composerRaw.trim() && !attachmentToUpload) {
+    if (!composerRaw.trim() && !attachmentToUpload && attachmentsToUpload.length === 0) {
       return
     }
 
@@ -5483,7 +5490,42 @@ export default function MessengerPageContent() {
         type?: MessageType
       } = {}
 
-      if (attachmentToUpload) {
+      let extraMetadata: Record<string, any> = {}
+
+      if (attachmentsToUpload.length > 0) {
+        if (attachmentsToUpload.length === 1) {
+          const file = attachmentsToUpload[0]
+          const selection = classifyAttachmentFile(file)
+          const uploaded = await chatRepository.uploadFile(file, selection.uploadType)
+          attachmentParams = {
+            attachmentUrl: uploaded.url,
+            attachmentType: selection.mime,
+            attachmentSize: file.size,
+            type: selection.messageType,
+          }
+        } else {
+          const uploadPromises = attachmentsToUpload.map(async (file) => {
+            const selection = classifyAttachmentFile(file)
+            const uploaded = await chatRepository.uploadFile(file, selection.uploadType)
+            return {
+              url: uploaded.url,
+              type: selection.mime,
+              size: file.size,
+              name: file.name,
+            }
+          })
+          const uploadedFiles = await Promise.all(uploadPromises)
+
+          const first = uploadedFiles[0]
+          attachmentParams = {
+            attachmentUrl: first.url,
+            attachmentType: first.type,
+            attachmentSize: first.size,
+            type: 'image',
+          }
+          extraMetadata.gallery = uploadedFiles
+        }
+      } else if (attachmentToUpload) {
         const selection = classifyAttachmentFile(attachmentToUpload)
         const uploaded = await chatRepository.uploadFile(attachmentToUpload, selection.uploadType)
         attachmentParams = {
@@ -5494,29 +5536,39 @@ export default function MessengerPageContent() {
         }
       }
 
-    let metadata: string | null = null
-    if (activeChat?.chat.type === 'group') {
-      const memberUsernames = new Set(activeGroupMembers.map((member) => member.username).filter(Boolean))
-      const mentions = Array.from(
-        new Set(
-          [...composerRaw.matchAll(/(^|\s)@([a-zA-Z0-9._-]+)/g)]
-            .map((match) => match[2])
-            .filter((username): username is string => Boolean(username) && memberUsernames.has(username)),
-        ),
-      )
+      let metadata: string | null = null
+      if (activeChat?.chat.type === 'group') {
+        const memberUsernames = new Set(activeGroupMembers.map((member) => member.username).filter(Boolean))
+        const mentions = Array.from(
+          new Set(
+            [...composerRaw.matchAll(/(^|\s)@([a-zA-Z0-9._-]+)/g)]
+              .map((match) => match[2])
+              .filter((username): username is string => Boolean(username) && memberUsernames.has(username)),
+          ),
+        )
 
-      if (mentions.length > 0) {
-        metadata = JSON.stringify({ mentions })
+        if (mentions.length > 0) {
+          metadata = JSON.stringify({ mentions, ...extraMetadata })
+        } else if (Object.keys(extraMetadata).length > 0) {
+          metadata = JSON.stringify(extraMetadata)
+        }
+      } else if (activeChat?.chat.type === 'personal' && activeChat.chat.peerUsername) {
+        const peer = activeChat.chat.peerUsername
+        const escaped = peer.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        let mentions: string[] = []
+        if (new RegExp(`(^|\\s)@${escaped}(?=[\\s,.!?;:]|$)`, 'i').test(composerRaw)) {
+          mentions = [peer]
+        }
+        if (mentions.length > 0) {
+          metadata = JSON.stringify({ mentions, ...extraMetadata })
+        } else if (Object.keys(extraMetadata).length > 0) {
+          metadata = JSON.stringify(extraMetadata)
+        }
+      } else if (Object.keys(extraMetadata).length > 0) {
+        metadata = JSON.stringify(extraMetadata)
       }
-    } else if (activeChat?.chat.type === 'personal' && activeChat.chat.peerUsername) {
-      const peer = activeChat.chat.peerUsername
-      const escaped = peer.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      if (new RegExp(`(^|\\s)@${escaped}(?=[\\s,.!?;:]|$)`, 'i').test(composerRaw)) {
-        metadata = JSON.stringify({ mentions: [peer] })
-      }
-    }
 
-    await sendChatPayload({
+      await sendChatPayload({
         content: composerRaw.trim(),
         type: attachmentParams.type || 'text',
         clearInput: true,
@@ -5524,15 +5576,17 @@ export default function MessengerPageContent() {
         ...attachmentParams,
       })
 
-      // Clear pending attachment after successful send
+      // Clear pending attachments after successful send
       setAttachmentToUpload(null)
       setAttachmentPreviewUrl(null)
+      setAttachmentsToUpload([])
+      setAttachmentPreviewUrls([])
     } catch (err) {
       setSendError(err instanceof Error ? err.message : 'Не удалось отправить сообщение')
     } finally {
       setIsSending(false)
     }
-  }, [activeChat, activeChatId, activeGroupMembers, attachmentToUpload, chatRepository, sendChatPayload, sendSmartAgentMessage])
+  }, [activeChat, activeChatId, activeGroupMembers, attachmentToUpload, attachmentsToUpload, chatRepository, sendChatPayload, sendSmartAgentMessage])
 
   const handleAiProofreadMessage = useCallback(async () => {
     const text = messageInputRef.current?.value || ''
@@ -5631,58 +5685,12 @@ export default function MessengerPageContent() {
     navigate(`/notes?noteId=${noteId}`)
   }, [navigate])
 
-  const sendAttachment = useCallback(
-    async (file: File) => {
-      if (activeChatId === 'smart-agent') {
-        setSendError('Для Smart Agent отправка вложений недоступна')
-        if (fileInputRef.current) {
-          fileInputRef.current.value = ''
-        }
-        return
-      }
 
-      if (!activeChat || !currentUser || isUploadingImage) {
-        return
-      }
-
-      const selection = classifyAttachmentFile(file)
-      if (file.size > selection.maxSizeBytes) {
-        setSendError(`Файл "${file.name}" превышает лимит ${selection.limitLabel}.`)
-        if (fileInputRef.current) {
-          fileInputRef.current.value = ''
-        }
-        return
-      }
-
-      setIsUploadingImage(true)
-      setSendError('')
-
-      try {
-        const uploaded = await chatRepository.uploadFile(file, selection.uploadType)
-        await sendChatPayload({
-          content: '',
-          type: selection.messageType,
-          attachmentUrl: uploaded.url,
-          attachmentType: selection.mime,
-          attachmentSize: file.size,
-          metadata: activeChat.chat.type === 'group' ? buildAttachmentMetadata(uploaded, selection) : null,
-        })
-      } catch (sendAttachmentError) {
-        setSendError(sendAttachmentError instanceof Error ? sendAttachmentError.message : 'Не удалось отправить файл')
-      } finally {
-        setIsUploadingImage(false)
-        if (fileInputRef.current) {
-          fileInputRef.current.value = ''
-        }
-      }
-    },
-    [activeChat, activeChatId, chatRepository, currentUser, isUploadingImage, sendChatPayload],
-  )
 
   const handleAttachmentSelection = useCallback(
     async (event: ChangeEvent<HTMLInputElement>) => {
-      const file = event.target.files?.[0]
-      if (!file) {
+      const files = Array.from(event.target.files || [])
+      if (files.length === 0) {
         return
       }
 
@@ -5694,28 +5702,29 @@ export default function MessengerPageContent() {
         return
       }
 
-      const selection = classifyAttachmentFile(file)
-      if (file.size > selection.maxSizeBytes) {
-        setSendError(`Файл "${file.name}" превышает лимит ${selection.limitLabel}.`)
-        if (fileInputRef.current) {
-          fileInputRef.current.value = ''
+      const validFiles: File[] = []
+      const validUrls: string[] = []
+
+      for (const file of files) {
+        const selection = classifyAttachmentFile(file)
+        if (file.size > selection.maxSizeBytes) {
+          setSendError(`Файл "${file.name}" превышает лимит ${selection.limitLabel}.`)
+          continue
         }
-        return
+        validFiles.push(file)
+        validUrls.push(URL.createObjectURL(file))
       }
 
-      if (selection.uploadType === 'image' || activeChat?.chat.type === 'channel') {
-        setAttachmentToUpload(file)
-        const url = URL.createObjectURL(file)
-        setAttachmentPreviewUrl(url)
-        if (fileInputRef.current) {
-          fileInputRef.current.value = ''
-        }
-        return
+      if (validFiles.length > 0) {
+        setAttachmentsToUpload((prev) => [...prev, ...validFiles])
+        setAttachmentPreviewUrls((prev) => [...prev, ...validUrls])
       }
 
-      await sendAttachment(file)
+      if (fileInputRef.current) {
+        fileInputRef.current.value = ''
+      }
     },
-    [activeChat?.chat.type, activeChatId, sendAttachment],
+    [activeChatId],
   )
 
   const handlePaste = useCallback(
@@ -5727,6 +5736,9 @@ export default function MessengerPageContent() {
       const items = event.clipboardData?.items
       if (!items) return
 
+      const pastedFiles: File[] = []
+      const pastedUrls: string[] = []
+
       for (const item of Array.from(items)) {
         if (item.type.indexOf('image/') !== -1) {
           event.preventDefault()
@@ -5736,22 +5748,20 @@ export default function MessengerPageContent() {
           const selection = classifyAttachmentFile(file)
           if (file.size > selection.maxSizeBytes) {
             setSendError(`Файл "${file.name}" превышает лимит ${selection.limitLabel}.`)
-            return
+            continue
           }
 
-          if (selection.uploadType === 'image' || activeChat?.chat.type === 'channel') {
-            setAttachmentToUpload(file)
-            const url = URL.createObjectURL(file)
-            setAttachmentPreviewUrl(url)
-            return
-          }
-
-          await sendAttachment(file)
-          break
+          pastedFiles.push(file)
+          pastedUrls.push(URL.createObjectURL(file))
         }
       }
+
+      if (pastedFiles.length > 0) {
+        setAttachmentsToUpload((prev) => [...prev, ...pastedFiles])
+        setAttachmentPreviewUrls((prev) => [...prev, ...pastedUrls])
+      }
     },
-    [activeChat?.chat.type, activeChatId, sendAttachment],
+    [activeChatId],
   )
 
 
@@ -5956,7 +5966,7 @@ export default function MessengerPageContent() {
   }, [cleanupRecordingResources, sendVoiceFile])
 
   const startVoiceRecording = useCallback(async () => {
-    if (isRecordingVoice || isRecordingVideoMessage || isSending || isUploadingImage) {
+    if (isRecordingVoice || isRecordingVideoMessage || isSending) {
       return
     }
 
@@ -5996,7 +6006,7 @@ export default function MessengerPageContent() {
       cleanupRecordingResources()
       setSendError(recordingError instanceof Error ? recordingError.message : 'Не удалось получить доступ Рє микрофону')
     }
-  }, [cleanupRecordingResources, isRecordingVideoMessage, isRecordingVoice, isSending, isUploadingImage])
+  }, [cleanupRecordingResources, isRecordingVideoMessage, isRecordingVoice, isSending])
 
   const cancelVoiceRecording = useCallback(async () => {
     const recorder = mediaRecorderRef.current
@@ -6061,7 +6071,7 @@ export default function MessengerPageContent() {
   }, [cleanupVideoRecordingResources, sendVideoMessageFile])
 
   const startVideoMessageRecording = useCallback(async () => {
-    if (isRecordingVideoMessage || isRecordingVoice || isSending || isUploadingImage) {
+    if (isRecordingVideoMessage || isRecordingVoice || isSending) {
       return
     }
 
@@ -6110,7 +6120,7 @@ export default function MessengerPageContent() {
       cleanupVideoRecordingResources()
       setSendError(recordingError instanceof Error ? recordingError.message : 'Не удалось получить доступ Рє камере')
     }
-  }, [cleanupVideoRecordingResources, isRecordingVideoMessage, isRecordingVoice, isSending, isUploadingImage])
+  }, [cleanupVideoRecordingResources, isRecordingVideoMessage, isRecordingVoice, isSending])
 
   const cancelVideoMessageRecording = useCallback(async () => {
     const recorder = videoMessageRecorderRef.current
@@ -6215,7 +6225,7 @@ export default function MessengerPageContent() {
   )
 
   const handleRecordButtonPressStart = useCallback((clientY: number | null) => {
-    if (hasDraftMessage || isSending || isUploadingImage || isRecordingAnyMedia || isRecordingLockedRef.current) {
+    if (hasDraftMessage || isSending || isRecordingAnyMedia || isRecordingLockedRef.current) {
       return
     }
 
@@ -6235,7 +6245,7 @@ export default function MessengerPageContent() {
       setIsRecordLockHintVisible(true)
       void startSelectedRecording()
     }, 220)
-  }, [clearRecordHoldTimeout, hasDraftMessage, isRecordingAnyMedia, isSending, isUploadingImage, startSelectedRecording])
+  }, [clearRecordHoldTimeout, hasDraftMessage, isRecordingAnyMedia, isSending, startSelectedRecording])
 
   const handleRecordButtonPressEnd = useCallback(async () => {
     clearRecordHoldTimeout()
@@ -8618,6 +8628,7 @@ export default function MessengerPageContent() {
                     <input
                       ref={fileInputRef}
                       type="file"
+                      multiple
                       onChange={(event) => void handleAttachmentSelection(event)}
                       style={{ display: 'none' }}
                     />
@@ -8797,7 +8808,7 @@ export default function MessengerPageContent() {
                             </button>
                           </div>
                         )}
-                        {attachmentPreviewUrl && (
+                        {(attachmentPreviewUrl || attachmentsToUpload.length > 0) && (
                           <div style={{
                             position: 'absolute',
                             bottom: 'calc(100% + 12px)',
@@ -8813,28 +8824,84 @@ export default function MessengerPageContent() {
                             alignItems: 'center',
                             gap: '12px'
                           }}>
-                            <div style={{ position: 'relative', width: 44, height: 44, borderRadius: 8, overflow: 'hidden', background: '#F4F7FB', border: '1px solid #E0E7F2', flexShrink: 0 }}>
-                              {attachmentToUpload?.type.startsWith('image/') ? (
-                                <img src={attachmentPreviewUrl} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                              ) : (
-                                <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: C.blue }}>
-                                  <MS name="description" size={24} />
+                            <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', padding: '4px 0', flex: 1 }}>
+                              {attachmentPreviewUrl && !attachmentsToUpload.length && (
+                                <div style={{ position: 'relative', width: 44, height: 44, borderRadius: 8, overflow: 'hidden', background: '#F4F7FB', border: '1px solid #E0E7F2', flexShrink: 0 }}>
+                                  {attachmentToUpload?.type.startsWith('image/') ? (
+                                    <img src={attachmentPreviewUrl} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                  ) : (
+                                    <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: C.blue }}>
+                                      <MS name="description" size={24} />
+                                    </div>
+                                  )}
                                 </div>
                               )}
+
+                              {attachmentsToUpload.map((file, idx) => (
+                                <div key={idx} style={{ position: 'relative', width: 44, height: 44, borderRadius: 8, overflow: 'hidden', background: '#F4F7FB', border: '1px solid #E0E7F2', flexShrink: 0 }}>
+                                  {file.type.startsWith('image/') ? (
+                                    <img src={attachmentPreviewUrls[idx]} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                  ) : (
+                                    <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: C.blue }}>
+                                      <MS name="description" size={24} />
+                                    </div>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const newFiles = [...attachmentsToUpload]
+                                      const newUrls = [...attachmentPreviewUrls]
+                                      newFiles.splice(idx, 1)
+                                      newUrls.splice(idx, 1)
+                                      setAttachmentsToUpload(newFiles)
+                                      setAttachmentPreviewUrls(newUrls)
+                                    }}
+                                    style={{
+                                      position: 'absolute',
+                                      top: 2,
+                                      right: 2,
+                                      width: 16,
+                                      height: 16,
+                                      borderRadius: 8,
+                                      border: 'none',
+                                      background: 'rgba(15, 23, 42, 0.7)',
+                                      color: '#FFFFFF',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                      cursor: 'pointer',
+                                      fontSize: 9,
+                                      fontWeight: 'bold',
+                                    }}
+                                  >
+                                    ✕
+                                  </button>
+                                </div>
+                              ))}
                             </div>
-                            <div style={{ flex: 1, minWidth: 0 }}>
-                              <div style={{ fontSize: 13, fontWeight: 700, color: C.ink, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                {attachmentToUpload?.name}
+
+                            <div style={{ flexShrink: 0, paddingRight: 8, textAlign: 'right' }}>
+                              <div style={{ fontSize: 13, fontWeight: 700, color: C.ink }}>
+                                {attachmentsToUpload.length > 0 
+                                  ? (attachmentsToUpload.length === 1 ? attachmentsToUpload[0].name : `${attachmentsToUpload.length} файлов`)
+                                  : (attachmentToUpload?.name || 'Вложение')}
                               </div>
                               <div style={{ fontSize: 11, color: C.inkFaint }}>
-                                {formatAttachmentLimit(attachmentToUpload?.size || 0)}
+                                {formatAttachmentLimit(
+                                  attachmentsToUpload.length > 0 
+                                    ? attachmentsToUpload.reduce((acc, f) => acc + f.size, 0)
+                                    : (attachmentToUpload?.size || 0)
+                                )}
                               </div>
                             </div>
+
                             <button 
                               type="button"
                               onClick={() => {
-                                setAttachmentToUpload(null);
-                                setAttachmentPreviewUrl(null);
+                                setAttachmentToUpload(null)
+                                setAttachmentPreviewUrl(null)
+                                setAttachmentsToUpload([])
+                                setAttachmentPreviewUrls([])
                               }}
                               style={{
                                 width: 32,
@@ -8858,11 +8925,11 @@ export default function MessengerPageContent() {
                             <button
                               type="button"
                               onClick={() => {
-                                if (!isUploadingImage && !isSending && !isRecordingAnyMedia) {
+                                if (!isSending && !isRecordingAnyMedia) {
                                   setIsAttachMenuOpen((prev) => !prev)
                                 }
                               }}
-                              disabled={isUploadingImage || isSending || isRecordingAnyMedia}
+                              disabled={isSending || isRecordingAnyMedia}
                               style={{
                                 width: 42,
                                 height: 42,
@@ -8873,9 +8940,9 @@ export default function MessengerPageContent() {
                                 alignItems: 'center',
                                 justifyContent: 'center',
                                 color: isAttachMenuOpen ? C.blue : C.inkMuted,
-                                cursor: isUploadingImage || isSending || isRecordingAnyMedia ? 'default' : 'pointer',
+                                cursor: isSending || isRecordingAnyMedia ? 'default' : 'pointer',
                                 flexShrink: 0,
-                                opacity: isUploadingImage || isRecordingAnyMedia ? 0.6 : 1,
+                                opacity: isSending || isRecordingAnyMedia ? 0.6 : 1,
                                 boxShadow: '0 2px 10px rgba(10,22,40,0.05)',
                                 transition: 'all 0.15s ease',
                               }}
@@ -9127,7 +9194,7 @@ export default function MessengerPageContent() {
                             if (isSmartAgentChat && !hasDraftMessage) return
                             handleRecordButtonPressStart(event.touches[0]?.clientY ?? null)
                           }}
-                          disabled={isSending || isUploadingImage || (isSmartAgentChat && !hasDraftMessage)}
+                          disabled={isSending || (isSmartAgentChat && !hasDraftMessage)}
                           style={{
                             width: 42,
                             height: 42,
@@ -9138,7 +9205,7 @@ export default function MessengerPageContent() {
                                 ? '#EDF5FF'
                                 : '#FFFFFF',
                             border: `1px solid ${hasDraftMessage ? `${C.blue}20` : selectedRecorderMode === 'video_message' ? '#D7E8FF' : C.borderLight}`,
-                            cursor: isSending || isUploadingImage ? 'default' : 'pointer',
+                            cursor: isSending ? 'default' : 'pointer',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -9148,7 +9215,7 @@ export default function MessengerPageContent() {
                                 ? '0 6px 16px rgba(46,135,255,0.16)'
                                 : '0 2px 10px rgba(10,22,40,0.05)',
                             flexShrink: 0,
-                            opacity: isSending || isUploadingImage ? 0.6 : 1,
+                            opacity: isSending ? 0.6 : 1,
                             transition: 'background 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, transform 0.16s ease',
                           }}
                           title={

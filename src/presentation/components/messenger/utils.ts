@@ -283,7 +283,7 @@ export const resolveMessageTypeFromAttachment = (type: string | null | undefined
   return 'text'
 }
 
-const parseJsonRecord = (value: string | null | undefined): Record<string, unknown> | null => {
+export const parseJsonRecord = (value: string | null | undefined): Record<string, unknown> | null => {
   if (!value) {
     return null
   }

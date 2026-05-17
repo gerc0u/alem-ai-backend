@@ -13,6 +13,18 @@ import type { SmartAgentWidget } from '../../pages/alemai/smart-agent/types'
 
 const authSessionStore = new LocalStorageAuthSessionStore()
 
+const isFallbackCaption = (text: string | null | undefined, type: string): boolean => {
+  if (!text) return true
+  const trimmed = text.trim()
+  if (type === 'image' && trimmed === 'Изображение') return true
+  if (type === 'video' && trimmed === 'Видео') return true
+  if (type === 'file' && trimmed === 'Файл') return true
+  if (type === 'audio' && trimmed === 'Аудиосообщение') return true
+  if (type === 'voice' && trimmed === 'Голосовое сообщение') return true
+  if (type === 'video_message' && trimmed === 'Видеосообщение') return true
+  return false
+}
+
 const CHAT_FONT_STACK = '"Roboto", sans-serif'
 const IOS_BUBBLE_RADIUS_OUTGOING = '22px 22px 6px 22px'
 const IOS_BUBBLE_RADIUS_INCOMING = '22px 22px 22px 6px'
@@ -1322,7 +1334,7 @@ function VideoAttachmentBubble({
               />
             ) : null}
           </div>
-          {msg.text && (
+          {msg.text && !isFallbackCaption(msg.text, msg.kind) && (
             <div
               style={{
                 padding: '10px 6px 2px',
@@ -1475,7 +1487,7 @@ function FileAttachmentBubble({ msg, showSenderLabel, theme, onReact, onUnreact 
               ) : null}
             </div>
           </div>
-          {captionText && (
+          {captionText && !isFallbackCaption(captionText, msg.kind) && (
             <div
               style={{
                 marginTop: 12,
@@ -1737,6 +1749,185 @@ function NoteBubble({ msg, onOpenNote, theme, onReact, onUnreact }: { msg: Messa
   )
 }
 
+interface AlbumFile {
+  url: string
+  type: string
+  size: number
+  name: string
+}
+
+function AlbumBubble({
+  msg,
+  showSenderLabel,
+  onOpenImage,
+  theme,
+  onReact,
+  onUnreact,
+}: {
+  msg: MessageView
+  showSenderLabel: boolean
+  onOpenImage?: (message: MessageView) => void
+  theme?: MessageBubbleTheme
+  onReact?: (messageId: string, emoji: string) => void
+  onUnreact?: (messageId: string, emoji: string) => void
+}) {
+  const isMe = msg.from === 'me'
+  const outgoingPalette = buildOutgoingPalette(theme?.outgoingColorHex)
+  const metadata = parseJsonRecord(msg.raw.metadata) as { gallery?: AlbumFile[] } | null
+  const files = metadata?.gallery || []
+
+  if (files.length === 0) return null
+
+  const handleOpenPhoto = (file: AlbumFile, index: number) => {
+    const pseudoMessage: MessageView = {
+      ...msg,
+      raw: {
+        ...msg.raw,
+        id: `${msg.raw.id}_album_${index}`,
+      },
+      mediaUrl: file.url,
+    }
+    onOpenImage?.(pseudoMessage)
+  }
+
+  const count = files.length
+  let gridStyle: React.CSSProperties = {
+    display: 'grid',
+    gap: 4,
+    borderRadius: 14,
+    overflow: 'hidden',
+    maxWidth: 320,
+    width: '100%',
+  }
+
+  if (count === 2) {
+    gridStyle.gridTemplateColumns = '1fr 1fr'
+  } else if (count === 3) {
+    gridStyle.gridTemplateColumns = '2fr 1fr'
+    gridStyle.gridTemplateRows = '1fr 1fr'
+  } else if (count >= 4) {
+    gridStyle.gridTemplateColumns = '1fr 1fr'
+    gridStyle.gridTemplateRows = '1fr 1fr'
+  }
+
+  return (
+    <div style={{ display: 'flex', justifyContent: isMe ? 'flex-end' : 'flex-start', marginBottom: 8, alignItems: 'flex-end', gap: 8 }}>
+      <div style={{ maxWidth: '68%' }}>
+        {!isMe && showSenderLabel ? (
+          <div style={{ fontSize: 11, fontWeight: 500, color: C.blue, marginBottom: 4, paddingLeft: 2, letterSpacing: '-0.006em', fontFamily: CHAT_FONT_STACK }}>{msg.senderLabel}</div>
+        ) : null}
+        <div
+          style={{
+            position: 'relative',
+            background: isMe ? outgoingPalette.solid : IOS_INCOMING_BG,
+            borderRadius: isMe ? IOS_BUBBLE_RADIUS_OUTGOING : IOS_BUBBLE_RADIUS_INCOMING,
+            padding: 4,
+            boxShadow: isMe ? `0 12px 32px ${withAlpha(outgoingPalette.solid, 0.22)}` : '0 10px 28px rgba(10,22,40,0.12)',
+            border: isMe ? `1px solid ${withAlpha(outgoingPalette.solid, 0.16)}` : `1px solid ${IOS_INCOMING_BORDER}`,
+            opacity: msg.unavailable ? 0.78 : 1,
+            maxWidth: 330,
+            width: '100%',
+            fontFamily: CHAT_FONT_STACK,
+          }}
+        >
+          <div style={gridStyle}>
+            {files.slice(0, 4).map((file, idx) => {
+              let itemStyle: React.CSSProperties = {
+                position: 'relative',
+                cursor: 'zoom-in',
+                height: count === 1 ? 220 : count === 2 ? 150 : idx === 0 && count === 3 ? 154 : 75,
+                background: '#DCE6F8',
+              }
+
+              if (idx === 0 && count === 3) {
+                itemStyle.gridRow = 'span 2'
+              }
+
+              const isMoreThanFour = count > 4 && idx === 3
+
+              return (
+                <div
+                  key={idx}
+                  style={itemStyle}
+                  onClick={() => handleOpenPhoto(file, idx)}
+                >
+                  <img
+                    src={file.url}
+                    alt={file.name}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                  />
+                  {isMoreThanFour ? (
+                    <div style={{
+                      position: 'absolute',
+                      inset: 0,
+                      background: 'rgba(15, 23, 42, 0.65)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: '#FFFFFF',
+                      fontSize: 18,
+                      fontWeight: 700,
+                      backdropFilter: 'blur(4px)',
+                    }}>
+                      +{count - 3}
+                    </div>
+                  ) : null}
+                </div>
+              )
+            })}
+          </div>
+
+          {msg.text && !isFallbackCaption(msg.text, msg.kind) && (
+            <div
+              style={{
+                padding: '10px 10px 2px',
+                fontSize: 15,
+                lineHeight: 1.38,
+                fontWeight: 400,
+                color: isMe ? outgoingPalette.text : C.ink,
+                textAlign: 'left',
+                letterSpacing: '-0.008em',
+                overflowWrap: 'anywhere',
+                wordBreak: 'break-word',
+                whiteSpace: 'pre-wrap',
+              }}
+            >
+              {renderTaggedText(msg.text, msg.raw.id, isMe, outgoingPalette)}
+            </div>
+          )}
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'flex-end',
+              gap: 4,
+              padding: '4px 6px 4px',
+              color: isMe ? outgoingPalette.textMuted : C.inkFaint,
+            }}
+          >
+            <span style={{ fontSize: 11, fontWeight: 400, fontVariantNumeric: 'tabular-nums' }}>{msg.time}</span>
+            {isMe ? (
+              <MS
+                name={msg.status === 'read' ? 'done_all' : 'done'}
+                size={13}
+                color={msg.status === 'read' ? outgoingPalette.text : outgoingPalette.textMuted}
+              />
+            ) : null}
+          </div>
+        </div>
+        <MessageReactions
+          reactions={msg.raw.reactions ?? []}
+          isMe={isMe}
+          onReact={(emoji) => onReact?.(msg.raw.id, emoji)}
+          onUnreact={(emoji) => onUnreact?.(msg.raw.id, emoji)}
+          outgoingPalette={outgoingPalette}
+        />
+      </div>
+    </div>
+  )
+}
+
 
 interface MessageBubbleProps {
   msg: MessageView
@@ -1779,6 +1970,10 @@ export default function MessageBubble({ msg, showSenderLabel, onOpenImage, onOpe
       }
 
   const metadata = parseJsonRecord(msg.raw.metadata)
+  if (metadata && Array.isArray(metadata.gallery) && metadata.gallery.length > 0) {
+    return <AlbumBubble msg={msg} showSenderLabel={showSenderLabel} onOpenImage={onOpenImage} theme={theme} onReact={onReact} onUnreact={onUnreact} />
+  }
+
   if (metadata?.type === 'drive_file') {
     return <DriveFileBubble msg={msg} onOpenDriveFile={onOpenDriveFile} theme={theme} onReact={onReact} onUnreact={onUnreact} />
   }
@@ -1845,7 +2040,7 @@ export default function MessageBubble({ msg, showSenderLabel, onOpenImage, onOpe
                 background: '#DCE6F8',
               }}
             />
-            {msg.text && (
+            {msg.text && !isFallbackCaption(msg.text, msg.kind) && (
               <div
                 style={{
                   padding: '10px 14px 2px',
