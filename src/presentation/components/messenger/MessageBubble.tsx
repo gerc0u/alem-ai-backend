@@ -1945,6 +1945,39 @@ interface MessageBubbleProps {
 }
 
 export default function MessageBubble({ msg, showSenderLabel, onOpenImage, onOpenVideo, theme, onReact, onUnreact, onReply, onConfirm, onCancel, onOpenDriveFile, onOpenNote }: MessageBubbleProps) {
+  if (msg.kind === 'service') {
+    return (
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          margin: '10px 0',
+          width: '100%',
+          fontFamily: CHAT_FONT_STACK,
+        }}
+      >
+        <div
+          style={{
+            background: 'rgba(10,22,40,0.06)',
+            color: C.inkMuted,
+            padding: '6px 14px',
+            borderRadius: 12,
+            fontSize: 13,
+            fontWeight: 500,
+            lineHeight: 1.4,
+            textAlign: 'center',
+            maxWidth: '85%',
+            backdropFilter: 'blur(4px)',
+            border: '1px solid rgba(10,22,40,0.04)',
+          }}
+        >
+          {msg.text}
+        </div>
+      </div>
+    )
+  }
+
   const isMe = msg.from === 'me'
   const [isHovered, setIsHovered] = useState(false)
   const outgoingPalette = buildOutgoingPalette(theme?.outgoingColorHex)

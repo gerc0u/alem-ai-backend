@@ -464,6 +464,15 @@ const resolveRenderableMessageType = (
   message: ChatMessage,
   resolvedContent: { content: string; unavailable: boolean },
 ): MessageType => {
+  if (message.type === 'text' && message.metadata) {
+    try {
+      const meta = JSON.parse(message.metadata)
+      if (meta && (meta.is_service === true || meta.system_type)) {
+        return 'service'
+      }
+    } catch (_) {}
+  }
+
   if (message.type !== 'video_message') {
     return message.type
   }

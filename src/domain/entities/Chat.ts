@@ -10,6 +10,7 @@ export type MessageType =
   | 'video_message'
   | 'share_task'
   | 'share_event'
+  | 'service'
 
 export interface ChatReactionUser {
   id: number
