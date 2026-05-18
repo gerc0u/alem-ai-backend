@@ -1,17 +1,12 @@
 import { useState } from 'react'
-import type { ChatConversationSummary, ChatToolInfo } from '../api/types'
+import type { ChatConversationSummary } from '../api/types'
 import { formatConversationTimestamp } from '../utils'
 import { Icon } from './Icons'
-
-type SelectedTool = 'chat' | 'meeting-ai' | 'tzai' | 'smart-agent'
 
 interface SidebarProps {
   collapsed: boolean
   compact: boolean
-  selectedTool: SelectedTool
-  onSelectTool: (tool: SelectedTool) => void
   onClose: () => void
-  tools: ChatToolInfo[]
   showChatHistory: boolean
   conversations: ChatConversationSummary[]
   selectedConversationId: string
@@ -22,7 +17,6 @@ interface SidebarProps {
   isCreatingConversation: boolean
   conversationsError: string
   detailError: string
-  userProfile?: { name: string; email: string; avatarUrl: string }
 }
 
 const normalizeHistoryError = (value: string): string => {
@@ -36,10 +30,7 @@ const normalizeHistoryError = (value: string): string => {
 export function Sidebar({
   collapsed,
   compact,
-  selectedTool,
-  onSelectTool,
   onClose,
-  tools,
   showChatHistory,
   conversations,
   selectedConversationId,
@@ -50,7 +41,6 @@ export function Sidebar({
   isCreatingConversation,
   conversationsError,
   detailError,
-  userProfile,
 }: SidebarProps) {
   const [searchQuery, setSearchQuery] = useState('')
 

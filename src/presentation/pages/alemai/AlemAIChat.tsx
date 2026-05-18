@@ -6,7 +6,6 @@ import { createAuthController } from '../../auth/createAuthController'
 import {
   askQuestion,
   createChatConversation,
-  fetchTools,
   getChatConversation,
   listChatConversations,
 } from './chat/api/client'
@@ -17,7 +16,6 @@ import type {
   AskApiResponse,
   AskHistoryMessage,
   ChatConversationSummary,
-  ChatToolInfo,
 } from './chat/api/types'
 import { INITIAL_MESSAGES } from './chat/data'
 import type { ChatMessage } from './chat/types'
@@ -113,7 +111,6 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
   const [conversationDetailError, setConversationDetailError] = useState('')
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [compactLayout, setCompactLayout] = useState(false)
-  const [tools, setTools] = useState<ChatToolInfo[]>([])
   const [selectedTool, setSelectedTool] = useState<SelectedTool>(() => {
     const stored = window.localStorage.getItem(SELECTED_TOOL_STORAGE_KEY)
     return isSelectedTool(stored) ? stored : 'chat'
@@ -268,30 +265,6 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
     }
     window.localStorage.removeItem(SELECTED_CONVERSATION_STORAGE_KEY)
   }, [selectedConversationId])
-
-  useEffect(() => {
-    let isAlive = true
-
-    const loadTools = async () => {
-      if (!token) {
-        setTools([])
-        return
-      }
-
-      try {
-        const toolList = await fetchTools(token)
-        if (isAlive) setTools(toolList)
-      } catch {
-        if (isAlive) setTools([])
-      }
-    }
-
-    void loadTools()
-
-    return () => {
-      isAlive = false
-    }
-  }, [token])
 
   useEffect(() => {
     selectedConversationIdRef.current = selectedConversationId
@@ -651,10 +624,7 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
       <Sidebar
         collapsed={!sidebarOpen}
         compact={compactLayout}
-        selectedTool={selectedTool}
-        onSelectTool={setSelectedTool}
         onClose={() => setSidebarOpen(false)}
-        tools={tools}
         showChatHistory={showChat}
         conversations={conversations}
         selectedConversationId={selectedConversationId}
@@ -667,7 +637,6 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
         isCreatingConversation={isCreatingConversation}
         conversationsError={conversationsError}
         detailError={conversationDetailError}
-        userProfile={userProfile}
       />
 
       <div style={{ background: 'linear-gradient(135deg, #F4F9FF 0%, #EEF6FF 38%, #F7FBFF 68%, #EAF4FF 100%)' }} className="flex-1 flex flex-col min-w-0 h-full relative overflow-hidden">
