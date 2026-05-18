@@ -60,3 +60,10 @@ export async function removeChatDocument(chatId, documentId) {
     return res.data;
 }
 
+/** Удалить чат/блокнот Deep Research Assistant */
+export async function deleteNotebookChat(chatId) {
+    if (!chatId) throw new Error('deleteNotebookChat: chatId is required');
+    const res = await client.delete(`/notebook/chats/${chatId}`);
+    return res.data;
+}
+

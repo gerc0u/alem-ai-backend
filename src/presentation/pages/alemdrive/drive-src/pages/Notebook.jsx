@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { listOwnItems, listSharedItems, uploadFile } from '../api/files';
 import { NOTEBOOK_DRIVE_FOLDER_ID } from '../constants/notebookDrive';
-import { listNotebookChats, createNotebookChat } from '../api/notebookChats';
+import { listNotebookChats, createNotebookChat, deleteNotebookChat } from '../api/notebookChats';
 import { useToast } from '../components/Toast';
 import NotebookLlmContent from '../components/NotebookLlmContent';
 
@@ -493,11 +493,18 @@ const Notebook = () => {
                                                     {/* Quick Delete option */}
                                                     <button
                                                         type="button"
-                                                        onClick={(e) => {
+                                                        onClick={async (e) => {
                                                             e.stopPropagation();
                                                             if (window.confirm(`Вы действительно хотите удалить блокнот «${title}»?`)) {
-                                                                setChats((prev) => prev.filter((c) => (c.id || c.chat_id || c.uuid || c.chatId) !== id));
-                                                                if (selectedChatId === id) setSelectedChatId(null);
+                                                                try {
+                                                                    await deleteNotebookChat(id);
+                                                                    setChats((prev) => prev.filter((c) => (c.id || c.chat_id || c.uuid || c.chatId) !== id));
+                                                                    if (selectedChatId === id) setSelectedChatId(null);
+                                                                    addToast(`Блокнот «${title}» успешно удален`, 'success');
+                                                                } catch (err) {
+                                                                    console.error('Failed to delete notebook chat', err);
+                                                                    addToast('Не удалось удалить блокнот на сервере', 'error');
+                                                                }
                                                             }
                                                         }}
                                                         className="opacity-0 group-hover:opacity-100 flex items-center justify-center w-8 h-8 rounded-xl bg-white/80 hover:bg-red-50 text-slate-400 hover:text-red-500 shadow-sm border border-[#EBEFF5] transition-all"

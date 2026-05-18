@@ -751,15 +751,16 @@ export default function BoardPage() {
     syncBoardUrl(selectedBoardId, showTaskDetailModal ? (selectedTaskEntity?.taskKey || selectedTaskId) : undefined)
   }, [boardView, selectedBoardId, selectedTaskEntity?.taskKey, selectedTaskId, showTaskDetailModal, syncBoardUrl])
 
+  const isFilterActive = !!(selectedSprintId || search || filterLabelId || filterUserId || filterStatus || filterDate)
+
   const filteredColumns = useMemo(() => {
     if (!boardDetails) return []
 
     const normalizedSearch = search.trim().toLowerCase()
     const normalizedFilterDate = filterDate.trim()
 
-    return boardDetails.columns.map((column) => ({
-      ...column,
-      tasks: column.tasks.filter((task) => {
+    return boardDetails.columns.map((column) => {
+      const filteredTasks = column.tasks.filter((task) => {
         const bySprint = !selectedSprintId || task.sprintId === selectedSprintId
         if (!bySprint) return false
 
@@ -783,9 +784,23 @@ export default function BoardPage() {
           task.title.toLowerCase().includes(normalizedSearch) ||
           task.description.toLowerCase().includes(normalizedSearch)
         )
-      }),
-    }))
+      })
+
+      return {
+        ...column,
+        tasks: filteredTasks,
+        totalTasks: isFilterActive ? filteredTasks.length : column.totalTasks,
+      }
+    })
   }, [boardDetails, search, selectedSprintId, filterLabelId, filterUserId, filterStatus, filterDate])
+
+  const totalTasksCount = useMemo(() => {
+    if (!boardDetails) return 0
+    if (isFilterActive) {
+      return filteredColumns.reduce((sum, col) => sum + col.tasks.length, 0)
+    }
+    return boardDetails.totalTasks
+  }, [boardDetails, filteredColumns, isFilterActive])
 
   const handleResetFilters = useCallback(() => {
     setSelectedSprintId('')
@@ -1495,7 +1510,7 @@ export default function BoardPage() {
                 }}
                 onResetFilters={handleResetFilters}
                 boardName={boardDetails?.boardName ?? 'Доска'}
-                totalTasks={boardDetails?.totalTasks ?? 0}
+                totalTasks={totalTasksCount}
                 isRefreshing={isRefreshing}
                 onRefresh={() => { void handleRefresh() }}
               />
@@ -1518,7 +1533,7 @@ export default function BoardPage() {
           ) : (
             <BoardHeader
               boardName={boardDetails?.boardName ?? 'Доска'}
-              totalTasks={boardDetails?.totalTasks ?? 0}
+              totalTasks={totalTasksCount}
               boardsCount={boards.length}
               isRefreshing={isRefreshing}
               onRefresh={() => { void handleRefresh() }}
@@ -1701,7 +1716,7 @@ export default function BoardPage() {
                   canManageTasks={currentUserRole !== 'member'}
                   canManageColumn={currentUserRole !== 'member'}
                   onLoadMore={() => void handleLoadMoreTasks(column.id)}
-                  hasMore={columnHasMore[column.id]}
+                  hasMore={isFilterActive ? false : columnHasMore[column.id]}
                   isLoadingMore={columnLoadingMore[column.id]}
                 />
               </div>
