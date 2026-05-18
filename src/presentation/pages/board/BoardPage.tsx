@@ -2155,23 +2155,21 @@ export default function BoardPage() {
         onOpenTask={(taskId) => {
           void openTaskDetail(taskId)
         }}
-        onSave={(payload) => {
+        onSave={async (payload) => {
           if (!selectedBoardId || !selectedTaskId || !selectedTaskEntity) return
-          void (async () => {
-            setIsMutating(true)
-            try {
-              await boardController.updateTask(selectedTaskEntity.boardId, selectedTaskId, payload)
-              await Promise.all([
-                loadBoard(selectedBoardId, { force: true, silent: true }),
-                refreshSelectedTaskDetails(selectedTaskId),
-              ])
-              setToast('Задача обновлена')
-            } catch (error) {
-              setApiError(error, 'Не удалось обновить задачу')
-            } finally {
-              setIsMutating(false)
-            }
-          })()
+          setIsMutating(true)
+          try {
+            await boardController.updateTask(selectedTaskEntity.boardId, selectedTaskId, payload)
+            await Promise.all([
+              loadBoard(selectedBoardId, { force: true, silent: true }),
+              refreshSelectedTaskDetails(selectedTaskId),
+            ])
+          } catch (error) {
+            setApiError(error, 'Не удалось обновить задачу')
+            throw error
+          } finally {
+            setIsMutating(false)
+          }
         }}
         onUpdateStatus={async (status) => {
           if (!selectedBoardId || !selectedTaskId) return

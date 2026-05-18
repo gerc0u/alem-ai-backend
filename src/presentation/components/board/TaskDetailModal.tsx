@@ -102,7 +102,7 @@ interface TaskDetailModalProps {
     parentId?: string | null
     clearParentId?: boolean
     status?: string
-  }) => void
+  }) => Promise<void>
   onDelete: () => void
   onOpenTask: (taskId: string) => void
   onUpload: (file: File) => Promise<void>
@@ -321,8 +321,25 @@ export default function TaskDetailModal({
   const [newLabelColor, setNewLabelColor] = useState('#1E88E5')
   const [shareToast, setShareToast] = useState<{ message: string; variant: 'success' | 'error' } | null>(null)
   const [descriptionTab, setDescriptionTab] = useState<'edit' | 'preview'>('edit')
+  const [autosaveError, setAutosaveError] = useState('')
   const previewRequestIdRef = useRef(0)
   const descriptionRef = useRef<HTMLTextAreaElement | null>(null)
+  const autosaveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const saveInFlightRef = useRef(false)
+  const queuedSaveRef = useRef<{
+    snapshot: string
+    payload: {
+      title?: string
+      description?: string
+      priority?: string
+      dueAt?: string
+      sprintId?: string
+      assigneeIds?: number[]
+      parentId?: string | null
+      clearParentId?: boolean
+    }
+  } | null>(null)
+  const lastSavedSnapshotRef = useRef('')
 
   const assignees = users.filter((user) => assigneeIds.includes(user.id))
   const taskLabelIds = new Set((task?.labels ?? []).map((label) => label.id))
@@ -340,6 +357,63 @@ export default function TaskDetailModal({
   )
   const previewableAttachments = visibleTaskAttachments.filter((attachment) => Boolean(attachment.downloadUrl))
 
+  const buildPersistPayload = () => ({
+    title,
+    description,
+    priority,
+    dueAt: dueAt ? `${dueAt}T00:00:00Z` : '',
+    assigneeIds,
+    parentId: parentId || undefined,
+    clearParentId: !parentId && Boolean(task?.parentId),
+  })
+
+  const buildTaskSnapshot = (payload: ReturnType<typeof buildPersistPayload>) =>
+    JSON.stringify({
+      title: payload.title,
+      description: payload.description,
+      priority: payload.priority,
+      dueAt: payload.dueAt,
+      assigneeIds: [...(payload.assigneeIds ?? [])].sort((left, right) => left - right),
+      parentId: payload.parentId ?? '',
+      clearParentId: Boolean(payload.clearParentId),
+    })
+
+  const persistTaskChanges = async (
+    snapshot: string,
+    payload: ReturnType<typeof buildPersistPayload>,
+  ): Promise<void> => {
+    if (snapshot === lastSavedSnapshotRef.current) {
+      return
+    }
+
+    if (saveInFlightRef.current) {
+      queuedSaveRef.current = { snapshot, payload }
+      return
+    }
+
+    saveInFlightRef.current = true
+    setAutosaveError('')
+
+    try {
+      await onSave(payload)
+      lastSavedSnapshotRef.current = snapshot
+    } catch (error) {
+      setAutosaveError(error instanceof Error && error.message ? error.message : 'Не удалось сохранить изменения')
+      throw error
+    } finally {
+      saveInFlightRef.current = false
+    }
+
+    if (queuedSaveRef.current && queuedSaveRef.current.snapshot !== lastSavedSnapshotRef.current) {
+      const nextQueuedSave = queuedSaveRef.current
+      queuedSaveRef.current = null
+      await persistTaskChanges(nextQueuedSave.snapshot, nextQueuedSave.payload)
+      return
+    }
+
+    queuedSaveRef.current = null
+  }
+
   useEffect(() => {
     if (task) {
       setTitle(task.title || '')
@@ -349,11 +423,49 @@ export default function TaskDetailModal({
       setAssigneeIds(task.assigneeIds ?? [])
       setParentId(task.parentId ?? '')
       setStatus(task.status || 'TODO')
+      setAutosaveError('')
       setShowWorklogForm(false)
       setWorklogComment('')
       setDescriptionTab('edit')
+      lastSavedSnapshotRef.current = buildTaskSnapshot({
+        title: task.title || '',
+        description: task.description || '',
+        priority: task.priority || 'medium',
+        dueAt: task.dueAt || '',
+        assigneeIds: task.assigneeIds ?? [],
+        parentId: task.parentId ?? undefined,
+        clearParentId: false,
+      })
     }
   }, [task])
+
+  useEffect(() => {
+    if (!open || !task || !canEditTask) {
+      return
+    }
+
+    const payload = buildPersistPayload()
+    const nextSnapshot = buildTaskSnapshot(payload)
+    if (nextSnapshot === lastSavedSnapshotRef.current || !title.trim()) {
+      return
+    }
+
+    if (autosaveTimeoutRef.current) {
+      clearTimeout(autosaveTimeoutRef.current)
+    }
+
+    autosaveTimeoutRef.current = setTimeout(() => {
+      autosaveTimeoutRef.current = null
+      void persistTaskChanges(nextSnapshot, payload)
+    }, 500)
+
+    return () => {
+      if (autosaveTimeoutRef.current) {
+        clearTimeout(autosaveTimeoutRef.current)
+        autosaveTimeoutRef.current = null
+      }
+    }
+  }, [open, task, canEditTask, title, description, priority, dueAt, assigneeIds, parentId])
 
   useEffect(() => {
     if (!canEditTask || descriptionTab !== 'edit') return
@@ -713,6 +825,11 @@ export default function TaskDetailModal({
             />
           </div>
           <div className="flex items-center gap-2">
+            {canEditTask ? (
+              <span className="hidden text-xs font-medium text-[#7B8DAA] sm:inline">
+                {saving ? 'Сохраняем...' : 'Все изменения сохраняются автоматически'}
+              </span>
+            ) : null}
             <button
               type="button"
               onClick={() => void handleShareTask()}
@@ -800,6 +917,9 @@ export default function TaskDetailModal({
                     />
                   </div>
                 )}
+                {autosaveError ? (
+                  <p className="mt-2 text-xs font-semibold text-[#C53030]">{autosaveError}</p>
+                ) : null}
               </article>
 
               <article className="xl:hidden">
@@ -1424,8 +1544,8 @@ export default function TaskDetailModal({
           </aside>
         </main>
 
-        <footer className="flex items-center justify-between border-t border-[#E1E7F2] bg-white px-6 py-4">
-          {canDeleteTask ? (
+        {canDeleteTask ? (
+          <footer className="flex items-center justify-start border-t border-[#E1E7F2] bg-white px-6 py-4">
             <button
               type="button"
               onClick={onDelete}
@@ -1433,40 +1553,8 @@ export default function TaskDetailModal({
             >
               Удалить
             </button>
-          ) : (
-            <div />
-          )}
-          <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="h-10 rounded-xl border border-[#DDE3EE] bg-white px-6 text-sm font-semibold text-[#374C6B] hover:bg-[#F9FAFB]"
-            >
-              Отмена
-            </button>
-            {canEditTask && (
-              <button
-                type="button"
-                disabled={saving || !title.trim()}
-                onClick={() =>
-                  onSave({
-                    title,
-                    description,
-                    priority,
-                    status,
-                    dueAt: dueAt ? `${dueAt}T00:00:00Z` : '',
-                    assigneeIds,
-                    parentId: parentId || undefined,
-                    clearParentId: !parentId && Boolean(task.parentId),
-                  })
-                }
-                className="h-10 min-w-30 rounded-xl bg-[#1E88E5] px-6 text-sm font-bold text-white shadow-md transition hover:bg-[#1878CA] disabled:opacity-50"
-              >
-                {saving ? 'Сохранение...' : 'Сохранить'}
-              </button>
-            )}
-          </div>
-        </footer>
+          </footer>
+        ) : null}
       </div>
 
       <AppConfirmDialog
