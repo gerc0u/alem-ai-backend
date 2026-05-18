@@ -604,27 +604,9 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
   const renderInputComposer = (isCentered: boolean) => {
     return (
       <div className={`w-full ${isCentered ? 'max-w-2xl mx-auto' : 'max-w-3xl mx-auto'} transition-all z-10`}>
-        <div className="glass-panel rounded-[32px] border border-slate-200/50 p-3.5 shadow-[0_12px_48px_rgba(0,0,0,0.035)] bg-white/80 backdrop-blur-md transition-all focus-within:border-blue-400/80 focus-within:ring-4 focus-within:ring-blue-100/50">
-          <div className="flex items-start gap-2.5 px-3 pt-2">
-            {isCentered && (
-              <svg viewBox="0 0 24 24" fill="none" className="w-5 h-5 text-blue-500 mt-2 shrink-0 stroke-[2] stroke-current" strokeLinecap="round" strokeLinejoin="round">
-                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-              </svg>
-            )}
-            <textarea
-              ref={textareaRef}
-              rows={1}
-              value={input}
-              onChange={(event) => {
-                setInput(event.target.value)
-                autoResize()
-              }}
-              onKeyDown={handleKeyDown}
-              placeholder={isCentered ? "Задайте вопрос или отправьте команду к AI..." : "Напишите сообщение..."}
-              className="flex-1 bg-transparent text-[15px] text-gray-800 placeholder:text-gray-400 outline-none leading-relaxed py-2 min-h-10 max-h-40 resize-none hide-scrollbars focus:outline-none"
-            />
-          </div>
-
+        <div className="glass-panel rounded-[32px] border border-slate-200/50 p-2 shadow-[0_12px_48px_rgba(0,0,0,0.035)] bg-white/80 backdrop-blur-md transition-all focus-within:border-blue-400/80 focus-within:ring-4 focus-within:ring-blue-100/50 flex flex-col gap-2">
+          
+          {/* Attachment Preview (Rendered inside the capsule on top of the input row) */}
           {attachment && (
             <div className="px-3 pt-2">
               <div className="flex items-start gap-3 rounded-2xl border border-slate-200/70 bg-slate-50/80 px-3 py-2.5">
@@ -663,33 +645,49 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
             </div>
           )}
 
-          <div className="flex items-center justify-between border-t border-gray-100 pt-2.5 mt-2 px-1">
-            <div className="flex items-center">
-              <button
-                type="button"
-                onClick={handleAttachmentClick}
-                className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-full transition-all"
-                title="Прикрепить файл"
-              >
-                <svg viewBox="0 0 24 24" fill="none" className="w-5 h-5 stroke-[2] stroke-current" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M21.44 11.05L12.25 20.24a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
-                </svg>
-              </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                className="hidden"
-                onChange={handleAttachmentChange}
-              />
+          {/* Main Input Row */}
+          <div className="flex items-center gap-2 pl-2 pr-1.5 py-1">
+            {/* Attachment Button */}
+            <button
+              type="button"
+              onClick={handleAttachmentClick}
+              className="w-10 h-10 shrink-0 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-full flex items-center justify-center transition-all"
+              title="Прикреппить файл"
+            >
+              <svg viewBox="0 0 24 24" fill="none" className="w-5.5 h-5.5 stroke-[2] stroke-current" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21.44 11.05L12.25 20.24a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+              </svg>
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              className="hidden"
+              onChange={handleAttachmentChange}
+            />
 
+            {/* Input Field */}
+            <div className="flex-1 flex items-center min-w-0">
+              <textarea
+                ref={textareaRef}
+                rows={1}
+                value={input}
+                onChange={(event) => {
+                  setInput(event.target.value)
+                  autoResize()
+                }}
+                onKeyDown={handleKeyDown}
+                placeholder={isCentered ? "Задайте вопрос или отправьте команду к AI..." : "Напишите сообщение..."}
+                className="flex-1 bg-transparent text-[15px] text-gray-800 placeholder:text-gray-400 outline-none leading-relaxed py-2 min-h-10 max-h-40 resize-none hide-scrollbars focus:outline-none"
+              />
             </div>
 
+            {/* Send Button */}
             <button
               onClick={() => {
                 void sendMessage()
               }}
               disabled={isTyping || (!input.trim() && !attachment)}
-              className="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-white bg-gradient-to-tr from-blue-600 to-indigo-500 hover:shadow-lg hover:shadow-blue-500/20 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:shadow-none mb-0.5 mr-0.5"
+              className="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-white bg-gradient-to-tr from-blue-600 to-indigo-500 hover:shadow-lg hover:shadow-blue-500/20 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:shadow-none"
             >
               <svg viewBox="0 0 24 24" fill="none" className="w-5 h-5 stroke-[2] stroke-current" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="22" y1="2" x2="11" y2="13" />
@@ -699,8 +697,9 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
           </div>
         </div>
       </div>
-    )
+    );
   }
+
 
   return (
     <div className="chat-shell flex h-full min-h-0 overflow-hidden text-gray-900 bg-transparent">
