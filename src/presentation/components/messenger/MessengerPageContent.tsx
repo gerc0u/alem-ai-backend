@@ -1894,14 +1894,46 @@ export default function MessengerPageContent() {
       return
     }
 
-    const handleRefreshChats = () => {
-      console.log('[Messenger WS] Triggering loadChats due to messenger:refresh-chats event')
+    const ignoredRefreshEventTypes = new Set([
+      'new_message',
+      'chat_message',
+      'message_created',
+      'typing',
+      'user_status',
+      'initial_online_list',
+      'message_reactions_updated',
+      'pong',
+      'read_receipt',
+      'message_deleted',
+      'message_edited',
+      'new_channel_post',
+    ])
+
+    const handleRefreshChats = (event: Event) => {
+      const detail = (event as CustomEvent<{ type?: unknown; from?: unknown; content?: unknown }>).detail
+      const eventType = typeof detail?.type === 'string' ? detail.type.toLowerCase() : ''
+      const senderId =
+        typeof detail?.from === 'number'
+          ? detail.from
+          : typeof detail?.content === 'object' && detail.content && 'sender_id' in detail.content && typeof (detail.content as { sender_id?: unknown }).sender_id === 'number'
+            ? ((detail.content as { sender_id: number }).sender_id)
+            : null
+
+      if (ignoredRefreshEventTypes.has(eventType)) {
+        return
+      }
+
+      if (senderId !== null && senderId === currentUserRef.current?.id) {
+        return
+      }
+
+      console.log('[Messenger WS] Triggering loadChats due to messenger:refresh-chats event', eventType)
       void loadChats()
     }
 
-    window.addEventListener('messenger:refresh-chats', handleRefreshChats)
+    window.addEventListener('messenger:refresh-chats', handleRefreshChats as EventListener)
     return () => {
-      window.removeEventListener('messenger:refresh-chats', handleRefreshChats)
+      window.removeEventListener('messenger:refresh-chats', handleRefreshChats as EventListener)
     }
   }, [loadChats])
 
@@ -2236,12 +2268,6 @@ export default function MessengerPageContent() {
         if (window.location.pathname !== targetPath && window.location.pathname !== `/${activeChat.chat.id}`) {
           navigate(targetPath)
         }
-      }
-    } else {
-      // For personal chats and groups, we ensure the URL remains /messenger
-      // and doesn't accidentally show a channel handle or ID
-      if (window.location.pathname !== '/messenger' && window.location.pathname.startsWith('/messenger/')) {
-        navigate('/messenger')
       }
     }
   }, [activeChatId, activeChat, navigate])

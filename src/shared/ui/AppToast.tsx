@@ -8,6 +8,7 @@ interface AppToastProps {
   title?: string
   subtitle?: string
   variant?: AppToastVariant
+  icon?: string
   onClose?: () => void
   autoCloseMs?: number
   floating?: boolean
@@ -52,7 +53,7 @@ const tone = {
   },
 } as const
 
-export default function AppToast({ message, title, subtitle, variant = 'info', onClose, autoCloseMs, floating = true }: AppToastProps) {
+export default function AppToast({ message, title, subtitle, variant = 'info', icon, onClose, autoCloseMs, floating = true }: AppToastProps) {
   const styles = tone[variant]
 
   useEffect(() => {
@@ -70,7 +71,7 @@ export default function AppToast({ message, title, subtitle, variant = 'info', o
   return (
     <div className={`${floating ? 'fixed right-4 top-16 z-[9999] w-[min(460px,calc(100vw-2rem))]' : 'w-full'} flex items-start gap-3 rounded-2xl border px-3.5 py-3 shadow-[0_12px_28px_rgba(10,22,40,0.12)] backdrop-blur-sm ${styles.wrapper}`}>
       <span className={`mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${styles.iconWrap}`}>
-        <MaterialSymbol name={styles.icon} size={14} color={styles.iconColor} />
+        <MaterialSymbol name={icon || styles.icon} size={14} color={styles.iconColor} />
       </span>
       <div className="min-w-0 flex-1">
         {title ? (

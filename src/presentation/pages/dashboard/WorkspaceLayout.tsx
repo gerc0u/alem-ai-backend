@@ -47,6 +47,7 @@ type GlobalToastItem = {
   title: string
   subtitle: string
   variant: 'success' | 'error' | 'info' | 'warning'
+  icon?: string
 }
 
 const flashNoticeStyles: Record<AuthFlashNotice['kind'], { bg: string; border: string; text: string }> = {
@@ -311,6 +312,7 @@ const toGlobalToast = (notification: NotificationItemViewModel): GlobalToastItem
     title: notification.title,
     subtitle: notification.subtitle,
     variant: notification.type === 'incoming_call' ? 'warning' : 'info',
+    icon: notification.icon,
   }
 }
 
@@ -765,6 +767,7 @@ export default function WorkspaceLayout() {
                   title={toast.title}
                   subtitle={toast.subtitle}
                   variant={toast.variant}
+                  icon={toast.icon}
                   floating={false}
                   onClose={() => handleCloseGlobalToast(toast.id)}
                 />
