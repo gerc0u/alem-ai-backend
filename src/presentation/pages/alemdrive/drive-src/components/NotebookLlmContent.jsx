@@ -2093,20 +2093,6 @@ const NotebookLlmContent = ({
                             <span className="text-sm text-gray-500 truncate hidden sm:inline">Deep Research</span>
                         </div>
                     </div>
-                    <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
-                        {onCreateChat && (
-                            <button
-                                type="button"
-                                onClick={() => onCreateChat()}
-                                disabled={creatingChat}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium bg-white border border-gray-200 text-gray-800 shadow-sm hover:bg-gray-50 disabled:opacity-60"
-                            >
-                                <Plus className="w-4 h-4" />
-                                <span className="hidden sm:inline">Создать блокнот</span>
-                                <span className="sm:hidden">Новый</span>
-                            </button>
-                        )}
-                    </div>
                 </header>
 
                 <div className="flex min-h-0 min-w-0 w-full flex-1 gap-2 overflow-hidden p-2">
@@ -2232,81 +2218,6 @@ const NotebookLlmContent = ({
                                         })}
                                     </ul>
                                 )}
-                            </div>
-
-                            <div className="border-t border-gray-100 flex flex-col flex-shrink-0 max-h-[40%] min-h-[120px]">
-                                <div className="p-3 pb-2 flex items-center justify-between gap-2">
-                                    <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500">Чаты</h3>
-                                    {onCreateChat && (
-                                        <button
-                                            type="button"
-                                            onClick={() => onCreateChat()}
-                                            disabled={creatingChat}
-                                            className="text-[11px] font-medium text-slate-700 hover:underline disabled:opacity-50"
-                                        >
-                                            {creatingChat ? '…' : '+ Новый'}
-                                        </button>
-                                    )}
-                                </div>
-                                <div className="px-3 pb-2">
-                                    <div className="relative">
-                                        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
-                                        <input
-                                            type="text"
-                                            value={chatSearchQuery}
-                                            onChange={(e) => onChatSearchChange(e.target.value)}
-                                            placeholder="Поиск чата..."
-                                            className="w-full pl-8 pr-2 py-1.5 text-xs border border-gray-200 rounded-lg bg-gray-50/80 focus:outline-none focus:ring-1 focus:ring-slate-300"
-                                        />
-                                    </div>
-                                </div>
-                                <div className="flex-1 overflow-y-auto px-2 pb-3 space-y-1.5 min-h-0">
-                                    {chats.length === 0 ? (
-                                        <p className="text-[11px] text-gray-500 px-1 text-center py-2">Нет чатов — создайте блокнот выше</p>
-                                    ) : visibleChats.length === 0 ? (
-                                        <p className="text-[11px] text-gray-500 px-1 text-center py-2">Ничего не найдено</p>
-                                    ) : (
-                                        visibleChats.map((chat) => {
-                                            const cid = chat.id || chat.chat_id || chat.uuid || chat.chatId;
-                                            const sel = cid === activeChatId;
-                                            const modified = chat.updated_at || chat.created_at;
-                                            const modifiedLabel = modified
-                                                ? (() => {
-                                                      try {
-                                                          return formatDistanceToNow(new Date(modified), {
-                                                              addSuffix: true,
-                                                              locale: ru,
-                                                          });
-                                                      } catch {
-                                                          return '';
-                                                      }
-                                                  })()
-                                                : '';
-                                            return (
-                                                <button
-                                                    key={cid}
-                                                    type="button"
-                                                    onClick={() => onSelectChat(cid)}
-                                                    className={`w-full flex items-center gap-2 p-2 rounded-xl border text-left transition-colors ${
-                                                        sel
-                                                            ? 'border-slate-800 bg-slate-100'
-                                                            : 'border-gray-200 bg-white hover:border-gray-300'
-                                                    }`}
-                                                >
-                                                    <MessageCircleMore className="w-4 h-4 text-slate-500 flex-shrink-0" />
-                                                    <div className="flex-1 min-w-0">
-                                                        <div className="font-medium text-gray-900 truncate text-xs">
-                                                            {chat.title || chat.name || chat.topic || 'Без названия'}
-                                                        </div>
-                                                        {modifiedLabel && (
-                                                            <div className="text-[10px] text-gray-500 mt-0.5">{modifiedLabel}</div>
-                                                        )}
-                                                    </div>
-                                                </button>
-                                            );
-                                        })
-                                    )}
-                                </div>
                             </div>
                         </aside>
                     ) : (
@@ -2498,32 +2409,6 @@ const NotebookLlmContent = ({
                                         );
                                     })}
                                 </div>
-                                {recentChatForStudio && (
-                                    <div className="rounded-2xl border border-gray-200 bg-gray-50/80 p-3">
-                                        <div className="text-[10px] font-semibold uppercase tracking-wide text-gray-500 mb-1">
-                                            Недавнее
-                                        </div>
-                                        <div className="text-sm font-medium text-gray-900 truncate">
-                                            {recentChatForStudio.title ||
-                                                recentChatForStudio.name ||
-                                                recentChatForStudio.topic ||
-                                                'Блокнот'}
-                                        </div>
-                                        <div className="text-xs text-gray-500 mt-1">
-                                            {activeFileIds.size} {sourcesCountLabel(activeFileIds.size)}
-                                            {recentChatLabel ? ` • ${recentChatLabel}` : ''}
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-                            <div className="p-3 border-t border-gray-100 flex-shrink-0">
-                                <button
-                                    type="button"
-                                    onClick={() => addToast('Заметки скоро появятся здесь', 'info')}
-                                    className="w-full py-2.5 rounded-2xl border border-gray-200 bg-white text-sm font-medium text-gray-800 shadow-sm hover:bg-gray-50"
-                                >
-                                    Добавить заметку
-                                </button>
                             </div>
                         </aside>
                     ) : (
