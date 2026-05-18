@@ -15,6 +15,7 @@ interface AskQuestionParams {
   convId?: string | null
   conversationHistory?: AskHistoryMessage[]
   forceNewSession?: boolean
+  file?: File | null
 }
 
 interface AskQuestionResult {
@@ -25,16 +26,27 @@ interface AskQuestionResult {
 }
 
 export async function askQuestion(params: AskQuestionParams): Promise<AskQuestionResult> {
+  const attachment = params.file ?? null
   const payload: AskRequest = { question: params.question }
   const convId = params.convId?.trim()
   const conversationHistory = Array.isArray(params.conversationHistory) ? params.conversationHistory : []
 
-  if (convId) payload.conv_id = convId
-  if (conversationHistory.length > 0) payload.conversation_history = conversationHistory
-  if (params.forceNewSession) payload.force_new_session = true
-
   const api = getAlemAiApi()
-  const result = await api.askQuestion(payload)
+  const result = attachment
+    ? await api.askQuestionWithAttachment({
+        question: params.question,
+        chatId: convId,
+        image: attachment.type.startsWith('image/') ? attachment : null,
+        file: attachment.type.startsWith('image/') ? null : attachment,
+        conversationHistory,
+      })
+    : await (async () => {
+        if (convId) payload.conv_id = convId
+        if (conversationHistory.length > 0) payload.conversation_history = conversationHistory
+        if (params.forceNewSession) payload.force_new_session = true
+        return api.askQuestion(payload)
+      })()
+
   return {
     answer: result.answer,
     convId: result.convId,

@@ -111,7 +111,8 @@ export const authorizedFetch = async (
       path.startsWith('/api/tools') ||
       path.startsWith('/api/ask') ||
       path.startsWith('/api/v1/profile') ||
-      path.startsWith('/api/v1/reminders')
+      path.startsWith('/api/v1/reminders') ||
+      path.startsWith('/v1/chat/')
     if (isAlemAiPath && !headers.has('Authorization')) {
       const accessToken = sessionStore.getTokens()?.accessToken
       if (accessToken) {
@@ -166,7 +167,8 @@ export const authorizedFetch = async (
         path.startsWith('/api/tools') ||
         path.startsWith('/api/ask') ||
         path.startsWith('/api/v1/profile') ||
-        path.startsWith('/api/v1/reminders')
+        path.startsWith('/api/v1/reminders') ||
+        path.startsWith('/v1/chat/')
       if (!isAlemAiPath) {
         dispatchAuthSessionExpired({ reason: 'unauthorized' })
       }

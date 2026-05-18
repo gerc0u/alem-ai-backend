@@ -72,6 +72,14 @@ interface AskQuestionResult {
   fullResponse: AskApiResponse
 }
 
+interface AskQuestionWithAttachmentParams {
+  question: string
+  chatId?: string | null
+  file?: File | null
+  image?: File | null
+  conversationHistory?: Array<{ role: 'user' | 'assistant'; content: string }>
+}
+
 interface ChatConversationSummaryDto {
   conv_id?: string
   id?: string
@@ -97,6 +105,7 @@ const KANBAN_TASK_PATHS = (taskId: string): string[] => [
   `/api/v1/kanban/tasks/${encodeURIComponent(taskId)}`,
   `/auth/api/v1/kanban/tasks/${encodeURIComponent(taskId)}`,
 ]
+const ATTACHMENT_CHAT_PATH = '/v1/chat/attachments'
 
 const normalizeConversationSummary = (input: ChatConversationSummaryDto) => ({
   conv_id: input.conv_id || input.id || '',
@@ -143,6 +152,60 @@ export class HttpAlemAiRepository {
       convId,
       conversationHistory,
       fullResponse: data,
+    }
+  }
+
+  async askQuestionWithAttachment(params: AskQuestionWithAttachmentParams): Promise<AskQuestionResult> {
+    const form = new FormData()
+    form.append('question', params.question)
+
+    const chatId = params.chatId?.trim()
+    if (chatId) {
+      form.append('chat_id', chatId)
+    }
+
+    if (params.file) {
+      form.append('file', params.file)
+    }
+
+    if (params.image) {
+      form.append('image', params.image)
+    }
+
+    const data = await this.requestJson<{ answer?: string; route?: string; vision_model?: string }>([ATTACHMENT_CHAT_PATH], {
+      method: 'POST',
+      body: form,
+    })
+
+    const baseHistory = Array.isArray(params.conversationHistory) ? params.conversationHistory : []
+    const nextHistory = [
+      ...baseHistory,
+      { role: 'user' as const, content: params.question },
+      { role: 'assistant' as const, content: data?.answer || '' },
+    ]
+
+    const fullResponse: AskApiResponse = {
+      answer: data?.answer || '',
+      route: data?.route || 'attachments',
+      learned: false,
+      rationale: '',
+      confidence: {
+        score: 1,
+        label: 'attachment',
+        reason: '',
+        heuristic: true,
+      },
+      sources: [],
+      kb_hits: [],
+      conversation_history: nextHistory,
+      conv_id: chatId || undefined,
+    }
+
+    return {
+      answer: fullResponse.answer,
+      convId: chatId || '',
+      conversationHistory: nextHistory,
+      fullResponse,
     }
   }
 
@@ -411,7 +474,8 @@ export class HttpAlemAiRepository {
     for (let index = 0; index < paths.length; index += 1) {
       const path = paths[index]
       const isMeetingAiPath = path.includes('/api/tools/meeting-ai/')
-      const maxAttempts = isMeetingAiPath ? 2 : 1
+      const isAttachmentPath = path === ATTACHMENT_CHAT_PATH
+      const maxAttempts = isMeetingAiPath || isAttachmentPath ? 2 : 1
 
       try {
         for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {

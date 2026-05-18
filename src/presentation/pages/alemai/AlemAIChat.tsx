@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+﻿import { type ChangeEvent, type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 
 import { createAuthController } from '../../auth/createAuthController'
@@ -34,6 +34,12 @@ const SELECTED_TOOL_STORAGE_KEY = 'alemai:selected-tool'
 const SELECTED_CONVERSATION_STORAGE_KEY = 'alemai:chat:selected-conversation'
 
 type SelectedTool = 'chat' | 'meeting-ai' | 'tzai' | 'smart-agent'
+
+interface ComposerAttachment {
+  file: File
+  name: string
+  previewUrl?: string
+}
 
 const isSelectedTool = (value: string | null): value is SelectedTool =>
   value === 'chat' || value === 'meeting-ai' || value === 'tzai' || value === 'smart-agent'
@@ -117,9 +123,9 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
   })
 
   // Quick Action Buttons States
-  const [isReasoningActive, setIsReasoningActive] = useState(false)
-  const [isCreateImageActive, setIsCreateImageActive] = useState(false)
-  const [isDeepResearchActive, setIsDeepResearchActive] = useState(false)
+  const [isReasoningActive] = useState(false)
+  const [isCreateImageActive] = useState(false)
+  const [isDeepResearchActive] = useState(false)
 
   // Profile Information
   const { authController } = useMemo(() => createAuthController(), [])
@@ -133,6 +139,7 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
   const [showSettingsModal, setShowSettingsModal] = useState(false)
   const [chatBackgroundStyle, setChatBackgroundStyle] = useState<React.CSSProperties>({})
   const [customAssistantName, setCustomAssistantName] = useState('Ассистент')
+  const [attachment, setAttachment] = useState<ComposerAttachment | null>(null)
 
   const applyAccentColor = (hex: string) => {
     const raw = String(hex || '').trim()
@@ -212,7 +219,23 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
 
   const bottomRef = useRef<HTMLDivElement | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
   const selectedConversationIdRef = useRef(selectedConversationId)
+
+  const clearAttachment = useCallback(() => {
+    setAttachment((prev) => {
+      if (prev?.previewUrl) {
+        URL.revokeObjectURL(prev.previewUrl)
+      }
+      return null
+    })
+  }, [])
+
+  useEffect(() => () => {
+    if (attachment?.previewUrl) {
+      URL.revokeObjectURL(attachment.previewUrl)
+    }
+  }, [attachment])
 
   const token = authToken.trim()
 
@@ -375,6 +398,7 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
 
   const resetComposer = () => {
     setInput('')
+    clearAttachment()
     setIsTyping(false)
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto'
@@ -403,27 +427,50 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
   }, [token, isCreatingConversation])
 
   const sendMessage = async () => {
-    if (!input.trim() || isTyping) {
+    const trimmedInput = input.trim()
+    if ((!trimmedInput && !attachment) || isTyping) {
       return
     }
 
-    let text = input.trim()
+    const activeAttachment = attachment
+    const fallbackQuestion = activeAttachment
+      ? activeAttachment.previewUrl
+        ? 'Опиши изображение'
+        : 'Проанализируй вложение'
+      : ''
+    let requestText = trimmedInput || fallbackQuestion
+    let displayText = trimmedInput
+
     setInput('')
+    clearAttachment()
 
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto'
     }
 
-    // Interactive modes prepending behavior
-    if (isReasoningActive) {
-      text = `[Рассуждение] ${text}`
-    } else if (isCreateImageActive) {
-      text = `[Создать изображение] ${text}`
-    } else if (isDeepResearchActive) {
-      text = `[Глубокий поиск] ${text}`
+    if (activeAttachment) {
+      const attachmentLabel = activeAttachment.previewUrl
+        ? `[Изображение: ${activeAttachment.name}]`
+        : `[Файл: ${activeAttachment.name}]`
+      displayText = [attachmentLabel, trimmedInput].filter(Boolean).join('\n')
     }
 
-    setMessages((prev) => [...prev, { id: Date.now(), role: 'user', text, time: getCurrentRuTime() }])
+    if (isReasoningActive) {
+      requestText = `[Рассуждение] ${requestText}`
+      displayText = `[Рассуждение] ${displayText || fallbackQuestion}`
+    } else if (isCreateImageActive) {
+      requestText = `[Создать изображение] ${requestText}`
+      displayText = `[Создать изображение] ${displayText || fallbackQuestion}`
+    } else if (isDeepResearchActive) {
+      requestText = `[Глубокий поиск] ${requestText}`
+      displayText = `[Глубокий поиск] ${displayText || fallbackQuestion}`
+    }
+
+    if (!displayText) {
+      displayText = requestText
+    }
+
+    setMessages((prev) => [...prev, { id: Date.now(), role: 'user', text: displayText, time: getCurrentRuTime() }])
     setIsTyping(true)
 
     try {
@@ -432,29 +479,34 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
       }
 
       const response = await askQuestion({
-        question: text,
+        question: requestText,
         token,
         convId: selectedConversationId || null,
         conversationHistory,
+        file: activeAttachment?.file ?? null,
       })
 
       const payload = response.fullResponse
-      const nextConvId = response.convId
+      const nextConvId = response.convId || selectedConversationId
       const nextHistory = response.conversationHistory
 
-      setSelectedConversationId(nextConvId)
+      if (nextConvId) {
+        setSelectedConversationId(nextConvId)
+      }
       setConversationHistory(nextHistory)
 
-      const conversationName = buildNewConversationName(text)
-      setConversations((prev) =>
-        upsertConversation(prev, {
-          conv_id: nextConvId,
-          name: normalizeChatName(prev.find((item) => item.conv_id === nextConvId)?.name || conversationName),
-          updated_at: new Date().toISOString(),
-          preview: payload.answer,
-          last_message: payload.answer,
-        }),
-      )
+      if (nextConvId) {
+        const conversationName = buildNewConversationName(trimmedInput || activeAttachment?.name || requestText)
+        setConversations((prev) =>
+          upsertConversation(prev, {
+            conv_id: nextConvId,
+            name: normalizeChatName(prev.find((item) => item.conv_id === nextConvId)?.name || conversationName),
+            updated_at: new Date().toISOString(),
+            preview: payload.answer,
+            last_message: payload.answer,
+          }),
+        )
+      }
 
       setMessages((prev) => [
         ...prev,
@@ -491,7 +543,6 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
       setIsTyping(false)
     }
   }
-
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault()
@@ -499,6 +550,44 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
     }
   }
 
+  const handleAttachmentClick = () => {
+    fileInputRef.current?.click()
+  }
+  const handleAttachmentChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    const normalizedName = file.name.trim() || 'file'
+    const isTextLike =
+      file.type.startsWith('text/') ||
+      /(\.txt|\.md|\.json|\.csv|\.log|\.xml)$/i.test(normalizedName)
+    if (isTextLike) {
+      try {
+        const content = await file.text()
+        const nextValue = [input.trim(), `[Файл: ${normalizedName}]`, content.trim()]
+          .filter(Boolean)
+          .join('\n\n')
+        setInput(nextValue)
+        requestAnimationFrame(autoResize)
+        return
+      } catch {
+        setInput((prev) => `${prev.trim()}\n\n[Файл: ${normalizedName}]`.trim())
+        requestAnimationFrame(autoResize)
+        return
+      }
+    }
+    const previewUrl = file.type.startsWith('image/') ? URL.createObjectURL(file) : undefined
+    setAttachment((prev) => {
+      if (prev?.previewUrl) {
+        URL.revokeObjectURL(prev.previewUrl)
+      }
+      return {
+        file,
+        name: normalizedName,
+        previewUrl,
+      }
+    })
+  }
   const isEmpty = messages.length === 0
   const showTzAi = selectedTool === 'tzai'
   const showMeetingAi = selectedTool === 'meeting-ai'
@@ -536,10 +625,49 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
             />
           </div>
 
+          {attachment && (
+            <div className="px-3 pt-2">
+              <div className="flex items-start gap-3 rounded-2xl border border-slate-200/70 bg-slate-50/80 px-3 py-2.5">
+                {attachment.previewUrl ? (
+                  <img
+                    src={attachment.previewUrl}
+                    alt={attachment.name}
+                    className="h-14 w-14 shrink-0 rounded-xl object-cover"
+                  />
+                ) : (
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-white text-gray-400 shadow-sm">
+                    <svg viewBox="0 0 24 24" fill="none" className="w-5 h-5 stroke-[2] stroke-current" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                      <polyline points="14 2 14 8 20 8" />
+                    </svg>
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-gray-700">{attachment.name}</p>
+                  <p className="text-xs text-gray-400">
+                    {attachment.previewUrl ? 'Изображение прикреплено' : 'Файл прикреплен'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={clearAttachment}
+                  className="rounded-full p-1.5 text-gray-400 transition-colors hover:bg-white hover:text-gray-600"
+                  title="Убрать вложение"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" className="w-4 h-4 stroke-[2] stroke-current" strokeLinecap="round" strokeLinejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="flex items-center justify-between border-t border-gray-100 pt-2.5 mt-2 px-1">
-            <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="flex items-center">
               <button
                 type="button"
+                onClick={handleAttachmentClick}
                 className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-full transition-all"
                 title="Прикрепить файл"
               >
@@ -547,65 +675,20 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
                   <path d="M21.44 11.05L12.25 20.24a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
                 </svg>
               </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                className="hidden"
+                onChange={handleAttachmentChange}
+              />
 
-              <button
-                type="button"
-                onClick={() => setIsReasoningActive(!isReasoningActive)}
-                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all border ${
-                  isReasoningActive
-                    ? 'bg-blue-50 text-blue-600 border-blue-200/50 shadow-sm'
-                    : 'text-gray-500 hover:text-gray-700 hover:bg-gray-100/60 border-transparent'
-                }`}
-              >
-                <svg viewBox="0 0 24 24" fill="none" className={`w-4 h-4 stroke-[2] stroke-current ${isReasoningActive ? 'animate-pulse' : ''}`} strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
-                  <path d="M9 18h6" />
-                  <path d="M10 22h4" />
-                </svg>
-                <span>Рассуждение</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setIsCreateImageActive(!isCreateImageActive)}
-                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all border ${
-                  isCreateImageActive
-                    ? 'bg-indigo-50 text-indigo-600 border-indigo-200/50 shadow-sm'
-                    : 'text-gray-500 hover:text-gray-700 hover:bg-gray-100/60 border-transparent'
-                }`}
-              >
-                <svg viewBox="0 0 24 24" fill="none" className="w-4 h-4 stroke-[2] stroke-current" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-                  <circle cx="8.5" cy="8.5" r="1.5" />
-                  <polyline points="21 15 16 10 5 21" />
-                </svg>
-                <span>Создать картинку</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setIsDeepResearchActive(!isDeepResearchActive)}
-                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all border ${
-                  isDeepResearchActive
-                    ? 'bg-purple-50 text-purple-600 border-purple-200/50 shadow-sm'
-                    : 'text-gray-500 hover:text-gray-700 hover:bg-gray-100/60 border-transparent'
-                }`}
-              >
-                <svg viewBox="0 0 24 24" fill="none" className="w-4 h-4 stroke-[2] stroke-current" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="11" cy="11" r="8" />
-                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                  <line x1="8" y1="11" x2="14" y2="11" />
-                  <line x1="11" y1="8" x2="11" y2="14" />
-                </svg>
-                <span>Глубокий поиск</span>
-              </button>
             </div>
 
             <button
               onClick={() => {
                 void sendMessage()
               }}
-              disabled={isTyping || !input.trim()}
+              disabled={isTyping || (!input.trim() && !attachment)}
               className="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-white bg-gradient-to-tr from-blue-600 to-indigo-500 hover:shadow-lg hover:shadow-blue-500/20 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:shadow-none mb-0.5 mr-0.5"
             >
               <svg viewBox="0 0 24 24" fill="none" className="w-5 h-5 stroke-[2] stroke-current" strokeLinecap="round" strokeLinejoin="round">
@@ -794,3 +877,5 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
     </div>
   )
 }
+
+
