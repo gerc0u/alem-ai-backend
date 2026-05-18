@@ -7,6 +7,8 @@ export interface AppSelectOption {
   disabled?: boolean
   description?: string
   image?: string
+  avatarBg?: string
+  avatarColor?: string
 }
 
 interface AppSelectProps {
@@ -31,7 +33,17 @@ interface AppSelectProps {
   showOptionAvatar?: boolean
 }
 
-function OptionAvatar({ name, image }: { name: string; image?: string }) {
+function OptionAvatar({
+  name,
+  image,
+  avatarBg,
+  avatarColor,
+}: {
+  name: string
+  image?: string
+  avatarBg?: string
+  avatarColor?: string
+}) {
   if (image) {
     return <img src={image} alt={name} className="h-6 w-6 rounded-full object-cover" />
   }
@@ -46,8 +58,35 @@ function OptionAvatar({ name, image }: { name: string; image?: string }) {
 
   if (!initials) return null
 
+  if (avatarBg || avatarColor) {
+    return (
+      <div
+        style={{ backgroundColor: avatarBg, color: avatarColor }}
+        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold"
+      >
+        {initials}
+      </div>
+    )
+  }
+
+  // Automatic heuristics based on standard project status names
+  let bgStyle = 'bg-[#EBF4FE]'
+  let textStyle = 'text-[#1E88E5]'
+
+  const upperName = name.toUpperCase()
+  if (upperName.includes('ГОТОВО') || upperName === 'Г' || upperName === 'DONE') {
+    bgStyle = 'bg-[#E2FBE9]'
+    textStyle = 'text-[#0E9F6E]'
+  } else if (upperName.includes('НА ПРОВЕРКЕ') || upperName === 'НП' || upperName === 'TEST') {
+    bgStyle = 'bg-[#FEF3C7]'
+    textStyle = 'text-[#D97706]'
+  } else if (upperName.includes('К ВЫПОЛНЕНИЮ') || upperName === 'КВ' || upperName === 'TODO') {
+    bgStyle = 'bg-[#F1F3F5]'
+    textStyle = 'text-[#495057]'
+  }
+
   return (
-    <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EBF4FE] text-[10px] font-bold text-[#1E88E5]">
+    <div className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${bgStyle} ${textStyle}`}>
       {initials}
     </div>
   )
@@ -151,7 +190,12 @@ export default function AppSelect({
       >
         <div className="flex min-w-0 flex-1 items-center gap-2">
           {!isMultiple && selected && value && showButtonAvatar && (
-            <OptionAvatar name={selected.label} image={selected.image} />
+            <OptionAvatar
+              name={selected.label}
+              image={selected.image}
+              avatarBg={selected.avatarBg}
+              avatarColor={selected.avatarColor}
+            />
           )}
           <span
             className={`truncate ${
@@ -235,7 +279,14 @@ export default function AppSelect({
                       isActive ? 'bg-[#F0F7FF] text-[#1E88E5]' : 'text-[#334155] hover:bg-[#F8FAFC]'
                     } ${option.disabled ? 'cursor-not-allowed opacity-50' : ''}`}
                   >
-                    {showOptionAvatar && !isSpecial && <OptionAvatar name={option.label} image={option.image} />}
+                    {showOptionAvatar && !isSpecial && (
+                      <OptionAvatar
+                        name={option.label}
+                        image={option.image}
+                        avatarBg={option.avatarBg}
+                        avatarColor={option.avatarColor}
+                      />
+                    )}
                     <div className="min-w-0 flex-1 py-0.5">
                       <p 
                         className={`text-sm leading-tight break-words line-clamp-2 ${isActive ? 'font-bold' : 'font-medium'}`}

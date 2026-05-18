@@ -295,6 +295,8 @@ export default function BoardFilters({
                     options={STATUS_OPTIONS}
                     onChange={onFilterStatusChange}
                     ariaLabel="Статус"
+                    showButtonAvatar={false}
+                    showOptionAvatar={false}
                   />
                 </label>
 
@@ -483,6 +485,8 @@ export default function BoardFilters({
                   options={STATUS_OPTIONS}
                   onChange={onFilterStatusChange}
                   ariaLabel="Статус"
+                  showButtonAvatar={false}
+                  showOptionAvatar={false}
                 />
               </label>
 
