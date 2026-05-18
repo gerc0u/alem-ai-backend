@@ -118,6 +118,7 @@ export interface ChatFolder {
   userId: number
   createdAt: string
   updatedAt: string
+  chatIds?: string[]
 }
 
 export interface MessageViewer {

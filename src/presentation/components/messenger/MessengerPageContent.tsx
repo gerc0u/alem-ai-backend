@@ -1823,6 +1823,15 @@ export default function MessengerPageContent() {
       })
       setFolders(nextFolders)
 
+      // Sync folderChatAssignments from backend nextFolders
+      const initialAssignments = { ...readFolderChatAssignments() }
+      for (const folder of nextFolders) {
+        if (folder.chatIds) {
+          initialAssignments[folder.id] = folder.chatIds
+        }
+      }
+      persistFolderAssignments(initialAssignments)
+
       const normalizedChats = nextChats.map((chat) => {
         if (chat.type !== 'channel') {
           return {

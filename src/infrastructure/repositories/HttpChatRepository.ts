@@ -139,6 +139,7 @@ interface FolderDto {
   user_id: number
   created_at: string
   updated_at: string
+  chats?: Array<{ id: string }>
 }
 
 interface GroupMemberDto {
@@ -432,6 +433,7 @@ export const toChatFolder = (dto: FolderDto): ChatFolder => ({
   userId: dto.user_id,
   createdAt: dto.created_at,
   updatedAt: dto.updated_at,
+  chatIds: dto.chats?.map((c) => c.id) ?? [],
 })
 
 export const toMessageViewer = (dto: MessageViewerDto): MessageViewer => ({
