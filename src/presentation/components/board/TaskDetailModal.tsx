@@ -123,6 +123,16 @@ interface TaskDetailModalProps {
   isAiProcessing?: boolean
 }
 
+interface TaskAutosavePayload {
+  title: string
+  description: string
+  priority: BoardTask['priority']
+  dueAt: string
+  assigneeIds: number[]
+  parentId: string | undefined
+  clearParentId: boolean
+}
+
 const buildTaskShareUrl = (task: BoardTask): string => {
   const taskRef = task.taskKey || task.id
   const baseUrl = import.meta.env.BASE_URL || '/'
@@ -328,16 +338,7 @@ export default function TaskDetailModal({
   const saveInFlightRef = useRef(false)
   const queuedSaveRef = useRef<{
     snapshot: string
-    payload: {
-      title?: string
-      description?: string
-      priority?: string
-      dueAt?: string
-      sprintId?: string
-      assigneeIds?: number[]
-      parentId?: string | null
-      clearParentId?: boolean
-    }
+    payload: TaskAutosavePayload
   } | null>(null)
   const lastSavedSnapshotRef = useRef('')
 
@@ -357,7 +358,7 @@ export default function TaskDetailModal({
   )
   const previewableAttachments = visibleTaskAttachments.filter((attachment) => Boolean(attachment.downloadUrl))
 
-  const buildPersistPayload = () => ({
+  const buildPersistPayload = (): TaskAutosavePayload => ({
     title,
     description,
     priority,
@@ -367,7 +368,7 @@ export default function TaskDetailModal({
     clearParentId: !parentId && Boolean(task?.parentId),
   })
 
-  const buildTaskSnapshot = (payload: ReturnType<typeof buildPersistPayload>) =>
+  const buildTaskSnapshot = (payload: TaskAutosavePayload) =>
     JSON.stringify({
       title: payload.title,
       description: payload.description,
@@ -380,7 +381,7 @@ export default function TaskDetailModal({
 
   const persistTaskChanges = async (
     snapshot: string,
-    payload: ReturnType<typeof buildPersistPayload>,
+    payload: TaskAutosavePayload,
   ): Promise<void> => {
     if (snapshot === lastSavedSnapshotRef.current) {
       return

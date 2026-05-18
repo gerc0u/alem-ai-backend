@@ -187,11 +187,11 @@ function RibbonCard({
 export default function AlemStoreHero({
   apps,
   pendingId,
-  pendingRatingId,
+  pendingRatingId: _pendingRatingId,
   onOpen,
   onToggleFavorite,
-  onRate,
-  onClearRating,
+  onRate: _onRate,
+  onClearRating: _onClearRating,
 }: AlemStoreHeroProps) {
   const [activeIndex, setActiveIndex] = useState(0)
 

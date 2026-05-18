@@ -116,20 +116,6 @@ const getErrorStatus = (error: unknown): number | null => {
   return null
 }
 
-const rangesOverlap = (startA: string, endA: string, startB: string, endB: string): boolean => {
-  const startATime = new Date(startA).valueOf()
-  const endATime = new Date(endA).valueOf()
-  const startBTime = new Date(startB).valueOf()
-  const endBTime = new Date(endB).valueOf()
-
-  if ([startATime, endATime, startBTime, endBTime].some((value) => Number.isNaN(value))) {
-    return false
-  }
-
-  return startATime < endBTime && endATime > startBTime
-}
-
-
 const isReminderPresetValue = (value: string): boolean =>
   value === '' || REMINDER_PRESET_OPTIONS.some((option) => option.value === value && option.value !== REMINDER_CUSTOM_VALUE)
 
@@ -1163,8 +1149,8 @@ export default function CalendarPage() {
   }, [eventForm])
 
   const findConflictingEvent = useCallback((
-    payload: CreateCalendarEventPayload | UpdateCalendarEventPayload,
-    options?: { excludeEventId?: string },
+    _payload: CreateCalendarEventPayload | UpdateCalendarEventPayload,
+    _options?: { excludeEventId?: string },
   ): CalendarEventViewModel | null => {
     // Overlapping events are allowed, so local availability check is bypassed
     return null
@@ -2510,27 +2496,19 @@ export default function CalendarPage() {
                           type="button"
                           disabled={actionLoading}
                           onClick={() => { void handleRsvp('accepted') }}
-                          className={`flex-1 flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl text-xs font-semibold transition-all duration-200 ${
-                            activePreviewEvent.myRsvpStatus === 'accepted'
-                              ? 'bg-[#10B981] text-white shadow-lg shadow-[#10B981]/20'
-                              : 'border border-[#CFEBDD] bg-[#EAF9F1]/40 text-[#1B7A43] hover:bg-[#EAF9F1]'
-                          }`}
+                          className="flex-1 flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl border border-[#CFEBDD] bg-[#EAF9F1]/40 text-xs font-semibold text-[#1B7A43] transition-all duration-200 hover:bg-[#EAF9F1]"
                         >
                           <MaterialSymbol name="check_circle" size={16} color="currentColor" />
-                          {activePreviewEvent.myRsvpStatus === 'accepted' ? 'Принято' : 'Принять'}
+                          Принять
                         </button>
                         <button
                           type="button"
                           disabled={actionLoading}
                           onClick={() => { void handleRsvp('declined') }}
-                          className={`flex-1 flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl text-xs font-semibold transition-all duration-200 ${
-                            activePreviewEvent.myRsvpStatus === 'declined'
-                              ? 'bg-[#EF4444] text-white shadow-lg shadow-[#EF4444]/20'
-                              : 'border border-[#F0CFCF] bg-[#FFF0F0]/40 text-[#B63B3B] hover:bg-[#FFF0F0]'
-                          }`}
+                          className="flex-1 flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl border border-[#F0CFCF] bg-[#FFF0F0]/40 text-xs font-semibold text-[#B63B3B] transition-all duration-200 hover:bg-[#FFF0F0]"
                         >
                           <MaterialSymbol name="cancel" size={16} color="currentColor" />
-                          {activePreviewEvent.myRsvpStatus === 'declined' ? 'Отклонено' : 'Отклонить'}
+                          Отклонить
                         </button>
                       </div>
                     </div>
