@@ -23,6 +23,25 @@ const shouldAttachWebDeviceId = (path: string): boolean => {
   ].some((prefix) => normalized.startsWith(prefix))
 }
 
+const shouldAttachAuthorizationHeader = (path: string): boolean => {
+  const normalized = path.toLowerCase()
+  const isApiPath =
+    normalized.startsWith('/api/') ||
+    normalized.startsWith('/auth/api/') ||
+    normalized.startsWith('/v1/chat/')
+
+  if (!isApiPath) {
+    return false
+  }
+
+  return ![
+    '/api/v1/auth/login',
+    '/api/v1/auth/refresh',
+    '/auth/api/v1/auth/login',
+    '/auth/api/v1/auth/refresh',
+  ].some((prefix) => normalized.startsWith(prefix))
+}
+
 const RETRYABLE_STATUSES = new Set([502, 503, 504])
 const RETRYABLE_METHODS = new Set(['GET', 'HEAD'])
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -107,13 +126,7 @@ export const authorizedFetch = async (
       headers.set('Content-Type', 'application/json')
     }
 
-    const isAlemAiPath =
-      path.startsWith('/api/tools') ||
-      path.startsWith('/api/ask') ||
-      path.startsWith('/api/v1/profile') ||
-      path.startsWith('/api/v1/reminders') ||
-      path.startsWith('/v1/chat/')
-    if (isAlemAiPath && !headers.has('Authorization')) {
+    if (shouldAttachAuthorizationHeader(path) && !headers.has('Authorization')) {
       const accessToken = sessionStore.getTokens()?.accessToken
       if (accessToken) {
         headers.set('Authorization', `Bearer ${accessToken}`)
