@@ -73,6 +73,7 @@ export interface BoardMemberViewModel {
   role: string
   name: string
   initials: string
+  avatarUrl?: string
 }
 
 export interface BoardLabelViewModel {
@@ -488,6 +489,7 @@ export const toBoardDetailsViewModel = (value: BoardDetails): BoardDetailsViewMo
       role: item.role,
       name: item.user?.fullName ?? `User ${item.userId}`,
       initials: toInitials(item.user?.fullName ?? `U ${item.userId}`),
+      avatarUrl: item.user?.avatarUrl || '',
     })),
     totalTasks,
     background: value.background

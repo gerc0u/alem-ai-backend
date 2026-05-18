@@ -399,6 +399,24 @@ export default function BoardPage() {
     return map
   }, [boardDetails?.members, users])
 
+  const knownUserAvatarsById = useMemo(() => {
+    const map = new Map<number, string>()
+
+    for (const user of users) {
+      if (user.avatarUrl) {
+        map.set(user.id, user.avatarUrl)
+      }
+    }
+
+    for (const member of boardDetails?.members ?? []) {
+      if (member.avatarUrl && !map.has(member.userId)) {
+        map.set(member.userId, member.avatarUrl)
+      }
+    }
+
+    return map
+  }, [boardDetails?.members, users])
+
   const boardMembersAsUsers = useMemo(() => {
     return boardDetails?.members?.map((m) => {
       const u = users.find((user) => user.id === m.userId)
@@ -406,7 +424,7 @@ export default function BoardPage() {
         id: m.userId,
         fullName: m.name,
         email: u?.email || '',
-        avatarUrl: u?.avatarUrl || '',
+        avatarUrl: m.avatarUrl || u?.avatarUrl || '',
         initials: m.initials || u?.initials || '??',
       }
     }) ?? []
@@ -1632,6 +1650,7 @@ export default function BoardPage() {
                   column={column}
                   columnIndex={columnIndex}
                   assigneeNamesById={knownUsersById}
+                  assigneeAvatarsById={knownUserAvatarsById}
                   activeDragColumnId={dragColumnId}
                   columnDropTargetId={columnDropTargetId}
                   onColumnDragHover={(columnId) => setColumnDropTargetId(columnId)}

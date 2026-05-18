@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react'
 import type { BoardColumnViewModel } from '../../view-models/BoardViewModel'
 import MaterialSymbol from '../../../shared/ui/MaterialSymbol'
+import GradientAvatar from '../../../shared/ui/GradientAvatar'
 import {
   formatFooterDueLabel,
   formatShortDueDate,
@@ -13,6 +14,7 @@ interface BoardColumnCardProps {
   column: BoardColumnViewModel
   columnIndex?: number
   assigneeNamesById?: Map<number, string>
+  assigneeAvatarsById?: Map<number, string>
   activeDragColumnId: string
   columnDropTargetId: string
   onColumnDrop: (targetColumnId: string) => void
@@ -44,20 +46,19 @@ const toInitials = (value: string): string => {
     .join('')
 }
 
-function AssigneeAvatar({ id, fullName }: { id: number; fullName?: string }) {
-  const colors = ['#8B5CF6', '#EC4899', '#3B82F6', '#F59E0B', '#10B981', '#6366F1', '#14B8A6']
-  const color = colors[id % colors.length]
+function AssigneeAvatar({ id, fullName, avatarUrl }: { id: number; fullName?: string; avatarUrl?: string }) {
   const label = fullName?.trim() || `User ${id}`
   const initials = fullName ? toInitials(fullName) : String(id).slice(-2)
 
   return (
-    <span
-      title={label}
-      style={{ backgroundColor: color }}
-      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[9px] font-medium text-white"
-    >
-      {initials}
-    </span>
+    <div title={label} className="shrink-0 flex items-center justify-center">
+      <GradientAvatar
+        initials={initials}
+        src={avatarUrl}
+        size={24}
+        seed={id}
+      />
+    </div>
   )
 }
 
@@ -129,6 +130,7 @@ function ColumnHeaderMenu({
 export default function BoardColumnCard({
   column,
   assigneeNamesById,
+  assigneeAvatarsById,
   activeDragColumnId,
   columnDropTargetId,
   onColumnDrop,
@@ -365,6 +367,7 @@ export default function BoardColumnCard({
                     <AssigneeAvatar
                       id={primaryAssigneeId}
                       fullName={assigneeNamesById?.get(primaryAssigneeId)}
+                      avatarUrl={assigneeAvatarsById?.get(primaryAssigneeId)}
                     />
                   ) : (
                     <span className="h-6 w-6 shrink-0" aria-hidden />
