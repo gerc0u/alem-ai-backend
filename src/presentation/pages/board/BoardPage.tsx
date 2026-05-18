@@ -1508,7 +1508,7 @@ export default function BoardPage() {
                     setCreateTaskColumnId(firstColumn.id)
                     setShowCreateTaskModal(true)
                   }}
-                  className="ml-auto inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[#1A1C23] px-4 text-[13px] font-medium text-white transition hover:bg-[#0F1117]"
+                  className="ml-auto inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[#1E88E5] px-4 text-[13px] font-medium text-white transition hover:bg-[#1878CA]"
                 >
                   <MaterialSymbol name="add" size={18} color="#fff" />
                   <span className="hidden sm:inline">Новая задача</span>

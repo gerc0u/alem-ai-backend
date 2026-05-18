@@ -521,7 +521,7 @@ export default function CreateTaskModal({
             type="button"
             disabled={isSubmitting || !value.title.trim()}
             onClick={onSubmit}
-            className="h-11 rounded-lg bg-[#1A1C23] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0F1117] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55"
+            className="h-11 rounded-lg bg-[#1E88E5] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1878CA] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55"
           >
             {isSubmitting ? 'Создание...' : 'Создать задачу'}
           </button>
