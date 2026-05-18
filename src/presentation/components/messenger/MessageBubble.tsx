@@ -1749,6 +1749,240 @@ function NoteBubble({ msg, onOpenNote, theme, onReact, onUnreact }: { msg: Messa
   )
 }
 
+function TaskBubble({
+  msg,
+  theme,
+  onReact,
+  onUnreact,
+}: {
+  msg: MessageView
+  theme?: MessageBubbleTheme
+  onReact?: (messageId: string, emoji: string) => void
+  onUnreact?: (messageId: string, emoji: string) => void
+}) {
+  const isMe = msg.from === 'me'
+  const outgoingPalette = buildOutgoingPalette(theme?.outgoingColorHex)
+  const metadata = parseJsonRecord(msg.raw.metadata) as {
+    kind?: string
+    task_id?: string
+    taskId?: string
+    title?: string
+    board_id?: string
+  } | null
+
+  if (!metadata) return null
+
+  const taskId = metadata.task_id || metadata.taskId || ''
+  const taskTitle = metadata.title || 'Задача'
+  const taskUrl = `/kanban?task=${encodeURIComponent(taskId)}`
+
+  return (
+    <div style={{ display: 'flex', justifyContent: isMe ? 'flex-end' : 'flex-start', marginBottom: 8, alignItems: 'flex-end', gap: 8 }}>
+      <div style={{ maxWidth: '68%' }}>
+        {!isMe && (
+          <div style={{ fontSize: 11, fontWeight: 500, color: C.blue, marginBottom: 4, paddingLeft: 2, letterSpacing: '-0.006em', fontFamily: CHAT_FONT_STACK }}>
+            {msg.senderLabel}
+          </div>
+        )}
+        <Link
+          to={taskUrl}
+          style={{
+            display: 'block',
+            minWidth: 260,
+            maxWidth: 360,
+            background: isMe
+              ? `linear-gradient(135deg, ${outgoingPalette.solid} 0%, ${mixHex(outgoingPalette.solid, '#000000', 0.1)} 100%)`
+              : '#FFFFFF',
+            color: isMe ? '#FFFFFF' : C.ink,
+            borderRadius: isMe ? IOS_BUBBLE_RADIUS_OUTGOING : IOS_BUBBLE_RADIUS_INCOMING,
+            padding: '16px',
+            boxShadow: '0 12px 30px rgba(10,22,40,0.08)',
+            border: isMe ? 'none' : `1px solid ${C.borderLight}`,
+            cursor: 'pointer',
+            fontFamily: CHAT_FONT_STACK,
+            textDecoration: 'none',
+            transition: 'transform 0.1s ease',
+          }}
+          onMouseDown={(e) => (e.currentTarget.style.transform = 'scale(0.98)')}
+          onMouseUp={(e) => (e.currentTarget.style.transform = 'scale(1)')}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <div
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: 16,
+                background: isMe ? 'rgba(255,255,255,0.18)' : '#E8F0FE',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <MS name="assignment" size={28} color={isMe ? '#FFFFFF' : '#1A73E8'} />
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 13, fontWeight: 500, opacity: 0.8, marginBottom: 2 }}>Alem Kanban</div>
+              <div style={{ fontSize: 16, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {taskTitle}
+              </div>
+            </div>
+          </div>
+
+          <div
+            style={{
+              marginTop: 16,
+              padding: '8px 12px',
+              background: isMe ? 'rgba(255,255,255,0.12)' : '#F1F3F4',
+              borderRadius: 10,
+              fontSize: 13,
+              fontWeight: 600,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              color: isMe ? '#FFFFFF' : '#3C4043',
+            }}
+          >
+            <MS name="open_in_new" size={16} />
+            Открыть задачу
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 10, fontSize: 11, opacity: 0.6, color: isMe ? '#FFFFFF' : C.inkFaint }}>
+            {msg.time}
+            {isMe && <MS name={msg.status === 'read' ? 'done_all' : 'done'} size={12} style={{ marginLeft: 4 }} />}
+          </div>
+        </Link>
+        <MessageReactions
+          reactions={msg.raw.reactions ?? []}
+          isMe={isMe}
+          onReact={(emoji) => onReact?.(msg.raw.id, emoji)}
+          onUnreact={(emoji) => onUnreact?.(msg.raw.id, emoji)}
+          outgoingPalette={outgoingPalette}
+        />
+      </div>
+    </div>
+  )
+}
+
+function EventBubble({
+  msg,
+  theme,
+  onReact,
+  onUnreact,
+}: {
+  msg: MessageView
+  theme?: MessageBubbleTheme
+  onReact?: (messageId: string, emoji: string) => void
+  onUnreact?: (messageId: string, emoji: string) => void
+}) {
+  const isMe = msg.from === 'me'
+  const outgoingPalette = buildOutgoingPalette(theme?.outgoingColorHex)
+  const metadata = parseJsonRecord(msg.raw.metadata) as {
+    kind?: string
+    event_id?: string
+    eventId?: string
+    title?: string
+    start_time?: string
+    end_time?: string
+    location?: string
+  } | null
+
+  if (!metadata) return null
+
+  const eventId = metadata.event_id || metadata.eventId || ''
+  const eventTitle = metadata.title || 'Событие'
+  const eventUrl = `/calendar?event=${encodeURIComponent(eventId)}`
+
+  return (
+    <div style={{ display: 'flex', justifyContent: isMe ? 'flex-end' : 'flex-start', marginBottom: 8, alignItems: 'flex-end', gap: 8 }}>
+      <div style={{ maxWidth: '68%' }}>
+        {!isMe && (
+          <div style={{ fontSize: 11, fontWeight: 500, color: C.blue, marginBottom: 4, paddingLeft: 2, letterSpacing: '-0.006em', fontFamily: CHAT_FONT_STACK }}>
+            {msg.senderLabel}
+          </div>
+        )}
+        <Link
+          to={eventUrl}
+          style={{
+            display: 'block',
+            minWidth: 260,
+            maxWidth: 360,
+            background: isMe
+              ? `linear-gradient(135deg, ${outgoingPalette.solid} 0%, ${mixHex(outgoingPalette.solid, '#000000', 0.1)} 100%)`
+              : '#FFFFFF',
+            color: isMe ? '#FFFFFF' : C.ink,
+            borderRadius: isMe ? IOS_BUBBLE_RADIUS_OUTGOING : IOS_BUBBLE_RADIUS_INCOMING,
+            padding: '16px',
+            boxShadow: '0 12px 30px rgba(10,22,40,0.08)',
+            border: isMe ? 'none' : `1px solid ${C.borderLight}`,
+            cursor: 'pointer',
+            fontFamily: CHAT_FONT_STACK,
+            textDecoration: 'none',
+            transition: 'transform 0.1s ease',
+          }}
+          onMouseDown={(e) => (e.currentTarget.style.transform = 'scale(0.98)')}
+          onMouseUp={(e) => (e.currentTarget.style.transform = 'scale(1)')}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <div
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: 16,
+                background: isMe ? 'rgba(255,255,255,0.18)' : '#FFF0F0',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <MS name="calendar_month" size={28} color={isMe ? '#FFFFFF' : '#FF4B4B'} />
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 13, fontWeight: 500, opacity: 0.8, marginBottom: 2 }}>Alem Calendar</div>
+              <div style={{ fontSize: 16, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {eventTitle}
+              </div>
+            </div>
+          </div>
+
+          <div
+            style={{
+              marginTop: 16,
+              padding: '8px 12px',
+              background: isMe ? 'rgba(255,255,255,0.12)' : '#FFF5F5',
+              borderRadius: 10,
+              fontSize: 13,
+              fontWeight: 600,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              color: isMe ? '#FFFFFF' : '#FF4B4B',
+            }}
+          >
+            <MS name="open_in_new" size={16} />
+            Открыть календарь
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 10, fontSize: 11, opacity: 0.6, color: isMe ? '#FFFFFF' : C.inkFaint }}>
+            {msg.time}
+            {isMe && <MS name={msg.status === 'read' ? 'done_all' : 'done'} size={12} style={{ marginLeft: 4 }} />}
+          </div>
+        </Link>
+        <MessageReactions
+          reactions={msg.raw.reactions ?? []}
+          isMe={isMe}
+          onReact={(emoji) => onReact?.(msg.raw.id, emoji)}
+          onUnreact={(emoji) => onUnreact?.(msg.raw.id, emoji)}
+          outgoingPalette={outgoingPalette}
+        />
+      </div>
+    </div>
+  )
+}
+
 interface AlbumFile {
   url: string
   type: string
@@ -2015,6 +2249,13 @@ export default function MessageBubble({ msg, showSenderLabel, onOpenImage, onOpe
     return <NoteBubble msg={msg} onOpenNote={onOpenNote} theme={theme} onReact={onReact} onUnreact={onUnreact} />
   }
 
+  if (metadata?.kind === 'task' || metadata?.type === 'task') {
+    return <TaskBubble msg={msg} theme={theme} onReact={onReact} onUnreact={onUnreact} />
+  }
+
+  if (metadata?.kind === 'event' || metadata?.type === 'event') {
+    return <EventBubble msg={msg} theme={theme} onReact={onReact} onUnreact={onUnreact} />
+  }
 
 
   if (forcedVoiceUrl) {

@@ -14,6 +14,7 @@ const SendToMessengerModal = ({ isOpen, onClose, file }) => {
     const [sending, setSending] = useState(false);
     const [activeTab, setActiveTab] = useState('all');
     const { addToast } = useToast();
+    const [selectedRole, setSelectedRole] = useState('viewer');
 
     useEffect(() => {
         if (isOpen) {
@@ -91,7 +92,7 @@ const SendToMessengerModal = ({ isOpen, onClose, file }) => {
 
             // 1. Ensure file is public
             try {
-                await grantPermission(file.id, 'public', 'viewer');
+                await grantPermission(file.id, 'public', selectedRole);
             } catch (err) {
                 console.warn("Failed to grant public access", err);
             }
@@ -208,8 +209,36 @@ const SendToMessengerModal = ({ isOpen, onClose, file }) => {
                                 placeholder="Поиск чатов..."
                                 value={query}
                                 onChange={(e) => setQuery(e.target.value)}
-                                className="w-full pl-12 pr-4 py-3 bg-white border border-gray-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all text-sm"
+                            className="w-full pl-12 pr-4 py-3 bg-white border border-gray-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all text-sm"
                             />
+                        </div>
+
+                        {/* Role Selector */}
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between p-3.5 bg-indigo-50/40 border border-indigo-100/60 rounded-2xl gap-3">
+                            <div className="flex items-center gap-2">
+                                <Hash className="w-5 h-5 text-indigo-500" />
+                                <span className="text-[13px] font-semibold text-gray-700">Права доступа:</span>
+                            </div>
+                            <div className="flex bg-white rounded-xl p-0.5 border border-gray-200">
+                                {[
+                                    { id: 'viewer', label: 'Просмотр' },
+                                    { id: 'commenter', label: 'Коммент.' },
+                                    { id: 'editor', label: 'Редакт.' }
+                                ].map((role) => (
+                                    <button
+                                        key={role.id}
+                                        type="button"
+                                        onClick={() => setSelectedRole(role.id)}
+                                        className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${
+                                            selectedRole === role.id 
+                                                ? 'bg-indigo-600 text-white shadow-sm' 
+                                                : 'text-gray-500 hover:text-gray-700'
+                                        }`}
+                                    >
+                                        {role.label}
+                                    </button>
+                                ))}
+                            </div>
                         </div>
                     </div>
 

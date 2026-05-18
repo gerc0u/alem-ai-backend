@@ -1990,6 +1990,12 @@ export default function BoardPage() {
             setIsMutating(true)
             try {
               const column = boardDetails?.columns.find((c) => c.id === createTaskColumnId)
+              if (!column) {
+                setApiError(new Error('Колонка не найдена'), 'Колонка, в которой вы пытаетесь создать задачу, больше не существует')
+                setShowCreateTaskModal(false)
+                resetTaskCreate()
+                return
+              }
               const columnStatus = normalizeStatusKey(column?.key)
 
               const newTask = await boardController.createTask(selectedBoardId, {

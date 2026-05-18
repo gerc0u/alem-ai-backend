@@ -130,6 +130,27 @@ export default function BoardFilters({
     return users.find((u) => String(u.id) === filterUserId)?.fullName ?? 'Исполнитель'
   }, [filterUserId, users])
 
+  const allSprints = useMemo(() => [
+    { id: '', name: 'Все спринты' },
+    ...sprintOptions
+  ], [sprintOptions])
+
+  const currentIndex = useMemo(() => {
+    return allSprints.findIndex((s) => s.id === selectedSprintId)
+  }, [selectedSprintId, allSprints])
+
+  const handlePrevSprint = () => {
+    if (allSprints.length <= 1) return
+    const nextIndex = (currentIndex - 1 + allSprints.length) % allSprints.length
+    onSprintChange(allSprints[nextIndex].id)
+  }
+
+  const handleNextSprint = () => {
+    if (allSprints.length <= 1) return
+    const nextIndex = (currentIndex + 1) % allSprints.length
+    onSprintChange(allSprints[nextIndex].id)
+  }
+
   const statusLabel = useMemo(() => {
     if (!filterStatus) return 'Статус'
     return STATUS_OPTIONS.find((s) => s.value === filterStatus)?.label ?? 'Статус'
@@ -192,8 +213,44 @@ export default function BoardFilters({
         </div>
 
         {/* Sprint chip */}
-        <div className={`${isModern ? 'order-2 hidden md:block' : 'hidden lg:block'}`}>
+        <div className={`${isModern ? 'order-3 hidden md:block' : 'hidden lg:block'}`}>
           {isModern ? (
+            <div className="inline-flex h-9 items-center gap-1 rounded-lg border border-[#E5E7EB] bg-white p-0.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:border-[#D1D5DB]">
+              {/* Left Arrow */}
+              <button
+                type="button"
+                onClick={handlePrevSprint}
+                disabled={allSprints.length <= 1}
+                className="flex h-8 w-8 items-center justify-center rounded-md text-[#4B5563] hover:bg-[#F3F4F6] disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+                title="Предыдущий спринт"
+              >
+                <MaterialSymbol name="chevron_left" size={20} color="currentColor" />
+              </button>
+
+              {/* Select Sprint Dropdown */}
+              <div className="relative">
+                <AppSelect
+                  value={selectedSprintId}
+                  options={[{ value: '', label: 'Все спринты' }, ...sprintOptions.map((s) => ({ value: s.id, label: s.name }))]}
+                  onChange={onSprintChange}
+                  ariaLabel="Спринт"
+                  buttonClassName="!h-8 !min-w-0 !rounded-md !border-0 !bg-transparent !px-2.5 !text-[13px] !font-medium !text-[#374151] hover:!bg-[#F3F4F6] hover:!text-[#111827]"
+                  menuClassName="!w-[240px] min-w-[240px] max-w-[320px]"
+                />
+              </div>
+
+              {/* Right Arrow */}
+              <button
+                type="button"
+                onClick={handleNextSprint}
+                disabled={allSprints.length <= 1}
+                className="flex h-8 w-8 items-center justify-center rounded-md text-[#4B5563] hover:bg-[#F3F4F6] disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+                title="Следующий спринт"
+              >
+                <MaterialSymbol name="chevron_right" size={20} color="currentColor" />
+              </button>
+            </div>
+          ) : false ? (
             <div className={selectedSprintId ? pillBtnActive : pillBtn}>
               <span className="font-normal text-[#9CA3AF]">Сортировка:</span>
               <AppSelect
@@ -220,7 +277,7 @@ export default function BoardFilters({
         </div>
 
         {/* Jira-like filter dropdown */}
-        <div className={`relative ${isModern ? 'order-3 hidden sm:block' : 'hidden lg:block'}`} ref={desktopFilterRef}>
+        <div className={`relative ${isModern ? 'order-2 hidden sm:block' : 'hidden lg:block'}`} ref={desktopFilterRef}>
           <button
             type="button"
             onClick={() => setDesktopFilterOpen((prev) => !prev)}

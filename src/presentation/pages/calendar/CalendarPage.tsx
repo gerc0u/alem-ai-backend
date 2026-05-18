@@ -729,7 +729,7 @@ export default function CalendarPage() {
         return
       }
 
-      if (calendarEvent.recurrenceRule) {
+      if (false && calendarEvent.recurrenceRule) {
         const now = Date.now()
         if (now - recurringWarningAtRef.current > 2500) {
           setActionError('Это повторяющаяся встреча: изменения времени применятся ко всей серии событий.')
@@ -2334,16 +2334,16 @@ export default function CalendarPage() {
               aria-hidden="true"
             />
             <article
-              className={`z-[361] overflow-hidden rounded-[32px] border-0 bg-white p-6 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.18)] transition-all duration-300 ${
-                isMobile ? 'fixed bottom-4 left-4 right-4 max-h-[85vh] overflow-y-auto' : 'absolute !w-[440px]'
+              className={`z-[361] custom-scrollbar rounded-[32px] border-0 bg-white p-6 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.18)] transition-all duration-300 ${
+                isMobile ? 'fixed bottom-4 left-4 right-4 max-h-[85vh] overflow-y-auto' : 'absolute !w-[440px] overflow-y-auto max-h-[calc(100vh-80px)]'
               }`}
               style={
                 isMobile
                   ? {}
                   : {
                       left: `clamp(220px, ${eventPreview.x}px, calc(100vw - 220px))`,
-                      top: `clamp(60px, ${eventPreview.y}px, calc(100vh - 400px))`,
-                      transform: 'translate(-50%, -10%)',
+                      top: `clamp(40px, ${eventPreview.y - 180}px, calc(100vh - 540px))`,
+                      transform: 'translate(-50%, 0)',
                     }
               }
             >
