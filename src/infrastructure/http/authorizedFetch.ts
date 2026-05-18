@@ -107,6 +107,18 @@ export const authorizedFetch = async (
       headers.set('Content-Type', 'application/json')
     }
 
+    const isAlemAiPath =
+      path.startsWith('/api/tools') ||
+      path.startsWith('/api/ask') ||
+      path.startsWith('/api/v1/profile') ||
+      path.startsWith('/api/v1/reminders')
+    if (isAlemAiPath && !headers.has('Authorization')) {
+      const accessToken = sessionStore.getTokens()?.accessToken
+      if (accessToken) {
+        headers.set('Authorization', `Bearer ${accessToken}`)
+      }
+    }
+
     return fetch(path, {
       ...init,
       headers,
@@ -150,7 +162,14 @@ export const authorizedFetch = async (
     response = await requestWithAuthCookies()
 
     if (response.status === 401) {
-      dispatchAuthSessionExpired({ reason: 'unauthorized' })
+      const isAlemAiPath =
+        path.startsWith('/api/tools') ||
+        path.startsWith('/api/ask') ||
+        path.startsWith('/api/v1/profile') ||
+        path.startsWith('/api/v1/reminders')
+      if (!isAlemAiPath) {
+        dispatchAuthSessionExpired({ reason: 'unauthorized' })
+      }
       throw await parseHttpError(response)
     }
   }

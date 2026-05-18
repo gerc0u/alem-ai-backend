@@ -1,6 +1,5 @@
 import { useState } from 'react'
 
-import logo from '../../../../../assets/logo.png'
 
 import type { ChatMessage } from '../types'
 import { Icon } from './Icons'
@@ -80,7 +79,7 @@ export function MessageBubble({ msg }: MessageBubbleProps) {
     return (
       <div className="flex justify-end mb-6 group">
         <div className="max-w-[75%] sm:max-w-[70%]">
-          <div className="px-4 py-3 rounded-2xl rounded-tr-sm text-white bg-blue-600/95 shadow-sm text-[15px] leading-relaxed">
+          <div className="px-5 py-3.5 rounded-[24px] rounded-tr-[4px] text-white bg-gradient-to-tr from-[#1d72e7] to-[#3b82f6] shadow-[0_4px_16px_rgba(29,114,231,0.12)] text-[15px] leading-relaxed">
             {msg.text}
           </div>
           {msg.time && <p className="text-[11px] text-gray-400 text-right mt-1.5 pr-1">{msg.time}</p>}
@@ -91,12 +90,15 @@ export function MessageBubble({ msg }: MessageBubbleProps) {
 
   return (
     <div className="flex gap-3 sm:gap-4 mb-6 group">
-      <div className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center bg-gray-100 border border-gray-200 text-blue-600 mt-1">
-        <img src={logo} alt="Alem AI" className="w-4.5 h-4.5 object-contain filter brightness-0 invert opacity-60" style={{ filter: 'invert(37%) sepia(87%) saturate(5833%) hue-rotate(212deg) brightness(98%) contrast(105%)' }} />
+      <div className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center bg-gradient-to-tr from-blue-600 to-indigo-500 text-white shadow-sm mt-1">
+        <svg viewBox="0 0 24 24" fill="none" className="w-4.5 h-4.5 text-white stroke-[2.5] stroke-current" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 3v4M12 17v4M3 12h4M17 12h4" />
+          <path d="m12 7 1.5 3.5L17 12l-3.5 1.5L12 17l-1.5-3.5L7 12l3.5-1.5z" fill="currentColor" />
+        </svg>
       </div>
 
       <div className="flex-1 min-w-0">
-        <div className="px-5 py-4 rounded-2xl rounded-tl-sm bg-gray-50 border border-gray-100 text-gray-800 shadow-sm max-w-[90%] sm:max-w-[85%]">
+        <div className="px-5 py-4 rounded-[24px] rounded-tl-[4px] bg-white/85 backdrop-blur-sm border border-slate-100/80 text-gray-800 shadow-[0_4px_24px_rgba(0,0,0,0.02)] max-w-[90%] sm:max-w-[85%]">
           <div className="[word-wrap:break-word]">{renderText(msg.text)}</div>
         </div>
 
@@ -108,12 +110,6 @@ export function MessageBubble({ msg }: MessageBubbleProps) {
           >
             <Icon.Copy />
             <span className="hidden sm:inline">{copied ? 'Скопировано' : 'Копировать'}</span>
-          </button>
-          <button className="flex items-center justify-center w-7 h-7 rounded-md text-gray-400 hover:bg-gray-100 hover:text-green-600 transition-colors">
-            <Icon.ThumbUp />
-          </button>
-          <button className="flex items-center justify-center w-7 h-7 rounded-md text-gray-400 hover:bg-gray-100 hover:text-blue-600 transition-colors">
-            <Icon.Refresh />
           </button>
         </div>
       </div>

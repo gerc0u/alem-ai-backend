@@ -7,7 +7,7 @@ import type {
   ChatConversationSummary,
   ChatToolInfo,
 } from './types'
-import type { AlemAiCurrentUser } from '../../../../../infrastructure/repositories/HttpAlemAiRepository'
+import type { AlemAiCurrentUser, AlemAiProfile, AlemAiReminder } from '../../../../../infrastructure/repositories/HttpAlemAiRepository'
 
 interface AskQuestionParams {
   question: string
@@ -71,4 +71,46 @@ export async function getCurrentUser(_token: string): Promise<AlemAiCurrentUser>
   void _token
   const api = getAlemAiApi()
   return api.getCurrentUser()
+}
+
+export async function getProfile(_token: string): Promise<AlemAiProfile> {
+  void _token
+  const api = getAlemAiApi()
+  return api.getProfile()
+}
+
+export async function updateProfile(_token: string, profile: AlemAiProfile): Promise<AlemAiProfile> {
+  void _token
+  const api = getAlemAiApi()
+  return api.updateProfile(profile)
+}
+
+export async function listReminders(_token: string): Promise<AlemAiReminder[]> {
+  void _token
+  const api = getAlemAiApi()
+  return api.listReminders()
+}
+
+export async function createReminder(_token: string, text: string, dueAt: string): Promise<AlemAiReminder> {
+  void _token
+  const api = getAlemAiApi()
+  return api.createReminder(text, dueAt)
+}
+
+export async function markReminderDone(_token: string, reminderId: string): Promise<void> {
+  void _token
+  const api = getAlemAiApi()
+  return api.markReminderDone(reminderId)
+}
+
+export async function deleteReminder(_token: string, reminderId: string): Promise<void> {
+  void _token
+  const api = getAlemAiApi()
+  return api.deleteReminder(reminderId)
+}
+
+export async function pollDueReminders(_token: string): Promise<AlemAiReminder[]> {
+  void _token
+  const api = getAlemAiApi()
+  return api.pollDueReminders()
 }

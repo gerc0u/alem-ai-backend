@@ -49,6 +49,22 @@ export interface AlemAiCurrentUser {
   is_active: boolean
 }
 
+export interface AlemAiProfile {
+  assistant_name: string
+  response_style: string
+  persona_preset: string
+  chat_accent_color: string
+  chat_background_type: string
+  chat_background_value: string
+}
+
+export interface AlemAiReminder {
+  id: string
+  text: string
+  due_at: string
+  status?: string
+}
+
 interface AskQuestionResult {
   answer: string
   convId: string
@@ -322,6 +338,47 @@ export class HttpAlemAiRepository {
       method: 'POST',
       body: JSON.stringify({ text, report_language: reportLanguage }),
     })
+  }
+
+  async getProfile(): Promise<AlemAiProfile> {
+    return this.requestJson<AlemAiProfile>(['/api/v1/profile'])
+  }
+
+  async updateProfile(profile: AlemAiProfile): Promise<AlemAiProfile> {
+    return this.requestJson<AlemAiProfile>(['/api/v1/profile'], {
+      method: 'PUT',
+      body: JSON.stringify(profile),
+    })
+  }
+
+  async listReminders(): Promise<AlemAiReminder[]> {
+    const data = await this.requestJson<{ reminders?: AlemAiReminder[] }>(['/api/v1/reminders?status=pending'])
+    return Array.isArray(data?.reminders) ? data.reminders : []
+  }
+
+  async createReminder(text: string, dueAt: string): Promise<AlemAiReminder> {
+    return this.requestJson<AlemAiReminder>(['/api/v1/reminders'], {
+      method: 'POST',
+      body: JSON.stringify({ text, due_at: dueAt }),
+    })
+  }
+
+  async markReminderDone(reminderId: string): Promise<void> {
+    await this.requestJson<unknown>([`/api/v1/reminders/${encodeURIComponent(reminderId)}`], {
+      method: 'PATCH',
+      body: JSON.stringify({ status: 'done' }),
+    })
+  }
+
+  async deleteReminder(reminderId: string): Promise<void> {
+    await this.request([`/api/v1/reminders/${encodeURIComponent(reminderId)}`], {
+      method: 'DELETE',
+    })
+  }
+
+  async pollDueReminders(): Promise<AlemAiReminder[]> {
+    const data = await this.requestJson<{ reminders?: AlemAiReminder[] }>(['/api/v1/reminders/due'])
+    return Array.isArray(data?.reminders) ? data.reminders : []
   }
 
   private async postMeetingForm<T>(

@@ -360,7 +360,7 @@ export default function WorkspaceLayout() {
           : location.pathname.startsWith('/alem-rag')
               ? 'alem-rag'
           : location.pathname.startsWith('/alemai')
-            ? 'alemai'
+            ? 'alem-rag'
             : location.pathname.startsWith('/drive')
               ? 'alemdrive'
               : location.pathname.startsWith('/notes')
