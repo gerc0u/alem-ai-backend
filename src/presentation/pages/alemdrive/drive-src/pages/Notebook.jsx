@@ -427,7 +427,7 @@ const Notebook = () => {
                                             onClick={() => handleSelectRecommended(tmpl)}
                                             className={`group relative flex flex-col justify-between h-48 p-5 rounded-[24px] border border-[#E2E8F0] shadow-sm hover:shadow-[0_12px_32px_rgba(15,23,42,0.06)] hover:border-slate-300 transition-all duration-300 cursor-pointer overflow-hidden ${tmpl.bg}`}
                                         >
-                                            <div className="absolute -right-8 -top-8 w-24 h-24 rounded-full bg-white/20 blur-xl group-hover:scale-110 transition-all" />
+                                            <div className="absolute -right-8 -top-8 w-24 h-24 rounded-full bg-white/20 blur-xl group-hover:scale-110 transition-all pointer-events-none" />
                                             <div className="flex items-start justify-between">
                                                 <div className={`flex items-center justify-center w-11 h-11 rounded-2xl shadow-sm border border-white/20 ${tmpl.iconBg}`}>
                                                     <IconComp className="w-5.5 h-5.5" />
@@ -482,7 +482,7 @@ const Notebook = () => {
                                                 className={`group relative flex flex-col justify-between h-48 p-5 rounded-[24px] border border-[#E2E8F0] shadow-sm hover:shadow-[0_12px_32px_rgba(15,23,42,0.06)] hover:border-slate-300 transition-all duration-300 cursor-pointer overflow-hidden ${theme.bg}`}
                                             >
                                                 {/* Floating pattern */}
-                                                <div className="absolute -right-8 -top-8 w-24 h-24 rounded-full bg-white/20 blur-xl group-hover:scale-110 transition-all" />
+                                                <div className="absolute -right-8 -top-8 w-24 h-24 rounded-full bg-white/20 blur-xl group-hover:scale-110 transition-all pointer-events-none" />
 
                                                 {/* Top row */}
                                                 <div className="flex items-start justify-between">
@@ -493,7 +493,9 @@ const Notebook = () => {
                                                     {/* Quick Delete option */}
                                                     <button
                                                         type="button"
+                                                        onMouseDown={(e) => e.stopPropagation()}
                                                         onClick={async (e) => {
+                                                            e.preventDefault();
                                                             e.stopPropagation();
                                                             if (window.confirm(`Вы действительно хотите удалить блокнот «${title}»?`)) {
                                                                 try {
@@ -501,13 +503,13 @@ const Notebook = () => {
                                                                     setChats((prev) => prev.filter((c) => (c.id || c.chat_id || c.uuid || c.chatId) !== id));
                                                                     if (selectedChatId === id) setSelectedChatId(null);
                                                                     addToast(`Блокнот «${title}» успешно удален`, 'success');
-                                                                } catch (err) {
+                                                                  } catch (err) {
                                                                     console.error('Failed to delete notebook chat', err);
                                                                     addToast('Не удалось удалить блокнот на сервере', 'error');
                                                                 }
                                                             }
                                                         }}
-                                                        className="opacity-0 group-hover:opacity-100 flex items-center justify-center w-8 h-8 rounded-xl bg-white/80 hover:bg-red-50 text-slate-400 hover:text-red-500 shadow-sm border border-[#EBEFF5] transition-all"
+                                                        className="relative z-10 opacity-0 group-hover:opacity-100 flex items-center justify-center w-8 h-8 rounded-xl bg-white/80 hover:bg-red-50 text-slate-400 hover:text-red-500 shadow-sm border border-[#EBEFF5] transition-all"
                                                         title="Удалить блокнот"
                                                     >
                                                         <Trash2 className="w-4 h-4" />
