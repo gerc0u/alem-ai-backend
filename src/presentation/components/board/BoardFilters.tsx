@@ -198,12 +198,13 @@ export default function BoardFilters({
               <span className="font-normal text-[#9CA3AF]">Сортировка:</span>
               <AppSelect
                 value={selectedSprintId}
-                options={[{ value: '', label: 'Этап' }, ...sprintOptions.map((s) => ({ value: s.id, label: s.name }))]}
+                options={[{ value: '', label: 'Спринт' }, ...sprintOptions.map((s) => ({ value: s.id, label: s.name }))]}
                 onChange={onSprintChange}
                 ariaLabel="Спринт"
+                className="min-w-[120px]"
                 buttonClassName="!h-8 !min-w-0 !rounded-full !border-0 !bg-transparent !px-1 !text-[13px] !font-normal !text-[#374151] hover:!text-[#111827]"
+                menuClassName="!w-[240px] min-w-[240px] max-w-[320px]"
               />
-              <MaterialSymbol name="expand_more" size={18} color="#90A4AE" />
             </div>
           ) : (
             <FilterSection label="Выбор спринта" active={Boolean(selectedSprintId)}>
