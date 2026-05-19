@@ -11,6 +11,7 @@ export interface ChatMessage {
     rationale?: string
     confidenceScore?: number
     confidenceLabel?: string
+    noLiveSources?: boolean
     sources?: Array<{
       title: string
       url: string

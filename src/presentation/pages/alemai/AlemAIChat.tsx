@@ -32,8 +32,10 @@ import './styles/alemai.css'
 const API_ERROR_MESSAGE = 'Не удалось получить ответ от сервера Alem AI. Попробуйте снова через несколько секунд.'
 const SELECTED_TOOL_STORAGE_KEY = 'alemai:selected-tool'
 const SELECTED_CONVERSATION_STORAGE_KEY = 'alemai:chat:selected-conversation'
+const SEARCH_MODE_STORAGE_KEY = 'alemai:chat:search-mode'
 
 type SelectedTool = 'chat' | 'meeting-ai' | 'tzai' | 'smart-agent'
+type SearchMode = 'auto' | 'kb' | 'web'
 
 interface ComposerAttachment {
   file: File
@@ -44,7 +46,57 @@ interface ComposerAttachment {
 const isSelectedTool = (value: string | null): value is SelectedTool =>
   value === 'chat' || value === 'meeting-ai' || value === 'tzai' || value === 'smart-agent'
 
-const formatAssistantText = (response: AskApiResponse): string => {
+const isSearchMode = (value: string | null): value is SearchMode =>
+  value === 'auto' || value === 'kb' || value === 'web'
+
+const hasNoLiveSources = (response: AskApiResponse): boolean => {
+  const haystack = [
+    response.answer,
+    response.rationale,
+    response.confidence?.reason,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase()
+
+  return haystack.includes('no live sources') || haystack.includes('веб-поиск не вернул документов')
+}
+
+const adaptQuestionForSearchMode = (question: string, mode: SearchMode): string => {
+  const trimmed = question.trim()
+  if (!trimmed) return trimmed
+
+  if (mode === 'kb') {
+    return `[Режим: база знаний]\nИспользуй внутреннюю базу знаний и не опирайся на веб-поиск, если это не абсолютно необходимо.\n\nВопрос: ${trimmed}`
+  }
+
+  if (mode === 'web') {
+    return `[Режим: веб-поиск]\nСделай упор на актуальные внешние источники и веб-поиск. Если живые источники не найдены, явно скажи об этом.\n\nВопрос: ${trimmed}`
+  }
+
+  return trimmed
+}
+
+const formatAssistantText = (response: AskApiResponse, requestedMode: SearchMode): string => {
+  if (hasNoLiveSources(response)) {
+    if (requestedMode === 'web') {
+      return [
+        'Веб-поиск не вернул актуальных источников по этому запросу.',
+        '',
+        'Попробуйте:',
+        '- уточнить запрос или добавить контекст',
+        '- указать должность, организацию или период',
+        '- повторить запрос позже',
+      ].join('\n')
+    }
+
+    return [
+      'Не удалось получить актуальные источники по этому запросу.',
+      '',
+      'Попробуйте переформулировать вопрос или уточнить детали.',
+    ].join('\n')
+  }
+
   if (!response.sources?.length) {
     return response.answer
   }
@@ -120,6 +172,10 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
   const [selectedTool, setSelectedTool] = useState<SelectedTool>(() => {
     const stored = window.localStorage.getItem(SELECTED_TOOL_STORAGE_KEY)
     return isSelectedTool(stored) ? stored : 'chat'
+  })
+  const [searchMode] = useState<SearchMode>(() => {
+    const stored = window.localStorage.getItem(SEARCH_MODE_STORAGE_KEY)
+    return isSearchMode(stored) ? stored : 'auto'
   })
 
   // Quick Action Buttons States
@@ -280,6 +336,10 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
   useEffect(() => {
     window.localStorage.setItem(SELECTED_TOOL_STORAGE_KEY, selectedTool)
   }, [selectedTool])
+
+  useEffect(() => {
+    window.localStorage.setItem(SEARCH_MODE_STORAGE_KEY, searchMode)
+  }, [searchMode])
 
   useEffect(() => {
     if (selectedConversationId) {
@@ -479,7 +539,7 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
       }
 
       const response = await askQuestion({
-        question: requestText,
+        question: adaptQuestionForSearchMode(requestText, searchMode),
         token,
         convId: selectedConversationId || null,
         conversationHistory,
@@ -514,13 +574,14 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
           id: Date.now() + 1,
           role: 'assistant',
           time: getCurrentRuTime(),
-          text: formatAssistantText(payload),
+          text: formatAssistantText(payload, searchMode),
           meta: {
             route: payload.route,
             learned: payload.learned,
             rationale: payload.rationale,
             confidenceScore: payload.confidence?.score,
             confidenceLabel: payload.confidence?.label,
+            noLiveSources: hasNoLiveSources(payload),
             sources: payload.sources?.map((source) => ({
               title: source.title,
               url: source.url,
@@ -600,7 +661,6 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
     if (selectedTool === 'tzai') return 'AlemAi.Tasks'
     return 'Помощник встреч'
   }, [selectedTool, customAssistantName])
-
   const renderInputComposer = (isCentered: boolean) => {
     return (
       <div className={`w-full ${isCentered ? 'max-w-2xl mx-auto' : 'max-w-3xl mx-auto'} transition-all z-10`}>
@@ -876,5 +936,3 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
     </div>
   )
 }
-
-

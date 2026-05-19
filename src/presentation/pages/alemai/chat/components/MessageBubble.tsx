@@ -11,6 +11,17 @@ interface MessageBubbleProps {
 export function MessageBubble({ msg }: MessageBubbleProps) {
   const [copied, setCopied] = useState(false)
   const isUser = msg.role === 'user'
+  const sourceCount = msg.meta?.sources?.length ?? 0
+
+  const routeLabel = (() => {
+    const route = (msg.meta?.route || '').trim().toLowerCase()
+    if (!route) return ''
+    if (route.includes('web')) return 'Веб'
+    if (route.includes('attach')) return 'Файл'
+    if (route.includes('adapt')) return 'Авто'
+    if (route.includes('ask')) return 'База'
+    return route
+  })()
 
   const handleCopy = () => {
     navigator.clipboard?.writeText(msg.text)
@@ -100,6 +111,25 @@ export function MessageBubble({ msg }: MessageBubbleProps) {
       <div className="flex-1 min-w-0">
         <div className="px-5 py-4 rounded-[24px] rounded-tl-[4px] bg-white/85 backdrop-blur-sm border border-slate-100/80 text-gray-800 shadow-[0_4px_24px_rgba(0,0,0,0.02)] max-w-[90%] sm:max-w-[85%]">
           <div className="[word-wrap:break-word]">{renderText(msg.text)}</div>
+          {(routeLabel || sourceCount > 0 || msg.meta?.noLiveSources) && (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {routeLabel && (
+                <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
+                  Маршрут: {routeLabel}
+                </span>
+              )}
+              {sourceCount > 0 && (
+                <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700">
+                  Источники: {sourceCount}
+                </span>
+              )}
+              {msg.meta?.noLiveSources && (
+                <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700">
+                  Веб-источники не найдены
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-1 sm:gap-2 mt-2 ml-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
