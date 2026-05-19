@@ -91,21 +91,13 @@ interface ChatConversationSummaryDto {
   last_message?: string | null
 }
 
-interface ChatConversationDetailDto {
-  conv_id?: string
-  id?: string
-  name?: string
-  title?: string
-  updated_at?: string | null
-  messages?: Array<{ role?: string; content?: string; created_at?: string }>
-  conversation_history?: Array<{ role?: string; content?: string; created_at?: string }>
-}
-
 const KANBAN_TASK_PATHS = (taskId: string): string[] => [
   `/api/v1/kanban/tasks/${encodeURIComponent(taskId)}`,
   `/auth/api/v1/kanban/tasks/${encodeURIComponent(taskId)}`,
 ]
 const ATTACHMENT_CHAT_PATH = '/v1/chat/attachments'
+const ADAPTIVE_CHAT_PATH = '/v1/chat/ask_adaptive'
+const CHATS_PATH = '/v1/chats'
 
 const normalizeConversationSummary = (input: ChatConversationSummaryDto) => ({
   conv_id: input.conv_id || input.id || '',
@@ -115,6 +107,62 @@ const normalizeConversationSummary = (input: ChatConversationSummaryDto) => ({
   preview: input.preview ?? null,
   last_message: input.last_message ?? null,
 })
+
+const toAskApiResponse = (
+  data: Partial<AskApiResponse> & Record<string, unknown>,
+  chatId: string,
+  baseHistory: Array<{ role: 'user' | 'assistant'; content: string }>,
+  question: string,
+): AskApiResponse => {
+  const answer = typeof data.answer === 'string' ? data.answer : ''
+  const rawConfidence =
+    data.confidence && typeof data.confidence === 'object'
+      ? (data.confidence as unknown as {
+          score?: unknown
+          label?: unknown
+          reason?: unknown
+          heuristic?: unknown
+        })
+      : null
+  const route =
+    typeof data.route === 'string' && data.route.trim()
+      ? data.route
+      : data.search_backend === 'searxng'
+        ? 'web'
+        : 'ask_adaptive'
+  const sources = Array.isArray(data.sources) ? data.sources : []
+  const kbHits = Array.isArray(data.kb_hits) ? data.kb_hits : []
+  const conversationHistory = [
+    ...baseHistory,
+    { role: 'user' as const, content: question },
+    { role: 'assistant' as const, content: answer },
+  ]
+
+  return {
+    answer,
+    route,
+    learned: Boolean(data.learned),
+    rationale: typeof data.rationale === 'string' ? data.rationale : '',
+    confidence: rawConfidence
+      ? {
+          score: Number(rawConfidence.score ?? 0) || 0,
+          label: String(rawConfidence.label ?? ''),
+          reason: String(rawConfidence.reason ?? ''),
+          heuristic: Boolean(rawConfidence.heuristic),
+        }
+      : {
+          score: 0,
+          label: '',
+          reason: '',
+          heuristic: true,
+        },
+    sources,
+    kb_hits: kbHits,
+    conversation_history: conversationHistory,
+    conv_id: chatId,
+    session_id: typeof data.session_id === 'string' ? data.session_id : chatId,
+  }
+}
 
 export class HttpAlemAiRepository {
   private readonly sessionStore: AuthSessionStore
@@ -139,19 +187,29 @@ export class HttpAlemAiRepository {
   }
 
   async askQuestion(payload: AskRequest): Promise<AskQuestionResult> {
-    const data = await this.requestJson<AskApiResponse>(['/api/ask'], {
+    const chatId = payload.conv_id?.trim() || (await this.createChatConversation('Новый чат')).conv_id
+    const question = payload.question.trim()
+    const baseHistory = Array.isArray(payload.conversation_history) ? payload.conversation_history : []
+    const data = await this.requestJson<Partial<AskApiResponse> & Record<string, unknown>>([ADAPTIVE_CHAT_PATH], {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        question,
+        chat_id: chatId,
+        top_k: 20,
+        temperature: 0.15,
+        learn: true,
+        web_cache_project: null,
+        include_web_cache_in_rag: true,
+        fast: true,
+      }),
     })
-
-    const conversationHistory = Array.isArray(data.conversation_history) ? data.conversation_history : []
-    const convId = (data.conv_id || data.session_id || '').trim()
+    const fullResponse = toAskApiResponse(data || {}, chatId, baseHistory, question)
 
     return {
-      answer: data.answer,
-      convId,
-      conversationHistory,
-      fullResponse: data,
+      answer: fullResponse.answer,
+      convId: chatId,
+      conversationHistory: fullResponse.conversation_history,
+      fullResponse,
     }
   }
 
@@ -159,10 +217,8 @@ export class HttpAlemAiRepository {
     const form = new FormData()
     form.append('question', params.question)
 
-    const chatId = params.chatId?.trim()
-    if (chatId) {
-      form.append('chat_id', chatId)
-    }
+    const chatId = params.chatId?.trim() || (await this.createChatConversation('Новый чат')).conv_id
+    form.append('chat_id', chatId)
 
     if (params.file) {
       form.append('file', params.file)
@@ -198,12 +254,13 @@ export class HttpAlemAiRepository {
       sources: [],
       kb_hits: [],
       conversation_history: nextHistory,
-      conv_id: chatId || undefined,
+      conv_id: chatId,
+      session_id: chatId,
     }
 
     return {
       answer: fullResponse.answer,
-      convId: chatId || '',
+      convId: chatId,
       conversationHistory: nextHistory,
       fullResponse,
     }
@@ -219,9 +276,9 @@ export class HttpAlemAiRepository {
       last_message: string | null
     }>
   > {
-    const data = await this.requestJson<unknown>(['/api/ask/conversations'])
-    if (!Array.isArray(data)) return []
-    return data
+    const data = await this.requestJson<{ chats?: unknown[] }>([CHATS_PATH])
+    const items = Array.isArray(data?.chats) ? data.chats : []
+    return items
       .map((item) => normalizeConversationSummary((item as ChatConversationSummaryDto) || {}))
       .filter((item) => !!item.conv_id)
   }
@@ -234,9 +291,9 @@ export class HttpAlemAiRepository {
     preview: string | null
     last_message: string | null
   }> {
-    const data = await this.requestJson<ChatConversationSummaryDto>(['/api/ask/conversations'], {
+    const data = await this.requestJson<ChatConversationSummaryDto>([CHATS_PATH], {
       method: 'POST',
-      body: JSON.stringify({ name }),
+      body: JSON.stringify({ title: name || 'Новый чат' }),
     })
 
     return normalizeConversationSummary(data || {})
@@ -248,15 +305,15 @@ export class HttpAlemAiRepository {
     updated_at: string | null
     messages: Array<{ role: 'user' | 'assistant'; content: string; created_at?: string }>
   }> {
-    const data = await this.requestJson<ChatConversationDetailDto>([
-      `/api/ask/conversations/${encodeURIComponent(convId)}`,
+    const data = await this.requestJson<{
+      name?: string
+      title?: string
+      messages?: Array<{ role?: string; content?: string; created_at?: string }>
+    }>([
+      `${CHATS_PATH}/${encodeURIComponent(convId)}/messages`,
     ])
 
-    const messagesSource = Array.isArray(data?.messages)
-      ? data.messages
-      : Array.isArray(data?.conversation_history)
-        ? data.conversation_history
-        : []
+    const messagesSource = Array.isArray(data?.messages) ? data.messages : []
 
     const messages = messagesSource
       .map((item) => ({
@@ -267,9 +324,9 @@ export class HttpAlemAiRepository {
       .filter((item) => !!item.content)
 
     return {
-      conv_id: data?.conv_id || data?.id || convId,
+      conv_id: convId,
       name: data?.name || data?.title || 'Новый чат',
-      updated_at: data?.updated_at ?? null,
+      updated_at: null,
       messages,
     }
   }

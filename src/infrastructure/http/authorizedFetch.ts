@@ -181,7 +181,8 @@ export const authorizedFetch = async (
         path.startsWith('/api/ask') ||
         path.startsWith('/api/v1/profile') ||
         path.startsWith('/api/v1/reminders') ||
-        path.startsWith('/v1/chat/')
+        path.startsWith('/v1/chat/') ||
+        path.startsWith('/v1/chats')
       if (!isAlemAiPath) {
         dispatchAuthSessionExpired({ reason: 'unauthorized' })
       }

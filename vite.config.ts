@@ -19,6 +19,16 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, ''),
       },
+      '/v1/chat': {
+        target: 'https://Alem-workspace.gov.kz',
+        changeOrigin: true,
+        secure: false,
+      },
+      '/v1/chats': {
+        target: 'https://Alem-workspace.gov.kz',
+        changeOrigin: true,
+        secure: false,
+      },
       // SuperApp main backend
       '/api': {
         target: 'https://Alem-workspace.gov.kz',
