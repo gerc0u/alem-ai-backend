@@ -1195,6 +1195,26 @@
     }
     .chat-search-toggle:hover { background: #ffffff; border-color: #b8d2ee; }
     .chat-search-toggle svg { width: 17px; height: 17px; }
+    .chat-head-tools {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      margin-left: auto;
+    }
+    .chat-mode-badge {
+      display: inline-flex;
+      align-items: center;
+      height: 32px;
+      padding: 0 0.72rem;
+      border-radius: 999px;
+      border: 1px solid rgba(184, 210, 238, 0.94);
+      background: rgba(255,255,255,0.9);
+      color: #28527b;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+    }
     .chat-searchbar {
       display: flex;
       align-items: center;
@@ -1246,6 +1266,61 @@
     }
     .msg.chat-search-active .bubble {
       box-shadow: 0 0 0 2px rgba(13, 148, 136, 0.55);
+    }
+    .chat-mode-switch {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.72rem 1.1rem 0.82rem;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(248, 251, 255, 0.9) 0%, rgba(245, 249, 255, 0.82) 100%);
+    }
+    .chat-mode-pills {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.22rem;
+      border-radius: 999px;
+      border: 1px solid rgba(191, 210, 233, 0.68);
+      background: rgba(255,255,255,0.86);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.8);
+      flex-shrink: 0;
+    }
+    .chat-mode-pill {
+      border: none;
+      background: transparent;
+      color: #6b7f99;
+      height: 32px;
+      padding: 0 0.9rem;
+      border-radius: 999px;
+      font: inherit;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .chat-mode-pill:hover {
+      color: #1f3b5f;
+      background: rgba(226, 236, 248, 0.76);
+    }
+    .chat-mode-pill.active {
+      color: #0f3558;
+      background: linear-gradient(135deg, rgba(39, 212, 255, 0.22) 0%, rgba(37, 99, 235, 0.18) 100%);
+      box-shadow: 0 8px 18px rgba(37, 99, 235, 0.14);
+    }
+    .chat-mode-copy {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.12rem;
+    }
+    .chat-mode-copy strong {
+      font-size: 0.76rem;
+      color: #183a61;
+    }
+    .chat-mode-copy span {
+      font-size: 0.72rem;
+      color: var(--text-muted);
     }
 
     .messages {
@@ -1695,6 +1770,24 @@
       .sidebar-backdrop.show { display: block; }
       .main-body { padding: 0.65rem 0.65rem 0.85rem; padding-left: 3.5rem; }
       .chat-card { border-radius: 16px; }
+      .chat-mode-switch {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .chat-mode-pills {
+        width: 100%;
+        justify-content: stretch;
+      }
+      .chat-mode-pill {
+        flex: 1;
+        min-width: 0;
+      }
+      .chat-head-tools {
+        gap: 0.4rem;
+      }
+      .chat-mode-badge {
+        padding: 0 0.58rem;
+      }
     }
   </style>
 </head>
@@ -1916,18 +2009,32 @@
                 <span id="chatAssistantSubtitle">Я готов помогать тебе всегда.</span>
               </div>
             </div>
-            <button type="button" class="chat-search-toggle" id="openChatSearchBtn" title="Поиск по сообщениям" aria-label="Поиск по сообщениям">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                <circle cx="11" cy="11" r="7"></circle>
-                <path d="M20 20L16.65 16.65"></path>
-              </svg>
-            </button>
+            <div class="chat-head-tools">
+              <div class="chat-mode-badge" id="chatModeBadge">Авто</div>
+              <button type="button" class="chat-search-toggle" id="openChatSearchBtn" title="Поиск по сообщениям" aria-label="Поиск по сообщениям">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <circle cx="11" cy="11" r="7"></circle>
+                  <path d="M20 20L16.65 16.65"></path>
+                </svg>
+              </button>
+            </div>
           </header>
           <div class="chat-searchbar" id="chatSearchBar" hidden>
             <input type="text" id="chatMessageSearch" placeholder="Поиск по сообщениям в этом чате" />
             <button type="button" class="chat-search-nav" id="chatSearchPrev" title="Назад">↑</button>
             <button type="button" class="chat-search-nav" id="chatSearchNext" title="Вперёд">↓</button>
             <span class="chat-search-meta" id="chatSearchMeta">0/0</span>
+          </div>
+          <div class="chat-mode-switch" id="chatModeSwitch">
+            <div class="chat-mode-pills" role="tablist" aria-label="Режим поиска">
+              <button type="button" class="chat-mode-pill" data-mode="ask_adaptive">Авто</button>
+              <button type="button" class="chat-mode-pill" data-mode="ask">База</button>
+              <button type="button" class="chat-mode-pill" data-mode="ask_web">Веб</button>
+            </div>
+            <div class="chat-mode-copy">
+              <strong id="chatModeTitle">Автопоиск</strong>
+              <span id="chatModeDescription">Ассистент сам выбирает, когда использовать базу и когда подключать веб-поиск.</span>
+            </div>
           </div>
           <div class="messages" id="messages">
             <div class="empty-hint" id="emptyHint">
@@ -1993,6 +2100,10 @@
       const appRoot = document.querySelector(".app");
       const composerWrapEl = document.querySelector(".composer-wrap");
       const mode = $("mode");
+      const chatModeBadge = $("chatModeBadge");
+      const chatModeTitle = $("chatModeTitle");
+      const chatModeDescription = $("chatModeDescription");
+      const chatModeButtons = Array.from(document.querySelectorAll(".chat-mode-pill"));
       const chatSearchBar = $("chatSearchBar");
       const openChatSearchBtn = $("openChatSearchBtn");
       const sidebar = $("sidebar");
@@ -2079,7 +2190,47 @@
         return "guest:" + sessionId();
       }
 
-      function syncMode() {}
+      function normalizeMode(value) {
+        return value === "ask" || value === "ask_web" || value === "ask_adaptive" ? value : "ask_adaptive";
+      }
+
+      function modeMeta(value) {
+        const normalized = normalizeMode(value);
+        if (normalized === "ask") {
+          return {
+            badge: "База",
+            title: "Поиск по базе",
+            description: "Ответ строится по внутренней базе знаний без веб-сниппетов.",
+          };
+        }
+        if (normalized === "ask_web") {
+          return {
+            badge: "Веб",
+            title: "Веб-поиск",
+            description: "Ответ строится через веб-поиск и сниппеты, когда нужны актуальные внешние данные.",
+          };
+        }
+        return {
+          badge: "Авто",
+          title: "Автопоиск",
+          description: "Ассистент сам выбирает, когда использовать базу и когда подключать веб-поиск.",
+        };
+      }
+
+      function syncMode() {
+        const normalized = normalizeMode(mode.value);
+        const meta = modeMeta(normalized);
+        if (mode.value !== normalized) mode.value = normalized;
+        sessionStorage.setItem("rag_chat_mode", normalized);
+        if (chatModeBadge) chatModeBadge.textContent = meta.badge;
+        if (chatModeTitle) chatModeTitle.textContent = meta.title;
+        if (chatModeDescription) chatModeDescription.textContent = meta.description;
+        chatModeButtons.forEach((btn) => {
+          const active = btn.dataset.mode === normalized;
+          btn.classList.toggle("active", active);
+          btn.setAttribute("aria-pressed", active ? "true" : "false");
+        });
+      }
       function toggleChatSearchBar(force) {
         const open = typeof force === "boolean" ? force : Boolean(chatSearchBar.hidden);
         chatSearchBar.hidden = !open;
@@ -2090,7 +2241,17 @@
           refreshMessageSearch();
         }
       }
+      const rememberedMode = sessionStorage.getItem("rag_chat_mode");
+      if (rememberedMode) mode.value = normalizeMode(rememberedMode);
       mode.addEventListener("change", syncMode);
+      chatModeButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const nextMode = normalizeMode(btn.dataset.mode || "");
+          if (mode.value === nextMode) return;
+          mode.value = nextMode;
+          syncMode();
+        });
+      });
       syncMode();
       restoreAuthUi();
       loadProfile().catch(() => {});
