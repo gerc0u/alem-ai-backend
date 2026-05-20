@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+﻿import { useEffect, useMemo, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import type {
   CreateUserReviewInput,
@@ -18,6 +18,7 @@ import { MESSENGER_VIDEO_CALLS_ENABLED } from './featureFlags'
 interface UserProfileModalProps {
   isOpen: boolean
   user: UserDirectoryUserDetails | null
+  currentUserId: number | null
   isOnline: boolean
   isLoading: boolean
   error: string
@@ -27,7 +28,7 @@ interface UserProfileModalProps {
   onOpenUserProfile: (userId: number) => void
   onSubmitReview: (input: CreateUserReviewInput) => Promise<void>
   onCall?: () => void
-  /** Если есть личный чат с пользователем — показать переключатель push (mute API). */
+  /** Р•СЃР»Рё РµСЃС‚СЊ Р»РёС‡РЅС‹Р№ С‡Р°С‚ СЃ РїРѕР»СЊР·РѕРІР°С‚РµР»РµРј вЂ” РїРѕРєР°Р·Р°С‚СЊ РїРµСЂРµРєР»СЋС‡Р°С‚РµР»СЊ push (mute API). */
   personalChatMute?: { isMuted: boolean; busy: boolean; onToggle: () => void } | null
 }
 
@@ -57,8 +58,8 @@ const REVIEW_CRITERIA: ReviewCriterion[] = [
   {
     key: 'dataFluency',
     statKey: 'avgDataFluency',
-    label: 'Работа с данными',
-    description: 'Насколько уверенно человек анализирует и использует данные в работе.',
+    label: 'Р Р°Р±РѕС‚Р° СЃ РґР°РЅРЅС‹РјРё',
+    description: 'РќР°СЃРєРѕР»СЊРєРѕ СѓРІРµСЂРµРЅРЅРѕ С‡РµР»РѕРІРµРє Р°РЅР°Р»РёР·РёСЂСѓРµС‚ Рё РёСЃРїРѕР»СЊР·СѓРµС‚ РґР°РЅРЅС‹Рµ РІ СЂР°Р±РѕС‚Рµ.',
     icon: 'analytics',
     accent: '#0F766E',
     tint: '#ECFDF5',
@@ -66,8 +67,8 @@ const REVIEW_CRITERIA: ReviewCriterion[] = [
   {
     key: 'projectManagement',
     statKey: 'avgProjectManagement',
-    label: 'Управление проектами',
-    description: 'Организация задач, сроков, приоритетов и доведение работы до результата.',
+    label: 'РЈРїСЂР°РІР»РµРЅРёРµ РїСЂРѕРµРєС‚Р°РјРё',
+    description: 'РћСЂРіР°РЅРёР·Р°С†РёСЏ Р·Р°РґР°С‡, СЃСЂРѕРєРѕРІ, РїСЂРёРѕСЂРёС‚РµС‚РѕРІ Рё РґРѕРІРµРґРµРЅРёРµ СЂР°Р±РѕС‚С‹ РґРѕ СЂРµР·СѓР»СЊС‚Р°С‚Р°.',
     icon: 'leaderboard',
     accent: '#2563EB',
     tint: '#EFF6FF',
@@ -75,8 +76,8 @@ const REVIEW_CRITERIA: ReviewCriterion[] = [
   {
     key: 'digitalProficiency',
     statKey: 'avgDigitalProficiency',
-    label: 'Цифровая грамотность',
-    description: 'Умение быстро работать с цифровыми инструментами и сервисами.',
+    label: 'Р¦РёС„СЂРѕРІР°СЏ РіСЂР°РјРѕС‚РЅРѕСЃС‚СЊ',
+    description: 'РЈРјРµРЅРёРµ Р±С‹СЃС‚СЂРѕ СЂР°Р±РѕС‚Р°С‚СЊ СЃ С†РёС„СЂРѕРІС‹РјРё РёРЅСЃС‚СЂСѓРјРµРЅС‚Р°РјРё Рё СЃРµСЂРІРёСЃР°РјРё.',
     icon: 'videocam',
     accent: '#7C3AED',
     tint: '#F5F3FF',
@@ -84,8 +85,8 @@ const REVIEW_CRITERIA: ReviewCriterion[] = [
   {
     key: 'crisisCommunication',
     statKey: 'avgCrisisCommunication',
-    label: 'Коммуникация в сложных ситуациях',
-    description: 'Спокойствие, ясность и конструктивность в напряженных рабочих моментах.',
+    label: 'РљРѕРјРјСѓРЅРёРєР°С†РёСЏ РІ СЃР»РѕР¶РЅС‹С… СЃРёС‚СѓР°С†РёСЏС…',
+    description: 'РЎРїРѕРєРѕР№СЃС‚РІРёРµ, СЏСЃРЅРѕСЃС‚СЊ Рё РєРѕРЅСЃС‚СЂСѓРєС‚РёРІРЅРѕСЃС‚СЊ РІ РЅР°РїСЂСЏР¶РµРЅРЅС‹С… СЂР°Р±РѕС‡РёС… РјРѕРјРµРЅС‚Р°С….',
     icon: 'warning',
     accent: '#C2410C',
     tint: '#FFF7ED',
@@ -93,8 +94,8 @@ const REVIEW_CRITERIA: ReviewCriterion[] = [
   {
     key: 'serviceDesignThinking',
     statKey: 'avgServiceDesignThinking',
-    label: 'Сервисное мышление',
-    description: 'Ориентация на пользу для команды, клиентов и внутренних процессов.',
+    label: 'РЎРµСЂРІРёСЃРЅРѕРµ РјС‹С€Р»РµРЅРёРµ',
+    description: 'РћСЂРёРµРЅС‚Р°С†РёСЏ РЅР° РїРѕР»СЊР·Сѓ РґР»СЏ РєРѕРјР°РЅРґС‹, РєР»РёРµРЅС‚РѕРІ Рё РІРЅСѓС‚СЂРµРЅРЅРёС… РїСЂРѕС†РµСЃСЃРѕРІ.',
     icon: 'emoji_events',
     accent: '#B45309',
     tint: '#FFFBEB',
@@ -102,12 +103,12 @@ const REVIEW_CRITERIA: ReviewCriterion[] = [
 ]
 
 const REVIEW_LEVEL_LABELS: Record<number, string> = {
-  0: 'Не выбрано',
-  1: 'Нужно усиление',
-  2: 'Базовый уровень',
-  3: 'Уверенно',
-  4: 'Сильно',
-  5: 'Отлично',
+  0: 'РќРµ РІС‹Р±СЂР°РЅРѕ',
+  1: 'РќСѓР¶РЅРѕ СѓСЃРёР»РµРЅРёРµ',
+  2: 'Р‘Р°Р·РѕРІС‹Р№ СѓСЂРѕРІРµРЅСЊ',
+  3: 'РЈРІРµСЂРµРЅРЅРѕ',
+  4: 'РЎРёР»СЊРЅРѕ',
+  5: 'РћС‚Р»РёС‡РЅРѕ',
 }
 
 const noticeStyles: Record<ReviewNoticeTone, { background: string; border: string; text: string }> = {
@@ -154,19 +155,19 @@ const formatDateTime = (value: string | null | undefined): string => {
 const formatReviewPeriod = (value: string): string => {
   switch (value) {
     case 'current_month':
-      return 'текущий месяц'
+      return 'С‚РµРєСѓС‰РёР№ РјРµСЃСЏС†'
     case 'previous_month':
-      return 'прошлый месяц'
+      return 'РїСЂРѕС€Р»С‹Р№ РјРµСЃСЏС†'
     case 'current_quarter':
-      return 'текущий квартал'
+      return 'С‚РµРєСѓС‰РёР№ РєРІР°СЂС‚Р°Р»'
     case 'current_year':
-      return 'текущий год'
+      return 'С‚РµРєСѓС‰РёР№ РіРѕРґ'
     default:
-      return value ? value.replace(/_/g, ' ') : 'период не указан'
+      return value ? value.replace(/_/g, ' ') : 'РїРµСЂРёРѕРґ РЅРµ СѓРєР°Р·Р°РЅ'
   }
 }
 
-const formatPresenceLabel = (isOnline: boolean): string => (isOnline ? 'В сети' : 'Не в сети')
+const formatPresenceLabel = (isOnline: boolean): string => (isOnline ? 'Р’ СЃРµС‚Рё' : 'РќРµ РІ СЃРµС‚Рё')
 
 const profileMonthYearFormatter = new Intl.DateTimeFormat('ru-RU', {
   month: 'short',
@@ -181,7 +182,7 @@ const formatProfileDateRange = (startDate: string, endDate: string | null | unde
 
   const startLabel = profileMonthYearFormatter.format(start)
   if (!endDate) {
-    return `${startLabel} - настоящее время`
+    return `${startLabel} - РЅР°СЃС‚РѕСЏС‰РµРµ РІСЂРµРјСЏ`
   }
 
   const end = new Date(endDate)
@@ -198,7 +199,7 @@ const formatProfileIssueDate = (value: string): string => {
     return ''
   }
 
-  return `Выдан ${profileMonthYearFormatter.format(date)}`
+  return `Р’С‹РґР°РЅ ${profileMonthYearFormatter.format(date)}`
 }
 
 const isProfileAttachmentImage = (contentType: string | null | undefined): boolean =>
@@ -462,10 +463,10 @@ function LicensePreviewCard({ item }: { item: UserDirectoryLicenseCertificationI
 
             <div style={{ minWidth: 0, flex: 1 }}>
               <div style={{ fontSize: 13, fontWeight: 800, color: C.ink, lineHeight: 1.35 }}>
-                {item.attachmentFileName ?? 'Файл подтверждения'}
+                {item.attachmentFileName ?? 'Р¤Р°Р№Р» РїРѕРґС‚РІРµСЂР¶РґРµРЅРёСЏ'}
               </div>
               <div style={{ marginTop: 4, fontSize: 12, color: C.inkMuted, lineHeight: 1.45 }}>
-                {item.attachmentContentType ?? 'Документ доступен для просмотра'}
+                {item.attachmentContentType ?? 'Р”РѕРєСѓРјРµРЅС‚ РґРѕСЃС‚СѓРїРµРЅ РґР»СЏ РїСЂРѕСЃРјРѕС‚СЂР°'}
               </div>
             </div>
 
@@ -490,7 +491,7 @@ function LicensePreviewCard({ item }: { item: UserDirectoryLicenseCertificationI
                 }}
               >
                 <MS name="open_in_new" size={16} color={C.blue} />
-                Открыть
+                РћС‚РєСЂС‹С‚СЊ
               </a>
             ) : null}
           </div>
@@ -670,7 +671,7 @@ function ReviewScoreRow({
                   padding: 0,
                 }}
                 aria-label={`${criterion.label}: ${score}`}
-                title={`${score} из 5`}
+                title={`${score} РёР· 5`}
               >
                 <span
                   style={{
@@ -679,7 +680,7 @@ function ReviewScoreRow({
                     color: active ? criterion.accent : '#C7D2E4',
                   }}
                 >
-                  ★
+                  в…
                 </span>
               </button>
             )
@@ -701,7 +702,7 @@ function ReviewScoreRow({
             fontWeight: 800,
           }}
         >
-          {REVIEW_LEVEL_LABELS[previewValue] ?? 'Не выбрано'}
+          {REVIEW_LEVEL_LABELS[previewValue] ?? 'РќРµ РІС‹Р±СЂР°РЅРѕ'}
         </div>
       </div>
     </div>
@@ -716,7 +717,7 @@ function ReviewStatCard({
   stats: UserDirectoryReviewStats | null | undefined
 }) {
   const value = getMetricValue(stats, criterion.statKey)
-  const displayValue = value === null ? '—' : value.toFixed(1)
+  const displayValue = value === null ? 'вЂ”' : value.toFixed(1)
 
   return (
     <div
@@ -768,6 +769,7 @@ const sheetButtonStyle: CSSProperties = {
 export default function UserProfileModal({
   isOpen,
   user,
+  currentUserId,
   isOnline,
   isLoading,
   error,
@@ -804,14 +806,15 @@ export default function UserProfileModal({
     setIsAvatarZoomed(false)
   }, [isOpen, user?.id])
 
-  const title = user?.fullName || user?.username || (user ? `User ${user.id}` : 'Профиль')
+  const title = user?.fullName || user?.username || (user ? `User ${user.id}` : 'РџСЂРѕС„РёР»СЊ')
   const username = user?.username ? `@${user.username}` : '@username'
   const bossId = user?.bossId ?? null
   const isVirtualProfile = Boolean(user && user.id <= 0)
+  const isOwnProfile = Boolean(user && currentUserId !== null && user.id === currentUserId)
   const canReviewProfile = Boolean(user && user.id > 0 && !user.isSupport)
   const reviewSummary = user?.reviewStats
-    ? `${user.reviewStats.reviewCount} отзывов за ${formatReviewPeriod(user.reviewStats.period)}`
-    : 'Пока нет агрегированной статистики по отзывам'
+    ? `${user.reviewStats.reviewCount} РѕС‚Р·С‹РІРѕРІ Р·Р° ${formatReviewPeriod(user.reviewStats.period)}`
+    : 'РџРѕРєР° РЅРµС‚ Р°РіСЂРµРіРёСЂРѕРІР°РЅРЅРѕР№ СЃС‚Р°С‚РёСЃС‚РёРєРё РїРѕ РѕС‚Р·С‹РІР°Рј'
   const overallReviewScore = useMemo(() => getOverallReviewScore(user?.reviewStats), [user?.reviewStats])
   const completedReviewCriteriaCount = useMemo(
     () => REVIEW_CRITERIA.filter((criterion) => reviewDraft[criterion.key] > 0).length,
@@ -846,7 +849,7 @@ export default function UserProfileModal({
     }
 
     if (completedReviewCriteriaCount < REVIEW_CRITERIA.length) {
-      setReviewError('Пожалуйста, оцените пользователя по всем пяти критериям.')
+      setReviewError('РџРѕР¶Р°Р»СѓР№СЃС‚Р°, РѕС†РµРЅРёС‚Рµ РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ РїРѕ РІСЃРµРј РїСЏС‚Рё РєСЂРёС‚РµСЂРёСЏРј.')
       return
     }
 
@@ -862,10 +865,10 @@ export default function UserProfileModal({
       setIsReviewSheetOpen(false)
       setReviewNotice({
         tone: 'success',
-        message: 'Отзыв отправлен. Статистика пользователя обновлена.',
+        message: 'РћС‚Р·С‹РІ РѕС‚РїСЂР°РІР»РµРЅ. РЎС‚Р°С‚РёСЃС‚РёРєР° РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ РѕР±РЅРѕРІР»РµРЅР°.',
       })
     } catch (submitError) {
-      setReviewError(getErrorMessage(submitError, 'Не удалось отправить отзыв. Попробуйте еще раз.'))
+      setReviewError(getErrorMessage(submitError, 'РќРµ СѓРґР°Р»РѕСЃСЊ РѕС‚РїСЂР°РІРёС‚СЊ РѕС‚Р·С‹РІ. РџРѕРїСЂРѕР±СѓР№С‚Рµ РµС‰Рµ СЂР°Р·.'))
     } finally {
       setIsSubmittingReview(false)
     }
@@ -928,7 +931,7 @@ export default function UserProfileModal({
             >
               <MS name="chevron_left" size={20} color={C.ink} />
             </button>
-            <div style={{ textAlign: 'center', fontSize: 16, fontWeight: 900, color: C.ink }}>Профиль</div>
+            <div style={{ textAlign: 'center', fontSize: 16, fontWeight: 900, color: C.ink }}>РџСЂРѕС„РёР»СЊ</div>
             <div />
           </div>
 
@@ -961,7 +964,7 @@ export default function UserProfileModal({
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: C.red }}>
                     <MS name="error" size={18} color={C.red} />
-                    <span style={{ fontSize: 15, fontWeight: 900 }}>Не удалось загрузить профиль</span>
+                    <span style={{ fontSize: 15, fontWeight: 900 }}>РќРµ СѓРґР°Р»РѕСЃСЊ Р·Р°РіСЂСѓР·РёС‚СЊ РїСЂРѕС„РёР»СЊ</span>
                   </div>
                   <div style={{ fontSize: 13, color: '#9A4545' }}>{error}</div>
                   <div style={{ display: 'flex', gap: 10 }}>
@@ -980,7 +983,7 @@ export default function UserProfileModal({
                         cursor: 'pointer',
                       }}
                     >
-                      Повторить
+                      РџРѕРІС‚РѕСЂРёС‚СЊ
                     </button>
                   </div>
                 </div>
@@ -1014,7 +1017,7 @@ export default function UserProfileModal({
                     onMouseLeave={(e) => {
                       e.currentTarget.style.transform = 'scale(1)'
                     }}
-                    title="Нажмите, чтобы увеличить аватарку"
+                    title="РќР°Р¶РјРёС‚Рµ, С‡С‚РѕР±С‹ СѓРІРµР»РёС‡РёС‚СЊ Р°РІР°С‚Р°СЂРєСѓ"
                   >
                     <MessengerAvatar
                       initials={getInitials(title)}
@@ -1027,7 +1030,7 @@ export default function UserProfileModal({
 
                   <div style={{ textAlign: 'center' }}>
                     <div style={{ fontSize: 20, fontWeight: 900, color: C.ink }}>{title}</div>
-                    <div style={{ fontSize: 14, color: C.inkMuted, marginTop: 6 }}>{username}</div>
+                    {isOwnProfile ? <div style={{ fontSize: 14, color: C.inkMuted, marginTop: 6 }}>{username}</div> : null}
                   </div>
 
                   <div
@@ -1066,86 +1069,92 @@ export default function UserProfileModal({
                       maxWidth: 340,
                     }}
                   >
-                    <ActionCard icon="forum" label="Чат" onClick={onOpenChat} />
+                    <ActionCard icon="forum" label="Р§Р°С‚" onClick={onOpenChat} />
                     {MESSENGER_VIDEO_CALLS_ENABLED ? (
-                      <ActionCard icon="videocam" label="Видеозвонок" onClick={onCall} interactive={Boolean(onCall) && !isVirtualProfile} />
+                      <ActionCard icon="videocam" label="Р’РёРґРµРѕР·РІРѕРЅРѕРє" onClick={onCall} interactive={Boolean(onCall) && !isVirtualProfile} />
                     ) : (
-                      <ActionCard icon="videocam" label="Видеозвонок" interactive={false} />
+                      <ActionCard icon="videocam" label="Р’РёРґРµРѕР·РІРѕРЅРѕРє" interactive={false} />
                     )}
                   </div>
                 </div>
 
-                <div style={{ padding: '14px 18px 8px', fontSize: 12, fontWeight: 900, letterSpacing: '0.08em', color: C.inkMuted }}>
-                  ИНФОРМАЦИЯ
+                <div style={{ display: isOwnProfile ? undefined : 'none', padding: '14px 18px 8px', fontSize: 12, fontWeight: 900, letterSpacing: '0.08em', color: C.inkMuted }}>
+                  РРќР¤РћР РњРђР¦РРЇ
                 </div>
 
                 <div
                   style={{
+                    display: isOwnProfile ? undefined : 'none',
                     background: '#FFFFFF',
                     borderTop: `1px solid ${C.borderLight}`,
                     borderBottom: `1px solid ${C.borderLight}`,
                   }}
                 >
                   <InfoRow label="Email" value={user.email || '-'} />
+                  {isOwnProfile ? (
+                    <>
+                      <div style={{ height: 1, background: C.borderLight, margin: '0 18px' }} />
+                      <InfoRow label="РРРќ" value={isVirtualProfile ? 'РќРµ РїСЂРёРјРµРЅСЏРµС‚СЃСЏ' : user.iin || '-'} />
+                    </>
+                  ) : null}
                   <div style={{ height: 1, background: C.borderLight, margin: '0 18px' }} />
-                  <InfoRow label="ИИН" value={isVirtualProfile ? 'Не применяется' : user.iin || '-'} />
-                  <div style={{ height: 1, background: C.borderLight, margin: '0 18px' }} />
-                  <InfoRow label="Гос. орган" value={user.stateBodyName || 'Не указано'} />
+                  <InfoRow label="Р“РѕСЃ. РѕСЂРіР°РЅ" value={user.stateBodyName || 'РќРµ СѓРєР°Р·Р°РЅРѕ'} />
                   <div style={{ height: 1, background: C.borderLight, margin: '0 18px' }} />
                   <InfoRow
-                    label={isVirtualProfile ? 'Описание' : 'Руководитель'}
-                    value={isVirtualProfile ? 'Виртуальный ассистент Alem Workspace' : user.bossName || 'Не указано'}
+                    label={isVirtualProfile ? 'РћРїРёСЃР°РЅРёРµ' : 'Р СѓРєРѕРІРѕРґРёС‚РµР»СЊ'}
+                    value={isVirtualProfile ? 'Р’РёСЂС‚СѓР°Р»СЊРЅС‹Р№ Р°СЃСЃРёСЃС‚РµРЅС‚ Alem Workspace' : user.bossName || 'РќРµ СѓРєР°Р·Р°РЅРѕ'}
                     accent={!isVirtualProfile && bossId !== null}
                     onClick={!isVirtualProfile && bossId !== null ? () => onOpenUserProfile(bossId) : undefined}
                     showChevron={!isVirtualProfile && bossId !== null}
                   />
                 </div>
 
-                <div style={{ padding: '18px 18px 8px', fontSize: 12, fontWeight: 900, letterSpacing: '0.08em', color: C.inkMuted }}>
-                  АКТИВНОСТЬ
+                <div style={{ display: isOwnProfile ? undefined : 'none', padding: '18px 18px 8px', fontSize: 12, fontWeight: 900, letterSpacing: '0.08em', color: C.inkMuted }}>
+                  РђРљРўРР’РќРћРЎРўР¬
                 </div>
 
                 <div
                   style={{
+                    display: isOwnProfile ? undefined : 'none',
                     background: '#FFFFFF',
                     borderTop: `1px solid ${C.borderLight}`,
                     borderBottom: `1px solid ${C.borderLight}`,
                   }}
                 >
-                  <InfoRow label="Последний вход" value={formatDateTime(user.lastLoginAt)} />
+                  <InfoRow label="РџРѕСЃР»РµРґРЅРёР№ РІС…РѕРґ" value={formatDateTime(user.lastLoginAt)} />
                   <div style={{ height: 1, background: C.borderLight, margin: '0 18px' }} />
-                  <InfoRow label="Последняя активность" value={formatDateTime(user.lastSeenAt)} />
+                  <InfoRow label="РџРѕСЃР»РµРґРЅСЏСЏ Р°РєС‚РёРІРЅРѕСЃС‚СЊ" value={formatDateTime(user.lastSeenAt)} />
                   <div style={{ height: 1, background: C.borderLight, margin: '0 18px' }} />
-                  <InfoRow label="Создан" value={formatDateTime(user.createdAt)} />
+                  <InfoRow label="РЎРѕР·РґР°РЅ" value={formatDateTime(user.createdAt)} />
                 </div>
 
-                {canReviewProfile ? (
+                {isOwnProfile && canReviewProfile ? (
                   <div style={{ padding: '18px 18px 8px', fontSize: 12, fontWeight: 900, letterSpacing: '0.08em', color: C.inkMuted }}>
-                    ОТЗЫВЫ
+                    РћРўР—Р«Р’Р«
                   </div>
                 ) : null}
 
-                <ProfileSectionLabel>ОБРАЗОВАНИЕ</ProfileSectionLabel>
+                {isOwnProfile ? <ProfileSectionLabel>РћР‘Р РђР—РћР’РђРќРР•</ProfileSectionLabel> : null}
 
-                <div style={{ padding: '0 18px 8px', display: 'grid', gap: 12 }}>
+                <div style={{ padding: '0 18px 8px', display: isOwnProfile ? 'grid' : 'none', gap: 12 }}>
                   {user.educations.length ? (
                     user.educations.map((item) => <EducationPreviewCard key={item.id} item={item} />)
                   ) : (
-                    <ProfileSectionEmpty message="Пользователь пока не добавил записи об образовании." />
+                    <ProfileSectionEmpty message="РџРѕР»СЊР·РѕРІР°С‚РµР»СЊ РїРѕРєР° РЅРµ РґРѕР±Р°РІРёР» Р·Р°РїРёСЃРё РѕР± РѕР±СЂР°Р·РѕРІР°РЅРёРё." />
                   )}
                 </div>
 
-                <ProfileSectionLabel>ЛИЦЕНЗИИ И СЕРТИФИКАТЫ</ProfileSectionLabel>
+                {isOwnProfile ? <ProfileSectionLabel>Р›РР¦Р•РќР—РР Р РЎР•Р РўРР¤РРљРђРўР«</ProfileSectionLabel> : null}
 
-                <div style={{ padding: '0 18px 8px', display: 'grid', gap: 12 }}>
+                <div style={{ padding: '0 18px 8px', display: isOwnProfile ? 'grid' : 'none', gap: 12 }}>
                   {user.licenses.length ? (
                     user.licenses.map((item) => <LicensePreviewCard key={item.id} item={item} />)
                   ) : (
-                    <ProfileSectionEmpty message="В профиле пока нет лицензий и сертификатов." />
+                    <ProfileSectionEmpty message="Р’ РїСЂРѕС„РёР»Рµ РїРѕРєР° РЅРµС‚ Р»РёС†РµРЅР·РёР№ Рё СЃРµСЂС‚РёС„РёРєР°С‚РѕРІ." />
                   )}
                 </div>
 
-                {canReviewProfile ? (
+                {isOwnProfile && canReviewProfile ? (
                   <div style={{ padding: '0 18px 18px', display: 'grid', gap: 14 }}>
                     <div
                       style={{
@@ -1169,13 +1178,13 @@ export default function UserProfileModal({
                       >
                         <div style={{ minWidth: 0 }}>
                           <div style={{ fontSize: 12, fontWeight: 900, color: '#7B8CA8', letterSpacing: '0.08em' }}>
-                            ЕЖЕМЕСЯЧНАЯ ОЦЕНКА
+                            Р•Р–Р•РњР•РЎРЇР§РќРђРЇ РћР¦Р•РќРљРђ
                           </div>
                           <div style={{ marginTop: 10, display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
                             <span style={{ fontSize: 36, fontWeight: 900, color: C.ink }}>
-                              {overallReviewScore === null ? '—' : overallReviewScore.toFixed(1)}
+                              {overallReviewScore === null ? 'вЂ”' : overallReviewScore.toFixed(1)}
                             </span>
-                            <span style={{ fontSize: 14, fontWeight: 700, color: C.inkMuted }}>из 5</span>
+                            <span style={{ fontSize: 14, fontWeight: 700, color: C.inkMuted }}>РёР· 5</span>
                           </div>
                           <div style={{ marginTop: 8, fontSize: 13, lineHeight: 1.55, color: C.inkMuted }}>
                             {reviewSummary}
@@ -1199,7 +1208,7 @@ export default function UserProfileModal({
                             }}
                           >
                             <MS name="rate_review" size={18} color={C.blue} />
-                            {user.reviewStats?.reviewCount ? `${user.reviewStats.reviewCount} отзывов` : 'Отзывов пока нет'}
+                            {user.reviewStats?.reviewCount ? `${user.reviewStats.reviewCount} РѕС‚Р·С‹РІРѕРІ` : 'РћС‚Р·С‹РІРѕРІ РїРѕРєР° РЅРµС‚'}
                           </div>
                           <div
                             style={{
@@ -1221,7 +1230,7 @@ export default function UserProfileModal({
                               size={18}
                               color={user.hasReviewedThisMonth ? '#15803D' : C.inkMuted}
                             />
-                            {user.hasReviewedThisMonth ? 'Ваш отзыв уже учтен' : 'Можно оставить 1 отзыв в месяц'}
+                            {user.hasReviewedThisMonth ? 'Р’Р°С€ РѕС‚Р·С‹РІ СѓР¶Рµ СѓС‡С‚РµРЅ' : 'РњРѕР¶РЅРѕ РѕСЃС‚Р°РІРёС‚СЊ 1 РѕС‚Р·С‹РІ РІ РјРµСЃСЏС†'}
                           </div>
                         </div>
                       </div>
@@ -1244,7 +1253,7 @@ export default function UserProfileModal({
             ) : null}
           </div>
 
-          {user && !isLoading && !error && canReviewProfile ? (
+          {user && !isLoading && !error && isOwnProfile && canReviewProfile ? (
             <div
               style={{
                 flexShrink: 0,
@@ -1290,13 +1299,13 @@ export default function UserProfileModal({
                   boxShadow: user.hasReviewedThisMonth ? 'none' : '0 18px 36px rgba(30,123,255,0.22)',
                 }}
               >
-                {user.hasReviewedThisMonth ? 'Отзыв уже оставлен' : 'Оставить отзыв'}
+                {user.hasReviewedThisMonth ? 'РћС‚Р·С‹РІ СѓР¶Рµ РѕСЃС‚Р°РІР»РµРЅ' : 'РћСЃС‚Р°РІРёС‚СЊ РѕС‚Р·С‹РІ'}
               </button>
 
               <div style={{ textAlign: 'center', fontSize: 12, lineHeight: 1.5, color: C.inkMuted }}>
                 {user.hasReviewedThisMonth
-                  ? 'В этом месяце повторно оценить пользователя нельзя.'
-                  : 'Оценка анонимная и влияет только на агрегированную статистику навыков.'}
+                  ? 'Р’ СЌС‚РѕРј РјРµСЃСЏС†Рµ РїРѕРІС‚РѕСЂРЅРѕ РѕС†РµРЅРёС‚СЊ РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ РЅРµР»СЊР·СЏ.'
+                  : 'РћС†РµРЅРєР° Р°РЅРѕРЅРёРјРЅР°СЏ Рё РІР»РёСЏРµС‚ С‚РѕР»СЊРєРѕ РЅР° Р°РіСЂРµРіРёСЂРѕРІР°РЅРЅСѓСЋ СЃС‚Р°С‚РёСЃС‚РёРєСѓ РЅР°РІС‹РєРѕРІ.'}
               </div>
             </div>
           ) : null}
@@ -1352,13 +1361,13 @@ export default function UserProfileModal({
               <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 18 }}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: 12, fontWeight: 900, color: '#7B8CA8', letterSpacing: '0.08em' }}>
-                    АНОНИМНЫЙ ОТЗЫВ
+                    РђРќРћРќРРњРќР«Р™ РћРўР—Р«Р’
                   </div>
                   <div style={{ marginTop: 8, fontSize: 24, fontWeight: 900, lineHeight: 1.15, color: C.ink }}>
-                    Оцените работу {title}
+                    РћС†РµРЅРёС‚Рµ СЂР°Р±РѕС‚Сѓ {title}
                   </div>
                   <div style={{ marginTop: 8, fontSize: 13, lineHeight: 1.6, color: C.inkMuted, maxWidth: 560 }}>
-                    Отметьте уровень по пяти ключевым навыкам. Автор оценки не отображается, а результат влияет только на агрегированную статистику профиля.
+                    РћС‚РјРµС‚СЊС‚Рµ СѓСЂРѕРІРµРЅСЊ РїРѕ РїСЏС‚Рё РєР»СЋС‡РµРІС‹Рј РЅР°РІС‹РєР°Рј. РђРІС‚РѕСЂ РѕС†РµРЅРєРё РЅРµ РѕС‚РѕР±СЂР°Р¶Р°РµС‚СЃСЏ, Р° СЂРµР·СѓР»СЊС‚Р°С‚ РІР»РёСЏРµС‚ С‚РѕР»СЊРєРѕ РЅР° Р°РіСЂРµРіРёСЂРѕРІР°РЅРЅСѓСЋ СЃС‚Р°С‚РёСЃС‚РёРєСѓ РїСЂРѕС„РёР»СЏ.
                   </div>
                 </div>
 
@@ -1410,7 +1419,7 @@ export default function UserProfileModal({
                 >
                   <MS name="task_alt" size={18} color={C.blue} />
                   <div>
-                    <div style={{ fontSize: 12, color: C.inkMuted, fontWeight: 700 }}>Заполнено</div>
+                    <div style={{ fontSize: 12, color: C.inkMuted, fontWeight: 700 }}>Р—Р°РїРѕР»РЅРµРЅРѕ</div>
                     <div style={{ fontSize: 15, color: C.ink, fontWeight: 900 }}>
                       {completedReviewCriteriaCount} / {REVIEW_CRITERIA.length}
                     </div>
@@ -1431,7 +1440,7 @@ export default function UserProfileModal({
                 >
                   <MS name="rate_review" size={18} color="#15803D" />
                   <div>
-                    <div style={{ fontSize: 12, color: C.inkMuted, fontWeight: 700 }}>Статистика</div>
+                    <div style={{ fontSize: 12, color: C.inkMuted, fontWeight: 700 }}>РЎС‚Р°С‚РёСЃС‚РёРєР°</div>
                     <div style={{ fontSize: 15, color: C.ink, fontWeight: 900 }}>{reviewSummary}</div>
                   </div>
                 </div>
@@ -1480,7 +1489,7 @@ export default function UserProfileModal({
               }}
             >
               <div style={{ fontSize: 12, lineHeight: 1.5, color: C.inkMuted, maxWidth: 420 }}>
-                После отправки отзыв нельзя повторить в этом месяце. Если сервер не разрешит отзыв, причина отобразится здесь же.
+                РџРѕСЃР»Рµ РѕС‚РїСЂР°РІРєРё РѕС‚Р·С‹РІ РЅРµР»СЊР·СЏ РїРѕРІС‚РѕСЂРёС‚СЊ РІ СЌС‚РѕРј РјРµСЃСЏС†Рµ. Р•СЃР»Рё СЃРµСЂРІРµСЂ РЅРµ СЂР°Р·СЂРµС€РёС‚ РѕС‚Р·С‹РІ, РїСЂРёС‡РёРЅР° РѕС‚РѕР±СЂР°Р·РёС‚СЃСЏ Р·РґРµСЃСЊ Р¶Рµ.
               </div>
 
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -1503,7 +1512,7 @@ export default function UserProfileModal({
                     color: C.inkMuted,
                   }}
                 >
-                  Отмена
+                  РћС‚РјРµРЅР°
                 </button>
                 <button
                   type="button"
@@ -1520,7 +1529,7 @@ export default function UserProfileModal({
                     boxShadow: '0 18px 34px rgba(30,123,255,0.22)',
                   }}
                 >
-                  {isSubmittingReview ? 'Сохраняем...' : 'Отправить отзыв'}
+                  {isSubmittingReview ? 'РЎРѕС…СЂР°РЅСЏРµРј...' : 'РћС‚РїСЂР°РІРёС‚СЊ РѕС‚Р·С‹РІ'}
                 </button>
               </div>
             </div>

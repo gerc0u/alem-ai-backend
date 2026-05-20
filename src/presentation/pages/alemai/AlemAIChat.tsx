@@ -62,6 +62,19 @@ const hasNoLiveSources = (response: AskApiResponse): boolean => {
   return haystack.includes('no live sources') || haystack.includes('веб-поиск не вернул документов')
 }
 
+const shouldHideDisplayUrl = (value: string): boolean => {
+  const normalized = value.trim().toLowerCase()
+  if (!normalized) return false
+
+  return normalized === 'https://alem-workspace.gov.kz/v1/chats' || normalized.startsWith('https://alem-workspace.gov.kz/v1/chats/')
+}
+
+const sanitizeDisplayText = (value: string): string =>
+  value
+    .split('\n')
+    .filter((line) => !shouldHideDisplayUrl(line.trim()))
+    .join('\n')
+
 const adaptQuestionForSearchMode = (question: string, mode: SearchMode): string => {
   const trimmed = question.trim()
   if (!trimmed) return trimmed
@@ -98,17 +111,20 @@ const formatAssistantText = (response: AskApiResponse, requestedMode: SearchMode
   }
 
   if (!response.sources?.length) {
-    return response.answer
+    return sanitizeDisplayText(response.answer)
   }
 
   if (/источники\s*:/i.test(response.answer)) {
-    return response.answer
+    return sanitizeDisplayText(response.answer)
   }
 
-  const topSources = response.sources.slice(0, 3)
+  const topSources = response.sources.filter((source) => !shouldHideDisplayUrl(source.url)).slice(0, 3)
+  if (topSources.length === 0) {
+    return sanitizeDisplayText(response.answer)
+  }
   const sourcesText = topSources.map((source) => `- ${source.url}`).join('\n')
 
-  return `${response.answer}\n\nИсточники:\n${sourcesText}`
+  return sanitizeDisplayText(`${response.answer}\n\nИсточники:\n${sourcesText}`)
 }
 
 const toChatMessages = (history: AskHistoryMessage[]): ChatMessage[] =>
@@ -582,7 +598,7 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
             confidenceScore: payload.confidence?.score,
             confidenceLabel: payload.confidence?.label,
             noLiveSources: hasNoLiveSources(payload),
-            sources: payload.sources?.map((source) => ({
+            sources: payload.sources?.filter((source) => !shouldHideDisplayUrl(source.url)).map((source) => ({
               title: source.title,
               url: source.url,
             })),

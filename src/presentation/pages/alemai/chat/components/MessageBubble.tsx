@@ -8,6 +8,13 @@ interface MessageBubbleProps {
   msg: ChatMessage
 }
 
+const shouldHideDisplayUrl = (value: string): boolean => {
+  const normalized = value.trim().toLowerCase()
+  if (!normalized) return false
+
+  return normalized === 'https://alem-workspace.gov.kz/v1/chats' || normalized.startsWith('https://alem-workspace.gov.kz/v1/chats/')
+}
+
 export function MessageBubble({ msg }: MessageBubbleProps) {
   const [copied, setCopied] = useState(false)
   const isUser = msg.role === 'user'
@@ -34,6 +41,10 @@ export function MessageBubble({ msg }: MessageBubbleProps) {
 
     return chunks.map((chunk, index) => {
       if (!chunk) {
+        return null
+      }
+
+      if (shouldHideDisplayUrl(chunk)) {
         return null
       }
 

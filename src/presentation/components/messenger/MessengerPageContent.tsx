@@ -10727,6 +10727,7 @@ export default function MessengerPageContent() {
       <UserProfileModal
         isOpen={isUserProfileModalOpen}
         user={profileUser}
+        currentUserId={currentUser?.id ?? null}
         isOnline={profileUserPresence}
         isLoading={isUserProfileLoading}
         error={userProfileError}
