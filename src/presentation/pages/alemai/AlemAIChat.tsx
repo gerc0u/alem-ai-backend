@@ -33,6 +33,7 @@ const API_ERROR_MESSAGE = 'Не удалось получить ответ от 
 const SELECTED_TOOL_STORAGE_KEY = 'alemai:selected-tool'
 const SELECTED_CONVERSATION_STORAGE_KEY = 'alemai:chat:selected-conversation'
 const SEARCH_MODE_STORAGE_KEY = 'alemai:chat:search-mode'
+const CHAT_HISTORY_ENABLED = false
 
 type SelectedTool = 'chat' | 'meeting-ai' | 'tzai' | 'smart-agent'
 type SearchMode = 'auto' | 'kb' | 'web'
@@ -174,7 +175,7 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
   const [input, setInput] = useState('')
   const [isTyping, setIsTyping] = useState(false)
   const [selectedConversationId, setSelectedConversationId] = useState<string>(() =>
-    window.localStorage.getItem(SELECTED_CONVERSATION_STORAGE_KEY) || '',
+    CHAT_HISTORY_ENABLED ? window.localStorage.getItem(SELECTED_CONVERSATION_STORAGE_KEY) || '' : '',
   )
   const [conversationHistory, setConversationHistory] = useState<AskHistoryMessage[]>([])
   const [conversations, setConversations] = useState<ChatConversationSummary[]>([])
@@ -358,6 +359,11 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
   }, [searchMode])
 
   useEffect(() => {
+    if (!CHAT_HISTORY_ENABLED) {
+      window.localStorage.removeItem(SELECTED_CONVERSATION_STORAGE_KEY)
+      return
+    }
+
     if (selectedConversationId) {
       window.localStorage.setItem(SELECTED_CONVERSATION_STORAGE_KEY, selectedConversationId)
       return
@@ -370,6 +376,11 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
   }, [selectedConversationId])
 
   useEffect(() => {
+    if (!CHAT_HISTORY_ENABLED) {
+      setConversations([])
+      return
+    }
+
     let isAlive = true
 
     const loadConversations = async () => {
@@ -451,6 +462,12 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
   )
 
   useEffect(() => {
+    if (!CHAT_HISTORY_ENABLED) {
+      setConversationHistory([])
+      setMessages(INITIAL_MESSAGES)
+      return
+    }
+
     if (!selectedConversationId || !token) {
       if (!selectedConversationId) {
         setConversationHistory([])
@@ -779,23 +796,25 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
 
   return (
     <div className="chat-shell flex h-full min-h-0 overflow-hidden text-gray-900 bg-transparent">
-      <Sidebar
-        collapsed={!sidebarOpen}
-        compact={compactLayout}
-        onClose={() => setSidebarOpen(false)}
-        showChatHistory={showChat}
-        conversations={conversations}
-        selectedConversationId={selectedConversationId}
-        onSelectConversation={handleSelectConversation}
-        onCreateConversation={() => {
-          void handleCreateConversation()
-        }}
-        isConversationsLoading={isConversationsLoading}
-        isConversationLoading={isConversationLoading}
-        isCreatingConversation={isCreatingConversation}
-        conversationsError={conversationsError}
-        detailError={conversationDetailError}
-      />
+      {CHAT_HISTORY_ENABLED && (
+        <Sidebar
+          collapsed={!sidebarOpen}
+          compact={compactLayout}
+          onClose={() => setSidebarOpen(false)}
+          showChatHistory={showChat}
+          conversations={conversations}
+          selectedConversationId={selectedConversationId}
+          onSelectConversation={handleSelectConversation}
+          onCreateConversation={() => {
+            void handleCreateConversation()
+          }}
+          isConversationsLoading={isConversationsLoading}
+          isConversationLoading={isConversationLoading}
+          isCreatingConversation={isCreatingConversation}
+          conversationsError={conversationsError}
+          detailError={conversationDetailError}
+        />
+      )}
 
       <div style={{ background: 'linear-gradient(135deg, #F4F9FF 0%, #EEF6FF 38%, #F7FBFF 68%, #EAF4FF 100%)' }} className="flex-1 flex flex-col min-w-0 h-full relative overflow-hidden">
         {/* Background glowing aurora orbs */}

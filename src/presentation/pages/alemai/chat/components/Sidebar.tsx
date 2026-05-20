@@ -93,7 +93,7 @@ export function Sidebar({
           )}
         </div>
 
-        <div className="px-4 pt-4 pb-2">
+        {showChatHistory && <div className="px-4 pt-4 pb-2">
           <div className="relative flex items-center bg-gray-100/70 border border-gray-200/30 rounded-2xl px-3.5 py-2.5 focus-within:bg-white focus-within:border-blue-500/30 focus-within:ring-4 focus-within:ring-blue-100/65 transition-all">
             <svg viewBox="0 0 24 24" fill="none" className="w-4 h-4 text-gray-400 shrink-0 stroke-[2] stroke-current" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="11" cy="11" r="8" />
@@ -110,7 +110,7 @@ export function Sidebar({
               <span>⌘</span><span>K</span>
             </kbd>
           </div>
-        </div>
+        </div>}
 
         <div className="flex-1 overflow-y-auto hide-scrollbars flex flex-col">
           
