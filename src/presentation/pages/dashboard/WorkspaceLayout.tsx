@@ -169,7 +169,7 @@ const toRealtimeNotification = (event: Record<string, unknown>): NotificationIte
     event.sender_name,
   )
   const senderId = typeof event.from === 'number' && Number.isFinite(event.from) ? event.from : null
-  const resolvedSenderName = senderName || (senderId && senderId > 0 ? `User ${senderId}` : 'РЎРёСЃС‚РµРјР°')
+  const resolvedSenderName = senderName || (senderId && senderId > 0 ? `User ${senderId}` : 'Система')
   const roomName = typeof eventContent.room_name === 'string' ? eventContent.room_name : ''
   const title = typeof event.title === 'string' && event.title.trim() ? event.title.trim() : ''
   const content =

@@ -5500,7 +5500,7 @@ export default function MessengerPageContent() {
       setSmartAgentMessages(prev => [...prev, aiMsg])
       setMessages(prev => [...prev, aiMsg])
     } catch (err) {
-      setSendError(getErrorMessage(err, 'РћС€РёР±РєР° Smart Agent'))
+      setSendError(getErrorMessage(err, 'Ошибка Smart Agent'))
     } finally {
       setIsSmartAgentLoading(false)
     }
@@ -7675,7 +7675,6 @@ export default function MessengerPageContent() {
                 !userSearchError &&
                 filteredDirectoryUsers.map((user) => {
                   const title = user.fullName || user.username || `User ${user.id}`
-                  const subtitle = user.email || (user.username ? `@${user.username}` : `ID: ${user.id}`)
                   const isMultiSelect = chatCreationMode === 'group' || (chatCreationMode === 'channel' && channelCreationStep === 2)
 
                   return (
@@ -7714,9 +7713,6 @@ export default function MessengerPageContent() {
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div style={{ fontSize: 14, fontWeight: 700, color: C.ink, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {title}
-                        </div>
-                        <div style={{ fontSize: 12, color: C.inkMuted, marginTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {subtitle}
                         </div>
                       </div>
                       <MS
