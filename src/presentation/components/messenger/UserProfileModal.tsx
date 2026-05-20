@@ -1078,26 +1078,17 @@ export default function UserProfileModal({
                   </div>
                 </div>
 
-                <div style={{ display: isOwnProfile ? undefined : 'none', padding: '14px 18px 8px', fontSize: 12, fontWeight: 900, letterSpacing: '0.08em', color: C.inkMuted }}>
+                <div style={{ padding: '14px 18px 8px', fontSize: 12, fontWeight: 900, letterSpacing: '0.08em', color: C.inkMuted }}>
                   ИНФОРМАЦИЯ
                 </div>
 
                 <div
                   style={{
-                    display: isOwnProfile ? undefined : 'none',
                     background: '#FFFFFF',
                     borderTop: `1px solid ${C.borderLight}`,
                     borderBottom: `1px solid ${C.borderLight}`,
                   }}
                 >
-                  <InfoRow label="Email" value={user.email || '-'} />
-                  {isOwnProfile ? (
-                    <>
-                      <div style={{ height: 1, background: C.borderLight, margin: '0 18px' }} />
-                      <InfoRow label="ИИН" value={isVirtualProfile ? 'Не применяется' : user.iin || '-'} />
-                    </>
-                  ) : null}
-                  <div style={{ height: 1, background: C.borderLight, margin: '0 18px' }} />
                   <InfoRow label="Гос. орган" value={user.stateBodyName || 'Не указано'} />
                   <div style={{ height: 1, background: C.borderLight, margin: '0 18px' }} />
                   <InfoRow
@@ -1109,13 +1100,12 @@ export default function UserProfileModal({
                   />
                 </div>
 
-                <div style={{ display: isOwnProfile ? undefined : 'none', padding: '18px 18px 8px', fontSize: 12, fontWeight: 900, letterSpacing: '0.08em', color: C.inkMuted }}>
+                <div style={{ padding: '18px 18px 8px', fontSize: 12, fontWeight: 900, letterSpacing: '0.08em', color: C.inkMuted }}>
                   АКТИВНОСТЬ
                 </div>
 
                 <div
                   style={{
-                    display: isOwnProfile ? undefined : 'none',
                     background: '#FFFFFF',
                     borderTop: `1px solid ${C.borderLight}`,
                     borderBottom: `1px solid ${C.borderLight}`,
@@ -1134,9 +1124,9 @@ export default function UserProfileModal({
                   </div>
                 ) : null}
 
-                {isOwnProfile ? <ProfileSectionLabel>ОБРАЗОВАНИЕ</ProfileSectionLabel> : null}
+                <ProfileSectionLabel>ОБРАЗОВАНИЕ</ProfileSectionLabel>
 
-                <div style={{ padding: '0 18px 8px', display: isOwnProfile ? 'grid' : 'none', gap: 12 }}>
+                <div style={{ padding: '0 18px 8px', display: 'grid', gap: 12 }}>
                   {user.educations.length ? (
                     user.educations.map((item) => <EducationPreviewCard key={item.id} item={item} />)
                   ) : (
@@ -1144,9 +1134,9 @@ export default function UserProfileModal({
                   )}
                 </div>
 
-                {isOwnProfile ? <ProfileSectionLabel>ЛИЦЕНЗИИ И СЕРТИФИКАТЫ</ProfileSectionLabel> : null}
+                <ProfileSectionLabel>ЛИЦЕНЗИИ И СЕРТИФИКАТЫ</ProfileSectionLabel>
 
-                <div style={{ padding: '0 18px 8px', display: isOwnProfile ? 'grid' : 'none', gap: 12 }}>
+                <div style={{ padding: '0 18px 8px', display: 'grid', gap: 12 }}>
                   {user.licenses.length ? (
                     user.licenses.map((item) => <LicensePreviewCard key={item.id} item={item} />)
                   ) : (
