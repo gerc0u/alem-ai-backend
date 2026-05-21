@@ -364,41 +364,9 @@ const Notebook = () => {
                         </div>
 
                         {/* Category Tab Selector */}
-                        <div className="flex items-center justify-between mt-6">
-                            <div className="flex items-center gap-1 bg-[#F1F3F5] p-1 rounded-2xl">
-                                <button
-                                    onClick={() => setDashboardFilter('all')}
-                                    className={`px-4 py-1.5 rounded-xl text-xs font-semibold transition-all ${
-                                        dashboardFilter === 'all'
-                                            ? 'bg-white text-slate-800 shadow-sm'
-                                            : 'text-slate-500 hover:text-slate-800'
-                                    }`}
-                                >
-                                    Все
-                                </button>
-                                <button
-                                    onClick={() => setDashboardFilter('my')}
-                                    className={`px-4 py-1.5 rounded-xl text-xs font-semibold transition-all ${
-                                        dashboardFilter === 'my'
-                                            ? 'bg-white text-slate-800 shadow-sm'
-                                            : 'text-slate-500 hover:text-slate-800'
-                                    }`}
-                                >
-                                    Мои блокноты
-                                </button>
-                                <button
-                                    onClick={() => setDashboardFilter('recommended')}
-                                    className={`px-4 py-1.5 rounded-xl text-xs font-semibold transition-all ${
-                                        dashboardFilter === 'recommended'
-                                            ? 'bg-white text-slate-800 shadow-sm'
-                                            : 'text-slate-500 hover:text-slate-800'
-                                    }`}
-                                >
-                                    Рекомендуемые блокноты
-                                </button>
-                            </div>
+                        <div className="flex items-center justify-end mt-6">
                             <span className="text-xs font-medium text-slate-400">
-                                Всего: {dashboardFilter === 'recommended' ? RECOMMENDED_TEMPLATES.length : chats.length}
+                                Всего: {chats.length}
                             </span>
                         </div>
 

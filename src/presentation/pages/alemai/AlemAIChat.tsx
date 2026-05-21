@@ -1,4 +1,4 @@
-﻿import { type ChangeEvent, type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type ChangeEvent, type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 
 import { createAuthController } from '../../auth/createAuthController'
@@ -825,7 +825,7 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
           <div className="flex items-center gap-3">
             <button
               onClick={() => setSidebarOpen((prev) => !prev)}
-              className="w-10 h-10 -ml-2 rounded-full flex items-center justify-center text-gray-500 hover:bg-gray-100/60 hover:text-gray-700 transition-colors z-10"
+              className="hidden w-10 h-10 -ml-2 rounded-full flex items-center justify-center text-gray-500 hover:bg-gray-100/60 hover:text-gray-700 transition-colors z-10"
             >
               <Icon.Menu />
             </button>
@@ -855,7 +855,7 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
               <div className="flex items-center gap-3">
                 <button
                   onClick={() => setSidebarOpen((prev) => !prev)}
-                  className="w-10 h-10 -ml-2 rounded-full flex items-center justify-center text-gray-500 hover:bg-gray-100/60 hover:text-gray-700 transition-colors z-10"
+                  className="hidden w-10 h-10 -ml-2 rounded-full flex items-center justify-center text-gray-500 hover:bg-gray-100/60 hover:text-gray-700 transition-colors z-10"
                 >
                   <Icon.Menu />
                 </button>
