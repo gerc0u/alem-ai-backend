@@ -251,8 +251,13 @@ export default function AlemContactPage() {
     return { canPrevPage: canPrev, canNextPage: canNext }
   }, [loading, listMeta, page, contacts.length])
 
+  const displayFullName = (c: AlemContact) => {
+    const fromParts = [c.last_name, c.first_name, c.middle_name].filter(Boolean).join(' ').trim()
+    return fromParts || c.full_name?.trim() || c.username
+  }
+
   const initialsFor = (c: AlemContact) =>
-    (c.full_name || c.username || '?')
+    (displayFullName(c) || '?')
       .split(/\s+/)
       .filter(Boolean)
       .slice(0, 2)
@@ -456,7 +461,7 @@ export default function AlemContactPage() {
                       <div className="flex items-start gap-3">
                         <EmployeeInitialsBadge initials={initialsFor(row)} />
                         <div className="min-w-0">
-                          <div className="font-semibold text-[#0A1628]">{row.full_name || row.username}</div>
+                          <div className="font-semibold text-[#0A1628]">{displayFullName(row)}</div>
                         </div>
                       </div>
                     </td>
@@ -505,10 +510,7 @@ export default function AlemContactPage() {
               <div className="flex flex-col items-center gap-3 border-b border-[#F0F4FA] pb-5 text-center sm:flex-row sm:items-start sm:text-left">
                 <ModalEmployeeAvatar avatarUrl={selected.avatar_url} initials={initialsFor(selected)} />
                 <div className="min-w-0 flex-1">
-                  <div className="text-lg font-bold leading-tight text-[#0A1628]">{selected.full_name || selected.username}</div>
-                  {selected.middle_name ? (
-                    <div className="mt-0.5 text-[13px] text-[#8497B4]">Отчество: {selected.middle_name}</div>
-                  ) : null}
+                  <div className="text-lg font-bold leading-tight text-[#0A1628]">{displayFullName(selected)}</div>
                   <div className="mt-2 text-[13px] font-mono text-[#8497B4]">@{selected.username}</div>
                 </div>
               </div>

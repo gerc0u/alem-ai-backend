@@ -460,10 +460,25 @@ export class HttpProfileRepository implements ProfileRepository {
     }
   }
 
+  /** Фамилия Имя Отчество — приоритет у частей из HR, а не у укороченного user.full_name. */
+  private static buildHrPersonFullName(u: CurrentProfileDto, h?: HrProfileListDto | null): string {
+    const last = (h?.last_name ?? u.last_name)?.trim() ?? ''
+    const first = (h?.first_name ?? u.first_name)?.trim() ?? ''
+    const middle = h?.middle_name?.trim() ?? ''
+    const fromParts = [last, first, middle].filter((part) => part.length > 0).join(' ')
+    if (fromParts) {
+      return fromParts
+    }
+    const fromUserFull = u.full_name?.trim()
+    if (fromUserFull) {
+      return fromUserFull
+    }
+    return [u.first_name, u.last_name].filter(Boolean).join(' ').trim()
+  }
+
   private static mapHrListRow(item: HrListItemDto): AlemContact {
     const u = item.user
     const h = item.hr_profile
-    const fullNameFromHr = [h?.last_name, h?.first_name, h?.middle_name].filter(Boolean).join(' ').trim()
     const avatarRaw = u.avatar_url ?? null
     return {
       id: u.id,
@@ -471,7 +486,7 @@ export class HttpProfileRepository implements ProfileRepository {
       iin: u.iin ?? h?.iin ?? null,
       email: u.email,
       username: u.username ?? '',
-      full_name: (u.full_name ?? fullNameFromHr).trim(),
+      full_name: HttpProfileRepository.buildHrPersonFullName(u, h),
       first_name: u.first_name ?? h?.first_name ?? null,
       last_name: u.last_name ?? h?.last_name ?? null,
       middle_name: h?.middle_name ?? null,
