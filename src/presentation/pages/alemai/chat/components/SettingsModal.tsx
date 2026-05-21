@@ -246,35 +246,7 @@ export default function SettingsModal({ isOpen, onClose, token, onProfileUpdated
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3.5">
-                <div>
-                  <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 pl-1">Стиль</label>
-                  <select
-                    value={profile.response_style}
-                    onChange={(e) => setProfile({ ...profile, response_style: e.target.value })}
-                    className="w-full bg-white border border-gray-200/80 rounded-xl px-3 py-2 text-sm text-gray-700 focus:outline-none focus:border-blue-500/50 focus:ring-4 focus:ring-blue-100 transition-all"
-                  >
-                    <option value="friendly">Мило</option>
-                    <option value="concise">Четко</option>
-                    <option value="rough">Грубо</option>
-                    <option value="bro">Как кент</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 pl-1">Пресет</label>
-                  <select
-                    value={profile.persona_preset}
-                    onChange={(e) => setProfile({ ...profile, persona_preset: e.target.value })}
-                    className="w-full bg-white border border-gray-200/80 rounded-xl px-3 py-2 text-sm text-gray-700 focus:outline-none focus:border-blue-500/50 focus:ring-4 focus:ring-blue-100 transition-all"
-                  >
-                    <option value="default">Базовый</option>
-                    <option value="coach">Наставник</option>
-                    <option value="formal">Официально</option>
-                    <option value="supportive">Поддержка</option>
-                    <option value="bro">Кент</option>
-                  </select>
-                </div>
-              </div>
+
 
               {/* Chat Color Picker */}
               <div>
