@@ -76,7 +76,13 @@ export default function AlemStoreCatalogSearch({
   }, [filtersOpen])
 
   return (
-    <div ref={rootRef} className="relative z-30 mx-auto mt-6 w-full max-w-2xl">
+    <div
+      ref={rootRef}
+      className={[
+        'relative mx-auto mt-6 w-full max-w-2xl transition-[z-index]',
+        filtersOpen ? 'z-40' : 'z-30',
+      ].join(' ')}
+    >
       <div
         className={[
           'flex h-[52px] items-stretch overflow-hidden rounded-full border bg-white shadow-[0_4px_24px_rgba(15,31,58,0.06)] transition',
