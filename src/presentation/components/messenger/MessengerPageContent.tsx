@@ -2315,6 +2315,27 @@ export default function MessengerPageContent() {
     previousActiveChatRef.current = activeChat
   }, [activeChat, activeChatId, input])
 
+  const syncScrollBottomState = useCallback(() => {
+    const scroller = messagesScrollerRef.current
+    if (!scroller) {
+      return
+    }
+
+    const atBottom = isScrolledNearBottom(scroller)
+    isAtBottomRef.current = atBottom
+    setIsAtBottom(atBottom)
+    if (atBottom) {
+      setPendingNewMessagesCount(0)
+    }
+  }, [])
+
+  const stickChatToBottom = useCallback((behavior: ScrollBehavior = 'auto') => {
+    pendingMessagesScrollBehaviorRef.current = behavior
+    isAtBottomRef.current = true
+    setIsAtBottom(true)
+    setPendingNewMessagesCount(0)
+  }, [])
+
   useLayoutEffect(() => {
     const scroller = messagesScrollerRef.current
     if (!scroller || isLoadingMessages) {
@@ -2339,7 +2360,11 @@ export default function MessengerPageContent() {
     } else {
       bottomRef.current?.scrollIntoView({ behavior, block: 'end' })
     }
-  }, [messages, isLoadingMessages])
+
+    requestAnimationFrame(() => {
+      syncScrollBottomState()
+    })
+  }, [messages, isLoadingMessages, syncScrollBottomState])
 
   const handleQrAuthenticated = useCallback(
     async (tokens: AuthTokens): Promise<void> => {
@@ -4903,7 +4928,7 @@ export default function MessengerPageContent() {
             if (activeChatRef.current === rawMessage.conversationId) {
               const shouldStickToBottom = isAtBottomRef.current
               if (shouldStickToBottom) {
-                pendingMessagesScrollBehaviorRef.current = 'smooth'
+                stickChatToBottom(rawMessage.senderId === current.id ? 'auto' : 'smooth')
               }
 
               setMessages((prev) => appendMessageViews(prev, [messageView]))
@@ -5011,7 +5036,7 @@ export default function MessengerPageContent() {
             if (activeChatRef.current === post.channel_id) {
               const shouldStickToBottom = isAtBottomRef.current
               if (shouldStickToBottom) {
-                pendingMessagesScrollBehaviorRef.current = 'smooth'
+                stickChatToBottom(post.author_id === current.id ? 'auto' : 'smooth')
               }
               setMessages((prev) => appendMessageViews(prev, [messageView]))
               if (post.author_id !== current.id) {
@@ -5118,6 +5143,7 @@ export default function MessengerPageContent() {
     socketReconnectNonce,
     updateChatPreview,
     updateChatPreviewForEditedMessage,
+    stickChatToBottom,
     webDeviceStore,
   ])
 
@@ -5293,6 +5319,7 @@ export default function MessengerPageContent() {
         setReplyTarget(null)
 
         const view = await toMessageView(fakeSent, currentUser.id, cryptoRef.current)
+        stickChatToBottom('auto')
         setMessages((prev) => appendMessageViews(prev, [view]))
         await updateChatPreview(fakeSent)
         playOutgoingMessageSound()
@@ -5317,9 +5344,8 @@ export default function MessengerPageContent() {
       stopOutgoingTyping()
       clearTypingIndicator(targetChatId)
       const nextMessage = await toMessageView(sent, currentUser.id, cryptoState)
-      pendingMessagesScrollBehaviorRef.current = 'smooth'
+      stickChatToBottom('auto')
       setMessages((prev) => appendMessageViews(prev, [nextMessage]))
-      setPendingNewMessagesCount(0)
       if (payload.clearInput ?? false) {
         clearMessageComposerField()
       }
@@ -5332,7 +5358,7 @@ export default function MessengerPageContent() {
     } finally {
       setIsSending(false)
     }
-  }, [activeChat, channelRepository, chatRepository, clearChatBadges, clearMessageComposerField, clearTypingIndicator, cryptoState, currentUser, isSending, replyTarget, stopOutgoingTyping, updateChatPreview])
+  }, [activeChat, channelRepository, chatRepository, clearChatBadges, clearMessageComposerField, clearTypingIndicator, cryptoState, currentUser, isSending, replyTarget, stopOutgoingTyping, stickChatToBottom, updateChatPreview])
 
 
   const sendSmartAgentMessage = useCallback(async (overrideText?: string) => {
@@ -5369,6 +5395,7 @@ export default function MessengerPageContent() {
       unavailable: false,
     }
 
+    stickChatToBottom('auto')
     setSmartAgentMessages(prev => [...prev, userMsg])
     setMessages(prev => [...prev, userMsg])
     setIsSmartAgentLoading(true)
@@ -5450,10 +5477,9 @@ export default function MessengerPageContent() {
           }
         })
 
-        pendingMessagesScrollBehaviorRef.current = 'smooth'
+        stickChatToBottom('auto')
         setSmartAgentMessages(nextMessages)
         setMessages(nextMessages)
-        setPendingNewMessagesCount(0)
         return
       }
 
@@ -5478,6 +5504,7 @@ export default function MessengerPageContent() {
         unavailable: false,
       }
 
+      stickChatToBottom('auto')
       setSmartAgentMessages(prev => [...prev, aiMsg])
       setMessages(prev => [...prev, aiMsg])
     } catch (err) {
@@ -5485,7 +5512,7 @@ export default function MessengerPageContent() {
     } finally {
       setIsSmartAgentLoading(false)
     }
-  }, [clearMessageComposerField, isSmartAgentLoading, smartAgentRepository, smartAgentSessionId, currentUser, setMessages, setSmartAgentMessages])
+  }, [clearMessageComposerField, isSmartAgentLoading, smartAgentRepository, smartAgentSessionId, currentUser, setMessages, setSmartAgentMessages, stickChatToBottom])
 
   const sendMessage = useCallback(async () => {
     const composerRaw = messageInputRef.current?.value ?? messageDraftRef.current ?? ''
@@ -8392,25 +8419,27 @@ export default function MessengerPageContent() {
                 })
               )}
               {activeTyping ? <div style={{ fontSize: 12, color: C.inkMuted }}>{activeTyping.label} печатает...</div> : null}
+              <div ref={bottomRef} />
+              </div>
+              </div>
+
               {!isAtBottom && messages.length > 0 ? (
                 <div
                   style={{
-                    position: 'sticky',
+                    position: 'absolute',
+                    left: 0,
+                    right: 0,
                     bottom: 16,
                     display: 'flex',
                     justifyContent: 'center',
-                    paddingTop: 10,
-                    zIndex: 2,
+                    zIndex: 4,
                     pointerEvents: 'none',
                   }}
                 >
                   <button
                     type="button"
                     onClick={() => {
-                      pendingMessagesScrollBehaviorRef.current = 'smooth'
-                      setPendingNewMessagesCount(0)
-                      setIsAtBottom(true)
-                      isAtBottomRef.current = true
+                      stickChatToBottom('smooth')
                       bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
                       if (activeChatId) {
                         scheduleVisibleReadSync(activeChatId, activeChat?.chat.type ?? 'personal', messages)
@@ -8438,9 +8467,6 @@ export default function MessengerPageContent() {
                   </button>
                 </div>
               ) : null}
-              <div ref={bottomRef} />
-              </div>
-              </div>
 
               {isChatSearchOpen ? (
                 <ChatSearchPanel

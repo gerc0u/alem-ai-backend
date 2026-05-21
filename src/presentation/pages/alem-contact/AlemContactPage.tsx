@@ -517,9 +517,6 @@ export default function AlemContactPage() {
                 <DetailRow label="Должность" value={selected.position ?? selected.job_name ?? undefined} />
                 <DetailRow label="Подразделение" value={selected.department_unit ?? undefined} />
                 <DetailRow label="Организация" value={selected.organization ?? undefined} />
-                <DetailRow label="Код персоны" value={selected.person_code ?? undefined} />
-                <DetailRow label="Тип карты" value={selected.card_type ?? undefined} />
-                <DetailRow label="BIN" value={selected.bin ?? undefined} />
                 <DetailRow label="Бейдж" value={selected.badge_code ?? undefined} />
                 <DetailRow label="Приказ / документ" value={selected.doc_type ?? undefined} />
                 <DetailRow label="Номер приказа" value={selected.last_order_number ?? undefined} />
@@ -527,8 +524,6 @@ export default function AlemContactPage() {
                 <DetailRow label="Дата начала (последняя)" value={formatIsoDate(selected.last_begin_date) ?? undefined} />
                 <DetailRow label="Дата первого начала" value={formatIsoDate(selected.first_begin_date) ?? undefined} />
                 <DetailRow label="Отсутствие" value={selected.absence_status ?? undefined} />
-                <DetailRow label="Роль в системе" value={selected.role ?? undefined} />
-                <DetailRow label="Активен" value={selected.is_active ? 'Да' : 'Нет'} />
               </div>
             </div>
           </div>
