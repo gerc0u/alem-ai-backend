@@ -20,6 +20,7 @@ import {
   Pencil,
   CircleAlert,
   ChevronDown,
+  ChevronUp,
   Funnel,
   FunnelX,
   ListFilter,
@@ -123,6 +124,7 @@ import {
   Zap,
   XCircle,
   HelpCircle,
+  Rocket,
 } from 'lucide-react'
 
 interface MaterialSymbolProps {
@@ -157,6 +159,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
   done_all: CheckCheck,
   check_circle: CheckCircle2,
   check_circle_outline: CheckCircle,
+  check_box: CheckCircle2,
   chevron_left: ChevronLeft,
   chevron_right: ChevronRight,
   close: X,
@@ -169,7 +172,11 @@ const ICON_MAP: Record<string, LucideIcon> = {
   error: CircleAlert,
   error_outline: CircleAlert,
   expand_more: ChevronDown,
+  expand_less: ChevronUp,
   keyboard_arrow_down: ChevronDown,
+  keyboard_arrow_up: ChevronUp,
+  arrow_drop_down: ChevronDown,
+  insights: LineChart,
   filter_alt: Funnel,
   filter_alt_off: FunnelX,
   filter_list: ListFilter,
@@ -282,6 +289,8 @@ const ICON_MAP: Record<string, LucideIcon> = {
   hourglass_disabled: Hourglass,
   priority_high: AlertTriangle,
   trending_up: LineChart,
+  rocket_launch: Rocket,
+  data_exploration: TrendingUp,
 }
 
 export default function MaterialSymbol({

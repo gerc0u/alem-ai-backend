@@ -26,6 +26,7 @@ import { KANBAN_PAGE_BG } from '../../components/board/kanbanTheme'
 import BoardStatsDashboard from '../../components/board/BoardStatsDashboard'
 import MultiBoardStatsModal from '../../components/board/MultiBoardStatsModal'
 import MultiBoardStatsSection from '../../components/board/MultiBoardStatsSection'
+import SingleBoardAiStatsSection from '../../components/board/SingleBoardAiStatsSection'
 import { AlemAIUploadModal } from '../../components/board/AlemAIUploadModal'
 import { AlemAIGeneratedTasks } from '../../components/board/AlemAIGeneratedTasks'
 import AppConfirmDialog from '../../../shared/ui/AppConfirmDialog'
@@ -1635,6 +1636,12 @@ export default function BoardPage() {
                 syncBoardUrl(boardId)
               }}
               onCreateBoard={() => setShowCreateBoardModal(true)}
+            />
+
+            <SingleBoardAiStatsSection
+              boards={boards}
+              users={users}
+              alemAiRepository={alemAiRepository}
             />
 
             <div id="global-stats-section">
