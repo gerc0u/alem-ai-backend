@@ -38,6 +38,7 @@ import {
   normalizeConversationIdKey,
   resolveRealtimeConversationId,
 } from '../../../shared/messenger/realtimeConversationId'
+import { shouldReloadMessengerChatList } from '../../../shared/messenger/messengerWsEventsWithoutChatReload'
 
 const MESSENGER_UNREAD_COUNT_EVENT = 'messenger:unread-count-changed'
 const GLOBAL_TOAST_LIMIT = 4
@@ -456,12 +457,7 @@ export default function WorkspaceLayout() {
       const eventType = typeof event.type === 'string' ? event.type : ''
       const eventTypeNorm = eventType.toLowerCase()
 
-      const shouldRefreshChats =
-        eventTypeNorm !== 'typing' &&
-        eventTypeNorm !== 'user_status' &&
-        eventTypeNorm !== 'initial_online_list' &&
-        eventTypeNorm !== 'message_reactions_updated' &&
-        eventTypeNorm !== 'pong'
+      const shouldRefreshChats = shouldReloadMessengerChatList(eventType)
 
       if (shouldRefreshChats) {
         if (typeof window !== 'undefined') {

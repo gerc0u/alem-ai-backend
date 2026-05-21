@@ -29,59 +29,52 @@ function formatIsoDate(value: string | null | undefined): string | null {
   return d.toLocaleDateString('ru-RU', { day: '2-digit', month: 'long', year: 'numeric' })
 }
 
-/** Аватар в таблице: не запрашивает URL, пока ячейка не близко к viewport — меньше параллельных загрузок. */
-function TableRowAvatar({
+function EmployeeInitialsBadge({ initials }: { initials: string }) {
+  return (
+    <div
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-[#6B7F99] ring-1 ring-[#E8EDF5]"
+      style={{ background: '#F2F5FA' }}
+      aria-hidden
+    >
+      {initials}
+    </div>
+  )
+}
+
+/** Фото загружается только в модалке — в таблице нет запросов к /files/download. */
+function ModalEmployeeAvatar({
   avatarUrl,
   initials,
 }: {
   avatarUrl: string | null | undefined
   initials: string
 }) {
-  const rootRef = useRef<HTMLDivElement>(null)
-  const [shouldLoad, setShouldLoad] = useState(false)
-  const [loaded, setLoaded] = useState(false)
+  const [imageFailed, setImageFailed] = useState(false)
+  const normalizedUrl = avatarUrl?.trim() ?? ''
 
   useEffect(() => {
-    if (!avatarUrl?.trim()) return
-    const el = rootRef.current
-    if (!el) return
-    const obs = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          setShouldLoad(true)
-          obs.disconnect()
-        }
-      },
-      { root: null, rootMargin: '160px 0px', threshold: 0 },
+    setImageFailed(false)
+  }, [normalizedUrl])
+
+  if (normalizedUrl && !imageFailed) {
+    return (
+      <img
+        src={normalizedUrl}
+        alt=""
+        decoding="async"
+        fetchPriority="high"
+        onError={() => setImageFailed(true)}
+        className="h-20 w-20 shrink-0 rounded-2xl object-cover ring-2 ring-[#E8EDF5]"
+      />
     )
-    obs.observe(el)
-    return () => obs.disconnect()
-  }, [avatarUrl])
+  }
 
   return (
     <div
-      ref={rootRef}
-      className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full ring-1 ring-[#E8EDF5]"
+      className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl text-lg font-bold text-[#6B7F99] ring-2 ring-[#E8EDF5]"
+      style={{ background: '#F2F5FA' }}
     >
-      {!loaded ? (
-        <div
-          className="absolute inset-0 z-10 flex items-center justify-center text-[11px] font-bold text-[#6B7F99]"
-          style={{ background: '#F2F5FA' }}
-        >
-          {initials}
-        </div>
-      ) : null}
-      {shouldLoad && avatarUrl ? (
-        <img
-          src={avatarUrl}
-          alt=""
-          decoding="async"
-          fetchPriority="low"
-          loading="lazy"
-          onLoad={() => setLoaded(true)}
-          className="absolute inset-0 z-0 h-full w-full object-cover"
-        />
-      ) : null}
+      {initials}
     </div>
   )
 }
@@ -118,7 +111,6 @@ export default function AlemContactPage() {
   const [filterJobName, setFilterJobName] = useState('')
   const [filterSubName, setFilterSubName] = useState('')
   const [filterNameGo, setFilterNameGo] = useState('')
-  const [filterPersonStatus, setFilterPersonStatus] = useState('')
 
   const [filterOptions, setFilterOptions] = useState<Record<HrFilterField, string[]>>({
     job_name: [],
@@ -152,7 +144,6 @@ export default function AlemContactPage() {
         job_name: filterJobName || undefined,
         sub_name: filterSubName || undefined,
         name_go: filterNameGo || undefined,
-        person_status: filterPersonStatus || undefined,
       })
       setContacts(dir.contacts)
       setListMeta(dir.meta)
@@ -170,7 +161,6 @@ export default function AlemContactPage() {
     filterJobName,
     filterSubName,
     filterNameGo,
-    filterPersonStatus,
   ])
 
   useEffect(() => {
@@ -179,14 +169,13 @@ export default function AlemContactPage() {
     const run = async () => {
       setFiltersLoading(true)
       try {
-        const [job_name, sub_name, name_go, person_status] = await Promise.all([
+        const [job_name, sub_name, name_go] = await Promise.all([
           profileRepository.listHrFilterValues('job_name'),
           profileRepository.listHrFilterValues('sub_name'),
           profileRepository.listHrFilterValues('name_go'),
-          profileRepository.listHrFilterValues('person_status'),
         ])
         if (!cancelled) {
-          setFilterOptions({ job_name, sub_name, name_go, person_status })
+          setFilterOptions({ job_name, sub_name, name_go, person_status: [] })
         }
       } catch {
         if (!cancelled) {
@@ -206,15 +195,11 @@ export default function AlemContactPage() {
     setFilterJobName('')
     setFilterSubName('')
     setFilterNameGo('')
-    setFilterPersonStatus('')
     setPage(0)
   }, [])
 
   const hasActiveHrFilters =
-    Boolean(filterJobName) ||
-    Boolean(filterSubName) ||
-    Boolean(filterNameGo) ||
-    Boolean(filterPersonStatus)
+    Boolean(filterJobName) || Boolean(filterSubName) || Boolean(filterNameGo)
 
   useEffect(() => {
     if (!workspaceBootstrapReady || !canAccessAlemContact(userEmail)) return
@@ -322,7 +307,7 @@ export default function AlemContactPage() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Поиск: ФИО, должность, подразделение, ИИН…"
+            placeholder="Поиск: ФИО, должность, подразделение…"
             className="w-full rounded-xl border border-[#E8EDF5] bg-[#FAFBFD] py-2.5 pl-10 pr-3 text-[14px] outline-none ring-[#1E88E5]/25 focus:border-[#B9D4F5] focus:ring-2"
           />
         </div>
@@ -366,12 +351,7 @@ export default function AlemContactPage() {
         style={{ borderColor: C.border, background: C.panel }}
       >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div className="text-[13px] font-semibold text-[#374C6B]">Фильтры</div>
-            <p className="mt-0.5 max-w-xl text-[12px] leading-snug text-[#8497B4]">
-              Поля из справочников API; работают вместе с глобальным поиском (q) и пагинацией.
-            </p>
-          </div>
+          <div className="text-[13px] font-semibold text-[#374C6B]">Фильтры</div>
           <button
             type="button"
             onClick={clearHrFilters}
@@ -381,7 +361,7 @@ export default function AlemContactPage() {
             Сбросить фильтры
           </button>
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <CustomSelect
             label="Должность"
             value={filterJobName}
@@ -412,16 +392,6 @@ export default function AlemContactPage() {
               setPage(0)
             }}
           />
-          <CustomSelect
-            label="Статус"
-            value={filterPersonStatus}
-            options={filterOptions.person_status}
-            disabled={filtersLoading}
-            onChange={(v) => {
-              setFilterPersonStatus(v)
-              setPage(0)
-            }}
-          />
         </div>
         {filtersLoading ? (
           <p className="mt-3 text-[12px] text-[#8497B4]">Загрузка справочников для списков…</p>
@@ -445,27 +415,25 @@ export default function AlemContactPage() {
         style={{ borderColor: C.border, background: C.panel }}
       >
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[920px] border-collapse text-left text-[13px]">
+          <table className="w-full min-w-[640px] border-collapse text-left text-[13px]">
             <thead className="sticky top-0 z-[1] bg-[#F7FAFC] shadow-[0_1px_0_#E8EDF5]">
               <tr className="border-b bg-[#F7FAFC]" style={{ borderColor: C.border }}>
                 <th className="whitespace-nowrap px-4 py-3 font-semibold text-[#374C6B]">Сотрудник</th>
                 <th className="whitespace-nowrap px-4 py-3 font-semibold text-[#374C6B]">Должность</th>
                 <th className="min-w-[180px] px-4 py-3 font-semibold text-[#374C6B]">Подразделение</th>
                 <th className="min-w-[200px] px-4 py-3 font-semibold text-[#374C6B]">Организация</th>
-                <th className="whitespace-nowrap px-4 py-3 font-semibold text-[#374C6B]">Статус</th>
-                <th className="whitespace-nowrap px-4 py-3 font-semibold text-[#374C6B]">ИИН</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-[#8497B4]">
+                  <td colSpan={4} className="px-4 py-10 text-center text-[#8497B4]">
                     Загрузка справочника…
                   </td>
                 </tr>
               ) : contacts.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-[#8497B4]">
+                  <td colSpan={4} className="px-4 py-10 text-center text-[#8497B4]">
                     Нет записей
                   </td>
                 </tr>
@@ -486,27 +454,15 @@ export default function AlemContactPage() {
                   >
                     <td className="align-top px-4 py-3">
                       <div className="flex items-start gap-3">
-                        {row.avatar_url ? (
-                          <TableRowAvatar avatarUrl={row.avatar_url} initials={initialsFor(row)} />
-                        ) : (
-                          <div
-                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-[#6B7F99] ring-1 ring-[#E8EDF5]"
-                            style={{ background: '#F2F5FA' }}
-                          >
-                            {initialsFor(row)}
-                          </div>
-                        )}
+                        <EmployeeInitialsBadge initials={initialsFor(row)} />
                         <div className="min-w-0">
                           <div className="font-semibold text-[#0A1628]">{row.full_name || row.username}</div>
-                          <div className="truncate text-[12px] text-[#8497B4]">{row.email}</div>
                         </div>
                       </div>
                     </td>
                     <td className="align-top px-4 py-3 text-[#374C6B]">{row.position ?? row.job_name ?? '—'}</td>
                     <td className="align-top px-4 py-3 text-[#374C6B]">{row.department_unit ?? '—'}</td>
                     <td className="align-top px-4 py-3 text-[#374C6B]">{row.organization ?? '—'}</td>
-                    <td className="align-top px-4 py-3 text-[#374C6B]">{row.person_status ?? '—'}</td>
-                    <td className="align-top px-4 py-3 font-mono text-[12px] text-[#374C6B]">{row.iin ?? '—'}</td>
                   </tr>
                 ))
               )}
@@ -547,30 +503,13 @@ export default function AlemContactPage() {
 
             <div className="max-h-[calc(min(92vh,920px)-52px)] overflow-y-auto px-4 pb-6 pt-4 sm:px-5">
               <div className="flex flex-col items-center gap-3 border-b border-[#F0F4FA] pb-5 text-center sm:flex-row sm:items-start sm:text-left">
-                {selected.avatar_url ? (
-                  <img
-                    src={selected.avatar_url}
-                    alt=""
-                    decoding="async"
-                    className="h-20 w-20 shrink-0 rounded-2xl object-cover ring-2 ring-[#E8EDF5]"
-                  />
-                ) : (
-                  <div
-                    className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl text-lg font-bold text-[#6B7F99] ring-2 ring-[#E8EDF5]"
-                    style={{ background: '#F2F5FA' }}
-                  >
-                    {initialsFor(selected)}
-                  </div>
-                )}
+                <ModalEmployeeAvatar avatarUrl={selected.avatar_url} initials={initialsFor(selected)} />
                 <div className="min-w-0 flex-1">
                   <div className="text-lg font-bold leading-tight text-[#0A1628]">{selected.full_name || selected.username}</div>
                   {selected.middle_name ? (
                     <div className="mt-0.5 text-[13px] text-[#8497B4]">Отчество: {selected.middle_name}</div>
                   ) : null}
-                  <div className="mt-2 space-y-1 text-[13px]">
-                    <div className="text-[#374C6B]">{selected.email}</div>
-                    <div className="font-mono text-[12px] text-[#8497B4]">@{selected.username}</div>
-                  </div>
+                  <div className="mt-2 text-[13px] font-mono text-[#8497B4]">@{selected.username}</div>
                 </div>
               </div>
 
@@ -578,8 +517,6 @@ export default function AlemContactPage() {
                 <DetailRow label="Должность" value={selected.position ?? selected.job_name ?? undefined} />
                 <DetailRow label="Подразделение" value={selected.department_unit ?? undefined} />
                 <DetailRow label="Организация" value={selected.organization ?? undefined} />
-                <DetailRow label="Статус" value={selected.person_status ?? undefined} />
-                <DetailRow label="ИИН" value={selected.iin ?? undefined} />
                 <DetailRow label="Код персоны" value={selected.person_code ?? undefined} />
                 <DetailRow label="Тип карты" value={selected.card_type ?? undefined} />
                 <DetailRow label="BIN" value={selected.bin ?? undefined} />

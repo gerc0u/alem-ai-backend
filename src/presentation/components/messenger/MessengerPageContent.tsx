@@ -26,6 +26,7 @@ import { refreshSessionWithLock } from '../../../infrastructure/http/authorizedF
 import { playOutgoingMessageSound } from '../../../shared/audio/messageNotificationSound'
 import { ALEM_MESSENGER_MUTE_MAP_EVENT } from '../../../shared/messenger/muteMapEvents'
 import { normalizeConversationIdKey } from '../../../shared/messenger/realtimeConversationId'
+import { shouldReloadMessengerChatList } from '../../../shared/messenger/messengerWsEventsWithoutChatReload'
 import { getErrorMessage } from '../../../shared/utils/getErrorMessage'
 import { encryptChatContent } from '../../../shared/utils/chatCrypto'
 import { HttpSmartAgentRepository } from '../../../infrastructure/repositories/HttpSmartAgentRepository'
@@ -755,6 +756,7 @@ export default function MessengerPageContent() {
   const videoMessageChunksRef = useRef<Blob[]>([])
   const videoMessageTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const chatsRef = useRef<ChatListItem[]>([])
+  const chatsHydratedRef = useRef(false)
   const previousActiveChatRef = useRef<ChatListItem | null>(null)
   const activeChatRef = useRef<string | null>(null)
   const currentUserRef = useRef<CurrentUserState | null>(null)
@@ -1796,12 +1798,15 @@ export default function MessengerPageContent() {
     }
   }, [folders, selectedFolderId])
 
-  const loadChats = useCallback(async () => {
+  const loadChats = useCallback(async (options?: { silent?: boolean }) => {
     const activeDeviceId = webDeviceStore.getOrCreateCurrentDeviceId()
     console.log('[Messenger DEBUG] Current Device ID:', activeDeviceId)
 
+    const silent = options?.silent ?? chatsHydratedRef.current
     setIsChatQrAuthorized(true)
-    setIsLoadingChats(true)
+    if (!silent) {
+      setIsLoadingChats(true)
+    }
     setError('')
 
     try {
@@ -1881,6 +1886,7 @@ export default function MessengerPageContent() {
       setError(loadError instanceof Error ? loadError.message : 'Не удалось загрузить чаты')
     } finally {
       setIsLoadingChats(false)
+      chatsHydratedRef.current = true
     }
 
     try {
@@ -1896,24 +1902,9 @@ export default function MessengerPageContent() {
       return
     }
 
-    const ignoredRefreshEventTypes = new Set([
-      'new_message',
-      'chat_message',
-      'message_created',
-      'typing',
-      'user_status',
-      'initial_online_list',
-      'message_reactions_updated',
-      'pong',
-      'read_receipt',
-      'message_deleted',
-      'message_edited',
-      'new_channel_post',
-    ])
-
     const handleRefreshChats = (event: Event) => {
       const detail = (event as CustomEvent<{ type?: unknown; from?: unknown; content?: unknown }>).detail
-      const eventType = typeof detail?.type === 'string' ? detail.type.toLowerCase() : ''
+      const eventType = typeof detail?.type === 'string' ? detail.type : ''
       const senderId =
         typeof detail?.from === 'number'
           ? detail.from
@@ -1921,7 +1912,7 @@ export default function MessengerPageContent() {
             ? ((detail.content as { sender_id: number }).sender_id)
             : null
 
-      if (ignoredRefreshEventTypes.has(eventType)) {
+      if (!shouldReloadMessengerChatList(eventType)) {
         return
       }
 
@@ -1930,7 +1921,7 @@ export default function MessengerPageContent() {
       }
 
       console.log('[Messenger WS] Triggering loadChats due to messenger:refresh-chats event', eventType)
-      void loadChats()
+      void loadChats({ silent: true })
     }
 
     window.addEventListener('messenger:refresh-chats', handleRefreshChats as EventListener)
@@ -3258,7 +3249,7 @@ export default function MessengerPageContent() {
     setChats((prev) => {
       const hasChat = prev.some((item) => item.chat.id === rawMessage.conversationId)
       if (!hasChat) {
-        void loadChats()
+        void loadChats({ silent: true })
         return prev
       }
 
@@ -4706,19 +4697,9 @@ export default function MessengerPageContent() {
 
           console.log('[Messenger WS] Received payload:', payload)
 
-          const isStructuralEvent =
-            payload.type &&
-            payload.type !== 'new_message' &&
-            payload.type !== 'new_channel_post' &&
-            payload.type !== 'typing' &&
-            payload.type !== 'user_status' &&
-            payload.type !== 'initial_online_list' &&
-            payload.type !== 'message_reactions_updated' &&
-            payload.type !== 'pong'
-
-          if (isStructuralEvent) {
+          if (shouldReloadMessengerChatList(payload.type)) {
             console.log('[Messenger WS] Triggering loadChats from direct WS handler for event type:', payload.type)
-            void loadChats()
+            void loadChats({ silent: true })
           }
 
           if (payload.type === 'initial_online_list') {
