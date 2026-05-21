@@ -22,3 +22,16 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+graphify-out
+
+# Graphify / AI code graph
+.graphify/
+graphify/
+.graphify-cache/
+.graphify-index/
+graphify.db
+graphify.sqlite
+graphify.sqlite3
+*.graph.json
+*.graphml
