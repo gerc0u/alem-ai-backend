@@ -89,6 +89,7 @@ export interface BoardMember {
   boardId: string
   userId: number
   role: string
+  teamRole?: string
   user: BoardUser | null
 }
 

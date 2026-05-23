@@ -209,6 +209,7 @@ export default function BoardPage() {
   const [createTaskColumnId, setCreateTaskColumnId] = useState('')
   const [membersSelectedUserId, setMembersSelectedUserId] = useState('')
   const [membersSelectedRole, setMembersSelectedRole] = useState('member')
+  const [membersSelectedTeamRole, setMembersSelectedTeamRole] = useState('')
 
   const [isMutating, setIsMutating] = useState(false)
   const [showToolsMenu, setShowToolsMenu] = useState(false)
@@ -2189,23 +2190,31 @@ export default function BoardPage() {
         users={users}
         selectedUserId={membersSelectedUserId}
         selectedRole={membersSelectedRole}
+        selectedTeamRole={membersSelectedTeamRole}
         isSubmitting={isMutating}
         onClose={() => {
           setShowMembersModal(false)
           setMembersSelectedUserId('')
           setMembersSelectedRole('member')
+          setMembersSelectedTeamRole('')
         }}
         onSelectedUserIdChange={setMembersSelectedUserId}
         onSelectedRoleChange={setMembersSelectedRole}
+        onSelectedTeamRoleChange={setMembersSelectedTeamRole}
         onAdd={() => {
           if (!selectedBoardId || !membersSelectedUserId) return
           void (async () => {
             setIsMutating(true)
             try {
-              await boardController.addMembers(selectedBoardId, [{ userId: Number(membersSelectedUserId), role: membersSelectedRole }])
+              await boardController.addMembers(selectedBoardId, [{
+                userId: Number(membersSelectedUserId),
+                role: membersSelectedRole,
+                teamRole: membersSelectedTeamRole.trim() || undefined,
+              }])
               await loadBoard(selectedBoardId, { force: true, silent: true })
               setMembersSelectedUserId('')
               setMembersSelectedRole('member')
+              setMembersSelectedTeamRole('')
               setToast('Участник добавлен')
             } catch (error) {
               setApiError(error, 'Не удалось добавить участника')
@@ -2239,6 +2248,21 @@ export default function BoardPage() {
               setToast('Роль обновлена')
             } catch (error) {
               setApiError(error, 'Не удалось обновить роль')
+            } finally {
+              setIsMutating(false)
+            }
+          })()
+        }}
+        onUpdateTeamRole={(userId, teamRole) => {
+          if (!selectedBoardId) return
+          void (async () => {
+            setIsMutating(true)
+            try {
+              await boardController.updateMemberTeamRole(selectedBoardId, userId, teamRole)
+              await loadBoard(selectedBoardId, { force: true, silent: true })
+              setToast('Роль в команде обновлена')
+            } catch (error) {
+              setApiError(error, 'Не удалось обновить роль в команде')
             } finally {
               setIsMutating(false)
             }

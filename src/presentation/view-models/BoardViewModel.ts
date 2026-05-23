@@ -71,6 +71,7 @@ export interface BoardSprintViewModel {
 export interface BoardMemberViewModel {
   userId: number
   role: string
+  teamRole?: string
   name: string
   initials: string
   avatarUrl?: string
@@ -487,6 +488,7 @@ export const toBoardDetailsViewModel = (value: BoardDetails): BoardDetailsViewMo
     members: value.members.map((item: BoardMember) => ({
       userId: item.userId,
       role: item.role,
+      teamRole: item.teamRole,
       name: item.user?.fullName ?? `User ${item.userId}`,
       initials: toInitials(item.user?.fullName ?? `U ${item.userId}`),
       avatarUrl: item.user?.avatarUrl || '',

@@ -117,6 +117,7 @@ interface MemberDto {
   board_id: string
   user_id: number
   role?: string
+  team_role?: string | null
   user?: UserDto | null
   full_name?: string
   joined_at?: string
@@ -368,6 +369,7 @@ const mapMember = (value: MemberDto): BoardMember => ({
   boardId: value.board_id,
   userId: value.user_id,
   role: value.role ?? 'member',
+  teamRole: value.team_role ?? undefined,
   user: value.user
     ? mapUser(value.user)
     : value.full_name
@@ -772,13 +774,14 @@ export class HttpBoardRepository implements BoardRepository {
     return mapUser(data)
   }
 
-  async addMembers(boardId: string, members: Array<{ userId: number; role?: string }>): Promise<void> {
+  async addMembers(boardId: string, members: Array<{ userId: number; role?: string; teamRole?: string }>): Promise<void> {
     await this.fetchAuthorized(`/api/v1/kanban/boards/${boardId}/members`, {
       method: 'POST',
       body: JSON.stringify({
         members: members.map((member) => ({
           user_id: member.userId,
           role: member.role,
+          team_role: member.teamRole,
         })),
       }),
     })
@@ -794,6 +797,13 @@ export class HttpBoardRepository implements BoardRepository {
     await this.fetchAuthorized(`/api/v1/kanban/boards/${boardId}/members/${userId}/role`, {
       method: 'PUT',
       body: JSON.stringify({ role }),
+    })
+  }
+
+  async updateMemberTeamRole(boardId: string, userId: number, teamRole: string): Promise<void> {
+    await this.fetchAuthorized(`/api/v1/kanban/boards/${boardId}/members/${userId}/team-role`, {
+      method: 'PUT',
+      body: JSON.stringify({ team_role: teamRole }),
     })
   }
 
