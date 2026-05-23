@@ -7,6 +7,13 @@ import MaterialSymbol from '../../../shared/ui/MaterialSymbol'
 import TaskDescriptionMarkdown from './TaskDescriptionMarkdown'
 import { getPriorityStyle, TASK_FORM } from './kanbanTheme'
 
+const COMPACT_LABEL = 'mb-1 block text-[11px] font-medium text-[#90A4AE]'
+const COMPACT_INPUT =
+  'h-9 w-full rounded-lg border border-[#E0E0E0] bg-white px-3 text-sm text-[#263238] outline-none transition placeholder:text-[#B0BEC5] focus:border-[#9CA3AF] focus:ring-2 focus:ring-[#9CA3AF]/20'
+const COMPACT_SELECT = `${TASK_FORM.selectBtn} !h-9 !text-sm`
+const DESCRIPTION_SCROLL =
+  'min-h-[88px] max-h-[120px] resize-none overflow-y-auto [scrollbar-color:#C8D5E8_transparent] [scrollbar-width:thin]'
+
 interface CreateTaskModalProps {
   open: boolean
   users: BoardUserViewModel[]
@@ -205,62 +212,63 @@ export default function CreateTaskModal({
       role="presentation"
     >
       <div
-        className="custom-scrollbar relative w-full max-w-[560px] max-h-[min(92vh,880px)] overflow-y-auto rounded-2xl bg-white p-6 shadow-[0_24px_64px_rgba(15,23,42,0.18)] md:p-7"
+        className="flex w-full max-w-[680px] max-h-[min(88vh,720px)] flex-col overflow-hidden rounded-2xl bg-white shadow-[0_24px_64px_rgba(15,23,42,0.18)]"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-task-title"
       >
-        <div className="mb-5 flex items-start justify-between gap-3">
-          <h2 id="create-task-title" className="text-xl font-bold tracking-tight text-[#263238]">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#ECEFF1] px-4 py-3 sm:px-5">
+          <h2 id="create-task-title" className="text-lg font-bold tracking-tight text-[#263238]">
             Новая задача
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#90A4AE] transition hover:bg-[#F5F5F5] hover:text-[#455A64]"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#90A4AE] transition hover:bg-[#F5F5F5] hover:text-[#455A64]"
             aria-label="Закрыть"
           >
-            <MaterialSymbol name="close" size={20} color="currentColor" />
+            <MaterialSymbol name="close" size={18} color="currentColor" />
           </button>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <label className="md:col-span-2">
-            <span className={TASK_FORM.label}>Название</span>
+        <div className="custom-scrollbar flex-1 overflow-y-auto px-4 py-3 sm:px-5">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="sm:col-span-2">
+            <span className={COMPACT_LABEL}>Название</span>
             <input
               value={value.title}
               onChange={(event) => onChange({ ...value, title: event.target.value })}
-              className={TASK_FORM.input}
+              className={COMPACT_INPUT}
               placeholder="Краткое название задачи"
               autoFocus
             />
           </label>
 
-          <div className="md:col-span-2">
-            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-              <span className={TASK_FORM.label.replace('mb-1.5 ', '')}>Описание</span>
-              <div className="flex flex-wrap items-center gap-2">
+          <div className="sm:col-span-2">
+            <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+              <span className={COMPACT_LABEL.replace('mb-1 ', '')}>Описание</span>
+              <div className="flex flex-wrap items-center gap-1.5">
                 {onAiAssist ? (
                   <button
                     type="button"
                     onClick={onAiAssist}
                     disabled={isAiProcessing || (!value.title.trim() && !value.description.trim())}
-                    className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold text-[#42A5F5] transition hover:bg-[#E3F2FD] disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold text-[#42A5F5] transition hover:bg-[#E3F2FD] disabled:opacity-50"
                   >
                     {isAiProcessing ? (
-                      <MaterialSymbol name="progress_activity" size={14} className="animate-spin" />
+                      <MaterialSymbol name="progress_activity" size={13} className="animate-spin" />
                     ) : (
-                      <MaterialSymbol name="auto_awesome" size={14} color="#42A5F5" />
+                      <MaterialSymbol name="auto_awesome" size={13} color="#42A5F5" />
                     )}
-                    ИИ помощник
+                    ИИ
                   </button>
                 ) : null}
-                <div className="inline-flex rounded-lg border border-[#ECEFF1] bg-[#FAFAFA] p-0.5">
+                <div className="inline-flex rounded-md border border-[#ECEFF1] bg-[#FAFAFA] p-0.5">
                   <button
                     type="button"
                     onClick={() => setDescriptionTab('edit')}
-                    className={`rounded-md px-3 py-1 text-xs font-semibold transition ${
+                    className={`rounded px-2 py-0.5 text-[11px] font-semibold transition ${
                       descriptionTab === 'edit'
                         ? 'bg-white text-[#263238] shadow-sm'
                         : 'text-[#90A4AE] hover:text-[#546E7A]'
@@ -271,13 +279,13 @@ export default function CreateTaskModal({
                   <button
                     type="button"
                     onClick={() => setDescriptionTab('preview')}
-                    className={`rounded-md px-3 py-1 text-xs font-semibold transition ${
+                    className={`rounded px-2 py-0.5 text-[11px] font-semibold transition ${
                       descriptionTab === 'preview'
                         ? 'bg-white text-[#263238] shadow-sm'
                         : 'text-[#90A4AE] hover:text-[#546E7A]'
                     }`}
                   >
-                    Предпросмотр
+                    Превью
                   </button>
                 </div>
               </div>
@@ -287,23 +295,23 @@ export default function CreateTaskModal({
               <textarea
                 value={value.description}
                 onChange={(event) => onChange({ ...value, description: event.target.value })}
-                rows={8}
+                rows={4}
                 spellCheck={false}
-                className={`${TASK_FORM.textarea} min-h-[180px]`}
-                placeholder="Можно вставить Markdown: заголовки, **жирный**, списки, `код`…"
+                className={`${TASK_FORM.textarea} ${DESCRIPTION_SCROLL} py-2 text-sm`}
+                placeholder="Markdown: **жирный**, списки…"
               />
             ) : (
-              <div className="max-h-[min(40vh,320px)] min-h-[180px] overflow-y-auto rounded-lg border border-[#E0E0E0] bg-white px-3 py-2.5 custom-scrollbar">
+              <div className={`rounded-lg border border-[#E0E0E0] bg-white px-3 py-2 ${DESCRIPTION_SCROLL}`}>
                 <TaskDescriptionMarkdown
                   source={value.description}
-                  emptyLabel="Пусто — переключитесь на «Текст» и вставьте описание."
+                  emptyLabel="Пусто — вкладка «Текст»."
                 />
               </div>
             )}
           </div>
 
           <label>
-            <span className={TASK_FORM.label}>Приоритет</span>
+            <span className={COMPACT_LABEL}>Приоритет</span>
             <div className="relative">
               <span
                 className="pointer-events-none absolute left-3 top-1/2 z-10 h-2.5 w-2.5 -translate-y-1/2 rounded-full"
@@ -321,14 +329,14 @@ export default function CreateTaskModal({
                 onChange={(next) => onChange({ ...value, priority: next as BoardTask['priority'] })}
                 ariaLabel="Выбор приоритета"
                 showButtonAvatar={false}
-                buttonClassName={`${TASK_FORM.selectBtn} !pl-8`}
+                buttonClassName={`${COMPACT_SELECT} !pl-8`}
                 menuClassName={TASK_FORM.selectMenu}
               />
             </div>
           </label>
 
           <label>
-            <span className={TASK_FORM.label}>Спринт</span>
+            <span className={COMPACT_LABEL}>Спринт</span>
             <AppSelect
               value={value.sprintId}
               options={[
@@ -338,38 +346,20 @@ export default function CreateTaskModal({
               onChange={(next) => onChange({ ...value, sprintId: next })}
               ariaLabel="Выбор спринта"
               showButtonAvatar={false}
-              buttonClassName={TASK_FORM.selectBtn}
+              buttonClassName={COMPACT_SELECT}
               menuClassName={TASK_FORM.selectMenu}
             />
           </label>
 
-          <label className="md:col-span-2">
-            <span className={TASK_FORM.label}>Родительская задача</span>
-            <AppSelect
-              value={value.parentId}
-              options={[
-                { value: '', label: 'Без родителя' },
-                ...availableParentTasks.map((task) => ({ value: task.id, label: task.title })),
-              ]}
-              onChange={(next) => onChange({ ...value, parentId: next })}
-              ariaLabel="Выбор родительской задачи"
-              searchable
-              searchPlaceholder="Поиск задач..."
-              showButtonAvatar={false}
-              buttonClassName={TASK_FORM.selectBtn}
-              menuClassName={TASK_FORM.selectMenu}
-            />
-          </label>
-
-          <label className="md:col-span-2">
-            <span className={TASK_FORM.label}>Срок</span>
+          <label>
+            <span className={COMPACT_LABEL}>Срок</span>
             <div className="relative">
               <input
                 type="date"
                 value={value.dueAt}
                 min={new Date().toLocaleDateString('en-CA')}
                 onChange={(event) => onChange({ ...value, dueAt: event.target.value })}
-                className={`${TASK_FORM.input} pr-10 [color-scheme:light]`}
+                className={`${COMPACT_INPUT} pr-9 [color-scheme:light]`}
               />
               <MaterialSymbol
                 name="calendar_today"
@@ -380,8 +370,26 @@ export default function CreateTaskModal({
             </div>
           </label>
 
-          <div className="md:col-span-2">
-            <span className={TASK_FORM.label}>Исполнители</span>
+          <label>
+            <span className={COMPACT_LABEL}>Родитель</span>
+            <AppSelect
+              value={value.parentId}
+              options={[
+                { value: '', label: 'Без родителя' },
+                ...availableParentTasks.map((task) => ({ value: task.id, label: task.title })),
+              ]}
+              onChange={(next) => onChange({ ...value, parentId: next })}
+              ariaLabel="Выбор родительской задачи"
+              searchable
+              searchPlaceholder="Поиск..."
+              showButtonAvatar={false}
+              buttonClassName={COMPACT_SELECT}
+              menuClassName={TASK_FORM.selectMenu}
+            />
+          </label>
+
+          <div className="sm:col-span-2">
+            <span className={COMPACT_LABEL}>Исполнители</span>
             <AppSelect
               multiple
               selectedValues={value.assigneeIds.map(String)}
@@ -398,86 +406,13 @@ export default function CreateTaskModal({
               }}
               ariaLabel="Выбор исполнителей"
               searchable
-              searchPlaceholder="Поиск исполнителей..."
-              placeholder="Добавить исполнителя..."
-              buttonClassName={TASK_FORM.selectBtn}
+              searchPlaceholder="Поиск..."
+              placeholder="Исполнитель..."
+              buttonClassName={COMPACT_SELECT}
               menuClassName={TASK_FORM.selectMenu}
             />
-            {primaryAssigneeId != null && !primaryTeamRole ? (
-              <p className="mt-2 text-xs font-medium text-amber-700">
-                Укажите роль на доске (team role) для выбранного исполнителя в настройках участников.
-              </p>
-            ) : null}
-
-            {onAnalyzeAssigneeWorkload ? (
-              <button
-                type="button"
-                onClick={() => void handleAnalyzeAssigneeWorkload()}
-                disabled={!canAnalyzeAssignee}
-                className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-indigo-100 bg-indigo-50/60 px-3 py-2.5 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-100/50 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {isAssigneeAdviceLoading ? (
-                  <MaterialSymbol name="progress_activity" size={16} className="animate-spin" />
-                ) : (
-                  <MaterialSymbol name="psychology" size={16} />
-                )}
-                Проанализировать нагрузку сотрудника с ИИ
-              </button>
-            ) : null}
-
-            {assigneeAdviceError ? (
-              <p className="mt-2 text-xs font-semibold text-[#C53030]">{assigneeAdviceError}</p>
-            ) : null}
-
-            {assigneeAdvice ? (
-              <div
-                className={`mt-3 space-y-3 rounded-xl border px-3.5 py-3 ${
-                  assigneeAdvice.can_assign
-                    ? 'border-emerald-200 bg-emerald-50/50'
-                    : 'border-amber-200 bg-amber-50/40'
-                }`}
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className={`inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
-                      assigneeAdvice.can_assign
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : 'bg-amber-100 text-amber-900'
-                    }`}
-                  >
-                    {assigneeAdvice.can_assign ? 'Можно назначить' : 'Высокая нагрузка'}
-                  </span>
-                  {primaryTeamRole ? (
-                    <span className="text-[11px] font-medium text-[#64748B]">роль: {primaryTeamRole}</span>
-                  ) : null}
-                </div>
-                <p className="text-sm leading-relaxed text-[#334155]">{assigneeAdvice.rationale}</p>
-
-                {assigneeAdvice.recommended_assignee &&
-                assigneeAdvice.recommended_assignee.user_id !== primaryAssigneeId ? (
-                  <div className="rounded-lg border border-emerald-200 bg-white p-3 shadow-sm">
-                    <p className="text-[11px] font-bold uppercase tracking-wide text-emerald-800">Рекомендуемый исполнитель</p>
-                    <p className="mt-1 text-sm font-semibold text-[#0F172A]">
-                      {assigneeAdvice.recommended_assignee.fio}
-                    </p>
-                    <p className="mt-0.5 text-xs text-[#64748B]">
-                      {assigneeAdvice.recommended_assignee.note ||
-                        `активных: ${assigneeAdvice.recommended_assignee.active_tasks_count}, просрочено: ${assigneeAdvice.recommended_assignee.overdue_tasks_count}`}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={handleApplyRecommendedAssignee}
-                      className="mt-2.5 inline-flex h-9 items-center rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white transition hover:bg-emerald-700"
-                    >
-                      Назначить рекомендуемого
-                    </button>
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
-
             {value.assigneeIds.length > 0 ? (
-              <div className="mt-2 flex flex-wrap gap-2">
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {value.assigneeIds.map((uid) => {
                   const user = users.find((u) => u.id === uid)
                   if (!user) return null
@@ -521,11 +456,79 @@ export default function CreateTaskModal({
                 })}
               </div>
             ) : null}
+
+            {primaryAssigneeId != null && !primaryTeamRole ? (
+              <p className="mt-1.5 text-[11px] font-medium text-amber-700">
+                У исполнителя не указана team role на доске.
+              </p>
+            ) : null}
+
+            {onAnalyzeAssigneeWorkload ? (
+              <button
+                type="button"
+                onClick={() => void handleAnalyzeAssigneeWorkload()}
+                disabled={!canAnalyzeAssignee}
+                className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-indigo-100 bg-indigo-50/60 px-2.5 py-2 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100/50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isAssigneeAdviceLoading ? (
+                  <MaterialSymbol name="progress_activity" size={14} className="animate-spin" />
+                ) : (
+                  <MaterialSymbol name="psychology" size={14} />
+                )}
+                Анализ нагрузки (ИИ)
+              </button>
+            ) : null}
+
+            {assigneeAdviceError ? (
+              <p className="mt-1.5 text-[11px] font-semibold text-[#C53030]">{assigneeAdviceError}</p>
+            ) : null}
+
+            {assigneeAdvice ? (
+              <div
+                className={`mt-2 space-y-2 rounded-lg border px-2.5 py-2 ${
+                  assigneeAdvice.can_assign
+                    ? 'border-emerald-200 bg-emerald-50/50'
+                    : 'border-amber-200 bg-amber-50/40'
+                }`}
+              >
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span
+                    className={`inline-flex rounded-full px-2 py-0.5 text-[9px] font-bold uppercase ${
+                      assigneeAdvice.can_assign
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-amber-100 text-amber-900'
+                    }`}
+                  >
+                    {assigneeAdvice.can_assign ? 'OK' : 'Перегруз'}
+                  </span>
+                </div>
+                <p className="text-xs leading-relaxed text-[#334155]">{assigneeAdvice.rationale}</p>
+
+                {assigneeAdvice.recommended_assignee &&
+                assigneeAdvice.recommended_assignee.user_id !== primaryAssigneeId ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-200 bg-white px-2 py-1.5">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-[#0F172A]">
+                        {assigneeAdvice.recommended_assignee.fio}
+                      </p>
+                      <p className="text-[10px] text-[#64748B]">рекомендуется</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleApplyRecommendedAssignee}
+                      className="shrink-0 rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700"
+                    >
+                      Назначить
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
           </div>
 
-          <div className="md:col-span-2">
-            <div className="mb-1.5 flex items-center justify-between gap-2">
-              <span className={TASK_FORM.label.replace('mb-1.5 ', '')}>Метки</span>
+          <div className="sm:col-span-2">
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <span className={COMPACT_LABEL.replace('mb-1 ', '')}>Метки</span>
               <button
                 type="button"
                 onClick={() => setShowNewLabelForm(!showNewLabelForm)}
@@ -599,62 +602,61 @@ export default function CreateTaskModal({
                 }}
                 className="min-w-[130px] flex-1 sm:flex-none"
                 showButtonAvatar={false}
-                buttonClassName={`${TASK_FORM.selectBtn} !h-9`}
+                buttonClassName={`${COMPACT_SELECT}`}
                 menuClassName={TASK_FORM.selectMenu}
                 placeholder="Добавить..."
               />
             </div>
           </div>
 
-          <div className="md:col-span-2">
-            <span className={TASK_FORM.label}>Вложения</span>
-            <div className="mt-1 space-y-2">
-              {uploadedAttachments.map((file) => (
-                <div
-                  key={file.id}
-                  className="flex items-center justify-between rounded-lg border border-[#ECEFF1] bg-[#FAFAFA] px-3 py-2"
-                >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <MaterialSymbol name="attach_file" size={18} color="#90A4AE" />
-                    <span className="truncate text-xs text-[#455A64]">{file.fileName}</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => onRemoveAttachment(file.id)}
-                    className="shrink-0 text-[#90A4AE] hover:text-[#E53935]"
-                    aria-label="Удалить вложение"
-                  >
-                    <MaterialSymbol name="close" size={16} color="currentColor" />
-                  </button>
-                </div>
-              ))}
-
+          <div className="sm:col-span-2">
+            <div className="mb-1 flex items-center justify-between">
+              <span className={COMPACT_LABEL.replace('mb-1 ', '')}>Вложения</span>
               <label
-                className={`flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-[#CFD8DC] bg-[#FAFAFA] px-3 py-3 text-sm font-medium text-[#90A4AE] transition hover:border-[#80CBC4] hover:text-[#546E7A] ${isUploading ? 'cursor-wait opacity-60' : ''}`}
+                className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border border-[#CFE0F5] bg-[#EFF6FF] text-[#1E88E5] transition hover:bg-[#DBEAFE] ${isUploading ? 'cursor-wait opacity-60' : ''}`}
+                title="Прикрепить файл"
               >
                 {isUploading ? (
-                  <>
-                    <MaterialSymbol name="progress_activity" size={18} className="animate-spin" />
-                    Загрузка...
-                  </>
+                  <MaterialSymbol name="sync" size={15} className="animate-spin" />
                 ) : (
-                  <>
-                    <MaterialSymbol name="add" size={18} color="currentColor" />
-                    Прикрепить файл
-                  </>
+                  <MaterialSymbol name="add" size={16} color="currentColor" />
                 )}
                 <input type="file" className="hidden" onChange={handleFileChange} disabled={isUploading} />
               </label>
-              {uploadError ? <p className="text-xs font-medium text-[#E53935]">{uploadError}</p> : null}
             </div>
+            {uploadedAttachments.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {uploadedAttachments.map((file) => (
+                  <span
+                    key={file.id}
+                    className="inline-flex max-w-full items-center gap-1 rounded-md border border-[#ECEFF1] bg-[#FAFAFA] py-0.5 pl-1.5 pr-1 text-[11px] text-[#455A64]"
+                  >
+                    <MaterialSymbol name="attach_file" size={14} color="#90A4AE" />
+                    <span className="max-w-[160px] truncate">{file.fileName}</span>
+                    <button
+                      type="button"
+                      onClick={() => onRemoveAttachment(file.id)}
+                      className="text-[#90A4AE] hover:text-[#E53935]"
+                      aria-label="Удалить вложение"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[11px] text-[#B0BEC5]">Нет файлов</p>
+            )}
+            {uploadError ? <p className="mt-1 text-[11px] font-medium text-[#E53935]">{uploadError}</p> : null}
+          </div>
           </div>
         </div>
 
-        <div className="mt-6 flex justify-end gap-3 border-t border-[#F0F0F0] pt-5">
+        <div className="flex shrink-0 justify-end gap-2 border-t border-[#F0F0F0] px-4 py-3 sm:px-5">
           <button
             type="button"
             onClick={onClose}
-            className="h-11 rounded-lg border border-[#E0E0E0] bg-white px-5 text-sm font-semibold text-[#546E7A] transition hover:bg-[#FAFAFA]"
+            className="h-9 rounded-lg border border-[#E0E0E0] bg-white px-4 text-sm font-semibold text-[#546E7A] transition hover:bg-[#FAFAFA]"
           >
             Отмена
           </button>
@@ -662,9 +664,9 @@ export default function CreateTaskModal({
             type="button"
             disabled={isSubmitting || !value.title.trim()}
             onClick={onSubmit}
-            className="h-11 rounded-lg bg-[#1E88E5] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1878CA] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55"
+            className="h-9 rounded-lg bg-[#1E88E5] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1878CA] disabled:cursor-not-allowed disabled:opacity-55"
           >
-            {isSubmitting ? 'Создание...' : 'Создать задачу'}
+            {isSubmitting ? 'Создание...' : 'Создать'}
           </button>
         </div>
       </div>
