@@ -507,6 +507,7 @@ export default function BoardColumnCard({
         ) : null}
 
         {column.tasks.map((task) => {
+          const taskKeyLabel = task.taskKey?.trim() || ''
 
           return (
             <button
@@ -524,7 +525,11 @@ export default function BoardColumnCard({
               }}
               onDragEnd={onTaskDragEnd}
               onClick={() => onTaskOpen(task.id)}
-              aria-label={`Открыть задачу ${task.title}`}
+              aria-label={
+                taskKeyLabel
+                  ? `Открыть задачу ${taskKeyLabel}: ${task.title}`
+                  : `Открыть задачу ${task.title}`
+              }
               className="group flex w-full shrink-0 cursor-grab flex-col overflow-hidden rounded-2xl border border-[#EBEEF2] bg-white text-left shadow-[0_1px_3px_rgba(0,0,0,0.02),0_4px_12px_rgba(0,0,0,0.03)] hover:shadow-[0_2px_6px_rgba(0,0,0,0.04),0_8px_20px_rgba(0,0,0,0.06)] transition-all duration-200 active:cursor-grabbing hover:-translate-y-0.5 p-3.5"
             >
               <TaskThumbnail title={task.title} />
@@ -562,6 +567,14 @@ export default function BoardColumnCard({
                   <MaterialSymbol name="more_vert" size={16} color="currentColor" />
                 </span>
               </div>
+
+              {taskKeyLabel ? (
+                <p
+                  className={`mb-1 truncate text-left font-semibold tabular-nums ${KANBAN_TYPO.cardMeta} text-[#6B7280] select-none`}
+                >
+                  {taskKeyLabel}
+                </p>
+              ) : null}
 
               <p className="mb-2.5 text-[14px] font-bold text-[#1F2937] leading-[1.4] text-left tracking-tight line-clamp-3 select-none">
                 {task.title}
