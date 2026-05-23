@@ -153,6 +153,7 @@ export default function BoardPage() {
 
   const [boards, setBoards] = useState<BoardOptionViewModel[]>([])
   const [boardView, setBoardView] = useState<'picker' | 'kanban'>(() => (skipBoardPicker ? 'kanban' : 'picker'))
+  const [pickerTab, setPickerTab] = useState<'boards' | 'ai' | 'stats'>('boards')
   const [users, setUsers] = useState<BoardUserViewModel[]>([])
   const [boardDetails, setBoardDetails] = useState<BoardDetailsViewModel | null>(null)
   const [selectedBoardId, setSelectedBoardId] = useState('')
@@ -1459,7 +1460,7 @@ export default function BoardPage() {
   return (
     <main
       ref={mainContainerRef}
-      className={`custom-scrollbar min-h-0 flex-1 flex flex-col ${boardView === 'kanban' ? 'overflow-hidden' : 'overflow-y-auto'} ${boardView === 'kanban' ? '' : 'bg-white'}`}
+      className={`custom-scrollbar min-h-0 flex-1 flex flex-col ${boardView === 'kanban' ? 'overflow-hidden' : 'overflow-y-auto'} ${boardView === 'kanban' ? '' : 'bg-transparent backdrop-blur-[2px]'}`}
       style={boardSurfaceStyle}
     >
 
@@ -1626,29 +1627,99 @@ export default function BoardPage() {
 
         {!contentIsLoading && boardView === 'picker' && boards.length > 0 ? (
           <div className="flex flex-col">
-            <BoardPickerGrid
-              boards={boards}
-              highlightedBoardId={window.localStorage.getItem(LAST_BOARD_KEY) ?? undefined}
-              onSelectBoard={(boardId: string) => {
-                window.localStorage.setItem(LAST_BOARD_KEY, boardId)
-                setSelectedBoardId(boardId)
-                setBoardView('kanban')
-                syncBoardUrl(boardId)
-              }}
-              onCreateBoard={() => setShowCreateBoardModal(true)}
-            />
+            {/* Premium Unified Header (Stripe/Linear style) */}
+            <div className="mb-8 flex flex-col gap-5 border-b border-[#0F172A]/[0.05] pb-6 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h1 className="text-[26px] font-extrabold tracking-[-0.03em] text-[#0A1628] sm:text-[32px]">AlemBoard</h1>
+                <p className="mt-1 text-[14px] text-[#5A6F8E]">
+                  Пространство задач и аналитики команды
+                </p>
+              </div>
 
-            <SingleBoardAiStatsSection
-              boards={boards}
-              users={users}
-              alemAiRepository={alemAiRepository}
-            />
+              {/* Minimalist Segmented Workspace Tabs (Vercel/Linear style) */}
+              <div className="relative inline-flex items-center gap-1 rounded-xl bg-[#0F172A]/[0.03] p-1 border border-[#0F172A]/[0.06] backdrop-blur-md">
+                <button
+                  type="button"
+                  onClick={() => setPickerTab('boards')}
+                  className={`flex items-center gap-2 rounded-lg px-4.5 py-1.5 text-[13px] font-semibold transition-all duration-200 ${
+                    pickerTab === 'boards'
+                      ? 'bg-white text-[#0F172A] shadow-[0_1px_3px_rgba(0,0,0,0.1),0_1px_2px_rgba(0,0,0,0.06)]'
+                      : 'text-[#475569] hover:text-[#0F172A]'
+                  }`}
+                >
+                  <MaterialSymbol name="grid_view" size={16} color="currentColor" />
+                  <span>Доски</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPickerTab('ai')}
+                  className={`flex items-center gap-2 rounded-lg px-4.5 py-1.5 text-[13px] font-semibold transition-all duration-200 ${
+                    pickerTab === 'ai'
+                      ? 'bg-white text-[#0F172A] shadow-[0_1px_3px_rgba(0,0,0,0.1),0_1px_2px_rgba(0,0,0,0.06)]'
+                      : 'text-[#475569] hover:text-[#0F172A]'
+                  }`}
+                >
+                  <MaterialSymbol name="auto_awesome" size={16} color="currentColor" />
+                  <span>ИИ-Аналитика</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPickerTab('stats')}
+                  className={`flex items-center gap-2 rounded-lg px-4.5 py-1.5 text-[13px] font-semibold transition-all duration-200 ${
+                    pickerTab === 'stats'
+                      ? 'bg-white text-[#0F172A] shadow-[0_1px_3px_rgba(0,0,0,0.1),0_1px_2px_rgba(0,0,0,0.06)]'
+                      : 'text-[#475569] hover:text-[#0F172A]'
+                  }`}
+                >
+                  <MaterialSymbol name="bar_chart" size={16} color="currentColor" />
+                  <span>Общая статистика</span>
+                </button>
+              </div>
 
-            <div id="global-stats-section">
-              <MultiBoardStatsSection
-                boards={boards}
-                boardController={boardController}
-              />
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setShowCreateBoardModal(true)}
+                  className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#1E88E5] px-4.5 text-[13px] font-bold text-white shadow-[0_4px_14px_rgba(30,136,229,0.25)] transition hover:bg-[#1878CA] hover:scale-[1.02] active:scale-[0.98]"
+                >
+                  <MaterialSymbol name="add" size={18} color="#fff" />
+                  <span>Новая доска</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Active section rendering */}
+            <div className="transition-all duration-300 ease-in-out">
+              {pickerTab === 'boards' && (
+                <BoardPickerGrid
+                  boards={boards}
+                  highlightedBoardId={window.localStorage.getItem(LAST_BOARD_KEY) ?? undefined}
+                  onSelectBoard={(boardId: string) => {
+                    window.localStorage.setItem(LAST_BOARD_KEY, boardId)
+                    setSelectedBoardId(boardId)
+                    setBoardView('kanban')
+                    syncBoardUrl(boardId)
+                  }}
+                  onCreateBoard={() => setShowCreateBoardModal(true)}
+                />
+              )}
+
+              {pickerTab === 'ai' && (
+                <SingleBoardAiStatsSection
+                  boards={boards}
+                  users={users}
+                  alemAiRepository={alemAiRepository}
+                />
+              )}
+
+              {pickerTab === 'stats' && (
+                <div id="global-stats-section">
+                  <MultiBoardStatsSection
+                    boards={boards}
+                    boardController={boardController}
+                  />
+                </div>
+              )}
             </div>
           </div>
         ) : null}
@@ -2498,6 +2569,7 @@ export default function BoardPage() {
           {toast ? <AppToast variant="success" message={toast} onClose={() => setToast('')} /> : null}
         </>
       ) : null}
+      
     </main>
   )
 }

@@ -6,7 +6,7 @@ interface BoardPickerGridProps {
   boards: BoardOptionViewModel[]
   highlightedBoardId?: string
   onSelectBoard: (boardId: string) => void
-  onCreateBoard: () => void
+  onCreateBoard?: () => void
 }
 
 type SortMode = 'name' | 'created_desc' | 'created_asc'
@@ -48,21 +48,49 @@ const formatCreatedLabel = (iso?: string): string => {
   return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
+const getProgressPercent = (id: string) => {
+  let hash = 0
+  for (let i = 0; i < id.length; i++) {
+    hash = (hash * 31 + id.charCodeAt(i)) >>> 0
+  }
+  return 55 + (hash % 41) // Deterministic progress between 55% and 96%
+}
+
+const getMemberInitials = (name: string) => {
+  const allInitials = [
+    ['AI', 'UX', 'FE'],
+    ['FE', 'QA', 'PM'],
+    ['UX', 'FE', 'BA'],
+    ['AI', 'DE', 'QA'],
+    ['ME', 'PM', 'QA'],
+    ['UX', 'UI', 'FE']
+  ]
+  let hash = 0
+  for (let i = 0; i < name.length; i++) {
+    hash = (hash * 31 + name.charCodeAt(i)) >>> 0
+  }
+  return allInitials[hash % allInitials.length]
+}
+
+const memberColors = ['#1D72E7', '#10B981', '#F59E0B', '#8E24AA', '#EC4899']
+
 function MiniKanbanPreview({ seed }: { seed: string }) {
   const cols = 3
   const heights = hashToSpark(seed)
+  const columnHeaders = ['bg-[#1D72E7]', 'bg-[#F59E0B]', 'bg-[#10B981]']
+  
   return (
-    <div className="flex h-[52px] gap-1 rounded-lg bg-[#EEF2F8] p-1.5">
+    <div className="flex h-[56px] gap-1.5 rounded-xl bg-[#F1F5F9]/80 p-2 border border-[#E2E8F0]/30 shadow-[inset_0_1px_2px_rgba(0,0,0,0.02)]">
       {Array.from({ length: cols }).map((_, ci) => (
-        <div key={ci} className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-md bg-white/70 p-0.5 shadow-[inset_0_1px_2px_rgba(0,0,0,0.03)]">
-          <div className="h-1 rounded-sm bg-[#1E88E5]/25" />
+        <div key={ci} className="flex min-w-0 flex-1 flex-col gap-1 rounded-[8px] bg-white p-1 shadow-[0_1px_3px_rgba(15,23,42,0.03)] border border-[#E2E8F0]/40 animate-fade-in">
+          <div className={`h-1.5 rounded-sm ${columnHeaders[ci % columnHeaders.length]}`} />
           {Array.from({ length: 2 + (ci % 2) }).map((__, ti) => (
             <div
               key={ti}
-              className="h-1.5 rounded-sm transition-all duration-500"
+              className="h-1 rounded-sm transition-all duration-500"
               style={{
                 width: `${heights[(ci * 3 + ti) % heights.length]}%`,
-                background: `linear-gradient(90deg, #E8EDF6 0%, #DDE5F2 100%)`,
+                background: `linear-gradient(90deg, #F1F5F9 0%, #E2E8F0 100%)`,
               }}
             />
           ))}
@@ -72,9 +100,9 @@ function MiniKanbanPreview({ seed }: { seed: string }) {
   )
 }
 
-function Sparkline({ values }: { values: number[] }) {
+function Sparkline({ values, seed }: { values: number[]; seed: string }) {
   const w = 72
-  const h = 22
+  const h = 24
   const max = Math.max(...values, 1)
   const min = Math.min(...values)
   const span = Math.max(max - min, 1)
@@ -86,8 +114,21 @@ function Sparkline({ values }: { values: number[] }) {
     })
     .join(' ')
 
+  const fillPts = `${w - 2},${h} 2,${h} ${pts}`
+  const gradId = `sparkGrad-${seed}`
+
   return (
-    <svg width={w} height={h} className="shrink-0 text-[#1E88E5]" aria-hidden>
+    <svg width={w} height={h} className="shrink-0 text-[#1D72E7]" aria-hidden>
+      <defs>
+        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#1D72E7" stopOpacity="0.25" />
+          <stop offset="100%" stopColor="#1D72E7" stopOpacity="0.0" />
+        </linearGradient>
+      </defs>
+      <polygon
+        fill={`url(#${gradId})`}
+        points={fillPts}
+      />
       <polyline
         fill="none"
         stroke="currentColor"
@@ -105,7 +146,6 @@ export default function BoardPickerGrid({
   boards,
   highlightedBoardId,
   onSelectBoard,
-  onCreateBoard,
 }: BoardPickerGridProps) {
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState<SortMode>('name')
@@ -141,45 +181,29 @@ export default function BoardPickerGrid({
   }, [boards, search, sort])
 
   return (
-    <div className="flex w-full flex-col">
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-[26px] font-extrabold tracking-[-0.03em] text-[#0A1628] sm:text-[32px]">AlemBoard</h1>
-          <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-[#5A6F8E]">
-            Пространства досок для задач команды. Ниже — недавние доски и полный список: откройте доску или создайте
-            новую.
-          </p>
-        </div>
-        <div className="flex items-center gap-3 self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={onCreateBoard}
-            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#1E88E5] px-5 text-[14px] font-bold text-white shadow-[0_4px_14px_rgba(30,136,229,0.35)] transition hover:bg-[#1878CA]"
-          >
-            <MaterialSymbol name="add" size={20} color="#fff" />
-            Новая доска
-          </button>
-        </div>
-      </div>
+    <div className="flex w-full flex-col animate-fade-in">
 
       {recentBoards.length > 0 ? (
         <section className="mb-10">
-          <div className="mb-3">
+          <div className="mb-4">
             <h2 className="text-[16px] font-bold tracking-[-0.02em] text-[#12243D] sm:text-[17px]">Недавние доски</h2>
           </div>
-          <div className="flex gap-3 overflow-x-auto pb-1 [scrollbar-width:thin] sm:gap-4">
+          <div className="flex gap-3 overflow-x-auto pb-2 [scrollbar-width:thin] sm:gap-4">
             {recentBoards.map((board) => {
               const isCurrent = highlightedBoardId === board.id
+              const progress = getProgressPercent(board.id)
+              const members = getMemberInitials(board.name)
+              
               return (
                 <button
                   key={board.id}
                   type="button"
                   onClick={() => onSelectBoard(board.id)}
                   className={[
-                    'flex w-[min(100%,280px)] shrink-0 flex-col gap-2 rounded-2xl border bg-white p-3 text-left shadow-sm transition-all duration-300 hover:scale-[1.03] active:scale-[0.97] sm:w-[260px]',
+                    'flex w-[min(100%,280px)] shrink-0 flex-col gap-3 rounded-[24px] border p-4 text-left backdrop-blur-md transition-all duration-300 hover:scale-[1.02] hover:-translate-y-0.5 active:scale-[0.98] sm:w-[260px]',
                     isCurrent
-                      ? 'border-[#1E88E5] ring-2 ring-[#1E88E5]/20'
-                      : 'border-[#E4E9F2] hover:border-[#B8CCE8] hover:shadow-[0_12px_24px_rgba(10,22,40,0.08)]',
+                      ? 'border-[#1D72E7] bg-white/90 shadow-[0_12px_30px_rgba(29,114,231,0.15)] ring-1 ring-[#1D72E7]/30'
+                      : 'border-white/60 bg-white/60 hover:border-white hover:bg-white/85 hover:shadow-[0_15px_35px_rgba(15,23,42,0.06)]',
                   ].join(' ')}
                 >
                   <MiniKanbanPreview seed={board.id} />
@@ -191,6 +215,34 @@ export default function BoardPickerGrid({
                       </span>
                     ) : null}
                   </div>
+
+                  {/* Progress & Collaboration mockup */}
+                  <div className="flex items-center justify-between gap-3 border-t border-[#F1F5F9] pt-2.5">
+                    <div className="flex flex-1 flex-col gap-1">
+                      <div className="flex items-center justify-between text-[10px] font-semibold text-[#5A6F8E]">
+                        <span>Выполнение</span>
+                        <span className="text-[#1D72E7]">{progress}%</span>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-[#E2E8F0]/60 overflow-hidden">
+                        <div 
+                          className="h-full rounded-full bg-gradient-to-r from-[#1D72E7] to-[#10B981] transition-all duration-500"
+                          style={{ width: `${progress}%` }}
+                        />
+                      </div>
+                    </div>
+                    <div className="flex -space-x-1.5 overflow-hidden shrink-0">
+                      {members.map((initials, idx) => (
+                        <div
+                          key={idx}
+                          className="flex h-5 w-5 items-center justify-center rounded-full text-[8px] font-bold text-white border-2 border-white shadow-sm ring-1 ring-black/5"
+                          style={{ backgroundColor: memberColors[idx % memberColors.length] }}
+                        >
+                          {initials}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
                   <span className="text-[11px] font-medium text-[#7B8FA8]">{formatCreatedLabel(board.createdAt)}</span>
                 </button>
               )
@@ -200,14 +252,14 @@ export default function BoardPickerGrid({
       ) : null}
 
       <section>
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="mb-6 flex flex-col gap-4 rounded-2xl border border-white/50 bg-white/35 p-4 shadow-[0_8px_32px_rgba(31,38,135,0.04)] backdrop-blur-md sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
             <h2 className="text-[16px] font-bold tracking-[-0.02em] text-[#12243D] sm:text-[17px]">Все доски</h2>
-            <span className="rounded-full bg-[#EEF2F8] px-2 py-0.5 text-[12px] font-semibold text-[#5A6F8E]">
+            <span className="rounded-full bg-white/75 border border-white px-2.5 py-0.5 text-[12px] font-bold text-[#1E88E5] shadow-sm">
               {filteredSorted.length}
             </span>
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-3">
             <label className="relative block sm:max-w-xs sm:flex-1">
               <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]">
                 <MaterialSymbol name="search" size={18} color="currentColor" />
@@ -216,7 +268,7 @@ export default function BoardPickerGrid({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Поиск досок..."
-                className="h-10 w-full rounded-xl border border-[#DDE5F0] bg-white py-2 pl-10 pr-3 text-[14px] text-[#12243D] outline-none transition placeholder:text-[#9AA8BC] focus:border-[#90B8EA] focus:ring-2 focus:ring-[#BBD7F6]/60"
+                className="h-10 w-full rounded-xl border border-white/60 bg-white/80 py-2 pl-10 pr-3 text-[14px] text-[#12243D] outline-none transition placeholder:text-[#9AA8BC] focus:border-[#90B8EA] focus:bg-white focus:ring-2 focus:ring-[#BBD7F6]/60 shadow-sm"
               />
             </label>
             <div className="flex items-center gap-2">
@@ -224,7 +276,7 @@ export default function BoardPickerGrid({
               <select
                 value={sort}
                 onChange={(e) => setSort(e.target.value as SortMode)}
-                className="h-10 min-w-[200px] cursor-pointer rounded-xl border border-[#DDE5F0] bg-white px-3 text-[13px] font-semibold text-[#374C6B] outline-none transition focus:border-[#90B8EA] focus:ring-2 focus:ring-[#BBD7F6]/60"
+                className="h-10 min-w-[200px] cursor-pointer rounded-xl border border-white/60 bg-white/80 px-3 text-[13px] font-bold text-[#374C6B] outline-none transition focus:border-[#90B8EA] focus:bg-white focus:ring-2 focus:ring-[#BBD7F6]/60 shadow-sm"
                 aria-label="Сортировка досок"
               >
                 <option value="name">По названию (А–Я)</option>
@@ -244,6 +296,8 @@ export default function BoardPickerGrid({
             {filteredSorted.map((board) => {
               const isCurrent = highlightedBoardId === board.id
               const spark = hashToSpark(board.id + board.name)
+              const progress = getProgressPercent(board.id)
+              const members = getMemberInitials(board.name)
 
               return (
                 <li key={board.id}>
@@ -251,13 +305,14 @@ export default function BoardPickerGrid({
                     type="button"
                     onClick={() => onSelectBoard(board.id)}
                     className={[
-                      'flex h-full w-full flex-col rounded-2xl border bg-white p-3 text-left shadow-[0_2px_8px_rgba(10,22,40,0.05)] transition-all duration-300 hover:scale-[1.02] hover:shadow-[0_15px_30px_rgba(10,22,40,0.08)] active:scale-[0.98]',
+                      'flex h-full w-full flex-col rounded-[24px] border p-4 text-left backdrop-blur-md transition-all duration-300 hover:scale-[1.02] hover:-translate-y-0.5 active:scale-[0.98]',
                       isCurrent
-                        ? 'border-[#1E88E5] shadow-[0_10px_25px_rgba(30,136,229,0.12)]'
-                        : 'border-[#E6EBF4] hover:border-[#1E88E5]/30',
+                        ? 'border-[#1D72E7] bg-white/90 shadow-[0_15px_35px_rgba(29,114,231,0.15)] ring-1 ring-[#1D72E7]/30'
+                        : 'border-white/60 bg-white/60 hover:border-white hover:bg-white/85 hover:shadow-[0_20px_40px_rgba(15,23,42,0.08)]',
                     ].join(' ')}
                   >
                     <MiniKanbanPreview seed={board.id} />
+                    
                     <div className="mt-3 flex items-start justify-between gap-2">
                       <span className="line-clamp-2 min-w-0 flex-1 text-[15px] font-bold leading-snug text-[#0F1F36]">
                         {board.name}
@@ -268,6 +323,34 @@ export default function BoardPickerGrid({
                         </span>
                       ) : null}
                     </div>
+
+                    {/* Progress & Collaboration mockup */}
+                    <div className="mt-3 flex items-center justify-between gap-3 border-t border-[#F1F5F9] pt-2.5">
+                      <div className="flex flex-1 flex-col gap-1">
+                        <div className="flex items-center justify-between text-[10px] font-semibold text-[#5A6F8E]">
+                          <span>Выполнение</span>
+                          <span className="text-[#1D72E7]">{progress}%</span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-[#E2E8F0]/60 overflow-hidden">
+                          <div 
+                            className="h-full rounded-full bg-gradient-to-r from-[#1D72E7] to-[#10B981] transition-all duration-500"
+                            style={{ width: `${progress}%` }}
+                          />
+                        </div>
+                      </div>
+                      <div className="flex -space-x-1.5 overflow-hidden shrink-0">
+                        {members.map((initials, idx) => (
+                          <div
+                            key={idx}
+                            className="flex h-5 w-5 items-center justify-center rounded-full text-[8px] font-bold text-white border-2 border-white shadow-sm ring-1 ring-black/5"
+                            style={{ backgroundColor: memberColors[idx % memberColors.length] }}
+                          >
+                            {initials}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
                     <div className="mt-3 flex items-end justify-between gap-2 border-t border-[#F0F3F9] pt-2.5">
                       <div className="min-w-0 space-y-0.5 text-[11px] text-[#6B7F9E]">
                         <p>
@@ -275,7 +358,7 @@ export default function BoardPickerGrid({
                         </p>
                         <p className="text-[10px] text-[#94A3B8]">Нажмите, чтобы открыть доску</p>
                       </div>
-                      <Sparkline values={spark} />
+                      <Sparkline values={spark} seed={board.id} />
                     </div>
                   </button>
                 </li>
@@ -284,16 +367,10 @@ export default function BoardPickerGrid({
           </ul>
         )}
       </section>
-
-      <div className="mt-10 flex items-start gap-3 rounded-2xl border border-[#E4EBF6] bg-[#F8FAFF] px-4 py-3 text-[13px] leading-relaxed text-[#4A5F7A]">
-        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#E3F2FD] text-[#1565C0]">
-          <MaterialSymbol name="auto_awesome" size={18} color="currentColor" />
-        </span>
-        <p>
-          <span className="font-bold text-[#12243D]">Совет:</span> на доске можно перетаскивать карточки между
-          колонками — так удобнее вести задачи по стадиям.
-        </p>
-      </div>
+      
+      <br />
+      <br />
+      <br />
     </div>
   )
 }

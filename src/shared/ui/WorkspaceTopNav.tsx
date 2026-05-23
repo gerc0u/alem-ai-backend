@@ -675,11 +675,11 @@ export default function WorkspaceTopNav({
       {/* Mobile Drawer */}
       <div
         className={[
-          'fixed top-[68px] bottom-0 left-0 z-[500] w-72 transform bg-white/90 backdrop-blur-lg border-r border-slate-100 shadow-2xl transition-transform duration-300 ease-in-out lg:hidden',
+          'fixed left-3 right-3 top-[76px] bottom-3 z-[500] w-auto max-w-[320px] transform overflow-hidden rounded-[28px] border border-white/40 bg-white/88 backdrop-blur-xl shadow-[0_24px_60px_rgba(15,23,42,0.18)] transition-transform duration-300 ease-in-out lg:hidden',
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full',
         ].join(' ')}
       >
-        <div className="flex flex-col gap-1.5 p-4 overflow-y-auto max-h-[calc(100vh-68px)] custom-scrollbar">
+        <div className="flex max-h-[calc(100vh-88px)] flex-col gap-1.5 overflow-y-auto p-4 custom-scrollbar">
           {NAV_ITEMS.filter((item) => item.id !== 'alem-contact' || showAlemContact).map((item) => {
             const isActive = activeNav === item.id
             const isAiNav = Boolean(item.isAi)

@@ -374,7 +374,7 @@ export default function WorkspacePage() {
                 className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#2563EB] px-4 text-[13px] font-medium text-white shadow-[0_4px_14px_rgba(37,99,235,0.25)] transition hover:bg-[#1D4ED8]"
               >
                 <MaterialSymbol name="add" size={18} color="#fff" />
-                Добавить приложение
+                AlemStore
               </button>
             </div>
           </div>
