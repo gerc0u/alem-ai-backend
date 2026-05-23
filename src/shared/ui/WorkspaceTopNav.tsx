@@ -37,12 +37,10 @@ interface TopNavNotification {
 }
 
 const NAV_ITEMS = [
-  { id: 'home', icon: 'home', label: 'Главная', route: '/dashboard' },
   { id: 'workspace', icon: 'apps', label: 'Workspace', route: '/workspace' },
   { id: 'board', icon: 'view_kanban', label: 'Доска', route: '/board' },
   { id: 'calendar', icon: 'calendar_today', label: 'Календарь', route: '/calendar' },
-  { id: 'alemstore', icon: 'storefront', label: 'AlemStore', route: '/alemstore' },
-  { id: 'alem-rag', icon: 'auto_awesome', label: 'Alem AI', route: '/alem-rag' },
+  { id: 'alem-rag', icon: 'auto_awesome', label: 'Alem AI', route: '/alem-rag', isAi: true },
   { id: 'alemdrive', icon: 'folder_open', label: 'Alem Drive', route: '/drive' },
   { id: 'notes', icon: 'notes', label: 'Заметки', route: '/notes' },
   { id: 'alem-contact', icon: 'contacts', label: 'AlemContact', route: '/alem-contact' },
@@ -50,8 +48,8 @@ const NAV_ITEMS = [
 ]
 
 const NAV_GROUPS: string[][] = [
-  ['home', 'workspace', 'board', 'calendar'],
-  ['alemstore', 'alem-rag', 'alemdrive'],
+  ['workspace', 'board', 'calendar'],
+  ['alem-rag', 'alemdrive'],
   ['notes', 'alem-contact', 'chat'],
 ]
 
@@ -275,176 +273,143 @@ export default function WorkspaceTopNav({
         <div className="fixed inset-0 z-[490] bg-black/5 lg:hidden" onClick={handleOverlayClick} />
       )}
 
-      <header className="sticky top-0 z-[500] bg-transparent px-2.5 py-2">
-        <div className="mx-auto flex h-20 max-w-[1780px] items-center rounded-2xl border border-[#E8EDF5] bg-white px-3 shadow-[0_6px_20px_rgba(10,22,40,0.06)]">
+      <header className="sticky top-0 z-[500] bg-transparent px-3 py-2.5">
+        <div className="mx-auto flex h-16 max-w-[1780px] items-center rounded-2xl border border-white/20 bg-white/70 px-4 shadow-[0_8px_32px_rgba(10,22,40,0.04)] backdrop-blur-md transition-all duration-300">
         <div className="flex items-center gap-2 lg:gap-4 flex-1 lg:flex-initial">
           <button
             onClick={() => { setMobileMenuOpen(!mobileMenuOpen); closeNotifications(); setProfileOpen(false) }}
-            className="flex h-9 w-9 items-center justify-center rounded-lg lg:hidden hover:bg-slate-100 transition-colors"
+            className="flex h-9 w-9 items-center justify-center rounded-xl lg:hidden hover:bg-slate-500/5 transition-colors border-0 cursor-pointer"
           >
-            <MaterialSymbol name={mobileMenuOpen ? 'close' : 'menu'} size={24} color="#374C6B" />
+            <MaterialSymbol name={mobileMenuOpen ? 'close' : 'menu'} size={22} color="#374C6B" />
           </button>
           
           <div
-            className="flex shrink-0 cursor-pointer items-center gap-2 lg:gap-3 lg:border-r border-[#EDF2F8] pr-4 lg:pr-6"
-            onClick={() => handleNav(NAV_ITEMS[0])}
+            className="flex shrink-0 cursor-pointer items-center gap-2 lg:gap-3 lg:border-r border-slate-200/60 pr-4 lg:pr-6"
+            onClick={() => {
+              setActiveNav('home')
+              navigate('/dashboard')
+              setNotifOpen(false)
+              setProfileOpen(false)
+              setMobileMenuOpen(false)
+            }}
           >
-            <img src={`${import.meta.env.BASE_URL}logo.png`} alt="Alem logo" className="h-10 lg:h-12 w-auto object-contain" />
-            <span className="hidden sm:inline text-[14px] lg:text-[15px] font-bold tracking-[-0.01em] text-[#0A1628] whitespace-nowrap">
+            <img src={`${import.meta.env.BASE_URL}logo.png`} alt="Alem logo" className="h-9 lg:h-10 w-auto object-contain" />
+            <span className="hidden sm:inline text-[15px] lg:text-[16px] font-semibold tracking-[-0.02em] font-outfit text-[#0F1F33] whitespace-nowrap">
               Alem Workspace
             </span>
           </div>
         </div>
 
-        <nav className="hidden lg:flex flex-1 items-center justify-center px-2 h-full min-w-0">
-          <div className="no-scrollbar flex h-full items-center overflow-x-auto bg-transparent px-4 py-4 gap-1">
+        <nav className="hidden lg:flex flex-1 items-center justify-center px-4 h-full min-w-0">
+          <div className="no-scrollbar flex h-full items-center overflow-x-auto bg-transparent px-2 gap-1.5">
           {NAV_GROUPS.map((groupIds, groupIndex) => (
-            <div key={`group-${groupIndex}`} className="flex items-stretch">
+            <div key={`group-${groupIndex}`} className="flex items-center">
               {groupIds
                 .filter((itemId) => itemId !== 'alem-contact' || showAlemContact)
                 .map((itemId) => {
-                const item = NAV_ITEMS.find((navItem) => navItem.id === itemId)
-                if (!item) return null
-            const isActive = activeNav === item.id
-            const isAiNav = Boolean(item.isAi)
-            const itemBadge = item.id === 'chat' ? chatUnreadCount : item.badge
-            return (
-              <button
-                key={item.id}
-                onClick={() => handleNav(item)}
-                className={[
-                  'group relative flex h-14 min-w-[56px] xl:min-w-[92px] flex-col items-center justify-center gap-1 rounded-2xl px-2 xl:px-4 py-1 text-center transition-all duration-150 overflow-visible',
-                  'cursor-pointer border-0 font-[inherit]',
-                  isAiNav
-                    ? [
-                        'rounded-lg xl:px-4',
-                        'bg-transparent',
-                        isActive
-                          ? 'text-[#0A1628] bg-[#F2F7FF]'
-                          : 'text-[#6D28D9] hover:bg-[#F8FAFF]',
-                      ].join(' ')
-                    : [
-                        'bg-transparent',
-                        isActive
-                          ? 'bg-[#F3F8FF] text-[#0F4EA3] font-bold shadow-[0_0_0_1px_rgba(210,226,248,0.9),0_4px_12px_rgba(30,136,229,0.08)]'
-                          : 'text-[#6E819F] hover:bg-[#F8FAFF] hover:text-[#3E5678]',
-                      ].join(' '),
-                ].join(' ')}
-              >
-                <div className="relative">
-                  <span
-                    className={[
-                      'inline-flex h-7 w-7 items-center justify-center rounded-md transition-all duration-150',
-                      isAiNav
-                        ? isActive
-                          ? 'bg-violet-100/70'
-                          : 'bg-transparent group-hover:bg-violet-50/70'
-                        : isActive
-                          ? 'bg-[#E7F1FF]'
-                          : 'bg-transparent group-hover:bg-[#EEF4FF]',
-                    ].join(' ')}
-                  >
-                    <MaterialSymbol
-                      name={item.icon}
-                      size={19}
-                      color={
+                  const item = NAV_ITEMS.find((navItem) => navItem.id === itemId)
+                  if (!item) return null
+                  const isActive = activeNav === item.id
+                  const isAiNav = Boolean(item.isAi)
+                  const itemBadge = item.id === 'chat' ? chatUnreadCount : item.badge
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => handleNav(item)}
+                      className={[
+                        'group relative flex h-9 items-center gap-2 rounded-xl px-3 py-1.5 transition-all duration-200 cursor-pointer border-0 font-[inherit] leading-none whitespace-nowrap',
                         isAiNav
                           ? isActive
-                            ? '#1E88E5'
-                            : '#7C3AED'
+                            ? 'bg-indigo-50/80 text-indigo-700 font-semibold ring-1 ring-indigo-100/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.6)]'
+                            : 'text-indigo-600/90 hover:bg-indigo-500/5 hover:text-indigo-800 font-medium'
                           : isActive
-                            ? '#1E88E5'
-                            : 'currentColor'
-                      }
-                    />
-                  </span>
-                  {itemBadge ? (
-                    <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full border border-white bg-[#C53030] px-1 text-[9px] font-bold text-white shadow-[0_2px_6px_rgba(197,48,48,0.35)]">
-                      {itemBadge > 99 ? '99+' : itemBadge}
-                    </span>
-                  ) : null}
-                </div>
-                <span
-                  className={[
-                    'hidden xl:flex flex-col items-center justify-center gap-1 text-[11px] leading-none tracking-[0.01em]',
-                    isActive ? 'font-bold' : 'font-semibold',
-                    isAiNav && !isActive
-                      ? 'bg-gradient-to-r from-violet-700 via-fuchsia-600 to-indigo-600 bg-clip-text text-transparent'
-                      : '',
-                  ].join(' ')}
-                >
-                  <span className="flex items-center justify-center gap-1">
-                    {item.label}
-                    {isAiNav ? (
-                      <span
-                        className="shrink-0 rounded-md bg-gradient-to-r from-violet-600 to-fuchsia-600 px-1 py-0.5 text-[8px] font-extrabold uppercase tracking-wider text-white shadow-sm"
-                        title="Искусственный интеллект"
-                      >
-                        ИИ
+                            ? 'bg-[#F0F6FF] text-[#1D72E7] font-semibold ring-1 ring-[#D2E2F8]/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.6)]'
+                            : 'text-[#60718C] hover:bg-slate-500/5 hover:text-[#0F1F33] font-medium',
+                      ].join(' ')}
+                    >
+                      <div className="relative flex items-center justify-center">
+                        <MaterialSymbol
+                          name={item.icon}
+                          size={18}
+                          color={
+                            isAiNav
+                              ? isActive
+                                ? '#4F46E5'
+                                : '#6366F1'
+                              : isActive
+                                ? '#1D72E7'
+                                : 'currentColor'
+                          }
+                        />
+                        {itemBadge ? (
+                          <span className="absolute -top-2 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full border border-white bg-[#CB3F3F] px-1 text-[9px] font-bold text-white shadow-[0_2px_6px_rgba(203,63,63,0.3)]">
+                            {itemBadge > 99 ? '99+' : itemBadge}
+                          </span>
+                        ) : null}
+                      </div>
+                      <span className="text-[13px] tracking-tight whitespace-nowrap">
+                        {item.label}
                       </span>
-                    ) : null}
-                  </span>
-                  {isActive ? (
-                    <span className="mt-0.5 h-1.5 w-1.5 rounded-full bg-[#2C8FFF] ring-2 ring-[#EAF3FF]" />
-                  ) : null}
-                </span>
-              </button>
-            )
-              })}
+                    </button>
+                  )
+                })}
               {groupIndex < NAV_GROUPS.length - 1 ? (
-                <span className="mx-2 my-1.5 w-px rounded-full bg-[#E9EEF6]" aria-hidden />
+                <div className="mx-2.5 w-px h-5 bg-slate-200/60 align-middle self-center" aria-hidden />
               ) : null}
             </div>
           ))}
           </div>
         </nav>
 
-        <div className="flex shrink-0 items-center gap-2 lg:gap-3 rounded-xl border border-[#E6ECF5] bg-white p-1 lg:p-1.5 ml-auto">
+        <div className="flex shrink-0 items-center gap-2 ml-auto">
           <div className="relative" ref={notifRef}>
             <button
               onClick={toggleNotifications}
               className={[
                 'relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border-0 transition-all duration-200',
-                notifOpen ? 'bg-white text-[#1E88E5] shadow-sm' : 'bg-transparent text-[#6B7F99] hover:bg-white/80 hover:text-[#374C6B]',
+                notifOpen ? 'bg-[#F0F6FF] text-[#1D72E7] ring-1 ring-[#D2E2F8]/60' : 'bg-transparent text-[#6B7F99] hover:bg-slate-500/5 hover:text-[#0F1F33]',
               ].join(' ')}
             >
               <MaterialSymbol name="notifications" size={20} color="currentColor" />
               {unread > 0 && (
-                <span className="absolute top-1.75 right-1.5 h-2 w-2 rounded-full border-2 border-white bg-[#C53030]" />
+                <span className="absolute top-1.5 right-1.5 flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#CB3F3F] opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-[#CB3F3F]"></span>
+                </span>
               )}
             </button>
 
             {notifRender && (
               <div
                 className={[
-                  'absolute top-11.5 right-0 z-300 w-[min(560px,calc(100vw-16px))] max-w-[calc(100vw-16px)] overflow-hidden rounded-xl border border-[#DDE3EE] bg-white shadow-[0_12px_48px_rgba(10,22,40,0.14)] transition-all duration-220 ease-out sm:w-140 sm:max-w-140',
+                  'absolute top-13 right-0 z-300 w-[min(560px,calc(100vw-16px))] max-w-[calc(100vw-16px)] overflow-hidden rounded-2xl border border-[#EDF2F8] bg-white/95 backdrop-blur-lg shadow-[0_16px_48px_rgba(15,35,62,0.1)] transition-all duration-220 ease-out sm:w-140 sm:max-w-140',
                   notifOpen ? 'translate-y-0 scale-100 opacity-100' : '-translate-y-2 scale-[0.98] opacity-0 pointer-events-none',
                 ].join(' ')}
               >
-                <div className="flex items-center justify-between border-b border-[#EAEFF8] px-4 py-3 sm:px-5">
+                <div className="flex items-center justify-between border-b border-[#EDF2F8] px-5 py-3.5">
                   <div className="flex items-center gap-2">
-                    <span className="text-[13px] font-extrabold text-[#0A1628]">{t.notifications}</span>
+                    <span className="text-[13px] font-extrabold text-[#0F1F33]">{t.notifications}</span>
                     {unread > 0 && (
-                      <span className="rounded-lg bg-[#C53030] px-1.75 py-px text-[10px] font-bold text-white">{unread} {t.newItems}</span>
+                      <span className="rounded-lg bg-[#CB3F3F] px-1.75 py-px text-[10px] font-bold text-white shadow-sm">{unread} {t.newItems}</span>
                     )}
                   </div>
                   <span
-                    className="cursor-pointer text-[11px] font-semibold text-[#1E88E5] hover:underline whitespace-nowrap"
+                    className="cursor-pointer text-[11px] font-semibold text-[#1D72E7] hover:underline whitespace-nowrap"
                     onClick={() => { void handleMarkAllAsRead() }}
                   >
                     {t.allRead}
                   </span>
                 </div>
 
-                <div className="max-h-[70vh] overflow-y-auto sm:max-h-[72vh]">
+                <div className="max-h-[70vh] overflow-y-auto sm:max-h-[72vh] custom-scrollbar">
                   {notifications.map((n, i) => (
                     <div
                       key={`${n.id}-${n.type}`}
                       onClick={() => { void handleOpenNotification(n) }}
                       className={[
-                        'flex cursor-pointer items-start gap-3 px-4 py-3 transition-all duration-200 hover:bg-[#F2F5FA] sm:px-5',
-                        !n.isRead ? 'bg-[#F6F9FF]' : 'bg-transparent',
-                        i < notifications.length - 1 ? 'border-b border-[#EAEFF8]' : '',
+                        'flex cursor-pointer items-start gap-3 px-5 py-3.5 transition-all duration-200',
+                        !n.isRead ? 'bg-[#F3F8FF]/60 hover:bg-[#F3F8FF]' : 'bg-transparent hover:bg-slate-500/5',
+                        i < notifications.length - 1 ? 'border-b border-[#EDF2F8]' : '',
                       ].join(' ')}
                       style={{
                         transitionDelay: notifOpen ? `${Math.min(i, 6) * 16}ms` : '0ms',
@@ -452,17 +417,17 @@ export default function WorkspaceTopNav({
                         opacity: notifOpen ? 1 : 0.94,
                       }}
                     >
-                      <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${n.isRead ? 'bg-[#F2F5FA]' : 'bg-[#EBF4FE]'}`}>
-                        <MaterialSymbol name={n.icon} size={17} color={n.isRead ? '#8497B4' : '#1E88E5'} />
+                      <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${n.isRead ? 'bg-slate-100' : 'bg-[#F0F6FF]'}`}>
+                        <MaterialSymbol name={n.icon} size={17} color={n.isRead ? '#60718C' : '#1D72E7'} />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-3">
-                          <div className={`min-w-0 text-xs text-[#0A1628] ${n.isRead ? 'font-semibold' : 'font-bold'}`}>{n.title}</div>
-                          <div className="shrink-0 text-[10px] font-medium text-[#7B8CA6]">
+                          <div className={`min-w-0 text-xs text-[#0F1F33] ${n.isRead ? 'font-semibold' : 'font-bold'}`}>{n.title}</div>
+                          <div className="shrink-0 text-[10px] font-medium text-[#60718C]">
                             {n.dateLabel || (n.createdAt ? formatNotificationDateTime(n.createdAt, locale) : '')}
                           </div>
                         </div>
-                        <div className="mt-1 wrap-break-word text-[11px] leading-[1.45] text-[#5F728C]">
+                        <div className="mt-1 wrap-break-word text-[11px] leading-[1.45] text-[#60718C]">
                           {n.preview || n.subtitle}
                         </div>
                         <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -483,52 +448,46 @@ export default function WorkspaceTopNav({
                             event.stopPropagation()
                             void handleOpenNotification(n)
                           }}
-                          className="mt-2 text-[11px] font-semibold text-[#1E88E5] hover:underline"
+                          className="mt-2 text-[11px] font-semibold text-[#1D72E7] hover:underline cursor-pointer border-0 bg-transparent"
                         >
                           {t.details}
                         </button>
                       </div>
-                      {!n.isRead && <div className="mt-1.5 h-1.75 w-1.75 shrink-0 rounded-full bg-[#1E88E5]" />}
+                      {!n.isRead && <div className="mt-1.5 h-1.75 w-1.75 shrink-0 rounded-full bg-[#1D72E7] shadow-sm" />}
                     </div>
                   ))}
 
                   {notifications.length === 0 && (
-                    <div className="px-4 py-4 text-xs text-[#8497B4] sm:px-5">{t.noNotifications}</div>
+                    <div className="px-5 py-5 text-xs text-[#60718C]">{t.noNotifications}</div>
                   )}
                 </div>
-
-                {/* <div className="border-t border-[#EAEFF8] px-5 py-3 text-center">
-                  <span className="cursor-pointer text-xs font-bold text-[#1E88E5] hover:underline">
-                    Все уведомления →
-                  </span>
-                </div> */}
               </div>
             )}
           </div>
 
-          <div className="h-7 w-px shrink-0 self-center rounded-full bg-[#D5DEEA]/90" aria-hidden />
+          <div className="h-5 w-px shrink-0 self-center bg-slate-200/60" aria-hidden />
 
           <div className="relative" ref={profileRef}>
             <button
               onClick={() => { setProfileOpen(!profileOpen); closeNotifications(); setMobileMenuOpen(false) }}
               className={[
-                'flex h-9 cursor-pointer items-center gap-2 rounded-xl border-0 px-1.5 font-[inherit] text-[#0A1628] transition-all duration-200',
-                profileOpen ? 'bg-white shadow-sm' : 'bg-transparent hover:bg-white/80',
+                'flex h-9 cursor-pointer items-center gap-2 rounded-xl border-0 px-1.5 font-[inherit] text-[#0F1F33] transition-all duration-200',
+                profileOpen ? 'bg-[#F4F7FB] ring-1 ring-slate-200/50' : 'bg-transparent hover:bg-slate-500/5',
               ].join(' ')}
             >
-              <GradientAvatar initials={initials} src={avatarUrl} size={32} seed={0} />
+              <GradientAvatar initials={initials} src={avatarUrl} size={28} seed={0} />
               <div className="hidden text-left md:block">
-                <div className="text-[12px] font-bold leading-none text-[#0A1628]">{userName}</div>
+                <div className="text-[12px] font-bold leading-none text-[#0F1F33]">{userName}</div>
               </div>
-              <MaterialSymbol name="expand_more" size={16} color="#8497B4" />
+              <MaterialSymbol name="expand_more" size={16} color="#60718C" />
             </button>
 
             {profileOpen && (
-              <div className="absolute top-11.5 right-0 z-300 w-55 overflow-hidden rounded-xl border border-[#DDE3EE] bg-white shadow-[0_12px_48px_rgba(10,22,40,0.14)]">
-                <div className="flex items-center gap-3 border-b border-[#EAEFF8] px-4 py-3.5">
-                  <GradientAvatar initials={initials} src={avatarUrl} size={36} seed={0} />
+              <div className="absolute top-13 right-0 z-300 w-56 overflow-hidden rounded-2xl border border-[#EDF2F8] bg-white/95 backdrop-blur-lg shadow-[0_16px_48px_rgba(15,35,62,0.1)]">
+                <div className="flex items-center gap-3 border-b border-[#EDF2F8] px-4 py-3.5">
+                  <GradientAvatar initials={initials} src={avatarUrl} size={32} seed={0} />
                   <div className="min-w-0">
-                    <div className="truncate text-[13px] font-bold text-[#0A1628]">{userName}</div>
+                    <div className="truncate text-[13px] font-bold text-[#0F1F33]">{userName}</div>
                   </div>
                 </div>
 
@@ -539,20 +498,20 @@ export default function WorkspaceTopNav({
                       setActiveNav('profile')
                       navigate('/profile')
                     }}
-                    className="flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left text-[13px] text-[#374C6B] transition-colors hover:bg-[#F2F5FA] border-0 bg-transparent font-[inherit]"
+                    className="flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left text-[13px] text-[#374C6B] transition-colors hover:bg-slate-500/5 hover:text-[#0F1F33] border-0 bg-transparent font-[inherit]"
                   >
-                    <MaterialSymbol name="badge" size={16} color="#8497B4" />
+                    <MaterialSymbol name="badge" size={16} color="#60718C" />
                     Мой профиль
                   </button>
                 </div>
 
-                <div className="border-t border-[#EAEFF8] py-1">
+                <div className="border-t border-[#EDF2F8] py-1">
                   <button
                     onClick={() => { setProfileOpen(false); void onLogout() }}
                     disabled={isLoggingOut}
-                    className="flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left text-[13px] text-[#C53030] transition-colors hover:bg-[#FEF0F0] disabled:opacity-60 border-0 bg-transparent font-[inherit]"
+                    className="flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left text-[13px] text-[#CB3F3F] transition-colors hover:bg-[#FEF0F0] disabled:opacity-60 border-0 bg-transparent font-[inherit]"
                   >
-                    <MaterialSymbol name="logout" size={16} color="#C53030" />
+                    <MaterialSymbol name="logout" size={16} color="#CB3F3F" />
                     {isLoggingOut ? 'Выход...' : 'Выйти'}
                   </button>
                 </div>
@@ -716,11 +675,11 @@ export default function WorkspaceTopNav({
       {/* Mobile Drawer */}
       <div
         className={[
-          'fixed top-14 bottom-0 left-0 z-[500] w-72 transform bg-white shadow-xl transition-transform duration-300 ease-in-out lg:hidden',
+          'fixed top-[68px] bottom-0 left-0 z-[500] w-72 transform bg-white/90 backdrop-blur-lg border-r border-slate-100 shadow-2xl transition-transform duration-300 ease-in-out lg:hidden',
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full',
         ].join(' ')}
       >
-        <div className="flex flex-col gap-1 p-3">
+        <div className="flex flex-col gap-1.5 p-4 overflow-y-auto max-h-[calc(100vh-68px)] custom-scrollbar">
           {NAV_ITEMS.filter((item) => item.id !== 'alem-contact' || showAlemContact).map((item) => {
             const isActive = activeNav === item.id
             const isAiNav = Boolean(item.isAi)
@@ -729,29 +688,26 @@ export default function WorkspaceTopNav({
                 key={item.id}
                 onClick={() => handleNav(item)}
                 className={[
-                  'flex items-center gap-3 rounded-xl px-4 py-3.5 text-left transition-all',
-                  isAiNav && !isActive
-                    ? 'bg-gradient-to-r from-violet-50 to-sky-50 font-semibold text-violet-900 ring-1 ring-violet-200/70 shadow-sm'
+                  'flex items-center gap-3 rounded-xl px-4 py-3 text-left transition-all border-0 cursor-pointer font-[inherit]',
+                  isAiNav
+                    ? isActive
+                      ? 'bg-indigo-50 text-indigo-700 font-bold ring-1 ring-indigo-100/70 shadow-sm'
+                      : 'text-indigo-600/90 font-semibold hover:bg-indigo-500/5 hover:text-indigo-800'
                     : isActive
-                      ? 'bg-blue-50 text-blue-700 font-bold'
-                      : 'text-[#46618D] font-semibold hover:bg-slate-50',
+                      ? 'bg-[#F0F6FF] text-[#1D72E7] font-bold ring-1 ring-[#D2E2F8]/60 shadow-sm'
+                      : 'text-[#60718C] font-semibold hover:bg-slate-500/5 hover:text-[#0F1F33]',
                 ].join(' ')}
               >
                 <MaterialSymbol
                   name={item.icon}
-                  size={22}
-                  color={isAiNav ? (isActive ? '#1E88E5' : '#7C3AED') : isActive ? '#1E88E5' : 'currentColor'}
+                  size={20}
+                  color={isAiNav ? (isActive ? '#4F46E5' : '#6366F1') : isActive ? '#1D72E7' : 'currentColor'}
                 />
-                <span className={`text-sm flex min-w-0 flex-1 items-center gap-2 ${isAiNav && !isActive ? 'bg-gradient-to-r from-violet-800 to-fuchsia-700 bg-clip-text text-transparent font-bold' : ''}`}>
+                <span className="text-[13px] flex min-w-0 flex-1 items-center gap-2">
                   {item.label}
-                  {isAiNav ? (
-                    <span className="shrink-0 rounded-md bg-gradient-to-r from-violet-600 to-fuchsia-600 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white">
-                      ИИ
-                    </span>
-                  ) : null}
                 </span>
                 {isActive && (
-                   <div className="ml-auto h-1.5 w-1.5 rounded-full bg-blue-600" />
+                   <div className={`ml-auto h-1.5 w-1.5 rounded-full ${isAiNav ? 'bg-indigo-600' : 'bg-[#1D72E7]'}`} />
                 )}
               </button>
             )
