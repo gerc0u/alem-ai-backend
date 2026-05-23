@@ -11,6 +11,7 @@ import type {
   OrgAccessUser,
   OrgKanbanStats,
   BoardStats,
+  BoardAttachment,
 } from '../../domain/entities/board/BoardModels'
 
 export interface BoardOptionViewModel {
@@ -44,6 +45,8 @@ export interface BoardTaskViewModel {
   sprintId: string
   timeSpentLabel: string
   attachmentsCount: number
+  originalEstimateSec?: number
+  attachments?: BoardAttachment[]
   createdBy: number
   createdAt: string
   updatedAt: string
@@ -391,6 +394,8 @@ const toTaskViewModel = (task: BoardTask): BoardTaskViewModel => {
     sprintId: task.sprintId,
     timeSpentLabel: secondsToLabel(task.timeSpentSec),
     attachmentsCount: task.attachments.length,
+    originalEstimateSec: task.originalEstimateSec,
+    attachments: task.attachments,
     createdBy: task.createdBy,
     createdAt: task.createdAt,
     updatedAt: task.updatedAt,
