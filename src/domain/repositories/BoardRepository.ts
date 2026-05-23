@@ -61,9 +61,10 @@ export interface BoardRepository {
   listUsers(): Promise<BoardUser[]>
   getUserDetails(userId: number): Promise<BoardUser>
 
-  addMembers(boardId: string, members: Array<{ userId: number; role?: string }>): Promise<void>
+  addMembers(boardId: string, members: Array<{ userId: number; role?: string; teamRole?: string }>): Promise<void>
   removeMember(boardId: string, userId: number): Promise<void>
   updateMemberRole(boardId: string, userId: number, role: string): Promise<void>
+  updateMemberTeamRole(boardId: string, userId: number, teamRole: string): Promise<void>
 
   uploadTaskFile(taskId: string, file: File): Promise<void>
   deleteTaskFile(taskId: string, fileId: string): Promise<void>

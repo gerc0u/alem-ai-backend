@@ -29,6 +29,10 @@ export class KanbanAdvancedUseCase {
     return this.boardRepository.updateMemberRole(boardId, userId, role)
   }
 
+  updateMemberTeamRole(boardId: string, userId: number, teamRole: string): Promise<void> {
+    return this.boardRepository.updateMemberTeamRole(boardId, userId, teamRole)
+  }
+
   updateBoard(boardId: string, name: string): Promise<Board> {
     return this.boardRepository.updateBoard(boardId, name)
   }

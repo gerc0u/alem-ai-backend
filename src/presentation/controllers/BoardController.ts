@@ -275,7 +275,7 @@ export class BoardController {
     this.invalidateBoard(boardId)
   }
 
-  async addMembers(boardId: string, members: Array<{ userId: number; role?: string }>): Promise<void> {
+  async addMembers(boardId: string, members: Array<{ userId: number; role?: string; teamRole?: string }>): Promise<void> {
     await this.manageBoardStructureUseCase.addMembers(boardId, members)
     this.invalidateBoard(boardId)
   }
@@ -287,6 +287,11 @@ export class BoardController {
 
   async updateMemberRole(boardId: string, userId: number, role: string): Promise<void> {
     await this.kanbanAdvancedUseCase.updateMemberRole(boardId, userId, role)
+    this.invalidateBoard(boardId)
+  }
+
+  async updateMemberTeamRole(boardId: string, userId: number, teamRole: string): Promise<void> {
+    await this.kanbanAdvancedUseCase.updateMemberTeamRole(boardId, userId, teamRole)
     this.invalidateBoard(boardId)
   }
 
