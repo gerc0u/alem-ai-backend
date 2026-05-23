@@ -1,4 +1,11 @@
-import type { CalendarEvent, CreateCalendarEventPayload } from '../../../domain/entities/CalendarEvent'
+import type {
+  CalendarAvailabilityRequest,
+  CalendarAvailabilityResponse,
+  CalendarEvent,
+  CalendarSuggestedSlot,
+  CalendarSuggestTimesRequest,
+  CreateCalendarEventPayload,
+} from '../../../domain/entities/CalendarEvent'
 import type { CalendarRepository } from '../../../domain/repositories/CalendarRepository'
 
 export class CreateCalendarEventUseCase {
@@ -8,7 +15,15 @@ export class CreateCalendarEventUseCase {
     this.calendarRepository = calendarRepository
   }
 
-  async execute(payload: CreateCalendarEventPayload): Promise<CalendarEvent> {
-    return this.calendarRepository.createEvent(payload)
+  async execute(payload: CreateCalendarEventPayload, options?: { force?: boolean }): Promise<CalendarEvent> {
+    return this.calendarRepository.createEvent(payload, options)
+  }
+
+  async checkAvailability(payload: CalendarAvailabilityRequest): Promise<CalendarAvailabilityResponse> {
+    return this.calendarRepository.checkAvailability(payload)
+  }
+
+  async suggestTimes(payload: CalendarSuggestTimesRequest): Promise<CalendarSuggestedSlot[]> {
+    return this.calendarRepository.suggestTimes(payload)
   }
 }

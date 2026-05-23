@@ -1,10 +1,14 @@
 import type {
+  CalendarAvailabilityRequest,
+  CalendarAvailabilityResponse,
   BatchCreateCalendarEventsPayload,
   CalendarBatchCreateResult,
   CalendarEvent,
   CalendarRespondStatus,
   CalendarSearchParams,
   CalendarSelectableUser,
+  CalendarSuggestedSlot,
+  CalendarSuggestTimesRequest,
   CalendarTodaySummary,
   CreateCalendarEventPayload,
   UpdateCalendarEventPayload,
@@ -16,8 +20,10 @@ export interface CalendarRepository {
   getUserEvents(userId: number, fromIso: string, toIso: string): Promise<CalendarEvent[]>
   getUserEvent(userId: number, eventId: string): Promise<CalendarEvent>
   getEvent(eventId: string): Promise<CalendarEvent>
-  createEvent(payload: CreateCalendarEventPayload): Promise<CalendarEvent>
+  createEvent(payload: CreateCalendarEventPayload, options?: { force?: boolean }): Promise<CalendarEvent>
   updateEvent(eventId: string, payload: UpdateCalendarEventPayload): Promise<CalendarEvent>
+  checkAvailability(payload: CalendarAvailabilityRequest): Promise<CalendarAvailabilityResponse>
+  suggestTimes(payload: CalendarSuggestTimesRequest): Promise<CalendarSuggestedSlot[]>
   deleteEvent(eventId: string): Promise<void>
   searchEvents(params: CalendarSearchParams): Promise<CalendarEvent[]>
   getThisWeekEvents(timezoneOffsetMinutes?: number): Promise<CalendarEvent[]>

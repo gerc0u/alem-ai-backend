@@ -44,6 +44,13 @@ export interface CalendarEvent {
   updatedAt: string
   userId: number | null
   userName: string
+  meetingProvider?: 'livekit' | 'cisco' | 'none' | ''
+  meetingRoomId?: string
+  meetingUrl?: string
+  liveKitRoomName?: string
+  ciscoMeetingId?: string
+  ciscoJoinUrl?: string
+  onlineMeetingStatus?: 'created' | 'pending' | 'failed' | 'none' | ''
 }
 
 export interface CreateCalendarEventPayload {
@@ -115,4 +122,41 @@ export interface CalendarSearchParams {
 export interface CalendarBatchCreateResult {
   events: CalendarEvent[]
   conflicts: CalendarBatchConflict[]
+}
+
+export interface CalendarConflictItem {
+  userId: number
+  userName: string
+  eventId: string
+  eventTitle: string
+  startTime: string
+  endTime: string
+}
+
+export interface CalendarSuggestedSlot {
+  startTime: string
+  endTime: string
+  availableUserIds: number[]
+}
+
+export interface CalendarAvailabilityRequest {
+  startTime: string
+  endTime: string
+  attendeeIds: number[]
+  excludeEventId?: string | null
+}
+
+export interface CalendarAvailabilityResponse {
+  isAvailable: boolean
+  conflicts: CalendarConflictItem[]
+  suggestedSlots: CalendarSuggestedSlot[]
+}
+
+export interface CalendarSuggestTimesRequest {
+  durationMinutes: number
+  attendeeIds: number[]
+  preferredStart?: string
+  preferredEnd?: string
+  timezone?: string
+  limit?: number
 }
