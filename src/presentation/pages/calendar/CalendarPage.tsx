@@ -142,6 +142,21 @@ const buildQuickReminderOptions = (value: string): AppSelectOption[] => {
   ]
 }
 
+const getOnlineMeetingStatusLabel = (event: CalendarEventViewModel): string => {
+  if (!event.isOnline) return 'Оффлайн'
+  if (event.joinUrl) return 'Ссылка доступна'
+  if (event.onlineMeetingStatus === 'pending') return 'Ссылка создается'
+  if (event.onlineMeetingStatus === 'failed') return 'Не удалось создать ссылку'
+  return 'Онлайн-встреча'
+}
+
+const getOnlineMeetingProviderLabel = (event: CalendarEventViewModel): string => {
+  if (!event.meetingProvider) return 'Онлайн'
+  if (event.meetingProvider === 'livekit') return 'LiveKit'
+  if (event.meetingProvider === 'cisco') return 'Cisco'
+  return event.meetingProvider
+}
+
 const toStartOfDay = (date: Date): Date => {
   const value = new Date(date)
   value.setHours(0, 0, 0, 0)
@@ -356,6 +371,44 @@ const normalizeFormForAllDay = (form: EventFormState): EventFormState => {
   }
 }
 
+const defaultEventDurationMs = 60 * 60 * 1000
+
+const parseLocalDateTimeInput = (value: string): Date | null => {
+  if (!value) return null
+  const parsed = new Date(value)
+  return Number.isNaN(parsed.valueOf()) ? null : parsed
+}
+
+const getEventDurationMs = (startAt: string, endAt: string): number => {
+  const start = parseLocalDateTimeInput(startAt)
+  const end = parseLocalDateTimeInput(endAt)
+  if (!start || !end) return defaultEventDurationMs
+
+  const duration = end.getTime() - start.getTime()
+  return duration > 0 ? duration : defaultEventDurationMs
+}
+
+const shiftEventStartPreservingDuration = (
+  form: EventFormState,
+  nextStartAt: string,
+): EventFormState => {
+  const nextStart = parseLocalDateTimeInput(nextStartAt)
+  if (!nextStart) {
+    return {
+      ...form,
+      startAt: nextStartAt,
+    }
+  }
+
+  const nextEnd = new Date(nextStart.getTime() + getEventDurationMs(form.startAt, form.endAt))
+
+  return {
+    ...form,
+    startAt: nextStartAt,
+    endAt: toLocalDateTimeInputValue(nextEnd.toISOString()),
+  }
+}
+
 const getTimezoneOffsetMinutes = (): number => -new Date().getTimezoneOffset()
 
 const layoutDayEvents = (events: CalendarEventViewModel[], dayKey: string, activeEdit?: ActiveCalendarEdit | null): PositionedEvent[] => {
@@ -485,6 +538,29 @@ export default function CalendarPage() {
     setToastQueue((prev) => [...prev, { id: nextId, message, variant }])
   }, [])
 
+  const openMeetingLink = useCallback((url: string) => {
+    if (!url) {
+      pushToast('warning', 'Ссылка на онлайн-встречу пока недоступна.')
+      return
+    }
+
+    window.open(url, '_blank', 'noopener,noreferrer')
+  }, [pushToast])
+
+  const copyMeetingLink = useCallback(async (url: string) => {
+    if (!url) {
+      pushToast('warning', 'Ссылка на онлайн-встречу пока недоступна.')
+      return
+    }
+
+    try {
+      await navigator.clipboard.writeText(url)
+      pushToast('success', 'Ссылка на встречу скопирована.')
+    } catch {
+      pushToast('error', 'Не удалось скопировать ссылку.')
+    }
+  }, [pushToast])
+
   useEffect(() => {
     if (!actionError) return
     pushToast('error', actionError)
@@ -576,11 +652,21 @@ export default function CalendarPage() {
   }, [loadCalendar])
 
   const resetEventFormForCreate = useCallback(() => {
+    const now = new Date()
     const selectedDate = parseDayKey(selectedDayKey)
-    const start = new Date(selectedDate)
-    start.setHours(9, 0, 0, 0)
-    const end = new Date(selectedDate)
-    end.setHours(10, 0, 0, 0)
+    const start =
+      selectedDayKey === toDayKey(now)
+        ? new Date(now)
+        : new Date(selectedDate)
+
+    if (selectedDayKey === toDayKey(now)) {
+      start.setSeconds(0, 0)
+      start.setMinutes(Math.floor(start.getMinutes() / 15) * 15)
+    } else {
+      start.setHours(9, 0, 0, 0)
+    }
+
+    const end = new Date(start.getTime() + defaultEventDurationMs)
 
     setEventForm({
       ...emptyEventForm,
@@ -1715,6 +1801,41 @@ export default function CalendarPage() {
               <p className="truncate text-sm font-semibold text-[#243D5C]">{selectedEvent.title}</p>
               <p className="mt-1 text-xs text-[#6F84A3]">{selectedEvent.timeLabel}</p>
               <p className="mt-1 text-xs text-[#6F84A3]">{selectedEvent.location || (selectedEvent.isOnline ? 'Онлайн' : 'Оффлайн')}</p>
+              {selectedEvent.isOnline ? (
+                <div className="mt-2 rounded-lg border border-[#D7E7FF] bg-[#F5F9FF] p-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-semibold text-[#1E4F91]">
+                        {getOnlineMeetingProviderLabel(selectedEvent)}
+                      </p>
+                      <p className="text-[11px] text-[#5F7CA8]">
+                        {getOnlineMeetingStatusLabel(selectedEvent)}
+                      </p>
+                    </div>
+                    <span className="rounded-full bg-[#E4F0FF] px-2 py-0.5 text-[10px] font-semibold text-[#1A73E8]">
+                      Онлайн
+                    </span>
+                  </div>
+                  {selectedEvent.joinUrl ? (
+                    <div className="mt-2 flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openMeetingLink(selectedEvent.joinUrl)}
+                        className="h-8 flex-1 rounded-lg bg-[#1A73E8] px-2 text-[11px] font-semibold text-white hover:bg-[#1666CC]"
+                      >
+                        Войти
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { void copyMeetingLink(selectedEvent.joinUrl) }}
+                        className="h-8 rounded-lg border border-[#CFE0F8] bg-white px-2 text-[11px] font-semibold text-[#2D4A6E] hover:bg-[#F4F8FF]"
+                      >
+                        Копировать
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -2859,6 +2980,45 @@ export default function CalendarPage() {
 
                   {/* Metadata Container Card */}
                   <div className="mt-4 bg-[#F8FAFC] rounded-2xl p-4 space-y-3.5 border border-[#EDF2F7]">
+                    {activePreviewEvent.isOnline && (
+                      <div className="flex items-start gap-3.5 text-[#5C728E]">
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-[#90A3BF] shadow-[0_1px_3px_rgba(0,0,0,0.02)] border border-[#EBF0F6]">
+                          <MaterialSymbol name="videocam" size={16} color="currentColor" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-xs font-bold text-[#4A5E73]">
+                              {getOnlineMeetingProviderLabel(activePreviewEvent)}
+                            </p>
+                            <span className="rounded-full bg-[#E8F1FF] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#1A73E8]">
+                              Онлайн
+                            </span>
+                          </div>
+                          <p className="mt-1 text-xs text-[#6B7F97]">
+                            {getOnlineMeetingStatusLabel(activePreviewEvent)}
+                          </p>
+                          {activePreviewEvent.joinUrl ? (
+                            <div className="mt-3 flex flex-wrap gap-2">
+                              <button
+                                type="button"
+                                onClick={() => openMeetingLink(activePreviewEvent.joinUrl)}
+                                className="inline-flex h-9 items-center justify-center rounded-xl bg-[#1A73E8] px-3 text-xs font-semibold text-white transition hover:bg-[#1666CC]"
+                              >
+                                Присоединиться
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => { void copyMeetingLink(activePreviewEvent.joinUrl) }}
+                                className="inline-flex h-9 items-center justify-center rounded-xl border border-[#D7E2F3] bg-white px-3 text-xs font-semibold text-[#314B6B] transition hover:bg-[#F8FBFF]"
+                              >
+                                Копировать ссылку
+                              </button>
+                            </div>
+                          ) : null}
+                        </div>
+                      </div>
+                    )}
+
                     <div className="flex items-center gap-3.5 text-[#5C728E]">
                       <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-[#90A3BF] shadow-[0_1px_3px_rgba(0,0,0,0.02)] border border-[#EBF0F6]">
                         <MaterialSymbol name="notifications" size={16} color="currentColor" />
@@ -3054,7 +3214,12 @@ export default function CalendarPage() {
                         value={eventForm.startAt.slice(0, 10)}
                         disabled={isEditingInviteEvent}
                         onChange={(event) => {
-                          setEventForm((prev) => ({ ...prev, startAt: `${event.target.value}T${prev.startAt.slice(11, 16) || '09:00'}` }))
+                          setEventForm((prev) =>
+                            shiftEventStartPreservingDuration(
+                              prev,
+                              `${event.target.value}T${prev.startAt.slice(11, 16) || '09:00'}`,
+                            ),
+                          )
                           if (fieldErrors.startAt) setFieldErrors((prev) => ({ ...prev, startAt: false }))
                         }}
                         className={`h-12 w-full rounded-2xl border px-4 text-sm outline-none transition focus:bg-white focus:border-[#0E3CF6] focus:ring-4 focus:ring-[#0E3CF6]/10 ${
@@ -3067,7 +3232,12 @@ export default function CalendarPage() {
                         value={eventForm.startAt.slice(11, 16)}
                         disabled={isEditingInviteEvent}
                         onChange={(val) => {
-                          setEventForm((prev) => ({ ...prev, startAt: `${prev.startAt.slice(0, 10) || toDayKey(new Date())}T${val}` }))
+                          setEventForm((prev) =>
+                            shiftEventStartPreservingDuration(
+                              prev,
+                              `${prev.startAt.slice(0, 10) || toDayKey(new Date())}T${val}`,
+                            ),
+                          )
                           if (fieldErrors.startAt) setFieldErrors((prev) => ({ ...prev, startAt: false }))
                         }}
                         error={fieldErrors.startAt}

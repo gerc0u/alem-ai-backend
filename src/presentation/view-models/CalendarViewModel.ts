@@ -8,6 +8,7 @@ export interface CalendarEventViewModel {
   title: string
   description: string
   location: string
+  joinUrl: string
   color: string
   attendeesCount: number
   attendeeIds: number[]
@@ -15,6 +16,9 @@ export interface CalendarEventViewModel {
   organizerUserId: number | null
   organizerName: string
   isOnline: boolean
+  meetingProvider: string
+  onlineMeetingStatus: string
+  liveKitRoomName: string
   isAllDay: boolean
   isOrganizer: boolean
   reminderMinutes: number | null
@@ -53,6 +57,16 @@ const timeFormatter = new Intl.DateTimeFormat('ru-RU', {
   minute: '2-digit',
 })
 
+const urlPattern = /(https?:\/\/[^\s]+)/i
+
+const extractFirstUrl = (value: string): string => {
+  const match = value.match(urlPattern)
+  return match ? match[1] : ''
+}
+
+const resolveJoinUrl = (event: CalendarEvent): string =>
+  (event.meetingUrl || event.ciscoJoinUrl || extractFirstUrl(event.location || '') || '').trim()
+
 const toTimeLabel = (event: CalendarEvent): string => {
   if (event.isAllDay) {
     return 'Весь день'
@@ -84,6 +98,7 @@ export const toCalendarEventViewModel = (event: CalendarEvent, viewerId?: number
     title: event.title,
     description: event.description,
     location: event.location,
+    joinUrl: resolveJoinUrl(event),
     color: event.color,
     attendeesCount: event.attendees.length,
     attendeeIds: event.attendees.map((a) => a.userId || a.user?.id || 0).filter((id) => id > 0),
@@ -99,6 +114,9 @@ export const toCalendarEventViewModel = (event: CalendarEvent, viewerId?: number
     organizerUserId: event.userId,
     organizerName: event.userName,
     isOnline: event.isOnline,
+    meetingProvider: event.meetingProvider || '',
+    onlineMeetingStatus: event.onlineMeetingStatus || '',
+    liveKitRoomName: event.liveKitRoomName || '',
     isAllDay: event.isAllDay,
     isOrganizer: event.isOrganizer,
     reminderMinutes: event.reminderMinutes,
