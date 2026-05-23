@@ -271,7 +271,7 @@ const Notebook = () => {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.2 }}
-            className={`flex w-full min-w-0 flex-col ${isTablet ? 'h-screen -m-4 sm:-m-8' : 'h-[calc(100vh-5rem)] -m-8 mt-0'} bg-[#f8f9fa]`}
+            className={`flex h-full min-h-0 w-full min-w-0 flex-col ${isTablet ? '-m-4 sm:-m-8' : '-m-8 mt-0'} bg-[#f8f9fa]`}
         >
             <AnimatePresence mode="wait">
                 {selectedChatId ? (

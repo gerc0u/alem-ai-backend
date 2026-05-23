@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { formatDistanceToNow } from 'date-fns';
@@ -52,50 +53,79 @@ import {
     Tooltip,
     Legend,
 } from 'recharts';
+import { downloadMermaidDiagramAsPngFromSvg, renderMermaidSvg } from '../utils/mermaidRenderer';
 
-let mermaidConfigInitialized = false;
+const mermaidSvgClass =
+    '[&_svg]:mx-auto [&_svg]:block [&_svg]:h-auto [&_svg]:w-full [&_svg]:min-w-[min(100%,520px)] [&_svg]:max-w-full';
 
 /** Рендер блоков ```mermaid из ответа ИИ */
 function MermaidDiagram({ chart }) {
-    const containerRef = useRef(null);
+    const [svgHtml, setSvgHtml] = useState('');
     const [error, setError] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [downloading, setDownloading] = useState(false);
+    const [previewOpen, setPreviewOpen] = useState(false);
 
     useEffect(() => {
         const text = (chart || '').trim();
-        if (!text || !containerRef.current) return undefined;
+        if (!text) {
+            setSvgHtml('');
+            setLoading(false);
+            return undefined;
+        }
 
         let cancelled = false;
+        setLoading(true);
         setError(null);
-        containerRef.current.innerHTML = '';
+        setSvgHtml('');
 
-        (async () => {
-            try {
-                const mermaid = (await import('mermaid')).default;
-                if (!mermaidConfigInitialized) {
-                    mermaid.initialize({
-                        startOnLoad: false,
-                        securityLevel: 'loose',
-                        theme: 'neutral',
-                        fontFamily: 'inherit',
-                    });
-                    mermaidConfigInitialized = true;
+        void renderMermaidSvg(text)
+            .then((svg) => {
+                if (!cancelled) {
+                    setSvgHtml(svg);
+                    setLoading(false);
                 }
-                const id = `mermaid-${Math.random().toString(36).slice(2, 11)}`;
-                const { svg } = await mermaid.render(id, text);
-                if (!cancelled && containerRef.current) {
-                    containerRef.current.innerHTML = svg;
-                }
-            } catch (e) {
+            })
+            .catch((e) => {
                 if (!cancelled) {
                     setError(e?.message || String(e));
+                    setLoading(false);
                 }
-            }
-        })();
+            });
 
         return () => {
             cancelled = true;
         };
     }, [chart]);
+
+    const ready = Boolean(svgHtml) && !loading && !error;
+
+    const handleDownloadPng = async () => {
+        if (!svgHtml || downloading) return;
+        setDownloading(true);
+        try {
+            const stamp = new Date().toISOString().slice(0, 10);
+            await downloadMermaidDiagramAsPngFromSvg(svgHtml, `mermaid-diagram-${stamp}.png`);
+        } catch (e) {
+            setError(e?.message || 'Не удалось сохранить изображение');
+        } finally {
+            setDownloading(false);
+        }
+    };
+
+    useEffect(() => {
+        if (!previewOpen) return undefined;
+        const onKeyDown = (event) => {
+            if (event.key === 'Escape') setPreviewOpen(false);
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [previewOpen]);
+
+    const openPreview = () => {
+        if (!ready) return;
+        setPreviewOpen(true);
+    };
 
     if (error) {
         return (
@@ -105,11 +135,112 @@ function MermaidDiagram({ chart }) {
         );
     }
 
+    const previewModal =
+        previewOpen &&
+        ready &&
+        typeof document !== 'undefined' &&
+        createPortal(
+            <div
+                className="fixed inset-0 z-[1200] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
+                onClick={() => setPreviewOpen(false)}
+                role="presentation"
+            >
+                <div
+                    className="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+                    onClick={(e) => e.stopPropagation()}
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Диаграмма Mermaid"
+                >
+                    <div className="flex flex-shrink-0 items-center justify-between gap-3 border-b border-gray-100 px-4 py-3">
+                        <span className="text-sm font-semibold text-gray-900">Диаграмма Mermaid</span>
+                        <div className="flex items-center gap-2">
+                            <button
+                                type="button"
+                                onClick={() => void handleDownloadPng()}
+                                disabled={downloading}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-800 hover:bg-indigo-100 disabled:opacity-50"
+                            >
+                                {downloading ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                    <Download className="w-3.5 h-3.5" />
+                                )}
+                                Скачать PNG
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setPreviewOpen(false)}
+                                className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-900"
+                                title="Закрыть"
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+                    </div>
+                    <div className="min-h-0 flex-1 overflow-auto bg-slate-50/50 p-6">
+                        <div
+                            className={`mx-auto w-full max-w-5xl rounded-xl border border-gray-200 bg-white p-6 ${mermaidSvgClass}`}
+                            dangerouslySetInnerHTML={{ __html: svgHtml }}
+                        />
+                    </div>
+                </div>
+            </div>,
+            document.body,
+        );
+
     return (
-        <div
-            className="my-3 overflow-x-auto rounded-lg border border-indigo-100 bg-white p-4 shadow-sm [&_svg]:max-w-none"
-            ref={containerRef}
-        />
+        <>
+            <div className="my-3 w-full max-w-full overflow-hidden rounded-lg border border-indigo-100 bg-white shadow-sm">
+                {ready ? (
+                    <div className="flex items-center justify-between gap-2 border-b border-indigo-50 bg-slate-50/80 px-2 py-1.5">
+                        <span className="text-[11px] text-gray-500">Нажмите на диаграмму, чтобы открыть</span>
+                        <button
+                            type="button"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                void handleDownloadPng();
+                            }}
+                            disabled={downloading}
+                            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
+                            title="Скачать диаграмму как PNG"
+                        >
+                            {downloading ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                                <Download className="w-3.5 h-3.5" />
+                            )}
+                            <span>{downloading ? 'Сохранение...' : 'Скачать PNG'}</span>
+                        </button>
+                    </div>
+                ) : null}
+                {loading ? (
+                    <div className="flex items-center justify-center gap-2 p-8 text-sm text-gray-500">
+                        <Loader2 className="h-5 w-5 animate-spin" />
+                        Построение диаграммы...
+                    </div>
+                ) : (
+                    <div
+                        role="button"
+                        tabIndex={ready ? 0 : -1}
+                        onClick={openPreview}
+                        onKeyDown={(e) => {
+                            if (!ready) return;
+                            if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                openPreview();
+                            }
+                        }}
+                        title={ready ? 'Открыть диаграмму' : undefined}
+                        className={`overflow-x-auto p-4 transition-colors ${mermaidSvgClass} ${
+                            ready ? 'cursor-zoom-in hover:bg-indigo-50/40' : ''
+                        }`}
+                        dangerouslySetInnerHTML={ready ? { __html: svgHtml } : undefined}
+                    />
+                )}
+            </div>
+            {previewModal}
+        </>
     );
 }
 
@@ -2095,9 +2226,9 @@ const NotebookLlmContent = ({
                     </div>
                 </header>
 
-                <div className="flex min-h-0 min-w-0 w-full flex-1 gap-2 overflow-hidden p-2">
+                <div className="flex min-h-0 min-w-0 w-full flex-1 flex-nowrap gap-2 overflow-hidden p-2">
                     {sourcesOpen ? (
-                        <aside className="w-[min(100%,300px)] sm:w-[288px] flex-shrink-0 flex flex-col rounded-2xl border border-gray-200/90 bg-white shadow-sm overflow-hidden">
+                        <aside className="relative z-10 flex w-[min(100%,300px)] flex-shrink-0 flex-col overflow-hidden rounded-2xl border border-gray-200/90 bg-white shadow-sm sm:w-[288px]">
                             <div className="p-3 border-b border-gray-100 flex items-center justify-between gap-2">
                                 <h2 className="text-sm font-semibold text-gray-900">Источники</h2>
                                 <button
@@ -2231,7 +2362,7 @@ const NotebookLlmContent = ({
                         </button>
                     )}
 
-                    <main className="flex-1 flex flex-col min-w-0 rounded-2xl border border-gray-200/90 bg-white shadow-sm overflow-hidden">
+                    <main className="relative z-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-gray-200/90 bg-white shadow-sm">
                         <div className="flex items-center px-4 py-3 border-b border-gray-100 flex-shrink-0">
                             <h2 className="text-sm font-semibold text-gray-900">Чат</h2>
                         </div>
@@ -2322,8 +2453,8 @@ const NotebookLlmContent = ({
                             )}
 
                             <div className="border-t border-gray-200 bg-white flex-shrink-0">
-                                <div className="p-3 flex flex-col sm:flex-row sm:items-end gap-2">
-                                    <div className="flex-1 min-w-0">
+                                <div className="p-3 flex flex-col gap-2 sm:flex-row sm:items-end">
+                                    <div className="min-w-0 flex-1">
                                         <input
                                             type="text"
                                             value={input}
@@ -2335,10 +2466,10 @@ const NotebookLlmContent = ({
                                                 }
                                             }}
                                             placeholder="Введите текст..."
-                                            className="w-full px-4 py-3 rounded-full border border-gray-200 text-sm bg-gray-50/80 focus:outline-none focus:ring-2 focus:ring-slate-300 focus:border-transparent placeholder:text-gray-400"
+                                            className="w-full min-w-0 px-4 py-3 rounded-full border border-gray-200 text-sm bg-gray-50/80 focus:outline-none focus:ring-2 focus:ring-slate-300 focus:border-transparent placeholder:text-gray-400"
                                         />
                                     </div>
-                                    <div className="flex items-center justify-end gap-2 flex-shrink-0 flex-wrap">
+                                    <div className="flex flex-shrink-0 flex-wrap items-center justify-end gap-2">
                                         <select
                                             value={chatModelMode}
                                             onChange={(e) => persistChatModelMode(e.target.value)}
@@ -2365,12 +2496,15 @@ const NotebookLlmContent = ({
                                         </button>
                                     </div>
                                 </div>
+                                <p className="border-t border-gray-100 px-3 py-2 text-center text-[11px] leading-snug text-gray-500">
+                                    Ответы Deep Research Assistant могут быть неточны. Обязательно проверяйте их.
+                                </p>
                             </div>
                         </div>
                     </main>
 
                     {studioOpen ? (
-                        <aside className="w-[min(100%,300px)] sm:w-[280px] flex-shrink-0 flex flex-col rounded-2xl border border-gray-200/90 bg-white shadow-sm overflow-hidden">
+                        <aside className="relative z-10 flex w-[min(100%,300px)] flex-shrink-0 flex-col overflow-hidden rounded-2xl border border-gray-200/90 bg-white shadow-sm sm:w-[280px]">
                             <div className="p-3 border-b border-gray-100 flex items-center justify-between gap-2">
                                 <h2 className="text-sm font-semibold text-gray-900">Студия</h2>
                                 <button
@@ -2422,10 +2556,6 @@ const NotebookLlmContent = ({
                         </button>
                     )}
                 </div>
-
-                <footer className="flex-shrink-0 text-center text-[11px] text-gray-500 py-2 px-4 bg-white border-t border-gray-100">
-                    Ответы Deep Research Assistant могут быть неточны. Обязательно проверяйте их.
-                </footer>
             </div>
         );
     }
@@ -2568,15 +2698,21 @@ const NotebookLlmContent = ({
                         </div>
                     </div>
                 ) : (
-                    <div ref={messagesScrollRef} className="flex-1 overflow-auto p-4 space-y-3 min-h-0">
-                        {messages.map((msg, idx) => (
-                            <div key={idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                                {msg.role === 'user' ? (
-                                    <div className="max-w-[85%] rounded-2xl px-4 py-3 text-sm shadow-sm bg-indigo-600 text-white rounded-br-sm">
-                                        <div className="whitespace-pre-wrap">{msg.content}</div>
-                                    </div>
-                                ) : (
-                                    <div className="flex flex-col items-stretch gap-1.5 max-w-[85%]">
+                                <div ref={messagesScrollRef} className="flex-1 min-h-0 overflow-x-hidden overflow-y-auto p-4 space-y-3">
+                                    {messages.map((msg, idx) => (
+                                        <div key={idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                                            {msg.role === 'user' ? (
+                                                <div className="max-w-[85%] rounded-2xl px-4 py-3 text-sm shadow-sm bg-indigo-600 text-white rounded-br-sm">
+                                                    <div className="whitespace-pre-wrap">{msg.content}</div>
+                                                </div>
+                                            ) : (
+                                                <div
+                                                    className={`flex flex-col items-stretch gap-1.5 ${
+                                                        getAssistantMessageFormat(msg) === 'mermaid'
+                                                            ? 'w-full max-w-full'
+                                                            : 'max-w-[85%]'
+                                                    }`}
+                                                >
                                         <div className="rounded-2xl px-4 py-3 text-sm shadow-sm bg-gray-50 text-gray-800 rounded-bl-sm border border-gray-100 select-text">
                                             {(() => {
                                                 const af = getAssistantMessageFormat(msg);

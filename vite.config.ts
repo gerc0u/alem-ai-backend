@@ -6,6 +6,20 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig({
   base: '/web/',
   plugins: [react(), tailwindcss()],
+  optimizeDeps: {
+    include: ['mermaid'],
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/mermaid') || id.includes('node_modules/@mermaid-js')) {
+            return 'mermaid-vendor'
+          }
+        },
+      },
+    },
+  },
   server: {
     proxy: {
       // AlemAI service (expects paths without /api prefix)

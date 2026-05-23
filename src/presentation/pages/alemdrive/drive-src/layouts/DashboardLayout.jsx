@@ -35,6 +35,7 @@ const DashboardLayout = () => {
     });
 
     const isTablet = location.pathname.includes('/tablet');
+    const isNotebook = location.pathname.includes('/notebook');
 
     const toggleSidebar = () => {
         setSidebarCollapsed((prev) => {
@@ -161,7 +162,12 @@ const DashboardLayout = () => {
             <div className="flex-1 flex flex-col overflow-hidden bg-gray-50">
 
 
-                <main className="min-w-0 flex-1 overflow-auto p-8">
+                <main
+                    className={clsx(
+                        'min-w-0 flex-1',
+                        isNotebook ? 'flex flex-col overflow-hidden p-0' : 'overflow-auto p-8',
+                    )}
+                >
                     <Outlet />
                 </main>
             </div>
