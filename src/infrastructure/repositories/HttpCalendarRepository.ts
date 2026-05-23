@@ -1,4 +1,9 @@
 import type {
+  CalendarAvailabilityRequest,
+  CalendarAvailabilityResponse,
+  CalendarConflictItem,
+  CalendarSuggestedSlot,
+  CalendarSuggestTimesRequest,
   BatchCreateCalendarEventsPayload,
   CalendarAttendee,
   CalendarAttendeeUser,
@@ -65,6 +70,13 @@ interface CalendarEventDto {
   updated_at?: string
   user_id?: number | null
   user_name?: string | null
+  meeting_provider?: string | null
+  meeting_room_id?: string | null
+  meeting_url?: string | null
+  livekit_room_name?: string | null
+  cisco_meeting_id?: string | null
+  cisco_join_url?: string | null
+  online_meeting_status?: string | null
 }
 
 interface MeDto {
@@ -97,7 +109,17 @@ interface ApiErrorDetailsDto {
   conflicts?: Array<{
     mail?: string
     reason?: string
+    user_id?: number
+    user_name?: string
     event_id?: string
+    event_title?: string
+    start_time?: string
+    end_time?: string
+  }>
+  suggested_slots?: Array<{
+    start_time?: string
+    end_time?: string
+    available_user_ids?: number[]
   }>
 }
 
@@ -181,9 +203,10 @@ export class HttpCalendarRepository implements CalendarRepository {
     return this.mapEvent(data)
   }
 
-  async createEvent(payload: CreateCalendarEventPayload): Promise<CalendarEvent> {
+  async createEvent(payload: CreateCalendarEventPayload, options?: { force?: boolean }): Promise<CalendarEvent> {
+    const suffix = options?.force ? '?force=true' : ''
     const data = await this.requestJson<CalendarEventDto>(
-      ['/api/v1/calendar/events', '/api/calendar/events', '/calendar/events'],
+      [`/api/v1/calendar/events${suffix}`, `/api/calendar/events${suffix}`, `/calendar/events${suffix}`],
       {
         method: 'POST',
         body: JSON.stringify(this.toEventRequestDto(payload)),
@@ -191,6 +214,84 @@ export class HttpCalendarRepository implements CalendarRepository {
     )
 
     return this.mapEvent(data)
+  }
+
+  async checkAvailability(payload: CalendarAvailabilityRequest): Promise<CalendarAvailabilityResponse> {
+    const data = await this.requestJson<{
+      is_available?: boolean
+      conflicts?: Array<{
+        user_id?: number
+        user_name?: string
+        event_id?: string
+        event_title?: string
+        start_time?: string
+        end_time?: string
+      }>
+      suggested_slots?: Array<{
+        start_time?: string
+        end_time?: string
+        available_user_ids?: number[]
+      }>
+    }>(
+      ['/api/v1/calendar/events/check-availability', '/api/calendar/events/check-availability', '/calendar/events/check-availability'],
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          start_time: toRfc3339NoMillis(payload.startTime),
+          end_time: toRfc3339NoMillis(payload.endTime),
+          attendee_ids: payload.attendeeIds ?? [],
+          exclude_event_id: payload.excludeEventId ?? null,
+        }),
+      },
+    )
+
+    return {
+      isAvailable: Boolean(data.is_available),
+      conflicts: (data.conflicts ?? []).map((item): CalendarConflictItem => ({
+        userId: Number(item.user_id ?? 0),
+        userName: item.user_name ?? '',
+        eventId: item.event_id ?? '',
+        eventTitle: item.event_title ?? '',
+        startTime: item.start_time ?? '',
+        endTime: item.end_time ?? '',
+      })),
+      suggestedSlots: (data.suggested_slots ?? []).map((item): CalendarSuggestedSlot => ({
+        startTime: item.start_time ?? '',
+        endTime: item.end_time ?? '',
+        availableUserIds: Array.isArray(item.available_user_ids)
+          ? item.available_user_ids.filter((id): id is number => typeof id === 'number')
+          : [],
+      })),
+    }
+  }
+
+  async suggestTimes(payload: CalendarSuggestTimesRequest): Promise<CalendarSuggestedSlot[]> {
+    const data = await this.requestJson<Array<{
+      start_time?: string
+      end_time?: string
+      available_user_ids?: number[]
+    }>>(
+      ['/api/v1/calendar/events/suggest-times', '/api/calendar/events/suggest-times', '/calendar/events/suggest-times'],
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          duration_minutes: payload.durationMinutes,
+          attendee_ids: payload.attendeeIds ?? [],
+          preferred_start: payload.preferredStart ? toRfc3339NoMillis(payload.preferredStart) : undefined,
+          preferred_end: payload.preferredEnd ? toRfc3339NoMillis(payload.preferredEnd) : undefined,
+          timezone: payload.timezone,
+          limit: payload.limit,
+        }),
+      },
+    )
+
+    return (data ?? []).map((item) => ({
+      startTime: item.start_time ?? '',
+      endTime: item.end_time ?? '',
+      availableUserIds: Array.isArray(item.available_user_ids)
+        ? item.available_user_ids.filter((id): id is number => typeof id === 'number')
+        : [],
+    }))
   }
 
   async updateEvent(eventId: string, payload: UpdateCalendarEventPayload): Promise<CalendarEvent> {
@@ -536,6 +637,13 @@ export class HttpCalendarRepository implements CalendarRepository {
       updatedAt: event.updated_at ?? '',
       userId: fallbackUserId,
       userName: organizerDisplayName,
+      meetingProvider: (event.meeting_provider ?? '') as CalendarEvent['meetingProvider'],
+      meetingRoomId: event.meeting_room_id ?? '',
+      meetingUrl: event.meeting_url ?? '',
+      liveKitRoomName: event.livekit_room_name ?? '',
+      ciscoMeetingId: event.cisco_meeting_id ?? '',
+      ciscoJoinUrl: event.cisco_join_url ?? '',
+      onlineMeetingStatus: (event.online_meeting_status ?? '') as CalendarEvent['onlineMeetingStatus'],
     }
   }
 

@@ -11,8 +11,10 @@ import CalendarMonthGrid from '../../components/calendar/CalendarMonthGrid'
 import CalendarSkeletons from '../../components/calendar/CalendarSkeletons'
 import type { CalendarEventViewModel, CalendarMode, CalendarViewModel } from '../../view-models/CalendarViewModel'
 import type {
+  CalendarAvailabilityResponse,
   CalendarRespondStatus,
   CalendarSelectableUser,
+  CalendarSuggestedSlot,
   CalendarTodaySummary,
   CreateCalendarEventPayload,
   UpdateCalendarEventPayload,
@@ -463,6 +465,7 @@ export default function CalendarPage() {
   const [actionLoading, setActionLoading] = useState(false)
   const [actionError, setActionError] = useState('')
   const [actionSuccess, setActionSuccess] = useState('')
+  const [availabilityResult, setAvailabilityResult] = useState<CalendarAvailabilityResponse | null>(null)
   const [toastQueue, setToastQueue] = useState<CalendarToastItem[]>([])
   const [fieldErrors, setFieldErrors] = useState<Record<string, boolean>>({})
   const toastIdRef = useRef(0)
@@ -577,11 +580,13 @@ export default function CalendarPage() {
       endAt: toLocalDateTimeInputValue(end.toISOString()),
     })
     setFieldErrors({})
+    setAvailabilityResult(null)
   }, [selectedDayKey])
 
   const handleCloseEventEditor = useCallback(() => {
     setIsEventEditorOpen(false)
     setFieldErrors({})
+    setAvailabilityResult(null)
   }, [])
 
   const fillEventFormFromEvent = useCallback((event: CalendarEventViewModel) => {
@@ -600,6 +605,7 @@ export default function CalendarPage() {
     })
 
     setFieldErrors({})
+    setAvailabilityResult(null)
   }, [])
 
   const mergeCalendarUsers = useCallback((users: CalendarSelectableUser[]) => {
@@ -1279,7 +1285,7 @@ export default function CalendarPage() {
     setAnchorDate((prev) => addDays(prev, 1))
   }
 
-  const handleCreateEvent = async () => {
+  const handleCreateEvent = async (force = false) => {
     if (isReadOnlyExternalCalendar) {
       setActionError('Можно только просматривать календарь другого пользователя.')
       return
@@ -1300,14 +1306,38 @@ export default function CalendarPage() {
 
     setActionError('')
     try {
-      await calendarController.createEvent(payload)
+      if (!force) {
+        const availability = await calendarController.checkAvailability({
+          startTime: payload.startTime,
+          endTime: payload.endTime,
+          attendeeIds: payload.attendeeIds ?? [],
+        })
+        setAvailabilityResult(availability)
+        if (!availability.isAvailable) {
+          setActionError('У части участников есть конфликт по времени. Проверьте предложенные слоты или создайте событие принудительно.')
+          return
+        }
+      } else {
+        setAvailabilityResult(null)
+      }
+
+      await calendarController.createEvent(payload, { force })
       setActionSuccess('Событие создано.')
       setIsEventEditorOpen(false)
       await Promise.all([loadCalendar({ force: true }), loadSecondaryData()])
     } catch (error) {
       if (getErrorStatus(error) === 409) {
+        try {
+          const availability = await calendarController.checkAvailability({
+            startTime: payload.startTime,
+            endTime: payload.endTime,
+            attendeeIds: payload.attendeeIds ?? [],
+          })
+          setAvailabilityResult(availability)
+        } catch {
+        }
         await Promise.all([loadCalendar({ force: true }), loadSecondaryData()])
-        setActionError('Это время уже занято другим событием. Выберите другой интервал.')
+        setActionError('У части участников есть конфликт по времени. Выберите другой интервал или создайте событие принудительно.')
       } else {
         setActionError(getErrorMessage(error, 'Не удалось создать событие.'))
       }
@@ -1727,6 +1757,30 @@ export default function CalendarPage() {
         return { id: Number(id), fullName: `User ${id}`, email: '' }
       })
   }, [calendarUsers, eventForm.attendeeIds, selectedEvent, organizerUserId])
+  const estimatedMeetingProvider = useMemo(() => {
+    if (!eventForm.isOnline) return 'none'
+    return eventForm.attendeeIds.length + 1 <= 5 ? 'livekit' : 'cisco'
+  }, [eventForm.attendeeIds.length, eventForm.isOnline])
+
+  const applySuggestedSlot = useCallback((slot: CalendarSuggestedSlot) => {
+    if (!slot.startTime || !slot.endTime) return
+    setEventForm((prev) => ({
+      ...prev,
+      startAt: toLocalDateTimeInputValue(slot.startTime),
+      endAt: toLocalDateTimeInputValue(slot.endTime),
+    }))
+    setAvailabilityResult(null)
+  }, [])
+  useEffect(() => {
+    if (!availabilityResult) return
+    setAvailabilityResult(null)
+  }, [
+    eventForm.attendeeIds,
+    eventForm.startAt,
+    eventForm.endAt,
+    eventForm.isAllDay,
+    eventForm.isOnline,
+  ])
   const isEditingEvent = eventEditorMode === 'edit' && Boolean(selectedEventId)
   const isEditingOrganizerEvent = isEditingEvent && Boolean(selectedEvent?.isOrganizer)
   const isEditingInviteEvent = isEditingEvent && selectedEvent?.isOrganizer === false
@@ -2772,7 +2826,7 @@ export default function CalendarPage() {
                     />
                     Весь день
                   </label>
-                  <label className="inline-flex items-center gap-2">
+                 <label className="inline-flex items-center gap-2">
                     <input
                       type="checkbox"
                       checked={eventForm.isOnline}
@@ -2782,6 +2836,48 @@ export default function CalendarPage() {
                     Онлайн
                   </label>
                 </div>
+
+                <div className="rounded-xl border border-[#DDE7F5] bg-[#F8FBFF] px-3 py-2 text-sm text-[#355473]">
+                  {eventForm.isOnline ? (
+                    estimatedMeetingProvider === 'livekit'
+                      ? 'Для этой встречи будет использован LiveKit: участников вместе с организатором не больше 5.'
+                      : 'Для этой встречи будет использовано Cisco-совещание: участников вместе с организатором больше 5.'
+                  ) : (
+                    'Онлайн-совещание не требуется.'
+                  )}
+                </div>
+
+                {availabilityResult && !availabilityResult.isAvailable ? (
+                  <div className="rounded-xl border border-[#F2D5D5] bg-[#FFF7F7] p-3">
+                    <p className="text-sm font-semibold text-[#9F2D2D]">Есть конфликты у участников</p>
+                    <div className="mt-2 space-y-1">
+                      {availabilityResult.conflicts.map((conflict) => (
+                        <div key={`${conflict.userId}-${conflict.eventId}`} className="rounded-lg bg-white px-2 py-1.5 text-xs text-[#6B2C2C]">
+                          <span className="font-semibold">{conflict.userName || `User ${conflict.userId}`}</span>
+                          {' · '}
+                          {conflict.eventTitle || 'Другое событие'}
+                        </div>
+                      ))}
+                    </div>
+                    {availabilityResult.suggestedSlots.length ? (
+                      <div className="mt-3">
+                        <p className="text-xs font-semibold uppercase tracking-[0.08em] text-[#7A8EAE]">Предлагаемое время</p>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {availabilityResult.suggestedSlots.map((slot) => (
+                            <button
+                              key={`${slot.startTime}-${slot.endTime}`}
+                              type="button"
+                              onClick={() => applySuggestedSlot(slot)}
+                              className="rounded-full border border-[#CFE0F7] bg-white px-3 py-1.5 text-xs font-medium text-[#23466C] hover:bg-[#F2F7FF]"
+                            >
+                              {new Date(slot.startTime).toLocaleString()} - {new Date(slot.endTime).toLocaleTimeString()}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
 
                  <textarea
                   rows={12}
@@ -2938,6 +3034,18 @@ export default function CalendarPage() {
                 >
                   {actionLoading ? 'Сохранение...' : 'Сохранить'}
                 </button>
+                {eventEditorMode === 'create' && availabilityResult && !availabilityResult.isAvailable ? (
+                  <button
+                    type="button"
+                    disabled={actionLoading || isReadOnlyExternalCalendar}
+                    onClick={() => {
+                      void handleCreateEvent(true)
+                    }}
+                    className="h-11 rounded-2xl border border-[#E8B27A] bg-[#FFF4E8] px-6 text-sm font-semibold text-[#9A5413] transition hover:bg-[#FDE8D2] disabled:opacity-50"
+                  >
+                    Создать принудительно
+                  </button>
+                ) : null}
               </div>
             </div>
             </div>

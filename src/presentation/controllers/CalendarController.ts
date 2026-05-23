@@ -16,12 +16,16 @@ import { SearchCalendarEventsUseCase } from '../../application/use-cases/calenda
 import { SetCalendarEventReminderUseCase } from '../../application/use-cases/calendar/SetCalendarEventReminderUseCase'
 import { UpdateCalendarEventUseCase } from '../../application/use-cases/calendar/UpdateCalendarEventUseCase'
 import type {
+  CalendarAvailabilityRequest,
+  CalendarAvailabilityResponse,
   BatchCreateCalendarEventsPayload,
   CalendarBatchCreateResult,
   CalendarEvent,
   CalendarRespondStatus,
   CalendarSearchParams,
   CalendarSelectableUser,
+  CalendarSuggestedSlot,
+  CalendarSuggestTimesRequest,
   CalendarTodaySummary,
   CreateCalendarEventPayload,
   UpdateCalendarEventPayload,
@@ -154,10 +158,18 @@ export class CalendarController {
     return this.loadUserCalendarEventUseCase.execute(userId, eventId)
   }
 
-  async createEvent(payload: CreateCalendarEventPayload): Promise<CalendarEvent> {
-    const event = await this.createCalendarEventUseCase.execute(payload)
+  async createEvent(payload: CreateCalendarEventPayload, options?: { force?: boolean }): Promise<CalendarEvent> {
+    const event = await this.createCalendarEventUseCase.execute(payload, options)
     this.invalidateCache()
     return event
+  }
+
+  async checkAvailability(payload: CalendarAvailabilityRequest): Promise<CalendarAvailabilityResponse> {
+    return this.createCalendarEventUseCase.checkAvailability(payload)
+  }
+
+  async suggestTimes(payload: CalendarSuggestTimesRequest): Promise<CalendarSuggestedSlot[]> {
+    return this.createCalendarEventUseCase.suggestTimes(payload)
   }
 
   async updateEvent(eventId: string, payload: UpdateCalendarEventPayload): Promise<CalendarEvent> {
