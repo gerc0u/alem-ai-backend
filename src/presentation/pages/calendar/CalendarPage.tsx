@@ -544,6 +544,15 @@ export default function CalendarPage() {
       return
     }
 
+    window.location.assign(url)
+  }, [pushToast])
+
+  const openMeetingInNewTab = useCallback((url: string) => {
+    if (!url) {
+      pushToast('warning', 'Ссылка на онлайн-встречу пока недоступна.')
+      return
+    }
+
     window.open(url, '_blank', 'noopener,noreferrer')
   }, [pushToast])
 
@@ -1817,7 +1826,7 @@ export default function CalendarPage() {
                     </span>
                   </div>
                   {selectedEvent.joinUrl ? (
-                    <div className="mt-2 flex gap-2">
+                    <div className="mt-2 flex flex-wrap gap-2">
                       <button
                         type="button"
                         onClick={() => openMeetingLink(selectedEvent.joinUrl)}
@@ -1827,13 +1836,22 @@ export default function CalendarPage() {
                       </button>
                       <button
                         type="button"
+                        onClick={() => openMeetingInNewTab(selectedEvent.joinUrl)}
+                        className="h-8 rounded-lg border border-[#CFE0F8] bg-white px-2 text-[11px] font-semibold text-[#2D4A6E] hover:bg-[#F4F8FF]"
+                      >
+                        Новая вкладка
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => { void copyMeetingLink(selectedEvent.joinUrl) }}
                         className="h-8 rounded-lg border border-[#CFE0F8] bg-white px-2 text-[11px] font-semibold text-[#2D4A6E] hover:bg-[#F4F8FF]"
                       >
                         Копировать
                       </button>
                     </div>
-                  ) : null}
+                  ) : (
+                    <p className="mt-2 text-[11px] text-[#5F7CA8]">Ссылка на онлайн-встречу недоступна</p>
+                  )}
                 </div>
               ) : null}
             </div>
@@ -3008,13 +3026,22 @@ export default function CalendarPage() {
                               </button>
                               <button
                                 type="button"
+                                onClick={() => openMeetingInNewTab(activePreviewEvent.joinUrl)}
+                                className="inline-flex h-9 items-center justify-center rounded-xl border border-[#D7E2F3] bg-white px-3 text-xs font-semibold text-[#314B6B] transition hover:bg-[#F8FBFF]"
+                              >
+                                Новая вкладка
+                              </button>
+                              <button
+                                type="button"
                                 onClick={() => { void copyMeetingLink(activePreviewEvent.joinUrl) }}
                                 className="inline-flex h-9 items-center justify-center rounded-xl border border-[#D7E2F3] bg-white px-3 text-xs font-semibold text-[#314B6B] transition hover:bg-[#F8FBFF]"
                               >
                                 Копировать ссылку
                               </button>
                             </div>
-                          ) : null}
+                          ) : (
+                            <p className="mt-3 text-xs text-[#6B7F97]">Ссылка на онлайн-встречу недоступна</p>
+                          )}
                         </div>
                       </div>
                     )}

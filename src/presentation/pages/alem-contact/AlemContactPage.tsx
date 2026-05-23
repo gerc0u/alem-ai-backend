@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Navigate, useOutletContext } from 'react-router-dom'
+import { Link, Navigate, useOutletContext } from 'react-router-dom'
 import { HttpProfileRepository } from '../../../infrastructure/repositories/HttpProfileRepository'
 import { LocalStorageAuthSessionStore } from '../../../infrastructure/storage/LocalStorageAuthSessionStore'
 import type { AlemContact, AlemContactDirectoryMeta, HrFilterField } from '../../../domain/entities/AlemContact'
@@ -288,6 +288,13 @@ export default function AlemContactPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Link
+            to="/alem-contact/org-map"
+            className="inline-flex items-center gap-2 rounded-xl border border-[#BBDEFB] bg-[#E3F2FD] px-3 py-2 text-[13px] font-semibold text-[#1565C0] shadow-sm transition hover:bg-[#BBDEFB]/40"
+          >
+            <MaterialSymbol name="account_tree" size={18} color="#1565C0" />
+            Оргструктура
+          </Link>
           <button
             type="button"
             onClick={() => void load()}

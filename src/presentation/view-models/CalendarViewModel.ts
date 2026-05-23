@@ -58,14 +58,53 @@ const timeFormatter = new Intl.DateTimeFormat('ru-RU', {
 })
 
 const urlPattern = /(https?:\/\/[^\s]+)/i
+const legacyCalendarRoomPattern = /^calendar-[^\s/\\]+$/i
+const fallbackMeetingBaseUrl = (
+  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_CALENDAR_MEETING_BASE_URL) ||
+  `${globalThis.location?.origin || ''}/web/calls/calendar`
+).replace(/\/$/, '')
 
 const extractFirstUrl = (value: string): string => {
   const match = value.match(urlPattern)
   return match ? match[1] : ''
 }
 
-const resolveJoinUrl = (event: CalendarEvent): string =>
-  (event.meetingUrl || event.ciscoJoinUrl || extractFirstUrl(event.location || '') || '').trim()
+const isLegacyCalendarRoomName = (value: string): boolean => legacyCalendarRoomPattern.test(value.trim())
+
+const buildLegacyMeetingUrl = (roomName: string): string =>
+  roomName && fallbackMeetingBaseUrl ? `${fallbackMeetingBaseUrl}/${encodeURIComponent(roomName)}` : ''
+
+const resolveLiveKitRoomName = (event: CalendarEvent): string => {
+  const explicit = (event.liveKitRoomName || '').trim()
+  if (explicit) return explicit
+
+  const location = (event.location || '').trim()
+  if (event.isOnline && isLegacyCalendarRoomName(location)) {
+    return location
+  }
+
+  return ''
+}
+
+const resolveJoinUrl = (event: CalendarEvent): string => {
+  const explicit = (event.meetingUrl || event.ciscoJoinUrl || extractFirstUrl(event.location || '') || '').trim()
+  if (explicit) return explicit
+
+  const roomName = resolveLiveKitRoomName(event)
+  if (!event.isOnline || !roomName) return ''
+
+  // Legacy fallback until every backend response returns explicit meeting_url.
+  return buildLegacyMeetingUrl(roomName)
+}
+
+const resolveDisplayLocation = (event: CalendarEvent): string => {
+  const location = (event.location || '').trim()
+  if (!location) return ''
+  if (event.isOnline && isLegacyCalendarRoomName(location)) {
+    return ''
+  }
+  return location
+}
 
 const toTimeLabel = (event: CalendarEvent): string => {
   if (event.isAllDay) {
@@ -97,7 +136,7 @@ export const toCalendarEventViewModel = (event: CalendarEvent, viewerId?: number
     id: event.id,
     title: event.title,
     description: event.description,
-    location: event.location,
+    location: resolveDisplayLocation(event),
     joinUrl: resolveJoinUrl(event),
     color: event.color,
     attendeesCount: event.attendees.length,
@@ -116,7 +155,7 @@ export const toCalendarEventViewModel = (event: CalendarEvent, viewerId?: number
     isOnline: event.isOnline,
     meetingProvider: event.meetingProvider || '',
     onlineMeetingStatus: event.onlineMeetingStatus || '',
-    liveKitRoomName: event.liveKitRoomName || '',
+    liveKitRoomName: resolveLiveKitRoomName(event),
     isAllDay: event.isAllDay,
     isOrganizer: event.isOrganizer,
     reminderMinutes: event.reminderMinutes,
