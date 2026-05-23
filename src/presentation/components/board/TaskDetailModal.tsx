@@ -875,7 +875,7 @@ export default function TaskDetailModal({
           
           {/* Main Content Column (Left) */}
           <div className="flex-1 overflow-y-auto bg-white p-3.5 sm:p-4 [scrollbar-color:#C8D5E8_transparent] [scrollbar-width:thin]">
-            <div className="max-w-[880px] mx-auto space-y-2.5">
+            <div className="max-w-[980px] mx-auto space-y-2.5">
               
               {/* Task Title (Massive & Borderless) */}
               <div className="-mb-1">
