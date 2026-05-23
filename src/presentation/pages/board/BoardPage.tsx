@@ -422,7 +422,7 @@ export default function BoardPage() {
     return map
   }, [boardDetails?.members, users])
 
-  const boardMembersAsUsers = useMemo(() => {
+  const boardMembersAsUsers = useMemo<BoardUserViewModel[]>(() => {
     return boardDetails?.members?.map((m) => {
       const u = users.find((user) => user.id === m.userId)
       return {
@@ -431,6 +431,7 @@ export default function BoardPage() {
         email: u?.email || '',
         avatarUrl: m.avatarUrl || u?.avatarUrl || '',
         initials: m.initials || u?.initials || '??',
+        teamRole: m.teamRole || '',
       }
     }) ?? []
   }, [boardDetails, users])
@@ -2196,6 +2197,17 @@ export default function BoardPage() {
         }}
         onAiAssist={handleTaskAiAssist}
         isAiProcessing={isAlemAiProcessing}
+        onAnalyzeAssigneeWorkload={
+          selectedBoardId
+            ? async (payload) =>
+                alemAiRepository.getKanbanAssigneeAdvice(selectedBoardId, {
+                  title: payload.title,
+                  description: payload.description,
+                  user_id: payload.userId,
+                  team_role: payload.teamRole,
+                })
+            : undefined
+        }
       />
 
       {aiTaskAssistResult && (

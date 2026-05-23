@@ -14,6 +14,7 @@ import type {
   MeetingAiTranscriptionResponse,
 } from '../../presentation/pages/alemai/meeting-ai/types'
 import type {
+  KanbanAssigneeAdviceResponse,
   KanbanBoardStatsResponse,
   NotesAiProofreadResponse,
   NotesAiSummarizeResponse,
@@ -435,6 +436,24 @@ export class HttpAlemAiRepository {
 
   async getBoardStats(boardId: string): Promise<KanbanBoardStatsResponse> {
     return this.requestJson<KanbanBoardStatsResponse>([`/api/tools/kanban/boards/${encodeURIComponent(boardId)}/stats`])
+  }
+
+  async getKanbanAssigneeAdvice(
+    boardId: string,
+    payload: {
+      title: string
+      description: string
+      user_id: number
+      team_role: string
+    },
+  ): Promise<KanbanAssigneeAdviceResponse> {
+    return this.requestJson<KanbanAssigneeAdviceResponse>(
+      [`/api/tools/kanban/boards/${encodeURIComponent(boardId)}/assignee-advice`],
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    )
   }
 
   async speechToText(file: File, options: { model?: string; reportLanguage?: MeetingAiLanguage }): Promise<MeetingAiTranscriptionResponse> {
