@@ -152,6 +152,8 @@ export default function BoardPage() {
   const pendingRequestedTaskIdRef = useRef(requestedTaskId)
 
   const [boards, setBoards] = useState<BoardOptionViewModel[]>([])
+  const [boardProgressById, setBoardProgressById] = useState<Record<string, number>>({})
+  const [boardMembersById, setBoardMembersById] = useState<Record<string, Array<{ initials: string; name: string; avatarUrl?: string }>>>({})
   const [boardView, setBoardView] = useState<'picker' | 'kanban'>(() => (skipBoardPicker ? 'kanban' : 'picker'))
   const [pickerTab, setPickerTab] = useState<'boards' | 'ai' | 'stats'>('boards')
   const [users, setUsers] = useState<BoardUserViewModel[]>([])
@@ -618,6 +620,63 @@ export default function BoardPage() {
   useEffect(() => {
     void loadBootstrap()
   }, [loadBootstrap])
+
+  useEffect(() => {
+    if (!boards.length) {
+      setBoardProgressById({})
+      setBoardMembersById({})
+      return
+    }
+
+    let isCancelled = false
+
+    void (async () => {
+      try {
+        const entries: Array<[string, { progress: number; members: Array<{ initials: string; name: string; avatarUrl?: string }> }]> = await Promise.all(
+          boards.map(async (board) => {
+            try {
+              const [stats, details] = await Promise.all([
+                boardController.loadBoardStats(board.id),
+                boardController.loadBoard(board.id),
+              ])
+              const percent = Math.round(stats.summary.completionPercent || 0)
+              const normalized = Math.max(0, Math.min(100, percent))
+              const members = (details.members || [])
+                .slice(0, 3)
+                .map((member) => ({
+                  initials: member.initials || member.name?.slice(0, 2).toUpperCase() || '??',
+                  name: member.name,
+                  avatarUrl: member.avatarUrl,
+                }))
+              return [board.id, { progress: normalized, members }] as [string, { progress: number; members: Array<{ initials: string; name: string; avatarUrl?: string }> }]
+            } catch {
+              return [board.id, { progress: 0, members: [] as Array<{ initials: string; name: string; avatarUrl?: string }> }] as [string, { progress: number; members: Array<{ initials: string; name: string; avatarUrl?: string }> }]
+            }
+          }),
+        )
+
+        if (!isCancelled) {
+          const progress: Record<string, number> = {}
+          const members: Record<string, Array<{ initials: string; name: string; avatarUrl?: string }>> = {}
+          for (const [boardId, data] of entries) {
+            progress[boardId] = data.progress
+            members[boardId] = data.members
+          }
+          setBoardProgressById(progress)
+          setBoardMembersById(members)
+        }
+      } catch {
+        if (!isCancelled) {
+          setBoardProgressById({})
+          setBoardMembersById({})
+        }
+      }
+    })()
+
+    return () => {
+      isCancelled = true
+    }
+  }, [boardController, boards])
 
   useEffect(() => {
     let isCancelled = false
@@ -1695,6 +1754,8 @@ export default function BoardPage() {
               {pickerTab === 'boards' && (
                 <BoardPickerGrid
                   boards={boards}
+                  progressByBoardId={boardProgressById}
+                  membersByBoardId={boardMembersById}
                   highlightedBoardId={window.localStorage.getItem(LAST_BOARD_KEY) ?? undefined}
                   onSelectBoard={(boardId: string) => {
                     window.localStorage.setItem(LAST_BOARD_KEY, boardId)

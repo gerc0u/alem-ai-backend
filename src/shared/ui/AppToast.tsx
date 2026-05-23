@@ -75,9 +75,11 @@ export default function AppToast({ message, title, subtitle, variant = 'info', i
       </span>
       <div className="min-w-0 flex-1">
         {title ? (
-          <p className={`truncate text-[15px] font-semibold leading-5 ${styles.title}`}>{title}</p>
+          <p className={`break-words text-[15px] font-semibold leading-5 ${styles.title}`}>{title}</p>
         ) : null}
-        <p className={`line-clamp-2 text-[13px] leading-5 ${title ? styles.subtitle : styles.title}`}>{subtitle || message}</p>
+        <p className={`break-words whitespace-pre-wrap text-[13px] leading-5 ${title ? styles.subtitle : styles.title}`}>
+          {subtitle || message}
+        </p>
       </div>
       {onClose ? (
         <button

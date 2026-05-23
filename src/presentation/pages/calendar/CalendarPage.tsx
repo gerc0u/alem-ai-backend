@@ -471,6 +471,14 @@ export default function CalendarPage() {
   const toastIdRef = useRef(0)
   const noResultsWarnedQueryRef = useRef('')
 
+  const [now, setNow] = useState(new Date())
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNow(new Date())
+    }, 15000)
+    return () => clearInterval(timer)
+  }, [])
+
   const pushToast = useCallback((variant: 'success' | 'error' | 'warning', message: string) => {
     const nextId = toastIdRef.current + 1
     toastIdRef.current = nextId
@@ -638,6 +646,13 @@ export default function CalendarPage() {
   }, [calendarController, mergeCalendarUsers])
 
   const [activeEdit, setActiveEdit] = useState<ActiveCalendarEdit | null>(null)
+  const [dragSelection, setDragSelection] = useState<{
+    dayKey: string
+    startMinutes: number
+    endMinutes: number
+    startClientY: number
+    originalStartMinutes: number
+  } | null>(null)
   const suppressNextPreviewRef = useRef(false)
   const calendarBodyGridRef = useRef<HTMLDivElement | null>(null)
   const weekTimeScrollContainerRef = useRef<HTMLDivElement | null>(null)
@@ -645,6 +660,106 @@ export default function CalendarPage() {
   const calendarTimeColumnWidthRef = useRef(64)
   const organizerWarningAtRef = useRef(0)
   const recurringWarningAtRef = useRef(0)
+
+  const handleColumnPointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>, dayKey: string) => {
+      if (e.button !== 0 || isReadOnlyExternalCalendar) return
+
+      // Prevent default text selection or browser drag start, which cancel pointer events immediately
+      e.preventDefault()
+      e.stopPropagation()
+
+      // Capture the pointer to guarantee pointermove/pointerup events are fired correctly even when dragging outside the column
+      e.currentTarget.setPointerCapture(e.pointerId)
+
+      const rect = e.currentTarget.getBoundingClientRect()
+      const clickY = e.clientY - rect.top
+
+      const startMinRaw = clickY
+      const snappedStart = clamp(Math.round(startMinRaw / 15) * 15, 0, 24 * 60 - 15)
+
+      setDragSelection({
+        dayKey,
+        startMinutes: snappedStart,
+        endMinutes: snappedStart + 30, // Default 30 min duration
+        startClientY: e.clientY,
+        originalStartMinutes: snappedStart,
+      })
+    },
+    [isReadOnlyExternalCalendar],
+  )
+
+  useEffect(() => {
+    if (!dragSelection) return
+
+    const handleMove = (event: PointerEvent) => {
+      event.preventDefault()
+      const deltaPixels = event.clientY - dragSelection.startClientY
+      const deltaMinutes = Math.round(deltaPixels / 15) * 15
+
+      setDragSelection((prev) => {
+        if (!prev) return prev
+        let nextStart = prev.originalStartMinutes
+        let nextEnd = prev.originalStartMinutes + 30
+
+        if (deltaMinutes > 0) {
+          nextEnd = clamp(prev.originalStartMinutes + deltaMinutes, prev.originalStartMinutes + 15, 24 * 60)
+        } else if (deltaMinutes < 0) {
+          nextStart = clamp(prev.originalStartMinutes + deltaMinutes, 0, prev.originalStartMinutes - 15)
+          nextEnd = prev.originalStartMinutes
+        }
+
+        return {
+          ...prev,
+          startMinutes: nextStart,
+          endMinutes: nextEnd,
+        }
+      })
+    }
+
+    const handleUp = (event: PointerEvent) => {
+      // Release pointer capture
+      try {
+        if (event.target && 'releasePointerCapture' in event.target) {
+          (event.target as any).releasePointerCapture(event.pointerId)
+        }
+      } catch {}
+
+      const finalSelection = dragSelection
+      setDragSelection(null)
+
+      if (isReadOnlyExternalCalendar) return
+
+      const selectedDate = parseDayKey(finalSelection.dayKey)
+      const start = new Date(selectedDate)
+      start.setHours(Math.floor(finalSelection.startMinutes / 60), finalSelection.startMinutes % 60, 0, 0)
+      const end = new Date(selectedDate)
+      end.setHours(Math.floor(finalSelection.endMinutes / 60), finalSelection.endMinutes % 60, 0, 0)
+
+      setEventForm({
+        ...emptyEventForm,
+        startAt: toLocalDateTimeInputValue(start.toISOString()),
+        endAt: toLocalDateTimeInputValue(end.toISOString()),
+      })
+      setFieldErrors({})
+      setAvailabilityResult(null)
+      setEventPreview(null)
+      setSelectedEventId('')
+      setSelectedEvent(null)
+      setEventEditorMode('create')
+      setIsEventEditorOpen(true)
+      setActionError('')
+    }
+
+    window.addEventListener('pointermove', handleMove)
+    window.addEventListener('pointerup', handleUp)
+    window.addEventListener('pointercancel', handleUp)
+    return () => {
+      window.removeEventListener('pointermove', handleMove)
+      window.removeEventListener('pointerup', handleUp)
+      window.removeEventListener('pointercancel', handleUp)
+    }
+  }, [dragSelection, isReadOnlyExternalCalendar])
 
   const openCreateEventEditor = useCallback(() => {
     if (isReadOnlyExternalCalendar) {
@@ -1239,6 +1354,10 @@ export default function CalendarPage() {
     return map
   }, [activeEdit, eventsByDayKey, visibleDayKeys])
 
+  const mobilePositionedEvents = useMemo(() => {
+    return layoutDayEvents(eventsByDayKey[normalizedSelectedDayKey] ?? [], normalizedSelectedDayKey, activeEdit)
+  }, [activeEdit, eventsByDayKey, normalizedSelectedDayKey])
+
   const allDayEventsByDay = useMemo(() => {
     const map: Record<string, CalendarEventViewModel[]> = {}
     for (const dayKey of visibleDayKeys) {
@@ -1788,101 +1907,131 @@ export default function CalendarPage() {
   return (
     <main className="min-h-0 flex-1 overflow-hidden bg-white">
       <div className="flex h-full min-h-0 flex-col">
-        <header className="z-20 bg-white px-3 py-2.5 md:px-5">
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setSidebarOpen(true)}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#D7E2F2] bg-white text-[#4D6486] lg:hidden"
-              aria-label="Открыть боковую панель"
-            >
-              <MaterialSymbol name="menu" size={18} color="currentColor" />
-            </button>
-
-            <h1 className="mr-2 text-xl font-semibold text-[#20324A] md:text-2xl">
-              {targetUser ? `Календарь: ${targetUser.fullName}` : 'Календарь'}
-            </h1>
-
-
-            <button
-              type="button"
-              onClick={handleToday}
-              className="inline-flex h-10 items-center rounded-full border border-[#D2DCEC] bg-white px-4 text-sm font-medium text-[#29405F] transition hover:bg-[#F6F9FF]"
-            >
-              Сегодня
-            </button>
-
-            <div className="inline-flex items-center gap-1 rounded-full border border-[#D2DCEC] bg-white p-1">
+        {isMobile ? (
+          <header className="z-20 bg-white border-b border-[#EAF0F6] px-4 py-3 flex items-center justify-between">
+            <div className="flex items-center gap-3">
               <button
                 type="button"
-                onClick={handlePrev}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#5A6F8D] transition hover:bg-[#F2F6FD]"
-                aria-label="Предыдущий период"
+                onClick={() => setSidebarOpen(true)}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#4D6486] hover:bg-[#F2F6FC] transition"
+                aria-label="Открыть меню"
               >
-                <MaterialSymbol name="chevron_left" size={18} color="currentColor" />
+                <MaterialSymbol name="menu" size={20} color="currentColor" />
               </button>
-              <button
-                type="button"
-                onClick={handleNext}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#5A6F8D] transition hover:bg-[#F2F6FD]"
-                aria-label="Следующий период"
-              >
-                <MaterialSymbol name="chevron_right" size={18} color="currentColor" />
-              </button>
+              <h1 className="text-lg font-bold text-[#1F2E45]">
+                {targetUser ? targetUser.fullName : 'Календарь'}
+              </h1>
             </div>
 
-            <p className="min-w-[170px] text-sm font-semibold text-[#213A5B] md:text-lg">{range.periodLabel}</p>
-
-            <label className="relative w-full max-w-[320px]">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#8CA0BE]">
-                <MaterialSymbol name="search" size={16} color="currentColor" />
-              </span>
-              <input
-                value={searchTitle}
-                onChange={(event) => setSearchTitle(event.target.value)}
-                placeholder="Поиск событий..."
-                className="h-10 w-full rounded-full border border-[#D2DCEC] bg-white pl-9 pr-9 text-sm text-[#29405F] outline-none transition focus:border-[#1A73E8] focus:ring-2 focus:ring-[#D9E8FF]"
-              />
-              {searchLoading ? (
-                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#8CA0BE]">
-                  <MaterialSymbol name="progress_activity" size={16} color="currentColor" style={{ animation: 'spin 0.9s linear infinite' }} />
-                </span>
-              ) : null}
-              {!searchLoading && searchTitle.trim() ? (
-                <button
-                  type="button"
-                  onClick={() => setSearchTitle('')}
-                  className="absolute right-2 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-[#8CA0BE] transition hover:bg-[#EEF4FF] hover:text-[#4A6282]"
-                  aria-label="Очистить поиск"
-                >
-                  <MaterialSymbol name="close" size={14} color="currentColor" />
-                </button>
-              ) : null}
-            </label>
-
-            <div className="ml-auto flex items-center gap-2">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => {
-                  openCreateEventEditor()
-                }}
-                disabled={isReadOnlyExternalCalendar}
-                className="hidden h-10 items-center gap-1 rounded-full border border-[#D2DCEC] bg-white px-3 text-xs font-semibold text-[#2A466B] transition hover:bg-[#F3F7FE] md:inline-flex"
+                onClick={openCreateEventEditor}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#0E3CF6] text-white shadow-[0_4px_12px_rgba(14,60,246,0.2)] active:scale-[0.95] transition"
+                aria-label="Создать событие"
               >
-                <MaterialSymbol name="add" size={16} color="currentColor" />
-                Создать
+                <MaterialSymbol name="add" size={18} color="currentColor" />
               </button>
+              
               <CalendarModeSwitch mode={mode} onChange={setMode} />
             </div>
-          </div>
+          </header>
+        ) : (
+          <header className="z-20 bg-white px-3 py-2.5 md:px-5 border-b border-[#F0F4FA]">
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(true)}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E2E8F0] bg-white text-[#5C728E] hover:bg-[#F8FAFC] transition duration-200 lg:hidden"
+                aria-label="Открыть боковую панель"
+              >
+                <MaterialSymbol name="menu" size={20} color="currentColor" />
+              </button>
 
-          {hostError ? (
-            <div className="mt-2 inline-flex items-center gap-1 rounded-lg border border-[#F4C8C8] bg-[#FFF6F6] px-2.5 py-1 text-xs text-[#C53030]">
-              <MaterialSymbol name="error" size={14} color="#C53030" />
-              {hostError}
+              <h1 className="mr-3 text-xl font-extrabold text-[#1F2E45] tracking-tight">
+                {targetUser ? `Календарь: ${targetUser.fullName}` : 'Календарь'}
+              </h1>
+
+              <button
+                type="button"
+                onClick={handleToday}
+                className="inline-flex h-10 items-center rounded-full border border-[#E2E8F0] bg-white px-5 text-sm font-bold text-[#1F2E45] shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:bg-[#F8FAFC] transition duration-200"
+              >
+                Сегодня
+              </button>
+
+              <div className="inline-flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white p-1 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                <button
+                  type="button"
+                  onClick={handlePrev}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#5C728E] hover:bg-[#F1F5F9] transition duration-200"
+                  aria-label="Предыдущий период"
+                >
+                  <MaterialSymbol name="chevron_left" size={18} color="currentColor" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleNext}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#5C728E] hover:bg-[#F1F5F9] transition duration-200"
+                  aria-label="Следующий период"
+                >
+                  <MaterialSymbol name="chevron_right" size={18} color="currentColor" />
+                </button>
+              </div>
+
+              <p className="min-w-[170px] text-sm font-bold text-[#1F2E45] md:text-[17px] tracking-tight">{range.periodLabel}</p>
+
+              <label className="relative w-full max-w-[320px]">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#90A3BF]">
+                  <MaterialSymbol name="search" size={18} color="currentColor" />
+                </span>
+                <input
+                  value={searchTitle}
+                  onChange={(event) => setSearchTitle(event.target.value)}
+                  placeholder="Поиск событий..."
+                  className="h-10 w-full rounded-full border border-[#E2E8F0] bg-[#F8FAFC] pl-9 pr-9 text-sm text-[#1F2E45] outline-none transition focus:bg-white focus:border-[#0E3CF6] focus:ring-4 focus:ring-[#E8F1FF]"
+                />
+                {searchLoading ? (
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#90A3BF]">
+                    <MaterialSymbol name="progress_activity" size={16} color="currentColor" style={{ animation: 'spin 0.9s linear infinite' }} />
+                  </span>
+                ) : null}
+                {!searchLoading && searchTitle.trim() ? (
+                  <button
+                    type="button"
+                    onClick={() => setSearchTitle('')}
+                    className="absolute right-2 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-[#8CA0BE] transition hover:bg-[#EEF4FF] hover:text-[#4A6282]"
+                    aria-label="Очистить поиск"
+                  >
+                    <MaterialSymbol name="close" size={14} color="currentColor" />
+                  </button>
+                ) : null}
+              </label>
+
+              <div className="ml-auto flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    openCreateEventEditor()
+                  }}
+                  disabled={isReadOnlyExternalCalendar}
+                  className="hidden h-10 items-center gap-1.5 rounded-full bg-[#0E3CF6] text-white px-4 text-xs font-bold shadow-[0_4px_12px_rgba(14,60,246,0.18)] hover:bg-[#0A30D0] hover:shadow-[0_6px_16px_rgba(14,60,246,0.25)] transition duration-200 md:inline-flex"
+                >
+                  <MaterialSymbol name="add" size={16} color="currentColor" />
+                  Создать
+                </button>
+                <CalendarModeSwitch mode={mode} onChange={setMode} />
+              </div>
             </div>
-          ) : null}
-        </header>
+
+            {hostError ? (
+              <div className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-[#F4C8C8] bg-[#FFF6F6] px-3 py-1.5 text-xs text-[#C53030]">
+                <MaterialSymbol name="error" size={14} color="#C53030" />
+                {hostError}
+              </div>
+            ) : null}
+          </header>
+        )}
 
         <div className="flex min-h-0 min-w-0 flex-1">
           <aside className="hidden w-[280px] shrink-0 border-r border-[#F0F2F5] bg-white lg:flex lg:flex-col">
@@ -1893,7 +2042,7 @@ export default function CalendarPage() {
                   openCreateEventEditor()
                 }}
                 disabled={isReadOnlyExternalCalendar}
-                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-[#D6E2F3] bg-white text-sm font-semibold text-[#244063] shadow-[0_2px_8px_rgba(15,23,42,0.08)] transition hover:bg-[#F6F9FF]"
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-[#0E3CF6] text-white text-sm font-bold shadow-[0_6px_20px_rgba(14,60,246,0.25)] hover:shadow-[0_8px_24px_rgba(14,60,246,0.35)] hover:bg-[#0A30D0] transition active:scale-[0.98] duration-200"
               >
                 <MaterialSymbol name="add" size={18} color="currentColor" />
                 Создать
@@ -1902,13 +2051,13 @@ export default function CalendarPage() {
 
             <div className="flex-1 overflow-y-auto min-h-0 custom-scrollbar transition-all duration-300">
               <div className="px-4 pb-4">
-              <div className="rounded-2xl border border-[#E3EAF6] bg-[#FAFCFF] p-3">
-                <div className="mb-2 flex items-center justify-between px-1">
-                  <p className="text-sm font-bold tracking-tight text-[#2A4263]">{formatMonthTitle(anchorDate)}</p>
+              <div className="rounded-2xl border border-[#EAF0F6] bg-white p-3.5 shadow-[0_4px_12px_rgba(28,45,70,0.02)]">
+                <div className="mb-3.5 flex items-center justify-between px-1">
+                  <p className="text-sm font-bold tracking-tight text-[#1F2E45]">{formatMonthTitle(anchorDate)}</p>
                 </div>
-                <div className="mb-2 grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-[#8A9BB4]">
+                <div className="mb-2 grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-[#A0B1C6]">
                   {['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((day) => (
-                    <span key={day}>{day}</span>
+                    <span key={day} className="uppercase tracking-wider">{day}</span>
                   ))}
                 </div>
                 <div className="grid grid-cols-7 gap-1">
@@ -1922,37 +2071,34 @@ export default function CalendarPage() {
                         setAnchorDate(parseDayKey(cell.dateKey))
                       }}
                       className={[
-                        'flex h-11 flex-col items-center justify-center rounded-2xl px-1 py-1 text-xs transition',
-                        cell.isSelected ? 'bg-[#2E6BFF] text-white shadow-[0_10px_20px_rgba(46,107,255,0.28)]' : 'text-[#243B53] hover:bg-[#EFF4FD]',
-                        cell.inCurrentMonth ? '' : 'opacity-45',
+                        'flex flex-col items-center justify-center py-1 text-xs transition relative rounded-xl w-full',
+                        cell.inCurrentMonth ? '' : 'opacity-40',
                       ].join(' ')}
                     >
                       <span
                         className={[
-                          'flex h-5 items-center text-[13px] font-semibold leading-none',
-                          cell.isToday && !cell.isSelected ? 'font-bold text-[#1A73E8]' : '',
+                          'flex h-7 w-7 items-center justify-center text-[13px] font-bold rounded-full transition-all duration-200',
+                          cell.isSelected
+                            ? 'bg-[#0E3CF6] text-white shadow-[0_4px_12px_rgba(14,60,246,0.3)] scale-110'
+                            : cell.isToday
+                            ? 'bg-[#E8F1FF] text-[#0E3CF6] font-extrabold'
+                            : 'text-[#2D3F58] hover:bg-[#F2F6FC]'
                         ].join(' ')}
                       >
                         {cell.dayNumber}
                       </span>
-                      <span className="mt-1 flex min-h-[6px] items-center justify-center gap-[3px]">
+                      <span className="mt-1 flex min-h-[4px] items-center justify-center gap-[3px]">
                         {getMiniCalendarEventDots(cell.events).map((dot) => (
                           <span
                             key={dot.key}
-                            className={[
-                              'h-[4px] w-[4px] rounded-full',
-                              cell.isSelected ? 'bg-white/90' : '',
-                            ].join(' ')}
-                            style={cell.isSelected ? undefined : { backgroundColor: dot.color }}
+                            className="h-[4px] w-[4px] rounded-full"
+                            style={{ backgroundColor: cell.isSelected ? '#A5B7D6' : dot.color }}
                             aria-hidden
                           />
                         ))}
                         {cell.events.length > MINI_CALENDAR_MAX_DOTS ? (
                           <span
-                            className={[
-                              'h-[4px] w-[4px] rounded-full',
-                              cell.isSelected ? 'bg-white/70' : 'bg-[#9DB0C9]',
-                            ].join(' ')}
+                            className="h-[4px] w-[4px] rounded-full bg-[#9DB0C9]"
                             aria-hidden
                           />
                         ) : null}
@@ -2100,242 +2246,488 @@ export default function CalendarPage() {
                 ) : null}
 
                 {(mode === 'week' || mode === 'day') ? (
-                  <div
-                    ref={weekTimeScrollContainerRef}
-                    className="h-full min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar"
-                  >
-                    <div className="sticky top-0 z-10 border-b border-[#E5ECF7] bg-white/90 backdrop-blur-md">
-                      <div className="grid" style={{ gridTemplateColumns: calendarGridTemplateColumns }}>
-                        <div className="border-r border-[#E5ECF7]" />
-                        {visibleDayKeys.map((dayKey) => {
-                          const date = parseDayKey(dayKey)
-                          const isToday = dayKey === toDayKey(new Date())
-                          const selected = dayKey === normalizedSelectedDayKey
-                          return (
+                  isMobile ? (
+                    <div className="flex h-full min-h-0 flex-col bg-[#F9FBFC] rounded-3xl overflow-hidden">
+                      {/* Horizontal Week Strip */}
+                      <div className="bg-white border-b border-[#EAF0F6] px-4 py-3.5 shadow-[0_2px_10px_rgba(0,0,0,0.01)]">
+                        <div className="flex items-center justify-between mb-3.5">
+                          <span className="text-sm font-bold text-[#1F2E45]">
+                            {formatMonthTitle(anchorDate)}
+                          </span>
+                          <div className="flex items-center gap-1.5">
                             <button
-                              key={`head-${dayKey}`}
                               type="button"
-                              onClick={() => setSelectedDayKey(dayKey)}
-                              className={`min-w-0 border-r border-[#E5ECF7] px-1 py-3 text-center transition-all duration-200 md:px-2 ${selected ? 'bg-[#1A73E8]/5' : 'hover:bg-[#1A73E8]/3'}`}
+                              onClick={handlePrev}
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#7A8FA6] hover:bg-[#F2F6FC] transition"
                             >
-                              <div className="truncate text-[11px] font-semibold uppercase tracking-[0.06em] text-[#7B8EA9]">
-                                {new Intl.DateTimeFormat('ru-RU', { weekday: 'short' }).format(date)}
-                              </div>
-                              <div className={`mx-auto mt-1 inline-flex h-8 min-w-[30px] items-center justify-center rounded-full px-1.5 text-sm font-semibold ${isToday ? 'bg-[#1A73E8] text-white' : 'text-[#263C5A]'}`}>
-                                {date.getDate()}
-                              </div>
+                              <MaterialSymbol name="chevron_left" size={16} color="currentColor" />
                             </button>
-                          )
-                        })}
+                            <button
+                              type="button"
+                              onClick={handleToday}
+                              className="text-xs font-semibold text-[#0E3CF6] px-2 py-1 rounded-md hover:bg-[#E8F1FF] transition"
+                            >
+                              Сегодня
+                            </button>
+                            <button
+                              type="button"
+                              onClick={handleNext}
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[#7A8FA6] hover:bg-[#F2F6FC] transition"
+                            >
+                              <MaterialSymbol name="chevron_right" size={16} color="currentColor" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Horizontal Week Picker */}
+                        <div className="flex justify-between items-center gap-1">
+                          {(() => {
+                            const start = getStartOfWeek(anchorDate)
+                            return Array.from({ length: 7 }).map((_, index) => {
+                              const date = addDays(start, index)
+                              const dayKey = toDayKey(date)
+                              const isSelected = dayKey === normalizedSelectedDayKey
+                              const isToday = dayKey === toDayKey(new Date())
+                              const weekdayStr = new Intl.DateTimeFormat('ru-RU', { weekday: 'short' }).format(date)
+                              const capitalizedWeekday = weekdayStr.charAt(0).toUpperCase() + weekdayStr.slice(1)
+                              
+                              return (
+                                <button
+                                  key={`mob-week-${dayKey}`}
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedDayKey(dayKey)
+                                    setAnchorDate(date)
+                                  }}
+                                  className="flex flex-col items-center flex-1 py-1 relative group"
+                                >
+                                  <span className={`text-[10px] font-bold uppercase tracking-wider mb-2 transition-colors ${isSelected ? 'text-[#0E3CF6]' : 'text-[#A0B1C6]'}`}>
+                                    {capitalizedWeekday}
+                                  </span>
+                                  <span
+                                    className={`flex h-8 w-8 items-center justify-center text-sm font-bold rounded-full transition-all duration-300 ${
+                                      isSelected
+                                        ? 'bg-[#0E3CF6] text-white shadow-[0_6px_16px_rgba(14,60,246,0.3)] scale-110'
+                                        : isToday
+                                        ? 'border border-[#0E3CF6]/30 text-[#0E3CF6] font-extrabold bg-[#E8F1FF]/40'
+                                        : 'text-[#2D3F58] hover:bg-[#F2F6FC]'
+                                    }`}
+                                  >
+                                    {date.getDate()}
+                                  </span>
+                                </button>
+                              )
+                            })
+                          })()}
+                        </div>
+
+                        {/* Slide Indicator Line */}
+                        <div className="flex justify-center mt-3">
+                          <div className="w-9 h-1 rounded-full bg-[#E2EAF1]" />
+                        </div>
                       </div>
 
-                      <div className="grid min-h-[34px]" style={{ gridTemplateColumns: calendarGridTemplateColumns }}>
-                        <div className="border-r border-[#E5ECF7] px-1 py-1 text-right text-[10px] font-semibold text-[#8EA0BA] md:px-2">
-                          Весь день
-                        </div>
-                        {visibleDayKeys.map((dayKey) => {
-                          const dayAllDayEvents = allDayEventsByDay[dayKey] ?? []
-                          return (
-                            <div key={`all-day-${dayKey}`} className="min-w-0 border-r border-[#E5ECF7] px-1 py-1">
-                              <div className="flex min-h-6 flex-wrap gap-1">
-                                {dayAllDayEvents.slice(0, 3).map((event) => {
-                                  const isAllDayDeclined = event.myRsvpStatus === 'declined'
-                                  const isAllDayPending = event.myRsvpStatus === 'needs_action' && !event.isOrganizer
-                                  const adBaseColor = event.color || '#1A73E8'
-                                  return (
+                      {/* Scrollable Timeline Agenda */}
+                      <div className="flex-1 overflow-y-auto min-h-0 custom-scrollbar relative bg-[#FAFCFD]">
+                        <div className="relative flex min-w-0 w-full py-4 pr-4 pl-1">
+                          
+                          {/* Timeline Hours Column */}
+                          <div className="w-[52px] shrink-0 relative">
+                            {HOURS.map((hour) => (
+                              <div
+                                key={`mob-time-${hour}`}
+                                className="relative border-r border-[#EBF0F6]/70"
+                                style={{ height: '85px' }}
+                              >
+                                <span className="absolute right-3.5 -top-2 text-[10px] font-bold text-[#A5B5C9] bg-[#FAFCFD] px-1">
+                                  {toHourLabel(hour)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+
+                          {/* Events Cards Area */}
+                          <div className="flex-1 relative">
+                            
+                            {/* Horizontal Dotted Lines matching hours */}
+                            {HOURS.map((hour) => (
+                              <div
+                                key={`mob-grid-line-${hour}`}
+                                className="absolute left-0 right-0 border-t border-[#EDF2F7] border-dashed pointer-events-none"
+                                style={{ top: `${hour * 85}px`, height: '1px' }}
+                              />
+                            ))}
+
+                            {/* Current Time Line Indicator */}
+                            {(() => {
+                              const isToday = normalizedSelectedDayKey === toDayKey(now)
+                              if (!isToday) return null
+                              const nowMinutes = now.getHours() * 60 + now.getMinutes()
+                              const lineTop = (nowMinutes / 60) * 85
+                              
+                              return (
+                                <div
+                                  className="absolute left-0 right-0 z-20 pointer-events-none flex items-center"
+                                  style={{ top: `${lineTop}px` }}
+                                >
+                                  <span className="h-2.5 w-2.5 rounded-full bg-[#0E3CF6] shadow-[0_0_8px_rgba(14,60,246,0.6)] -ml-[5px]" />
+                                  <div className="flex-1 h-[2px] bg-[#0E3CF6] opacity-75 shadow-[0_1px_3px_rgba(14,60,246,0.2)]" />
+                                </div>
+                              )
+                            })()}
+
+                            {/* Event Cards */}
+                            {(() => {
+                              const dayEvents = mobilePositionedEvents
+                              if (dayEvents.length === 0) {
+                                return (
+                                  <div className="flex flex-col items-center justify-center pt-24 text-center px-4">
+                                    <div className="h-12 w-12 rounded-2xl bg-white flex items-center justify-center text-[#90A3BF] shadow-[0_4px_12px_rgba(0,0,0,0.02)] mb-3">
+                                      <MaterialSymbol name="event_busy" size={24} color="currentColor" />
+                                    </div>
+                                    <p className="text-sm font-semibold text-[#5C728E]">Нет событий на сегодня</p>
+                                    <p className="text-xs text-[#90A3BF] mt-1">Отличный день для отдыха или новых планов!</p>
                                     <button
-                                      key={`all-day-chip-${event.id}-${event.dayKey}`}
                                       type="button"
-                                      onClick={(clickEvent) => {
-                                        openEventPreview(event, clickEvent.clientX, clickEvent.clientY)
-                                      }}
-                                      className={`inline-flex h-6 max-w-full items-center gap-1 rounded-md border px-1.5 text-[11px] font-bold shadow-[0_1px_3px_rgba(0,0,0,0.05)] transition hover:scale-[1.01] ${
-                                        isAllDayDeclined ? 'opacity-65 grayscale bg-gray-100 border-gray-300 text-gray-500 line-through' : ''
-                                      } ${
-                                        isAllDayPending ? 'border-dashed' : ''
-                                      }`}
-                                      style={isAllDayDeclined ? {} : {
-                                        backgroundColor: `${adBaseColor}12`,
-                                        borderColor: `${adBaseColor}30`,
-                                        color: adBaseColor,
-                                      }}
-                                      title={`${event.title} · ${event.timeLabel}`}
+                                      onClick={openCreateEventEditor}
+                                      className="mt-4 px-4 py-2 bg-[#0E3CF6] text-white text-xs font-bold rounded-xl shadow-[0_4px_12px_rgba(14,60,246,0.2)] active:scale-[0.97] transition"
                                     >
-                                      <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: adBaseColor }} />
-                                      <span className="truncate">{event.title}</span>
+                                      Создать событие
                                     </button>
+                                  </div>
+                                )
+                              }
+
+                              return dayEvents.map((item) => {
+                                const widthPercent = 100 / item.lanes
+                                const leftPercent = item.lane * widthPercent
+                                const baseColor = item.event.color || '#1A73E8'
+                                const isDeclined = item.event.myRsvpStatus === 'declined'
+                                const isPending = item.event.myRsvpStatus === 'needs_action' && !item.event.isOrganizer
+                                
+                                const scaledTop = (item.top / 60) * 85
+                                const scaledHeight = (item.height / 60) * 85
+                                
+                                return (
+                                  <article
+                                    key={`mob-event-${item.event.id}-${item.event.dayKey}-${item.event.startTime}`}
+                                    onClick={(clickEvent) => {
+                                      openEventPreview(item.event, clickEvent.clientX, clickEvent.clientY)
+                                    }}
+                                    className={`absolute z-10 flex flex-col justify-between overflow-hidden rounded-[20px] bg-white p-3 border border-[#E9F0F8] shadow-[0_6px_16px_rgba(28,45,70,0.02)] hover:shadow-[0_10px_24px_rgba(28,45,70,0.06)] active:scale-[0.98] transition-all duration-200 cursor-pointer ${
+                                      isDeclined ? 'opacity-60 grayscale-[30%]' : ''
+                                    }`}
+                                    style={{
+                                      top: `${scaledTop + 2}px`,
+                                      height: `${scaledHeight - 4}px`,
+                                      left: `calc(${leftPercent}% + 4px)`,
+                                      width: `calc(${widthPercent}% - 8px)`,
+                                      borderLeft: `4px solid ${isDeclined ? '#9CA3AF' : baseColor}`,
+                                    }}
+                                  >
+                                    <div className="flex flex-col gap-1 min-h-0 overflow-hidden">
+                                      <div className="flex items-start justify-between gap-1.5">
+                                        <h4 className={`text-xs font-bold leading-snug tracking-tight text-[#1F2E45] line-clamp-2 ${isDeclined ? 'line-through text-gray-400' : ''}`}>
+                                          {item.event.title}
+                                        </h4>
+                                        {isPending && (
+                                          <span className="shrink-0 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#3B82F6]/10 text-[#3B82F6]">
+                                            <MaterialSymbol name="mail" size={9} color="currentColor" />
+                                          </span>
+                                        )}
+                                      </div>
+                                      {item.event.description && (
+                                        <p className="text-[10px] text-[#7A8FA6] truncate leading-tight">
+                                          {item.event.description}
+                                        </p>
+                                      )}
+                                    </div>
+                                    
+                                    <div className="flex items-end justify-between mt-1">
+                                      <span className="text-[9px] font-bold text-[#A0B1C6] tracking-wider uppercase">
+                                        {toTimeRangeLabel(item.event.startTime, item.event.endTime, item.event.isAllDay)}
+                                      </span>
+                                      
+                                      <div className="h-5 w-5 rounded-full bg-[#F2F6FC] flex items-center justify-center text-[#7A8FA6] hover:bg-[#E8F1FF] hover:text-[#0E3CF6] transition">
+                                        <MaterialSymbol name="north_east" size={10} color="currentColor" />
+                                      </div>
+                                    </div>
+                                  </article>
+                                )
+                              })
+                            })()}
+
+                          </div>
+
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      ref={weekTimeScrollContainerRef}
+                      className="h-full min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar"
+                    >
+                      <div className="sticky top-0 z-10 border-b border-[#E5ECF7] bg-white/90 backdrop-blur-md">
+                        <div className="grid" style={{ gridTemplateColumns: calendarGridTemplateColumns }}>
+                          <div className="border-r border-[#E5ECF7]" />
+                          {visibleDayKeys.map((dayKey) => {
+                            const date = parseDayKey(dayKey)
+                            const isToday = dayKey === toDayKey(new Date())
+                            const selected = dayKey === normalizedSelectedDayKey
+                            return (
+                              <button
+                                key={`head-${dayKey}`}
+                                type="button"
+                                onClick={() => setSelectedDayKey(dayKey)}
+                                className={`min-w-0 border-r border-[#E5ECF7] px-1 py-3 text-center transition-all duration-200 md:px-2 ${selected ? 'bg-[#1A73E8]/5' : 'hover:bg-[#1A73E8]/3'}`}
+                              >
+                                <div className="truncate text-[11px] font-semibold uppercase tracking-[0.06em] text-[#7B8EA9]">
+                                  {new Intl.DateTimeFormat('ru-RU', { weekday: 'short' }).format(date)}
+                                </div>
+                                <div className={`mx-auto mt-1 inline-flex h-8 min-w-[30px] items-center justify-center rounded-full px-1.5 text-sm font-semibold ${isToday ? 'bg-[#1A73E8] text-white' : 'text-[#263C5A]'}`}>
+                                  {date.getDate()}
+                                </div>
+                              </button>
+                            )
+                          })}
+                        </div>
+
+                        <div className="grid min-h-[34px]" style={{ gridTemplateColumns: calendarGridTemplateColumns }}>
+                          <div className="border-r border-[#E5ECF7] px-1 py-1 text-right text-[10px] font-semibold text-[#8EA0BA] md:px-2">
+                            Весь день
+                          </div>
+                          {visibleDayKeys.map((dayKey) => {
+                            const dayAllDayEvents = allDayEventsByDay[dayKey] ?? []
+                            return (
+                              <div key={`all-day-${dayKey}`} className="min-w-0 border-r border-[#E5ECF7] px-1 py-1">
+                                <div className="flex min-h-6 flex-wrap gap-1">
+                                  {dayAllDayEvents.slice(0, 3).map((event) => {
+                                    const isAllDayDeclined = event.myRsvpStatus === 'declined'
+                                    const isAllDayPending = event.myRsvpStatus === 'needs_action' && !event.isOrganizer
+                                    const adBaseColor = event.color || '#1A73E8'
+                                    return (
+                                      <button
+                                        key={`all-day-chip-${event.id}-${event.dayKey}`}
+                                        type="button"
+                                        onClick={(clickEvent) => {
+                                          openEventPreview(event, clickEvent.clientX, clickEvent.clientY)
+                                        }}
+                                        className={`inline-flex h-6 max-w-full items-center gap-1 rounded-md border px-1.5 text-[11px] font-bold shadow-[0_1px_3px_rgba(0,0,0,0.05)] transition hover:scale-[1.01] ${
+                                          isAllDayDeclined ? 'opacity-65 grayscale bg-gray-100 border-gray-300 text-gray-500 line-through' : ''
+                                        } ${
+                                          isAllDayPending ? 'border-dashed' : ''
+                                        }`}
+                                        style={isAllDayDeclined ? {} : {
+                                          backgroundColor: `${adBaseColor}12`,
+                                          borderColor: `${adBaseColor}30`,
+                                          color: adBaseColor,
+                                        }}
+                                        title={`${event.title} · ${event.timeLabel}`}
+                                      >
+                                        <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: adBaseColor }} />
+                                        <span className="truncate">{event.title}</span>
+                                      </button>
+                                    )
+                                  })}
+                                  {dayAllDayEvents.length > 3 ? (
+                                    <span className="inline-flex h-6 items-center rounded-md bg-[#F2F6FD] px-1.5 text-[11px] font-semibold text-[#5B7190]">
+                                      +{dayAllDayEvents.length - 3}
+                                    </span>
+                                  ) : null}
+                                </div>
+                              </div>
+                            )
+                          })}
+                        </div>
+                      </div>
+
+                      <div ref={calendarBodyGridRef} className="grid" style={{ gridTemplateColumns: calendarGridTemplateColumns }}>
+                        <div className="relative border-r border-[#E5ECF7] bg-white">
+                          {HOURS.map((hour) => (
+                            <div key={`time-${hour}`} className="relative border-b border-[#EEF2F8]" style={{ height: `${HOUR_ROW_HEIGHT}px` }}>
+                              <span
+                                className={[
+                                  'absolute right-1 text-[10px] text-[#8EA0BA] md:right-2 md:text-[11px]',
+                                  hour === 0 ? 'top-1' : '-top-2',
+                                ].join(' ')}
+                              >
+                                {toHourLabel(hour)}
+                              </span>
+                              {/* 30 min dash marker */}
+                              <div className="absolute top-1/2 right-0 w-1 border-t border-[#EEF2F8]" />
+                            </div>
+                          ))}
+                        </div>
+
+                        {visibleDayKeys.map((dayKey) => {
+                          const isToday = dayKey === toDayKey(new Date())
+                          const now = new Date()
+                          const nowMinutes = now.getHours() * 60 + now.getMinutes()
+                          return (
+                            <div
+                              key={`column-${dayKey}`}
+                              className="relative min-w-0 border-r border-[#E5ECF7] bg-white transition-colors duration-200 select-none"
+                              onDragOver={(e) => {
+                                e.preventDefault()
+                                e.dataTransfer.dropEffect = 'move'
+                              }}
+                              onDrop={(e) => void handleDrop(e, dayKey)}
+                              onPointerDown={(e) => handleColumnPointerDown(e, dayKey)}
+                            >
+                              {HOURS.map((hour) => (
+                                <div key={`${dayKey}-hour-${hour}`} className="relative border-b border-[#EEF2F8] transition-colors hover:bg-[#F8FBFF]/50" style={{ height: `${HOUR_ROW_HEIGHT}px` }}>
+                                  {/* Middle hour dash line */}
+                                  <div className="absolute top-1/2 left-0 right-0 border-t border-[#F1F5F9] border-dashed" />
+                                </div>
+                              ))}
+
+                              {dragSelection && dragSelection.dayKey === dayKey ? (
+                                <div
+                                  className="absolute left-[3px] right-[3px] z-[8] flex flex-col justify-between rounded-xl border border-[#0E3CF6] bg-[#0E3CF6]/10 px-2 py-1 text-[11px] font-semibold text-[#0E3CF6] shadow-[0_4px_16px_rgba(14,60,246,0.12)] pointer-events-none transition-all"
+                                  style={{
+                                    top: `${dragSelection.startMinutes + 1}px`,
+                                    height: `${dragSelection.endMinutes - dragSelection.startMinutes - 2}px`,
+                                  }}
+                                >
+                                  <div className="flex items-center justify-between">
+                                    <span className="truncate">Новое событие</span>
+                                    <span className="shrink-0 font-medium opacity-85 text-[10px]">
+                                      {(() => {
+                                        const formatMinutes = (minutes: number): string => {
+                                          const h = Math.floor(minutes / 60)
+                                          const m = minutes % 60
+                                          return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+                                        }
+                                        return `${formatMinutes(dragSelection.startMinutes)} - ${formatMinutes(dragSelection.endMinutes)}`
+                                      })()}
+                                    </span>
+                                  </div>
+                                </div>
+                              ) : null}
+
+                              {isToday ? (
+                                <div className="pointer-events-none absolute left-0 right-0 z-[5]" style={{ top: `${(nowMinutes / 60) * HOUR_ROW_HEIGHT}px` }}>
+                                  <div className="relative h-[2px] bg-[#0E3CF6] shadow-[0_0_8px_rgba(14,60,246,0.3)]">
+                                    <span className="absolute -left-1.5 -top-1.5 h-3.5 w-3.5 rounded-full bg-[#0E3CF6] border-2 border-white shadow-[0_0_10px_rgba(14,60,246,0.5)]" />
+                                  </div>
+                                </div>
+                              ) : null}
+
+                                {(positionedByDay[dayKey] ?? []).map((item) => {
+                                  const widthPercent = 100 / item.lanes
+                                  const leftPercent = item.lane * widthPercent
+                                  const isEditing = activeEdit?.occurrenceKey === toOccurrenceKey(item.event)
+                                  
+                                  const isDeclined = item.event.myRsvpStatus === 'declined'
+                                  const isPending = item.event.myRsvpStatus === 'needs_action' && !item.event.isOrganizer
+                                  
+                                  const baseColor = item.event.color || '#1A73E8'
+                                  const bgCol = 'white'
+                                  const borderCol = isDeclined ? '#E2E8F0' : '#E9F0F8'
+
+                                  return (
+                                    <article
+                                      key={`${dayKey}__${item.event.id}__${item.event.startTime}`}
+                                      draggable={false}
+                                      onPointerDown={item.event.isOrganizer ? (e) => startPointerEdit(e, item.event, 'move', dayKey) : undefined}
+                                      className={`group/event absolute z-[6] overflow-hidden rounded-[14px] border p-2 text-xs transition-all duration-200 shadow-[0_4px_12px_rgba(28,45,70,0.02)] hover:scale-[1.005] hover:shadow-[0_8px_24px_rgba(28,45,70,0.06)] ${
+                                        item.event.isOrganizer ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
+                                      } ${isEditing ? 'ring-2 ring-[#0E3CF6]/35' : ''} ${
+                                        isDeclined ? 'opacity-60 grayscale-[30%]' : ''
+                                      } ${
+                                        isPending ? 'border-dashed' : ''
+                                      }`}
+                                      style={{
+                                        top: `${item.top + 1}px`,
+                                        height: `${item.height - 2}px`,
+                                        left: `calc(${leftPercent}% + 3px)`,
+                                        width: `calc(${widthPercent}% - 6px)`,
+                                        backgroundColor: bgCol,
+                                        borderColor: borderCol,
+                                        borderLeft: `4px solid ${isDeclined ? '#9CA3AF' : baseColor}`,
+                                        color: isDeclined ? '#6B7280' : '#1F2E45',
+                                      }}
+                                      onClick={(clickEvent) => {
+                                        if (suppressNextPreviewRef.current) {
+                                          suppressNextPreviewRef.current = false
+                                          return
+                                        }
+                                        openEventPreview(item.event, clickEvent.clientX, clickEvent.clientY)
+                                      }}
+                                      title={`${item.event.title} · ${item.event.timeLabel}`}
+                                    >
+                                      {item.event.isOrganizer && !item.event.isAllDay ? (
+                                        <>
+                                          <button
+                                            type="button"
+                                            aria-label="Изменить время начала"
+                                            onPointerDown={(e) => startPointerEdit(e, item.event, 'resize-start', dayKey)}
+                                            className="absolute left-0 right-0 top-0 h-3 cursor-ns-resize rounded-t-md bg-transparent flex items-center justify-center"
+                                            style={{ pointerEvents: 'auto' }}
+                                          >
+                                            <div className="w-8 h-[3px] rounded-full bg-slate-300 opacity-0 group-hover/event:opacity-100 transition-opacity mt-[2px]" />
+                                          </button>
+                                          <button
+                                            type="button"
+                                            aria-label="Изменить время окончания"
+                                            onPointerDown={(e) => startPointerEdit(e, item.event, 'resize-end', dayKey)}
+                                            className="absolute bottom-0 left-0 right-0 h-3 cursor-ns-resize rounded-b-md bg-transparent flex items-center justify-center"
+                                            style={{ pointerEvents: 'auto' }}
+                                          >
+                                            <div className="w-8 h-[3px] rounded-full bg-slate-300 opacity-0 group-hover/event:opacity-100 transition-opacity mb-[2px]" />
+                                          </button>
+                                        </>
+                                      ) : null}
+                                      <div className="flex items-center justify-between gap-1">
+                                        <p className={`truncate font-bold leading-tight ${isDeclined ? 'line-through text-gray-400' : 'text-[#1F2937]'}`}>
+                                          {item.event.title}
+                                        </p>
+                                        {isPending && (
+                                          <span className="shrink-0 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#3B82F6]/10 text-[#3B82F6]" title="Ожидает ответа">
+                                            <MaterialSymbol name="mail" size={9} color="currentColor" />
+                                          </span>
+                                        )}
+                                        {isDeclined && (
+                                          <span className="shrink-0 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-gray-200 text-gray-500" title="Отклонено">
+                                            <MaterialSymbol name="close" size={9} color="currentColor" />
+                                          </span>
+                                        )}
+                                      </div>
+                                      <p className={`truncate text-[10px] mt-0.5 ${isDeclined ? 'text-gray-400' : 'text-[#64748B]'}`}>{item.event.timeLabel}</p>
+                                    </article>
                                   )
                                 })}
-                                {dayAllDayEvents.length > 3 ? (
-                                  <span className="inline-flex h-6 items-center rounded-md bg-[#F2F6FD] px-1.5 text-[11px] font-semibold text-[#5B7190]">
-                                    +{dayAllDayEvents.length - 3}
-                                  </span>
-                                ) : null}
-                              </div>
+
+                              {activeEdit && activeEdit.mode === 'move' && activeEdit.draftDayKey === dayKey && activeEdit.originalDayKey !== dayKey ? (
+                                <article
+                                  key={`draft-${activeEdit.event.id}`}
+                                  className="pointer-events-none absolute z-[8] overflow-hidden rounded-lg border border-[#BFD6FF] bg-[#E8F1FF]/95 p-1.5 text-xs text-[#1F4F8A] shadow-[0_8px_20px_rgba(26,115,232,0.28)] ring-2 ring-[#1A73E8]/35"
+                                  style={{
+                                    top: `${(activeEdit.draftStartMinutes / 60) * HOUR_ROW_HEIGHT + 1}px`,
+                                    height: `${((activeEdit.draftEndMinutes - activeEdit.draftStartMinutes) / 60) * HOUR_ROW_HEIGHT - 2}px`,
+                                    left: '3px',
+                                    width: 'calc(100% - 6px)',
+                                    borderLeft: `3px solid ${activeEdit.event.color || '#1A73E8'}`,
+                                  }}
+                                  title={`${activeEdit.event.title} · ${activeEdit.event.timeLabel}`}
+                                >
+                                  <p className="truncate font-semibold">{activeEdit.event.title}</p>
+                                  <p className="truncate text-[11px] text-[#3F679A]">
+                                    {toTimeRangeLabel(
+                                      new Date(parseDayKey(activeEdit.draftDayKey).setHours(Math.floor(activeEdit.draftStartMinutes / 60), activeEdit.draftStartMinutes % 60, 0, 0)).toISOString(),
+                                      new Date(parseDayKey(activeEdit.draftDayKey).setHours(Math.floor(activeEdit.draftEndMinutes / 60), activeEdit.draftEndMinutes % 60, 0, 0)).toISOString(),
+                                      activeEdit.event.isAllDay,
+                                    )}
+                                  </p>
+                                </article>
+                              ) : null}
+
                             </div>
                           )
                         })}
                       </div>
                     </div>
-
-                    <div ref={calendarBodyGridRef} className="grid" style={{ gridTemplateColumns: calendarGridTemplateColumns }}>
-                      <div className="relative border-r border-[#E5ECF7] bg-white">
-                        {HOURS.map((hour) => (
-                          <div key={`time-${hour}`} className="relative border-b border-[#EEF2F8]" style={{ height: `${HOUR_ROW_HEIGHT}px` }}>
-                            <span
-                              className={[
-                                'absolute right-1 text-[10px] text-[#8EA0BA] md:right-2 md:text-[11px]',
-                                hour === 0 ? 'top-1' : '-top-2',
-                              ].join(' ')}
-                            >
-                              {toHourLabel(hour)}
-                            </span>
-                            {/* 30 min dash marker */}
-                            <div className="absolute top-1/2 right-0 w-1 border-t border-[#EEF2F8]" />
-                          </div>
-                        ))}
-                      </div>
-
-                      {visibleDayKeys.map((dayKey) => {
-                        const isToday = dayKey === toDayKey(new Date())
-                        const now = new Date()
-                        const nowMinutes = now.getHours() * 60 + now.getMinutes()
-                        return (
-                          <div
-                            key={`column-${dayKey}`}
-                            className="relative min-w-0 border-r border-[#E5ECF7] bg-white transition-colors duration-200"
-                            onDragOver={(e) => {
-                              e.preventDefault()
-                              e.dataTransfer.dropEffect = 'move'
-                            }}
-                            onDrop={(e) => void handleDrop(e, dayKey)}
-                          >
-                            {HOURS.map((hour) => (
-                              <div key={`${dayKey}-hour-${hour}`} className="relative border-b border-[#EEF2F8] transition-colors hover:bg-[#F8FBFF]/50" style={{ height: `${HOUR_ROW_HEIGHT}px` }}>
-                                {/* Middle hour dash line */}
-                                <div className="absolute top-1/2 left-0 right-0 border-t border-[#F1F5F9] border-dashed" />
-                              </div>
-                            ))}
-
-
-                            {isToday ? (
-                              <div className="pointer-events-none absolute left-0 right-0 z-[5]" style={{ top: `${(nowMinutes / 60) * HOUR_ROW_HEIGHT}px` }}>
-                                <div className="relative h-[2px] bg-[#EA4335] shadow-[0_0_8px_rgba(234,67,53,0.6)]">
-                                  <span className="absolute -left-1 -top-1 h-2.5 w-2.5 rounded-full bg-[#EA4335] shadow-[0_0_10px_rgba(234,67,53,0.8)]" />
-                                </div>
-                              </div>
-                            ) : null}
-
-                              {(positionedByDay[dayKey] ?? []).map((item) => {
-                                const widthPercent = 100 / item.lanes
-                                const leftPercent = item.lane * widthPercent
-                                const isEditing = activeEdit?.occurrenceKey === toOccurrenceKey(item.event)
-                                
-                                const isDeclined = item.event.myRsvpStatus === 'declined'
-                                const isPending = item.event.myRsvpStatus === 'needs_action' && !item.event.isOrganizer
-                                
-                                const baseColor = item.event.color || '#1A73E8'
-                                const bgCol = isDeclined ? '#F3F4F6' : `${baseColor}12`
-                                const borderCol = isDeclined ? '#D1D5DB' : `${baseColor}30`
-
-                                return (
-                                  <article
-                                    key={`${dayKey}__${item.event.id}__${item.event.startTime}`}
-                                    draggable={false}
-                                    onPointerDown={item.event.isOrganizer ? (e) => startPointerEdit(e, item.event, 'move', dayKey) : undefined}
-                                    className={`absolute z-[6] overflow-hidden rounded-xl border p-2 text-xs transition-all duration-200 hover:scale-[1.01] hover:shadow-[0_4px_12px_rgba(15,23,42,0.08)] ${
-                                      item.event.isOrganizer ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
-                                    } ${isEditing ? 'ring-2 ring-[#1A73E8]/45' : ''} ${
-                                      isDeclined ? 'opacity-60 grayscale-[30%]' : ''
-                                    } ${
-                                      isPending ? 'border-dashed' : ''
-                                    }`}
-                                    style={{
-                                      top: `${item.top + 1}px`,
-                                      height: `${item.height - 2}px`,
-                                      left: `calc(${leftPercent}% + 3px)`,
-                                      width: `calc(${widthPercent}% - 6px)`,
-                                      backgroundColor: bgCol,
-                                      borderColor: borderCol,
-                                      borderLeft: `4px solid ${isDeclined ? '#9CA3AF' : baseColor}`,
-                                      color: isDeclined ? '#6B7280' : '#1E293B',
-                                    }}
-                                    onClick={(clickEvent) => {
-                                      if (suppressNextPreviewRef.current) {
-                                        suppressNextPreviewRef.current = false
-                                        return
-                                      }
-                                      openEventPreview(item.event, clickEvent.clientX, clickEvent.clientY)
-                                    }}
-                                    title={`${item.event.title} · ${item.event.timeLabel}`}
-                                  >
-                                    {item.event.isOrganizer && !item.event.isAllDay ? (
-                                      <>
-                                        <button
-                                          type="button"
-                                          aria-label="Изменить время начала"
-                                          onPointerDown={(e) => startPointerEdit(e, item.event, 'resize-start', dayKey)}
-                                          className="absolute left-0 right-0 top-0 h-3 cursor-ns-resize rounded-t-md bg-transparent"
-                                          style={{ pointerEvents: 'auto' }}
-                                        />
-                                        <button
-                                          type="button"
-                                          aria-label="Изменить время окончания"
-                                          onPointerDown={(e) => startPointerEdit(e, item.event, 'resize-end', dayKey)}
-                                          className="absolute bottom-0 left-0 right-0 h-3 cursor-ns-resize rounded-b-md bg-transparent"
-                                          style={{ pointerEvents: 'auto' }}
-                                        />
-                                      </>
-                                    ) : null}
-                                    <div className="flex items-center justify-between gap-1">
-                                      <p className={`truncate font-bold leading-tight ${isDeclined ? 'line-through text-gray-400' : 'text-[#1F2937]'}`}>
-                                        {item.event.title}
-                                      </p>
-                                      {isPending && (
-                                        <span className="shrink-0 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#3B82F6]/10 text-[#3B82F6]" title="Ожидает ответа">
-                                          <MaterialSymbol name="mail" size={9} color="currentColor" />
-                                        </span>
-                                      )}
-                                      {isDeclined && (
-                                        <span className="shrink-0 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-gray-200 text-gray-500" title="Отклонено">
-                                          <MaterialSymbol name="close" size={9} color="currentColor" />
-                                        </span>
-                                      )}
-                                    </div>
-                                    <p className={`truncate text-[10px] mt-0.5 ${isDeclined ? 'text-gray-400' : 'text-[#64748B]'}`}>{item.event.timeLabel}</p>
-                                  </article>
-                                )
-                              })}
-
-                            {activeEdit && activeEdit.mode === 'move' && activeEdit.draftDayKey === dayKey && activeEdit.originalDayKey !== dayKey ? (
-                              <article
-                                key={`draft-${activeEdit.event.id}`}
-                                className="pointer-events-none absolute z-[8] overflow-hidden rounded-lg border border-[#BFD6FF] bg-[#E8F1FF]/95 p-1.5 text-xs text-[#1F4F8A] shadow-[0_8px_20px_rgba(26,115,232,0.28)] ring-2 ring-[#1A73E8]/35"
-                                style={{
-                                  top: `${(activeEdit.draftStartMinutes / 60) * HOUR_ROW_HEIGHT + 1}px`,
-                                  height: `${((activeEdit.draftEndMinutes - activeEdit.draftStartMinutes) / 60) * HOUR_ROW_HEIGHT - 2}px`,
-                                  left: '3px',
-                                  width: 'calc(100% - 6px)',
-                                  borderLeft: `3px solid ${activeEdit.event.color || '#1A73E8'}`,
-                                }}
-                                title={`${activeEdit.event.title} · ${activeEdit.event.timeLabel}`}
-                              >
-                                <p className="truncate font-semibold">{activeEdit.event.title}</p>
-                                <p className="truncate text-[11px] text-[#3F679A]">
-                                  {toTimeRangeLabel(
-                                    new Date(parseDayKey(activeEdit.draftDayKey).setHours(Math.floor(activeEdit.draftStartMinutes / 60), activeEdit.draftStartMinutes % 60, 0, 0)).toISOString(),
-                                    new Date(parseDayKey(activeEdit.draftDayKey).setHours(Math.floor(activeEdit.draftEndMinutes / 60), activeEdit.draftEndMinutes % 60, 0, 0)).toISOString(),
-                                    activeEdit.event.isAllDay,
-                                  )}
-                                </p>
-                              </article>
-                            ) : null}
-
-                          </div>
-                        )
-                      })}
-                    </div>
-                  </div>
+                  )
                 ) : null}
               </div>
             ) : null}
@@ -2376,14 +2768,14 @@ export default function CalendarPage() {
       {eventPreview ? (() => {
         const activePreviewEvent = (selectedEvent && selectedEvent.id === eventPreview.event.id) ? selectedEvent : eventPreview.event;
         return (
-          <div className="fixed inset-0 z-[560]">
+          <div className="fixed inset-0 z-[560] flex items-center justify-center p-4">
             <div
-              className="absolute inset-0 bg-black/5"
+              className={`absolute inset-0 ${isMobile ? 'bg-black/15' : 'bg-transparent'}`}
               onClick={() => setEventPreview(null)}
               aria-hidden="true"
             />
             <article
-              className={`z-[361] custom-scrollbar rounded-[32px] border-0 bg-white p-6 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.18)] transition-all duration-300 ${
+              className={`z-[361] custom-scrollbar rounded-[32px] border-0 bg-white p-6 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.15)] border border-[#EDF2F7] transition-all duration-300 ${
                 isMobile ? 'fixed bottom-4 left-4 right-4 max-h-[85vh] overflow-y-auto' : 'absolute !w-[440px] overflow-y-auto max-h-[calc(100vh-80px)]'
               }`}
               style={
@@ -2396,139 +2788,162 @@ export default function CalendarPage() {
                     }
               }
             >
-              <div className="pointer-events-none absolute left-6 top-8 flex flex-col gap-1 opacity-50">
-                <div className="h-[2px] w-5 rounded-full bg-[#94A3B8]" />
-                <div className="h-[2px] w-5 rounded-full bg-[#94A3B8]" />
+              {/* Drag indicator pill for mobile */}
+              {isMobile && (
+                <div className="flex justify-center mb-4">
+                  <div className="w-12 h-1 rounded-full bg-[#E2E8F0]" />
+                </div>
+              )}
+
+              <div className="mb-4 flex items-center justify-between border-b border-[#F0F4FA] pb-3">
+                {/* Visual Category Label */}
+                <div className="flex items-center gap-2">
+                  <span
+                    className="h-3 w-3 rounded-full shadow-sm"
+                    style={{ backgroundColor: activePreviewEvent.color || '#1A73E8' }}
+                  />
+                  <span className="text-[10px] font-bold text-[#7A8FA6] uppercase tracking-wider">
+                    Детали встречи
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      openEditEventEditor(activePreviewEvent)
+                    }}
+                    disabled={isReadOnlyExternalCalendar}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#5C728E] hover:bg-[#F1F5F9] transition disabled:cursor-not-allowed disabled:opacity-40"
+                    aria-label="Редактировать событие"
+                  >
+                    <MaterialSymbol name="edit" size={18} color="currentColor" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void handleDeleteEvent()
+                      setEventPreview(null)
+                    }}
+                    disabled={isReadOnlyExternalCalendar}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#5C728E] hover:bg-[#FEF2F2] hover:text-[#DC2626] transition disabled:cursor-not-allowed disabled:opacity-40"
+                    aria-label="Удалить событие"
+                  >
+                    <MaterialSymbol name="delete" size={18} color="currentColor" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEventPreview(null)}
+                    className="ml-1 inline-flex h-8 w-8 items-center justify-center rounded-full text-[#1E293B] hover:bg-[#F1F5F9] transition"
+                    aria-label="Закрыть карточку события"
+                  >
+                    <MaterialSymbol name="close" size={18} color="currentColor" />
+                  </button>
+                </div>
               </div>
 
-              <div className="mb-6 flex items-center justify-end gap-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    openEditEventEditor(activePreviewEvent)
-                  }}
-                  disabled={isReadOnlyExternalCalendar}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#4E647F] transition hover:bg-[#F1F5F9] disabled:cursor-not-allowed disabled:opacity-40"
-                  aria-label="Редактировать событие"
-                >
-                  <MaterialSymbol name="edit" size={20} color="currentColor" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    void handleDeleteEvent()
-                    setEventPreview(null)
-                  }}
-                  disabled={isReadOnlyExternalCalendar}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[#4E647F] transition hover:bg-[#FEF2F2] hover:text-[#DC2626] disabled:cursor-not-allowed disabled:opacity-40"
-                  aria-label="Удалить событие"
-                >
-                  <MaterialSymbol name="delete" size={20} color="currentColor" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEventPreview(null)}
-                  className="ml-1 inline-flex h-9 w-9 items-center justify-center rounded-full text-[#1E293B] transition hover:bg-[#F1F5F9]"
-                  aria-label="Закрыть карточку события"
-                >
-                  <MaterialSymbol name="close" size={20} color="currentColor" />
-                </button>
-              </div>
-
-              <div className="flex items-start gap-4">
-                <span
-                  className="mt-1.5 h-4 w-4 shrink-0 rounded-md"
-                  style={{ backgroundColor: activePreviewEvent.color || '#1A73E8' }}
-                />
+              <div className="flex flex-col gap-4">
                 <div className="min-w-0 flex-1">
-                  <h2 className="text-[22px] font-normal leading-7 text-[#1E293B]" style={{ fontFamily: '"Roboto", Arial, sans-serif' }}>
+                  <h2 className="text-lg font-extrabold leading-snug tracking-tight text-[#1F2E45]">
                     {activePreviewEvent.title}
                   </h2>
-                  <p className="mt-1 text-sm text-[#475569]">{activePreviewEvent.timeLabel}</p>
+                  <p className="mt-1.5 inline-flex items-center gap-1 text-xs font-bold text-[#0E3CF6] bg-[#E8F1FF]/50 px-2.5 py-1 rounded-lg">
+                    <MaterialSymbol name="schedule" size={14} color="currentColor" />
+                    {activePreviewEvent.timeLabel}
+                  </p>
 
-                  <div className="mt-4 space-y-4">
-                    <div className="flex items-start gap-4 text-[#475569]">
-                      <MaterialSymbol name="notifications" size={20} color="#94A3B8" style={{ marginTop: '2px' }} />
-                      <p className="text-base font-medium">За {activePreviewEvent.reminderMinutes ?? 30} минут</p>
+                  {/* Metadata Container Card */}
+                  <div className="mt-4 bg-[#F8FAFC] rounded-2xl p-4 space-y-3.5 border border-[#EDF2F7]">
+                    <div className="flex items-center gap-3.5 text-[#5C728E]">
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-[#90A3BF] shadow-[0_1px_3px_rgba(0,0,0,0.02)] border border-[#EBF0F6]">
+                        <MaterialSymbol name="notifications" size={16} color="currentColor" />
+                      </div>
+                      <p className="text-xs font-bold text-[#4A5E73]">
+                        За {activePreviewEvent.reminderMinutes ?? 30} минут
+                      </p>
                     </div>
 
                     {activePreviewEvent.recurrenceRule && (
-                      <div className="flex items-start gap-4 text-[#475569]">
-                        <MaterialSymbol name="sync" size={20} color="#94A3B8" style={{ marginTop: '2px' }} />
-                        <p className="text-base font-medium">
+                      <div className="flex items-center gap-3.5 text-[#5C728E]">
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-[#90A3BF] shadow-[0_1px_3px_rgba(0,0,0,0.02)] border border-[#EBF0F6]">
+                          <MaterialSymbol name="sync" size={16} color="currentColor" />
+                        </div>
+                        <p className="text-xs font-bold text-[#4A5E73]">
                           {RECURRENCE_OPTIONS.find((opt) => opt.value === activePreviewEvent.recurrenceRule)?.label || 'Повторяется'}
                         </p>
                       </div>
                     )}
 
-                    <div className="flex items-start gap-4 text-[#475569]">
-                      <MaterialSymbol name="calendar_today" size={20} color="#94A3B8" style={{ marginTop: '2px' }} />
-                      <div className="text-base font-medium">
+                    <div className="flex items-center gap-3.5 text-[#5C728E]">
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-[#90A3BF] shadow-[0_1px_3px_rgba(0,0,0,0.02)] border border-[#EBF0F6]">
+                        <MaterialSymbol name="calendar_today" size={16} color="currentColor" />
+                      </div>
+                      <div className="text-xs font-bold text-[#4A5E73]">
                         <p>{activePreviewEvent.organizerName || viewModel.host?.fullName || 'Организатор'}</p>
                       </div>
                     </div>
                   </div>
 
                   {activePreviewEvent.attendees && activePreviewEvent.attendees.length > 0 ? (
-                    <div className="mt-5 border-t border-[#F1F5F9] pt-4">
-                      <div className="flex items-center justify-between mb-2.5">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">
+                    <div className="mt-5 border-t border-[#F0F4FA] pt-4">
+                      <div className="flex items-center justify-between mb-3">
+                        <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#90A3BF]">
                           Участники ({activePreviewEvent.attendees.length})
                         </p>
                         {selectedEventLoading && (
-                          <span className="text-[10px] text-[#94A3B8] animate-pulse">Обновление...</span>
+                          <span className="text-[9px] text-[#90A3BF] animate-pulse">Обновление...</span>
                         )}
                       </div>
-                      <div className="max-h-[140px] overflow-y-auto space-y-2.5 custom-scrollbar pr-1">
+                      <div className="max-h-[160px] overflow-y-auto space-y-3.5 custom-scrollbar pr-1">
                         {activePreviewEvent.attendees.map((attendee) => {
                           const initials = attendee.fullName ? attendee.fullName.substring(0, 1).toUpperCase() : '?';
                           const isOrganizer = Number(attendee.id) === Number(activePreviewEvent.organizerUserId);
                           
                           let statusIcon = 'help';
-                          let statusColor = '#64748B';
+                          let statusColor = '#5C728E';
                           let statusBg = '#F1F5F9';
-                          let statusTooltip = 'Ожидает ответа';
+                          let statusBorder = 'border-[#E2E8F0]/60';
+                          let statusLabel = 'Ожидание';
 
                           if (attendee.status === 'accepted') {
                             statusIcon = 'check_circle';
-                            statusColor = '#10B981';
-                            statusBg = '#E6F8F2';
-                            statusTooltip = 'Принял(а)';
+                            statusColor = '#1B7A43';
+                            statusBg = '#EAF9F1';
+                            statusBorder = 'border-[#CFEBDD]/60';
+                            statusLabel = 'Принял';
                           } else if (attendee.status === 'declined') {
                             statusIcon = 'cancel';
-                            statusColor = '#EF4444';
-                            statusBg = '#FEE2E2';
-                            statusTooltip = 'Отклонил(а)';
+                            statusColor = '#B63B3B';
+                            statusBg = '#FFF0F0';
+                            statusBorder = 'border-[#F0CFCF]/60';
+                            statusLabel = 'Отклонил';
                           }
 
                           return (
                             <div key={`preview-att-${attendee.id}`} className="flex items-center justify-between text-xs">
-                              <div className="flex items-center gap-2 min-w-0">
-                                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#EBF3FF] text-[10px] font-bold text-[#1E73E8]">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E8F1FF] text-[10px] font-extrabold text-[#0E3CF6]">
                                   {initials}
                                 </div>
                                 <div className="min-w-0">
-                                  <p className="font-semibold text-[#1E293B] truncate leading-tight">
+                                  <p className="font-bold text-[#1F2E45] truncate leading-snug">
                                     {attendee.fullName}
                                     {isOrganizer && (
-                                      <span className="ml-1.5 inline-flex items-center rounded-md bg-[#EEF2F6] px-1 py-0.5 text-[8px] font-bold text-[#64748B] uppercase tracking-wider">
+                                      <span className="ml-1.5 inline-flex items-center rounded-md bg-[#EEF2F6] px-1.5 py-0.5 text-[8px] font-extrabold text-[#5C728E] uppercase tracking-wider border border-[#E2E8F0]">
                                         Орг.
                                       </span>
                                     )}
                                   </p>
-                                  <p className="text-[10px] text-[#64748B] truncate leading-none mt-0.5">{attendee.email}</p>
+                                  <p className="text-[10px] text-[#7A8FA6] truncate leading-none mt-0.5">{attendee.email}</p>
                                 </div>
                               </div>
 
                               <div
-                                className="flex h-6 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold transition-all duration-150"
+                                className={`flex h-6 items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold border ${statusBorder}`}
                                 style={{ backgroundColor: statusBg, color: statusColor }}
-                                title={statusTooltip}
                               >
-                                <MaterialSymbol name={statusIcon} size={12} color="currentColor" />
-                                <span>
-                                  {attendee.status === 'accepted' ? 'Принял' : attendee.status === 'declined' ? 'Отклонил' : 'Ожидание'}
-                                </span>
+                                <MaterialSymbol name={statusIcon} size={10} color="currentColor" />
+                                <span>{statusLabel}</span>
                               </div>
                             </div>
                           );
@@ -2538,25 +2953,25 @@ export default function CalendarPage() {
                   ) : null}
 
                   {!activePreviewEvent.isOrganizer && activePreviewEvent.myRsvpStatus !== 'accepted' && activePreviewEvent.myRsvpStatus !== 'declined' ? (
-                    <div className="mt-5 border-t border-[#F1F5F9] pt-4">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8] mb-2.5">Ваше участие</p>
+                    <div className="mt-5 border-t border-[#F0F4FA] pt-4">
+                      <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#90A3BF] mb-3">Ваше участие</p>
                       <div className="flex gap-2">
                         <button
                           type="button"
                           disabled={actionLoading}
                           onClick={() => { void handleRsvp('accepted') }}
-                          className="flex-1 flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl border border-[#CFEBDD] bg-[#EAF9F1]/40 text-xs font-semibold text-[#1B7A43] transition-all duration-200 hover:bg-[#EAF9F1]"
+                          className="flex-1 flex items-center justify-center gap-1.5 h-11 px-4 rounded-2xl border border-[#CFEBDD] bg-[#EAF9F1] text-xs font-bold text-[#1B7A43] transition duration-200 shadow-[0_2px_6px_rgba(27,122,67,0.04)] hover:bg-[#DFF6EA] active:scale-[0.98]"
                         >
-                          <MaterialSymbol name="check_circle" size={16} color="currentColor" />
+                          <MaterialSymbol name="check_circle" size={14} color="currentColor" />
                           Принять
                         </button>
                         <button
                           type="button"
                           disabled={actionLoading}
                           onClick={() => { void handleRsvp('declined') }}
-                          className="flex-1 flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl border border-[#F0CFCF] bg-[#FFF0F0]/40 text-xs font-semibold text-[#B63B3B] transition-all duration-200 hover:bg-[#FFF0F0]"
+                          className="flex-1 flex items-center justify-center gap-1.5 h-11 px-4 rounded-2xl border border-[#F0CFCF] bg-[#FFF0F0] text-xs font-bold text-[#B63B3B] transition duration-200 shadow-[0_2px_6px_rgba(182,59,59,0.04)] hover:bg-[#FEE2E2] active:scale-[0.98]"
                         >
-                          <MaterialSymbol name="cancel" size={16} color="currentColor" />
+                          <MaterialSymbol name="cancel" size={14} color="currentColor" />
                           Отклонить
                         </button>
                       </div>
@@ -2571,7 +2986,7 @@ export default function CalendarPage() {
 
       {isEventEditorOpen ? (
         <div
-          className="fixed inset-0 z-[600] overflow-y-auto overscroll-contain bg-black/20 backdrop-blur-sm"
+          className="fixed inset-0 z-[600] overflow-y-auto overscroll-contain bg-black/15 backdrop-blur-[2px]"
           onClick={handleCloseEventEditor}
         >
           <div className="flex min-h-[100dvh] w-full items-center justify-center p-2 sm:p-4 lg:p-6">
@@ -2579,15 +2994,15 @@ export default function CalendarPage() {
               role="dialog"
               aria-modal="true"
               aria-label={eventEditorMode === 'create' ? 'Создание события' : 'Редактирование события'}
-              className="flex min-h-0 w-full max-w-[1320px] max-h-[min(920px,calc(100dvh-2rem))] flex-col overflow-hidden rounded-[28px] border-0 bg-white shadow-[0_28px_80px_rgba(15,23,42,0.14)] sm:max-h-[min(920px,calc(100dvh-2.5rem))]"
+              className="flex min-h-0 w-full max-w-[1320px] max-h-[min(920px,calc(100dvh-2rem))] flex-col overflow-hidden rounded-[32px] border border-[#E2E8F0] bg-white shadow-[0_32px_96px_rgba(15,23,42,0.08)] sm:max-h-[min(920px,calc(100dvh-2.5rem))]"
               onClick={(event) => event.stopPropagation()}
             >
             <div className="flex min-h-0 flex-1 flex-col">
-              <div className="flex shrink-0 flex-wrap items-center gap-4 bg-white px-4 py-4 sm:px-6 sm:py-5">
+              <div className="flex shrink-0 flex-wrap items-center gap-4 bg-white px-4 py-4 sm:px-6 sm:py-5 border-b border-[#F1F5F9]">
               <button
                 type="button"
                 onClick={handleCloseEventEditor}
-                className="group flex h-11 w-11 items-center justify-center rounded-2xl border-0 bg-[#F3F4F6] text-[#4A6282] transition-all hover:bg-[#E8ECF1] hover:text-[#1A73E8] active:scale-95"
+                className="group flex h-11 w-11 items-center justify-center rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B] transition-all hover:bg-[#F1F5F9] hover:text-[#0E3CF6] active:scale-95"
                 aria-label="Закрыть редактор"
               >
                 <MaterialSymbol name="close" size={22} color="currentColor" />
@@ -2609,7 +3024,7 @@ export default function CalendarPage() {
                 />
                 <div
                   className={`absolute -bottom-1 left-0 h-[2px] transition-all duration-300 peer-focus:w-full ${
-                    fieldErrors.title ? 'w-full bg-[#E53935]' : 'w-0 bg-[#1A73E8]'
+                    fieldErrors.title ? 'w-full bg-[#E53935]' : 'w-0 bg-[#0E3CF6]'
                   }`}
                 />
                 <span
@@ -2623,10 +3038,10 @@ export default function CalendarPage() {
             </div>
 
               <div className="grid min-h-0 flex-1 grid-cols-1 gap-6 overflow-y-auto px-4 py-4 sm:px-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-              <div className="space-y-3">
+              <div className="space-y-4">
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <div className="space-y-1.5">
-                    <label className="text-[13px] font-semibold text-[#4A6282] ml-1">Начало</label>
+                    <label className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] ml-1">Начало</label>
                     <div className="grid grid-cols-2 gap-2">
                       <input
                         type="date"
@@ -2637,7 +3052,11 @@ export default function CalendarPage() {
                           setEventForm((prev) => ({ ...prev, startAt: `${event.target.value}T${prev.startAt.slice(11, 16) || '09:00'}` }))
                           if (fieldErrors.startAt) setFieldErrors((prev) => ({ ...prev, startAt: false }))
                         }}
-                        className={`h-11 w-full rounded-xl px-3 text-sm outline-none transition focus:bg-white focus:ring-2 focus:ring-[#1A73E8]/25 ${fieldErrors.startAt ? 'border-0 bg-[#FFEBEE] ring-2 ring-[#E53935]/35' : 'border-0 bg-[#F3F4F6]'} ${isEditingInviteEvent ? 'opacity-70' : ''}`}
+                        className={`h-12 w-full rounded-2xl border px-4 text-sm outline-none transition focus:bg-white focus:border-[#0E3CF6] focus:ring-4 focus:ring-[#0E3CF6]/10 ${
+                          fieldErrors.startAt
+                            ? 'border-[#E53935] bg-[#FFEBEE] ring-4 ring-[#E53935]/10'
+                            : 'border-[#E2E8F0] bg-[#F8FAFC]'
+                        } ${isEditingInviteEvent ? 'opacity-70' : ''}`}
                       />
                       <AppTimePicker
                         value={eventForm.startAt.slice(11, 16)}
@@ -2650,14 +3069,14 @@ export default function CalendarPage() {
                         buttonClassName={
                           fieldErrors.startAt
                             ? ''
-                            : `!border-0 !bg-[#F3F4F6] hover:!border-0 hover:!bg-[#EAECF0] focus:!ring-2 focus:!ring-[#1A73E8]/25 ${isEditingInviteEvent ? 'opacity-70' : ''}`
+                            : `!h-12 !rounded-2xl !border !border-[#E2E8F0] !bg-[#F8FAFC] hover:!bg-[#F1F5F9] focus:!border-[#0E3CF6] focus:!ring-4 focus:!ring-[#0E3CF6]/10 ${isEditingInviteEvent ? 'opacity-70' : ''}`
                         }
                       />
                     </div>
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-[13px] font-semibold text-[#4A6282] ml-1">Окончание</label>
+                    <label className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] ml-1">Окончание</label>
                     <div className="grid grid-cols-2 gap-2">
                       <input
                         type="date"
@@ -2668,7 +3087,11 @@ export default function CalendarPage() {
                           setEventForm((prev) => ({ ...prev, endAt: `${event.target.value}T${prev.endAt.slice(11, 16) || '10:00'}` }))
                           if (fieldErrors.endAt) setFieldErrors((prev) => ({ ...prev, endAt: false }))
                         }}
-                        className={`h-11 w-full rounded-xl px-3 text-sm outline-none transition focus:bg-white focus:ring-2 focus:ring-[#1A73E8]/25 ${fieldErrors.endAt ? 'border-0 bg-[#FFEBEE] ring-2 ring-[#E53935]/35' : 'border-0 bg-[#F3F4F6]'} ${isEditingInviteEvent ? 'opacity-70' : ''}`}
+                        className={`h-12 w-full rounded-2xl border px-4 text-sm outline-none transition focus:bg-white focus:border-[#0E3CF6] focus:ring-4 focus:ring-[#0E3CF6]/10 ${
+                          fieldErrors.endAt
+                            ? 'border-[#E53935] bg-[#FFEBEE] ring-4 ring-[#E53935]/10'
+                            : 'border-[#E2E8F0] bg-[#F8FAFC]'
+                        } ${isEditingInviteEvent ? 'opacity-70' : ''}`}
                       />
                       <AppTimePicker
                         value={eventForm.endAt.slice(11, 16)}
@@ -2681,7 +3104,7 @@ export default function CalendarPage() {
                         buttonClassName={
                           fieldErrors.endAt
                             ? ''
-                            : `!border-0 !bg-[#F3F4F6] hover:!border-0 hover:!bg-[#EAECF0] focus:!ring-2 focus:!ring-[#1A73E8]/25 ${isEditingInviteEvent ? 'opacity-70' : ''}`
+                            : `!h-12 !rounded-2xl !border !border-[#E2E8F0] !bg-[#F8FAFC] hover:!bg-[#F1F5F9] focus:!border-[#0E3CF6] focus:!ring-4 focus:!ring-[#0E3CF6]/10 ${isEditingInviteEvent ? 'opacity-70' : ''}`
                         }
                       />
                     </div>
@@ -2689,13 +3112,13 @@ export default function CalendarPage() {
                 </div>
 
 
-                <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                   <input
                     value={eventForm.location}
                     disabled={isEditingInviteEvent}
                     onChange={(event) => setEventForm((prev) => ({ ...prev, location: event.target.value }))}
                     placeholder="Укажите место проведения"
-                    className={`h-11 rounded-xl border-0 bg-[#F3F4F6] px-3 text-sm text-[#1E293B] outline-none transition focus:bg-white focus:ring-2 focus:ring-[#1A73E8]/25 ${isEditingInviteEvent ? 'opacity-70' : ''}`}
+                    className={`h-12 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 text-sm text-[#1E293B] outline-none transition placeholder:text-[#94A3B8] focus:bg-white focus:border-[#0E3CF6] focus:ring-4 focus:ring-[#0E3CF6]/10 ${isEditingInviteEvent ? 'opacity-70' : ''}`}
                   />
                   <div className="space-y-2">
                     <AppSelect
@@ -2714,7 +3137,7 @@ export default function CalendarPage() {
                       }}
                       placeholder="Уведомление"
                       ariaLabel="Выбор времени уведомления"
-                      buttonClassName={`h-11 rounded-xl !border-0 !bg-[#F3F4F6] px-3 text-sm hover:!border-0 focus:!ring-2 focus:!ring-[#1A73E8]/25 ${isEditingInviteEvent ? 'opacity-70' : ''}`}
+                      buttonClassName={`h-12 rounded-2xl !border !border-[#E2E8F0] !bg-[#F8FAFC] px-4 text-sm hover:!bg-[#F1F5F9] focus:!border-[#0E3CF6] focus:!ring-4 focus:!ring-[#0E3CF6]/10 ${isEditingInviteEvent ? 'opacity-70' : ''}`}
                       menuClassName="z-[460]"
                     />
                     {reminderEditorValue === REMINDER_CUSTOM_VALUE ? (
@@ -2725,7 +3148,7 @@ export default function CalendarPage() {
                         value={eventForm.reminderMinutes}
                         onChange={(event) => setEventForm((prev) => ({ ...prev, reminderMinutes: event.target.value.replace(/[^\d]/g, '') }))}
                         placeholder="Свое значение, мин"
-                        className="h-11 w-full rounded-xl border-0 bg-[#F3F4F6] px-3 text-sm outline-none transition focus:bg-white focus:ring-2 focus:ring-[#1A73E8]/25"
+                        className="h-12 w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 text-sm outline-none transition focus:bg-white focus:border-[#0E3CF6] focus:ring-4 focus:ring-[#0E3CF6]/10"
                       />
                     ) : null}
                   </div>
@@ -2738,14 +3161,14 @@ export default function CalendarPage() {
                     }}
                     placeholder="Повторение"
                     ariaLabel="Выбор периодичности события"
-                    buttonClassName={`h-11 rounded-xl !border-0 !bg-[#F3F4F6] px-3 text-sm hover:!border-0 focus:!ring-2 focus:!ring-[#1A73E8]/25 ${isEditingInviteEvent ? 'opacity-70' : ''}`}
+                    buttonClassName={`h-12 rounded-2xl !border !border-[#E2E8F0] !bg-[#F8FAFC] px-4 text-sm hover:!bg-[#F1F5F9] focus:!border-[#0E3CF6] focus:!ring-4 focus:!ring-[#0E3CF6]/10 ${isEditingInviteEvent ? 'opacity-70' : ''}`}
                     menuClassName="z-[460]"
                   />
                 </div>
 
 
                 <div className="grid grid-cols-1 gap-2">
-                  <div className="rounded-xl bg-[#F3F4F6]/80 p-2">
+                  <div className="rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] p-3">
                     <AppSelect
                       value=""
                       options={guestSelectOptions}
@@ -2773,15 +3196,15 @@ export default function CalendarPage() {
                       placeholder={calendarUsersLoading ? 'Загрузка гостей...' : 'Выберите гостей'}
                       ariaLabel="Выбор гостя"
                       className="w-full"
-                      buttonClassName={`h-11 rounded-xl !border-0 !bg-white px-3 text-sm hover:!border-0 focus:!ring-2 focus:!ring-[#1A73E8]/25 ${isEditingInviteEvent ? 'opacity-70' : ''}`}
+                      buttonClassName={`h-12 rounded-2xl !border !border-[#E2E8F0] !bg-white px-4 text-sm hover:!bg-[#F8FAFC] focus:!border-[#0E3CF6] focus:!ring-4 focus:!ring-[#0E3CF6]/10 ${isEditingInviteEvent ? 'opacity-70' : ''}`}
                       menuClassName="z-[460]"
                       disabled={calendarUsersLoading || isEditingInviteEvent}
                     />
-                    <div className="mt-2 min-h-11 rounded-lg bg-white/70 px-2 py-1.5">
+                    <div className="mt-2.5 min-h-12 rounded-xl bg-white border border-[#E2E8F0]/80 p-2 flex flex-wrap items-center">
                       {selectedGuestUsers.length ? (
-                        <div className="flex flex-wrap gap-1">
+                        <div className="flex flex-wrap gap-1.5">
                           {selectedGuestUsers.map((user) => (
-                            <span key={user.id} className="inline-flex items-center gap-1 rounded-full bg-[#E8EEF8] px-2 py-0.5 text-[11px] text-[#2D4C70]">
+                            <span key={user.id} className="inline-flex items-center gap-1.5 rounded-full bg-[#EBF3FF] border border-[#D0E2FF] pl-2.5 pr-1.5 py-1 text-xs font-semibold text-[#0E3CF6] hover:bg-[#DCE9FF] transition-all">
                               {user.fullName}
                               {user.id !== organizerUserId ? (
                                 <button
@@ -2792,7 +3215,7 @@ export default function CalendarPage() {
                                       attendeeIds: prev.attendeeIds.filter((id) => id !== user.id),
                                     }))
                                   }}
-                                  className="text-[#8AA0BF] hover:text-[#2F4C6D]"
+                                  className="flex h-4.5 w-4.5 items-center justify-center rounded-full bg-[#0E3CF6]/10 text-[#0E3CF6] hover:bg-[#0E3CF6]/20 transition-all font-bold text-[10px] ml-0.5"
                                   aria-label={`Убрать гостя ${user.fullName}`}
                                 >
                                   ×
@@ -2802,14 +3225,14 @@ export default function CalendarPage() {
                           ))}
                         </div>
                       ) : (
-                        <span className="text-xs text-[#8AA0BF]">Гости не добавлены</span>
+                        <span className="text-xs text-[#8AA0BF] px-1">Гости не добавлены</span>
                       )}
                     </div>
                   </div>
                 </div>
 
-                 <div className="flex gap-4 text-sm text-[#355473]">
-                  <label className="inline-flex items-center gap-2">
+                 <div className="flex gap-6 text-sm text-[#475569] px-1 py-1">
+                  <label className="inline-flex items-center gap-2.5 text-sm font-semibold text-[#475569] cursor-pointer hover:text-[#0E3CF6] transition-colors">
                     <input
                       type="checkbox"
                       checked={eventForm.isAllDay}
@@ -2818,15 +3241,17 @@ export default function CalendarPage() {
                         const checked = event.target.checked
                         setEventForm((prev) => (checked ? normalizeFormForAllDay(prev) : { ...prev, isAllDay: false }))
                       }}
+                      className="w-5 h-5 rounded-lg border-2 border-[#CBD5E1] text-[#0E3CF6] focus:ring-[#0E3CF6]/20 cursor-pointer transition-all"
                     />
                     Весь день
                   </label>
-                 <label className="inline-flex items-center gap-2">
+                 <label className="inline-flex items-center gap-2.5 text-sm font-semibold text-[#475569] cursor-pointer hover:text-[#0E3CF6] transition-colors">
                     <input
                       type="checkbox"
                       checked={eventForm.isOnline}
                       disabled={isEditingInviteEvent}
                       onChange={(event) => setEventForm((prev) => ({ ...prev, isOnline: event.target.checked }))}
+                      className="w-5 h-5 rounded-lg border-2 border-[#CBD5E1] text-[#0E3CF6] focus:ring-[#0E3CF6]/20 cursor-pointer transition-all"
                     />
                     Онлайн
                   </label>
@@ -2865,23 +3290,23 @@ export default function CalendarPage() {
                 ) : null}
 
                  <textarea
-                  rows={12}
+                  rows={7}
                   value={eventForm.description}
                   disabled={isEditingInviteEvent}
                   onChange={(event) => setEventForm((prev) => ({ ...prev, description: event.target.value }))}
                   placeholder="Добавьте описание"
-                  className={`w-full rounded-2xl border-0 bg-[#F3F4F6] px-4 py-3 text-base text-[#263F60] outline-none transition focus:bg-white focus:ring-2 focus:ring-[#1A73E8]/25 ${isEditingInviteEvent ? 'opacity-70' : ''}`}
+                  className={`w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3.5 text-sm text-[#1E293B] placeholder:text-[#94A3B8] outline-none transition focus:bg-white focus:border-[#0E3CF6] focus:ring-4 focus:ring-[#0E3CF6]/10 ${isEditingInviteEvent ? 'opacity-70' : ''}`}
                 />
               </div>
 
-              <aside className="space-y-3 xl:sticky xl:top-0 xl:self-start">
-                <div className="rounded-2xl bg-[#F6F7F9] p-4">
-                  <p className="text-sm font-semibold text-[#2A4467] mb-1">Гости</p>
-                  <p className="text-xs text-[#6D86A8]">
+              <aside className="space-y-4 xl:sticky xl:top-0 xl:self-start">
+                <div className="rounded-3xl bg-white border border-[#E2E8F0] p-5 shadow-[0_4px_20px_rgba(0,0,0,0.015)]">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#64748B] mb-1">Гости</p>
+                  <p className="text-xs text-[#94A3B8]">
                     {selectedGuestUsers.length ? `Добавлено гостей: ${selectedGuestUsers.length}` : 'Добавьте гостей в поле слева.'}
                   </p>
                   {selectedGuestUsers.length > 0 && (
-                    <div className="mt-3 space-y-2.5 border-t border-[#E5ECF6] pt-3 max-h-[220px] overflow-y-auto pr-1 custom-scrollbar">
+                    <div className="mt-3 space-y-2.5 border-t border-[#F1F5F9] pt-3 max-h-[220px] overflow-y-auto pr-1 custom-scrollbar">
                       {selectedGuestUsers.map((user) => {
                         const initials = user.fullName ? user.fullName.substring(0, 1).toUpperCase() : '?';
                         const attendee = selectedEvent?.attendees.find((a) => Number(a.id) === Number(user.id));
@@ -2890,20 +3315,20 @@ export default function CalendarPage() {
                           : (organizerUserId ? Number(user.id) === Number(organizerUserId) : false);
                         
                         let statusIcon = 'help';
-                        let statusColor = '#64748B';
-                        let statusBg = '#EFF2F6';
+                        let statusColor = '#5F6368';
+                        let statusBg = '#F1F3F4';
                         let statusText = 'Ожидание';
 
                         if (attendee) {
                           if (attendee.status === 'accepted') {
                             statusIcon = 'check_circle';
-                            statusColor = '#10B981';
-                            statusBg = '#E6F8F2';
+                            statusColor = '#137333';
+                            statusBg = '#E6F4EA';
                             statusText = 'Принял';
                           } else if (attendee.status === 'declined') {
                             statusIcon = 'close';
-                            statusColor = '#EF4444';
-                            statusBg = '#FEE2E2';
+                            statusColor = '#C5221F';
+                            statusBg = '#FCE8E6';
                             statusText = 'Отклонил';
                           }
                         }
@@ -2911,26 +3336,26 @@ export default function CalendarPage() {
                         return (
                           <div key={`edit-sidebar-att-${user.id}`} className="flex items-center justify-between gap-1.5 text-xs">
                             <div className="flex items-center gap-2 min-w-0">
-                              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#EBF3FF] text-[10px] font-bold text-[#1E73E8]">
+                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#EBF3FF] text-[11px] font-bold text-[#0E3CF6]">
                                 {initials}
                               </div>
                               <div className="min-w-0">
-                                <p className="font-semibold text-[#2A4467] truncate leading-tight">
+                                <p className="font-semibold text-[#1E293B] truncate leading-tight">
                                   {user.fullName}
                                   {isOrganizer && (
-                                    <span className="ml-1 inline-flex items-center rounded bg-[#EEF2F6] px-1 py-0.2 text-[8px] font-bold text-[#64748B] uppercase">
+                                    <span className="ml-1.5 inline-flex items-center rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[8px] font-bold text-[#64748B] uppercase tracking-wider">
                                       Орг.
                                     </span>
                                   )}
                                 </p>
-                                <p className="text-[10px] text-[#6D86A8] truncate leading-none mt-0.5">{user.email}</p>
+                                <p className="text-[10px] text-[#64748B] truncate leading-none mt-0.5">{user.email}</p>
                               </div>
                             </div>
 
                             {selectedEvent && (
                               <div
-                                className="flex h-5 items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold shrink-0"
-                                style={{ backgroundColor: statusBg, color: statusColor }}
+                                className="flex h-5 items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold shrink-0 border"
+                                style={{ backgroundColor: statusBg, color: statusColor, borderColor: `${statusColor}20` }}
                                 title={statusText}
                               >
                                 <MaterialSymbol name={statusIcon} size={10} color="currentColor" />
@@ -2944,14 +3369,14 @@ export default function CalendarPage() {
                   )}
                 </div>
                 {isEditingOrganizerEvent ? (
-                  <div className="rounded-2xl bg-[#F6F7F9] p-4">
-                    <p className="text-sm font-semibold text-[#2A4467]">Управление событием</p>
-                    <p className="mt-1 text-xs text-[#6D86A8]">Вы организатор. Здесь доступно удаление события.</p>
+                  <div className="rounded-3xl bg-white border border-[#E2E8F0] p-5 shadow-[0_4px_20px_rgba(0,0,0,0.015)]">
+                    <p className="text-xs font-bold uppercase tracking-wider text-[#64748B]">Управление событием</p>
+                    <p className="mt-1 text-xs text-[#94A3B8]">Вы организатор. Здесь доступно удаление события.</p>
                     <div className="mt-3 space-y-2">
                       <button
                         type="button"
                         onClick={() => { if (selectedEventId) void handleDeleteEvent() }}
-                        className="h-9 w-full rounded-lg border border-[#F0CFCF] bg-[#FFF6F6] text-xs font-semibold text-[#C53030]"
+                        className="h-11 w-full rounded-2xl border border-[#FAD2CF] bg-[#FCE8E6]/60 text-xs font-bold text-[#C5221F] hover:bg-[#FCE8E6] transition-all active:scale-[0.98]"
                       >
                         Удалить событие
                       </button>
@@ -2959,27 +3384,27 @@ export default function CalendarPage() {
                   </div>
                 ) : null}
                 {isEditingInviteEvent && (
-                  <div className="rounded-2xl bg-[#F6F7F9] p-4">
-                    <p className="text-sm font-semibold text-[#2A4467]">Ответ на приглашение</p>
+                  <div className="rounded-3xl bg-white border border-[#E2E8F0] p-5 shadow-[0_4px_20px_rgba(0,0,0,0.015)]">
+                    <p className="text-xs font-bold uppercase tracking-wider text-[#64748B]">Ответ на приглашение</p>
                     {selectedEvent?.myRsvpStatus === 'accepted' ? (
-                      <p className="mt-1 text-xs text-[#1B7A43]">Вы приняли приглашение на эту встречу.</p>
+                      <p className="mt-1 text-xs font-semibold text-[#137333]">Вы приняли приглашение на эту встречу.</p>
                     ) : selectedEvent?.myRsvpStatus === 'declined' ? (
-                      <p className="mt-1 text-xs text-[#B63B3B]">Вы отклонили это приглашение.</p>
+                      <p className="mt-1 text-xs font-semibold text-[#C5221F]">Вы отклонили это приглашение.</p>
                     ) : (
                       <>
-                        <p className="mt-1 text-xs text-[#6D86A8]">Подтвердите участие или откажитесь от приглашения.</p>
+                        <p className="mt-1 text-xs text-[#94A3B8]">Подтвердите участие или откажитесь.</p>
                         <div className="mt-3 space-y-2">
                           <button
                             type="button"
                             onClick={() => { if (selectedEventId) void handleRsvp('accepted') }}
-                            className="h-9 w-full rounded-lg border border-[#CFEBDD] bg-[#EAF9F1] text-xs font-semibold text-[#1B7A43] hover:bg-[#D4F2E2]"
+                            className="h-11 w-full rounded-2xl border border-[#C2E7CD] bg-[#E6F4EA] text-xs font-bold text-[#137333] hover:bg-[#D0EBD6] transition-all active:scale-[0.98]"
                           >
                             Принять
                           </button>
                           <button
                             type="button"
                             onClick={() => { if (selectedEventId) void handleRsvp('declined') }}
-                            className="h-9 w-full rounded-lg border border-[#F0CFCF] bg-[#FFF0F0] text-xs font-semibold text-[#B63B3B] hover:bg-[#FCE4E4]"
+                            className="h-11 w-full rounded-2xl border border-[#FAD2CF] bg-[#FCE8E6] text-xs font-bold text-[#C5221F] hover:bg-[#F9C3BE] transition-all active:scale-[0.98]"
                           >
                             Отклонить
                           </button>
@@ -2989,19 +3414,19 @@ export default function CalendarPage() {
                   </div>
                 )}
                 {!isEditingEvent ? (
-                  <div className="rounded-2xl bg-[#F6F7F9] p-4">
-                    <p className="text-sm font-semibold text-[#2A4467]">Новое событие</p>
-                    <p className="mt-1 text-xs text-[#6D86A8]">Заполните форму слева и сохраните событие, когда всё будет готово.</p>
+                  <div className="rounded-3xl bg-white border border-[#E2E8F0] p-5 shadow-[0_4px_20px_rgba(0,0,0,0.015)]">
+                    <p className="text-xs font-bold uppercase tracking-wider text-[#64748B]">Новое событие</p>
+                    <p className="mt-1 text-xs text-[#94A3B8] leading-relaxed">Заполните форму слева и сохраните событие, когда всё будет готово.</p>
                   </div>
                 ) : null}
               </aside>
               </div>
 
-              <div className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-[#DDE7F5] bg-white/95 px-4 py-3 backdrop-blur-md sm:px-6 sm:py-4">
+              <div className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-[#EAF0F6] bg-white px-4 py-4 sm:px-6">
                 <button
                   type="button"
                   onClick={handleCloseEventEditor}
-                  className="h-11 rounded-2xl border border-[#DDE7F5] bg-white px-6 text-base font-semibold text-[#4A6282] transition-all hover:border-[#1A73E8] hover:bg-[#F0F7FF] hover:text-[#1A73E8] active:scale-95"
+                  className="h-12 rounded-2xl border border-[#E2E8F0] bg-white px-6 text-sm font-bold text-[#64748B] transition-all hover:border-[#CBD5E1] hover:bg-[#F8FAFC] hover:text-[#1E293B] active:scale-[0.97]"
                 >
                   Отмена
                 </button>
@@ -3015,7 +3440,7 @@ export default function CalendarPage() {
                       void handleUpdateEvent()
                     }
                   }}
-                  className="h-11 min-w-[140px] rounded-2xl bg-[#1A73E8] px-8 text-base font-bold text-white shadow-[0_4px_14px_rgba(26,115,232,0.3)] transition-all hover:bg-[#1557B0] hover:shadow-[0_6px_20px_rgba(26,115,232,0.4)] active:scale-95 disabled:opacity-50"
+                  className="h-12 min-w-[140px] rounded-2xl bg-[#0E3CF6] px-8 text-sm font-bold text-white shadow-[0_4px_16px_rgba(14,60,246,0.2)] transition-all hover:bg-[#0C35DB] hover:shadow-[0_6px_24px_rgba(14,60,246,0.3)] active:scale-[0.97] disabled:opacity-50"
                 >
                   {actionLoading ? 'Сохранение...' : 'Сохранить'}
                 </button>
@@ -3026,7 +3451,7 @@ export default function CalendarPage() {
                     onClick={() => {
                       void handleCreateEvent(true)
                     }}
-                    className="h-11 rounded-2xl border border-[#E8B27A] bg-[#FFF4E8] px-6 text-sm font-semibold text-[#9A5413] transition hover:bg-[#FDE8D2] disabled:opacity-50"
+                    className="h-12 rounded-2xl border border-[#FAD2E1] bg-[#FFF0F5] px-6 text-sm font-bold text-[#C52275] transition-all hover:bg-[#FCDAE6] active:scale-[0.97] disabled:opacity-50"
                   >
                     Создать принудительно
                   </button>
