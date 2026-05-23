@@ -5,6 +5,8 @@ import type { AskApiResponse, AskRequest, ChatToolInfo } from '../../presentatio
 import type { SmartAgentChatRequest, SmartAgentChatResponse, SmartAgentTaskItem } from '../../presentation/pages/alemai/smart-agent/types'
 import type { TzAiAnalyzeResponse, TzAiCreateTasksResponse, TzAiTaskItem, TzAiToolInfo } from '../../presentation/pages/alemai/tzai/types'
 import type {
+  MeetingAiAnalyzeJob,
+  MeetingAiAnalyzeJobCreated,
   MeetingAiLanguage,
   MeetingAiMeetingAnalyzeResponse,
   MeetingAiSpeechToTextReportResponse,
@@ -451,6 +453,67 @@ export class HttpAlemAiRepository {
     options: { model?: string; reportLanguage?: MeetingAiLanguage },
   ): Promise<MeetingAiMeetingAnalyzeResponse> {
     return this.postMeetingForm('/api/tools/meeting-ai/meeting/analyze', file, options)
+  }
+
+  async startMeetingAnalyzeAsync(
+    file: File,
+    options: { model?: string; reportLanguage?: MeetingAiLanguage },
+  ): Promise<MeetingAiAnalyzeJobCreated> {
+    return this.postMeetingForm<MeetingAiAnalyzeJobCreated>(
+      '/api/tools/meeting-ai/meeting/analyze/async',
+      file,
+      options,
+    )
+  }
+
+  async listMeetingAnalyzeJobs(): Promise<MeetingAiAnalyzeJob[]> {
+    const payload = await this.requestJson<unknown>(['/api/tools/meeting-ai/meeting/analyze'])
+    return this.parseMeetingAnalyzeJobs(payload)
+  }
+
+  async getMeetingAnalyzeJob(jobId: string): Promise<MeetingAiAnalyzeJob> {
+    const payload = await this.requestJson<unknown>([
+      `/api/tools/meeting-ai/meeting/analyze/${encodeURIComponent(jobId)}`,
+    ])
+    return this.normalizeMeetingAnalyzeJob(payload)
+  }
+
+  private parseMeetingAnalyzeJobs(payload: unknown): MeetingAiAnalyzeJob[] {
+    if (Array.isArray(payload)) {
+      return payload.map((item) => this.normalizeMeetingAnalyzeJob(item))
+    }
+    if (payload && typeof payload === 'object') {
+      const obj = payload as Record<string, unknown>
+      const list = obj.data ?? obj.jobs ?? obj.items
+      if (Array.isArray(list)) {
+        return list.map((item) => this.normalizeMeetingAnalyzeJob(item))
+      }
+    }
+    return []
+  }
+
+  private normalizeMeetingAnalyzeJob(payload: unknown): MeetingAiAnalyzeJob {
+    if (!payload || typeof payload !== 'object') {
+      throw new HttpError('Некорректный ответ Meeting AI', 500)
+    }
+    const obj = payload as Record<string, unknown>
+    const nested = obj.data && typeof obj.data === 'object' ? (obj.data as Record<string, unknown>) : obj
+    const jobId = String(nested.job_id ?? nested.jobId ?? '')
+    if (!jobId) {
+      throw new HttpError('Некорректный ответ Meeting AI', 500)
+    }
+    return {
+      job_id: jobId,
+      status: (nested.status as MeetingAiAnalyzeJob['status']) ?? 'queued',
+      created_at: typeof nested.created_at === 'string' ? nested.created_at : undefined,
+      updated_at: typeof nested.updated_at === 'string' ? nested.updated_at : undefined,
+      filename: typeof nested.filename === 'string' ? nested.filename : undefined,
+      result:
+        nested.result && typeof nested.result === 'object'
+          ? (nested.result as MeetingAiAnalyzeJob['result'])
+          : null,
+      error: typeof nested.error === 'string' ? nested.error : null,
+    }
   }
 
   async analyzeText(text: string, reportLanguage: MeetingAiLanguage): Promise<MeetingAiTextAnalysisResult> {

@@ -2,27 +2,39 @@
 // @ts-nocheck
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import type { Note, NoteFolder } from '../../../domain/entities/Note'
+import { NoteVersionConflictError } from '../../../domain/entities/Note'
+import { HttpAlemAiRepository } from '../../../infrastructure/repositories/HttpAlemAiRepository'
 import { authorizedFetch } from '../../../infrastructure/http/authorizedFetch'
-import { HttpError } from '../../../infrastructure/http/HttpError'
-import { normalizeBackendAssetUrl } from '../../../infrastructure/http/normalizeBackendAssetUrl'
+import { HttpNoteRepository } from '../../../infrastructure/repositories/HttpNoteRepository'
 import { LocalStorageAuthSessionStore } from '../../../infrastructure/storage/LocalStorageAuthSessionStore'
+import { normalizeBackendAssetUrl } from '../../../infrastructure/http/normalizeBackendAssetUrl'
+import ChatPickerModal from '../../../presentation/components/messenger/ChatPickerModal'
 import AppToast from '../../../shared/ui/AppToast'
 import MaterialSymbol from '../../../shared/ui/MaterialSymbol'
-import ChatPickerModal from '../../../presentation/components/messenger/ChatPickerModal'
-import { HttpAlemAiRepository } from '../../../infrastructure/repositories/HttpAlemAiRepository'
 import AppModal from '../../../shared/ui/AppModal'
 import AppButton from '../../../shared/ui/AppButton'
-import AppLoader from '../../../shared/ui/AppLoader'
+import {
+  bid,
+  buildAbsoluteNoteUrl,
+  buildNotesUrl,
+  docOf,
+  draftKey,
+  emptyDoc,
+  hasRich,
+  isChecklistOnly,
+  isNoteNotFoundError,
+  textOf,
+  titleOf,
+  type NoteBlock,
+  type NoteDoc,
+} from './noteDocumentUtils'
+import NotesMeetingAiPanel from './NotesMeetingAiPanel'
 
-type Mode = 'notes' | 'trash'
-type Block =
-  | { id: string; type: 'paragraph'; runs: { text: string; marks?: string[] }[] }
-  | { id: string; type: 'checklist'; items: { id: string; text: string; checked?: boolean; is_done?: boolean }[] }
-  | { id: string; type: 'table'; rows: { text: string }[][] }
-  | { id: string; type: 'image'; attachmentId: string; alt?: string }
-type Doc = { type: 'doc'; version: number; blocks: Block[] }
-type Note = { id: string; title?: string; content?: string; content_text?: string; content_doc?: Doc | null; type?: string; checklist_items?: any[]; folder_id?: string | null; is_pinned?: boolean; is_deleted?: boolean; is_archived?: boolean; updated_at?: string; version: number; attachments?: any[] }
-type Folder = { id: string; name: string; sort_order?: number }
+type Mode = 'notes' | 'meeting-ai' | 'archive' | 'trash'
+type Block = NoteBlock
+type Doc = NoteDoc
+type Folder = NoteFolder
 
 const c = {
   bg: '#FFFFFF',
@@ -40,35 +52,10 @@ const c = {
   success: '#15803D',
   indigo: '#4F46E5',
 }
-const bid = (p = 'b') => `${p}_${Date.now()}_${Math.random().toString(16).slice(2)}`
-const emptyDoc = (): Doc => ({ type: 'doc', version: 1, blocks: [{ id: 'p0', type: 'paragraph', runs: [{ text: '' }] }] })
-const parse = async (r: Response) => { const t = await r.text(); return t ? JSON.parse(t) : null }
-const noteOf = (x: any): Note => x?.data?.note ?? x?.note ?? x?.data ?? x
-const listOf = (x: any) => { const d = x?.data ?? x; return { items: Array.isArray(d) ? d : d?.items ?? d?.notes ?? [], cursor: d?.next_cursor ?? d?.nextCursor ?? '' } }
-const foldersOf = (x: any): Folder[] => { const d = x?.data ?? x; return Array.isArray(d) ? d : d?.items ?? d?.folders ?? [] }
-const textOf = (doc?: Doc | null) => doc?.blocks?.map((b) => b.type === 'paragraph' ? b.runs.map((r) => r.text).join('') : b.type === 'checklist' ? b.items.map((i) => `${i.checked || i.is_done ? '✓' : '○'} ${i.text}`).join('\n') : b.type === 'table' ? b.rows.map((r) => r.map((cell) => cell.text).join(' | ')).join('\n') : '[Изображение]').join('\n') ?? ''
-const titleOf = (n?: Note | null) => n?.title?.trim() || (n?.content_text || n?.content || textOf(n?.content_doc)).split('\n').find((v) => v.trim()) || 'Новая заметка'
-const docOf = (n?: Note | null): Doc => n?.content_doc?.blocks?.length ? n.content_doc : n?.checklist_items?.length ? { type: 'doc', version: 1, blocks: [{ id: 'c0', type: 'checklist', items: n.checklist_items }] } : { type: 'doc', version: 1, blocks: (n?.content || n?.content_text || '').split('\n').map((line, i) => ({ id: `p${i}`, type: 'paragraph', runs: [{ text: line }] })) as Block[] || emptyDoc().blocks }
-const buildNotesUrl = (noteId?: string) => {
-  const normalizedNoteId = noteId?.trim()
-  return normalizedNoteId ? `/notes?noteId=${encodeURIComponent(normalizedNoteId)}` : '/notes'
+const dateOf = (v?: string) => {
+  const d = new Date(v || '')
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('ru-RU', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 }
-const buildAbsoluteNoteUrl = (noteId: string) => {
-  const url = new URL(window.location.href)
-  url.search = `?noteId=${encodeURIComponent(noteId)}`
-  url.hash = ''
-  return url.toString()
-}
-const isNoteNotFoundError = (error: unknown) => {
-  if (!error || typeof error !== 'object') return false;
-  const status = (error as any).status || (error as any).response?.status;
-  const code = (error as any).code || (error as any).error?.code;
-  return status === 404 || code === 'NOTE_NOT_FOUND';
-}
-const isChecklistOnly = (d: Doc) => d.blocks.length === 1 && d.blocks[0]?.type === 'checklist'
-const hasRich = (d: Doc) => d.blocks.some((b) => b.type === 'table' || b.type === 'image' || (b.type === 'paragraph' && b.runs.some((r) => r.marks?.length)))
-const dateOf = (v?: string) => { const d = new Date(v || ''); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('ru-RU', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) }
-const draftKey = (title: string, doc: Doc) => JSON.stringify({ title, doc })
 const sameMarks = (a?: string[], b?: string[]) => JSON.stringify([...(a ?? [])].sort()) === JSON.stringify([...(b ?? [])].sort())
 const colorMark = (marks?: string[]) => (marks ?? []).find((m) => m.startsWith('color:')) ?? ''
 const stripColorMarks = (marks?: string[]) => (marks ?? []).filter((m) => !m.startsWith('color:'))
@@ -107,6 +94,7 @@ export default function NotesPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const session = useMemo(() => new LocalStorageAuthSessionStore(), [])
+  const notesRepo = useMemo(() => new HttpNoteRepository(session), [session])
   const fileRef = useRef<HTMLInputElement | null>(null)
   const isDeleting = useRef(false)
   const hydrating = useRef(false)
@@ -154,7 +142,14 @@ export default function NotesPage() {
   const searchParams = useMemo(() => new URLSearchParams(location.search), [location.search])
   const requestedNoteId = searchParams.get('noteId')?.trim() || ''
 
-  const api = useCallback(async (path: string, init: RequestInit = {}) => parse(await authorizedFetch(session, path, init)), [session])
+  const chatApi = useCallback(
+    async (path: string, init: RequestInit = {}) => {
+      const response = await authorizedFetch(session, path, init)
+      const text = await response.text()
+      return text ? JSON.parse(text) : null
+    },
+    [session],
+  )
   const syncNotesUrl = useCallback((noteId?: string) => {
     const nextUrl = buildNotesUrl(noteId)
     const currentUrl = `${location.pathname}${location.search}`
@@ -164,15 +159,35 @@ export default function NotesPage() {
     }
   }, [location.pathname, location.search, navigate])
   const upsert = (n: Note) => setItems((prev) => (prev.some((x) => x.id === n.id) ? prev.map((x) => x.id === n.id ? n : x) : [n, ...prev]).sort((a, b) => Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned)) || new Date(b.updated_at || '').getTime() - new Date(a.updated_at || '').getTime()))
-  const loadFolders = useCallback(async () => setFolders(foldersOf(await api('/api/v1/notes/folders')).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))), [api])
+  const loadFolders = useCallback(async () => {
+    try {
+      setFolders(await notesRepo.listFolders())
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Не удалось загрузить папки')
+    }
+  }, [notesRepo])
+
   const loadNotes = useCallback(async (reset = true) => {
-    const p = new URLSearchParams({ limit: '20', isDeleted: mode === 'trash' ? 'true' : 'false', isArchived: 'false' })
-    if (folderId && mode === 'notes') p.set('folderId', folderId)
-    if (q.trim()) p.set('q', q.trim())
-    if (!reset && cursor) p.set('cursor', cursor)
-    setLoading(reset); setErr('')
-    try { const r = listOf(await api(`/api/v1/notes?${p}`)); setItems((old) => reset ? r.items : [...old, ...r.items]); setCursor(r.cursor) } catch (e) { setErr(e instanceof Error ? e.message : 'Не удалось загрузить заметки') } finally { setLoading(false) }
-  }, [api, cursor, folderId, mode, q])
+    if (mode === 'meeting-ai') return
+    setLoading(reset)
+    setErr('')
+    try {
+      const result = await notesRepo.listNotes({
+        limit: 20,
+        isDeleted: mode === 'trash',
+        isArchived: mode === 'archive',
+        folderId: folderId && mode === 'notes' ? folderId : undefined,
+        q: q.trim() || undefined,
+        cursor: !reset && cursor ? cursor : undefined,
+      })
+      setItems((old) => (reset ? result.items : [...old, ...result.items]))
+      setCursor(result.nextCursor ?? '')
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Не удалось загрузить заметки')
+    } finally {
+      setLoading(false)
+    }
+  }, [cursor, folderId, mode, notesRepo, q])
   const openNote = useCallback(async (id: string) => {
     if (id && deletedIds.current.has(id)) {
       if (requestedNoteId === id) syncNotesUrl()
@@ -215,7 +230,7 @@ export default function NotesPage() {
         return
       }
 
-      const n = noteOf(await api(`/api/v1/notes/${id}`))
+      const n = await notesRepo.getNote(id)
       if (openNoteRequest.current !== requestId) return
 
       const initialDoc = docOf(n)
@@ -242,7 +257,7 @@ export default function NotesPage() {
         setIsActionPending(false)
       }
     }
-  }, [api, mode, note?.id, syncNotesUrl, isMobile, isActionPending])
+  }, [mode, note?.id, notesRepo, syncNotesUrl, isActionPending])
 
   useEffect(() => {
     const handleResize = () => {
@@ -284,20 +299,53 @@ export default function NotesPage() {
     }
   }, [])
   useEffect(() => {
-    if (!note || hydrating.current || mode === 'trash') return
+    if (!note || hydrating.current || mode === 'trash' || mode === 'archive') return
     const currentDraft = draftKey(title, doc)
     if (currentDraft === savedDraft.current) return
     if (saveTimer.current) window.clearTimeout(saveTimer.current)
     saveTimer.current = window.setTimeout(async () => {
       const checklist = isChecklistOnly(doc)
-      const body = { version: note.version, title, content: checklist ? '' : textOf(doc), content_doc: checklist ? null : doc, type: checklist ? 'checklist' : hasRich(doc) ? 'rich' : 'text', checklist_items: checklist ? doc.blocks[0].items : [] }
+      const body = {
+        version: note.version,
+        title,
+        content: checklist ? '' : textOf(doc),
+        content_doc: checklist ? null : doc,
+        type: checklist ? 'checklist' : hasRich(doc) ? 'rich' : 'text',
+        checklist_items: checklist ? doc.blocks[0].items : [],
+      }
       setSaving(true)
-      try { const n = noteOf(await api(`/api/v1/notes/${note.id}`, { method: 'PATCH', body: JSON.stringify(body) })); savedDraft.current = currentDraft; setNote(n); upsert(n) }
-      catch (e) { setErr(e instanceof Error ? e.message : 'Не удалось сохранить заметку') }
-      finally { setSaving(false) }
+      try {
+        const n = await notesRepo.updateNote(note.id, body)
+        savedDraft.current = currentDraft
+        setNote(n)
+        upsert(n)
+      } catch (e) {
+        if (e instanceof NoteVersionConflictError) {
+          try {
+            const fresh = await notesRepo.getNote(note.id)
+            const mergedDoc = docOf(fresh)
+            const retry = await notesRepo.updateNote(note.id, {
+              ...body,
+              version: fresh.version,
+              content_doc: checklist ? null : mergedDoc,
+            })
+            savedDraft.current = draftKey(retry.title, docOf(retry))
+            setNote(retry)
+            setDoc(docOf(retry))
+            upsert(retry)
+            showError('Заметка была изменена в другой вкладке — изменения сохранены поверх актуальной версии')
+          } catch (retryError) {
+            setErr(retryError instanceof Error ? retryError.message : 'Конфликт версий при сохранении')
+          }
+        } else {
+          setErr(e instanceof Error ? e.message : 'Не удалось сохранить заметку')
+        }
+      } finally {
+        setSaving(false)
+      }
     }, 700)
     return () => saveTimer.current && window.clearTimeout(saveTimer.current)
-  }, [api, doc, note, title])
+  }, [doc, mode, note, notesRepo, showError, title])
 
   const titleRef = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
@@ -312,17 +360,14 @@ export default function NotesPage() {
     if (isActionPending) return
     setIsActionPending(true)
     try {
-      const n = noteOf(await api('/api/v1/notes', { 
-        method: 'POST', 
-        body: JSON.stringify({ 
-          folder_id: folderId, 
-          title: '', 
-          content: '', 
-          content_doc: emptyDoc(), 
-          type: 'text', 
-          checklist_items: [] 
-        }) 
-      }))
+      const n = await notesRepo.createNote({
+        folder_id: folderId,
+        title: '',
+        content: '',
+        content_doc: emptyDoc(),
+        type: 'text',
+        checklist_items: [],
+      })
       upsert(n)
       void openNote(n.id)
     } catch (e) {
@@ -330,7 +375,12 @@ export default function NotesPage() {
       setIsActionPending(false)
     }
   }
-  const createFolder = async () => { if (!folderName.trim()) return; await api('/api/v1/notes/folders', { method: 'POST', body: JSON.stringify({ name: folderName.trim(), sort_order: folders.length }) }); setFolderName(''); await loadFolders() }
+  const createFolder = async () => {
+    if (!folderName.trim()) return
+    await notesRepo.createFolder({ name: folderName.trim(), sort_order: folders.length })
+    setFolderName('')
+    await loadFolders()
+  }
   const openRenameFolderModal = (folder: Folder) => {
     setRenameFolderModal(folder)
     setRenameFolderName(folder.name)
@@ -340,14 +390,14 @@ export default function NotesPage() {
     const folder = renameFolderModal
     const name = renameFolderName.trim()
     if (!name || name === folder.name) return
-    await api(`/api/v1/notes/folders/${folder.id}`, { method: 'PATCH', body: JSON.stringify({ name }) })
+    await notesRepo.updateFolder(folder.id, { name })
     setRenameFolderModal(null)
     setRenameFolderName('')
     await loadFolders()
   }
   const deleteFolder = async (folder: Folder) => {
     if (!window.confirm(`Удалить папку "${folder.name}"? Заметки останутся без папки.`)) return
-    await api(`/api/v1/notes/folders/${folder.id}`, { method: 'DELETE' })
+    await notesRepo.deleteFolder(folder.id)
     if (folderId === folder.id) setFolderId(null)
     if (note?.folder_id === folder.id) setNote({ ...note, folder_id: null })
     await loadFolders()
@@ -357,8 +407,20 @@ export default function NotesPage() {
     event.stopPropagation()
     setFolderMenu({ folder, x: event.clientX, y: event.clientY })
   }
-  const pin = async (n = note) => { if (!n) return; const next = noteOf(await api(`/api/v1/notes/${n.id}/${n.is_pinned ? 'unpin' : 'pin'}`, { method: 'POST', body: JSON.stringify({ version: n.version }) })); if (note?.id === next.id) setNote(next); upsert(next) }
-  const move = async (nextFolderId: string | null) => { if (!note) return; const n = noteOf(await api(`/api/v1/notes/${note.id}/move`, { method: 'POST', body: JSON.stringify({ folder_id: nextFolderId, version: note.version }) })); setNote(n); upsert(n) }
+  const pin = async (n = note) => {
+    if (!n) return
+    const next = n.is_pinned
+      ? await notesRepo.unpinNote(n.id, { version: n.version })
+      : await notesRepo.pinNote(n.id, { version: n.version })
+    if (note?.id === next.id) setNote(next)
+    upsert(next)
+  }
+  const move = async (nextFolderId: string | null) => {
+    if (!note) return
+    const n = await notesRepo.moveNote(note.id, { folder_id: nextFolderId, version: note.version })
+    setNote(n)
+    upsert(n)
+  }
   const del = async (n = note) => { 
     if (!n || isActionPending) return; 
     isDeleting.current = true;
@@ -366,7 +428,7 @@ export default function NotesPage() {
     lastDeletedNoteId.current = n.id;
     deletedIds.current.add(n.id);
     try {
-      await api(`/api/v1/notes/${n.id}`, { method: 'DELETE', body: JSON.stringify({ version: n.version }) }); 
+      await notesRepo.deleteNote(n.id, { version: n.version }) 
       setItems((old) => old.filter((x) => x.id !== n.id)); 
       if (note?.id === n.id) { setNote(null); syncNotesUrl() } 
       showSuccess('Заметка удалена в корзину')
@@ -388,7 +450,7 @@ export default function NotesPage() {
     setIsActionPending(true)
     if (note) deletedIds.current.add(note.id);
     try {
-      await api(`/api/v1/notes/${note.id}/restore`, { method: 'POST', body: JSON.stringify({ version: note.version }) }); 
+      await notesRepo.restoreNote(note.id, { version: note.version }) 
       setItems((old) => old.filter((x) => x.id !== note.id)); 
       setNote(null); 
       syncNotesUrl() 
@@ -401,6 +463,44 @@ export default function NotesPage() {
       setIsActionPending(false)
     }
   }
+  const unarchive = async () => {
+    if (!note || isActionPending) return
+    setIsActionPending(true)
+    try {
+      await notesRepo.updateNote(note.id, { is_archived: false, version: note.version })
+      setItems((old) => old.filter((x) => x.id !== note.id))
+      setNote(null)
+      syncNotesUrl()
+      showSuccess('Заметка возвращена из архива')
+    } catch (e) {
+      showError(e instanceof Error ? e.message : 'Не удалось вернуть заметку из архива')
+    } finally {
+      setIsActionPending(false)
+    }
+  }
+  const archiveNote = async () => {
+    if (!note || isActionPending) return
+    setIsActionPending(true)
+    try {
+      await notesRepo.updateNote(note.id, { is_archived: true, version: note.version })
+      setItems((old) => old.filter((x) => x.id !== note.id))
+      setNote(null)
+      syncNotesUrl()
+      showSuccess('Заметка отправлена в архив')
+    } catch (e) {
+      showError(e instanceof Error ? e.message : 'Не удалось отправить в архив')
+    } finally {
+      setIsActionPending(false)
+    }
+  }
+  const onTableDeleteColumn = useCallback(async (blockId: string, colIndex: number) => {
+    if (!note) return
+    await notesRepo.deleteTableColumn(note.id, blockId, colIndex)
+  }, [note, notesRepo])
+  const onTableClearCell = useCallback(async (blockId: string, rowIndex: number, colIndex: number) => {
+    if (!note) return
+    await notesRepo.clearTableCell(note.id, blockId, rowIndex, colIndex)
+  }, [note, notesRepo])
   const hardDelete = async () => { 
     if (!note || isActionPending) return; 
     console.log('Starting hard delete for note:', note.id);
@@ -409,7 +509,7 @@ export default function NotesPage() {
     const noteId = note.id;
     deletedIds.current.add(noteId);
     try {
-      await api(`/api/v1/notes/${noteId}/hard`, { method: 'DELETE', body: JSON.stringify({ version: note.version }) }); 
+      await notesRepo.hardDeleteNote(noteId, { version: note.version }) 
       setItems((old) => old.filter((x) => x.id !== noteId)); 
       setNote(null); 
       syncNotesUrl() 
@@ -491,7 +591,7 @@ export default function NotesPage() {
       : `/api/v1/conversations/${chat.id}/messages`
 
     try {
-      await api(endpoint, {
+      await chatApi(endpoint, {
         method: 'POST',
         body: JSON.stringify({
           content: `Поделился заметкой: ${shareTitle}\n${shareUrl}`,
@@ -537,15 +637,21 @@ export default function NotesPage() {
     if (!note) return
     setSaving(true)
     try {
-      const formData = new FormData()
-      formData.append('file', file)
-      const res = await api(`/api/v1/notes/${note.id}/attachments/upload`, { method: 'POST', body: formData })
-      const data = res?.data ?? res
-      const n = noteOf(data.note)
-      const attachmentId = data.attachment_id
-      setNote(n); upsert(n); addBlock({ id: bid('img'), type: 'image', attachmentId, alt: file.name })
-    } catch (e) { setErr(e instanceof Error ? e.message : 'Не удалось прикрепить изображение') }
-    finally { setSaving(false) }
+      const mimeType = file.type || 'application/octet-stream'
+      const presign = await notesRepo.presignAttachment(note.id, {
+        mime_type: mimeType,
+        size_bytes: file.size,
+      })
+      await notesRepo.uploadAttachmentFile(presign.upload_url, file, mimeType)
+      const n = await notesRepo.completeAttachment(note.id, presign.attachment_id)
+      setNote(n)
+      upsert(n)
+      addBlock({ id: bid('img'), type: 'image', attachmentId: presign.attachment_id, alt: file.name })
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Не удалось прикрепить изображение')
+    } finally {
+      setSaving(false)
+    }
   }
 
   const handleAiProofread = async () => {
@@ -597,6 +703,13 @@ export default function NotesPage() {
       setIsSummarizing(false)
     }
   }
+
+  const handleMeetingNoteCreated = useCallback((created: Note) => {
+    upsert(created)
+    setMode('notes')
+    setNote(null)
+    void openNote(created.id)
+  }, [openNote])
 
   const applyAiResult = () => {
     if (!aiResult || aiResult.type !== 'proofread') return
@@ -667,7 +780,7 @@ export default function NotesPage() {
           height: '100%',
           minHeight: 0,
           display: 'grid',
-          gridTemplateColumns: isMobile ? '1fr' : '240px 320px 1fr'
+          gridTemplateColumns: isMobile ? '1fr' : mode === 'meeting-ai' ? '240px 1fr' : '240px 320px 1fr'
         }}>
           {(!isMobile || view === 'folders') && (
             <aside style={{ padding: 16, overflowY: 'auto', background: '#FFFFFF', borderRight: isMobile ? 'none' : `1px solid ${c.border}` }}>
@@ -677,10 +790,10 @@ export default function NotesPage() {
             </div>
 
             <div style={{ marginTop: 18, display: 'grid', gap: 4 }}>
-              {(['notes', 'trash'] as Mode[]).map((m) => (
+              {(['notes', 'meeting-ai', 'archive', 'trash'] as Mode[]).map((m) => (
                 <button
                   key={m}
-                  onClick={() => { setMode(m); setNote(null); syncNotesUrl() }}
+                  onClick={() => { setMode(m); setNote(null); syncNotesUrl(); if (m === 'meeting-ai' && isMobile) setView('note') }}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -696,13 +809,13 @@ export default function NotesPage() {
                     textAlign: 'left',
                   }}
                 >
-                  <MaterialSymbol name={m === 'notes' ? 'description' : 'delete'} size={18} />
-                  {m === 'notes' ? 'Мои заметки' : 'Корзина'}
+                  <MaterialSymbol name={m === 'notes' ? 'description' : m === 'meeting-ai' ? 'mic' : m === 'archive' ? 'inventory_2' : 'delete'} size={18} />
+                  {m === 'notes' ? 'Мои заметки' : m === 'meeting-ai' ? 'Совещания' : m === 'archive' ? 'Архив' : 'Корзина'}
                 </button>
               ))}
             </div>
 
-            <div style={{ marginTop: 22 }}>
+            {mode === 'notes' && <div style={{ marginTop: 22 }}>
               <div style={{ fontSize: 11, fontWeight: 700, color: c.muted, textTransform: 'uppercase', marginBottom: 8 }}>
                 Папки
               </div>
@@ -773,7 +886,7 @@ export default function NotesPage() {
                   <MaterialSymbol name="add" size={18} />
                 </button>
               </div>
-            </div>
+            </div>}
 
             {folderMenu && <div onClick={(e) => e.stopPropagation()} style={{ position: 'fixed', left: folderMenu.x, top: folderMenu.y, zIndex: 1000, minWidth: 200, padding: 8, background: '#fff', border: `1px solid ${c.border}`, borderRadius: 12, boxShadow: '0 10px 24px rgba(0,0,0,0.12)' }}>
               <button onClick={() => { const f = folderMenu.folder; setFolderMenu(null); openRenameFolderModal(f) }} style={menuBtn}><MaterialSymbol name="edit" size={18} />Переименовать</button>
@@ -783,7 +896,7 @@ export default function NotesPage() {
             </aside>
           )}
 
-          {(!isMobile || view === 'list') && (
+          {mode !== 'meeting-ai' && (!isMobile || view === 'list') && (
             <section style={{ display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, borderRight: isMobile ? 'none' : `1px solid ${c.border}` }}>
             <div style={{ padding: 14 }}>
               {isMobile && (
@@ -811,7 +924,7 @@ export default function NotesPage() {
                 <MaterialSymbol name="search" size={18} color="#94a3b8" style={{ position: 'absolute', left: 12, top: 9 }} />
                 <input className="search-input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Поиск..." disabled={loading} />
               </div>
-              {mode !== 'trash' && (
+              {mode === 'notes' && (
                 <button 
                   className="primary-btn" 
                   onClick={createNote} 
@@ -883,9 +996,17 @@ export default function NotesPage() {
           </section>
           )}
 
-          {(!isMobile || view === 'note') && (
+          {((!isMobile || view === 'note') || mode === 'meeting-ai') && (
             <main style={{ minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', background: '#fff' }}>
-            {note ? (
+            {mode === 'meeting-ai' ? (
+              <NotesMeetingAiPanel
+                repository={alemAiRepository}
+                notesRepo={notesRepo}
+                onNoteCreated={handleMeetingNoteCreated}
+                showError={showError}
+                showSuccess={showSuccess}
+              />
+            ) : note ? (
               <>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '12px 18px', borderBottom: `1px solid ${c.border}` }}>
                   {isMobile && (
@@ -913,10 +1034,15 @@ export default function NotesPage() {
                       <button className="editor-btn" onClick={() => void restore()} disabled={isActionPending} style={{ cursor: isActionPending ? 'not-allowed' : 'pointer' }}>Восстановить</button>
                       <button className="editor-btn" onClick={() => void hardDelete()} disabled={isActionPending} style={{ color: c.danger, cursor: isActionPending ? 'not-allowed' : 'pointer' }}>Удалить навсегда</button>
                     </div>
+                  ) : mode === 'archive' ? (
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button className="editor-btn" onClick={() => void unarchive()} disabled={isActionPending} style={{ cursor: isActionPending ? 'not-allowed' : 'pointer' }}>Вернуть из архива</button>
+                    </div>
                   ) : (
                     <div style={{ display: 'flex', gap: 4 }}>
                       <button className="action-icon" title="Отправить в чат" onClick={() => setIsChatPickerOpen(true)} disabled={isActionPending}><MaterialSymbol name="send" size={18} color={c.muted} /></button>
                       <button className="action-icon" title="Поделиться ссылкой" onClick={() => void shareNote()} disabled={isActionPending}><MaterialSymbol name="share" size={18} color={c.muted} /></button>
+                      <button className="action-icon" title="В архив" onClick={() => void archiveNote()} disabled={isActionPending}><MaterialSymbol name="inventory_2" size={18} color={c.muted} /></button>
                       <button className="action-icon" onClick={() => void pin()} disabled={isActionPending}><MaterialSymbol name={note.is_pinned ? 'push_pin' : 'keep'} size={18} color={note.is_pinned ? c.brand : c.muted} /></button>
                       <select
                         value={note.folder_id || ''}
@@ -935,8 +1061,8 @@ export default function NotesPage() {
                   <textarea
                     ref={titleRef}
                     value={title}
-                    onChange={(e) => mode !== 'trash' && setTitle(e.target.value)}
-                    readOnly={mode === 'trash'}
+                    onChange={(e) => mode === 'notes' && setTitle(e.target.value)}
+                    readOnly={mode !== 'notes'}
                     placeholder="Без названия"
                     rows={1}
                     style={{
@@ -957,10 +1083,13 @@ export default function NotesPage() {
                       <BlockEditor
                         key={b.id}
                         block={b}
-                        readOnly={mode === 'trash'}
+                        readOnly={mode !== 'notes'}
                         activeMarks={activeMarks}
+                        noteId={note.id}
+                        onTableDeleteColumn={onTableDeleteColumn}
+                        onTableClearCell={onTableClearCell}
                         attachment={note.attachments?.find((a) => a.id === (b as any).attachmentId || a.file_id === (b as any).attachmentId)}
-                        onChange={(next) => mode !== 'trash' && patchBlock(b.id, next)}
+                        onChange={(next) => mode === 'notes' && patchBlock(b.id, next)}
                         onInsertAfter={(nextBlock) => insertBlockAfter(b.id, nextBlock)}
                         onImageClick={setPreviewImageUrl}
                         onTextSelect={(range) => {
@@ -979,7 +1108,7 @@ export default function NotesPage() {
                     ))}
                   </div>
                 </div>
-                {mode !== 'trash' && (
+                {mode === 'notes' && (
                   <footer style={{ borderTop: `1px solid ${c.border}`, padding: '10px 16px', display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
                     <button onMouseDown={(e) => { e.preventDefault(); mark('bold') }} style={{ ...toolBtn, width: 34, height: 34, color: activeMarks.includes('bold') ? c.brand : '#94A3B8' }}><MaterialSymbol name="format_bold" size={18} /></button>
                     <button onMouseDown={(e) => { e.preventDefault(); mark('italic') }} style={{ ...toolBtn, width: 34, height: 34, color: activeMarks.includes('italic') ? c.brand : '#94A3B8' }}><MaterialSymbol name="format_italic" size={18} /></button>
@@ -1260,7 +1389,7 @@ export default function NotesPage() {
   )
 }
 
-function BlockEditor({ block, readOnly, activeMarks, attachment, onChange, onInsertAfter, onTextSelect, onRemove, onImageClick }: any) {
+function BlockEditor({ block, readOnly, activeMarks, attachment, noteId, onTableDeleteColumn, onTableClearCell, onChange, onInsertAfter, onTextSelect, onRemove, onImageClick }: any) {
   if (block.type === 'paragraph') return <ParagraphEditor block={block} readOnly={readOnly} activeMarks={activeMarks} onChange={onChange} onTextSelect={onTextSelect} onRemove={onRemove} />
   
   if (block.type === 'checklist') return (
@@ -1331,7 +1460,19 @@ function BlockEditor({ block, readOnly, activeMarks, attachment, onChange, onIns
     </div>
   )
 
-  if (block.type === 'table') return <TableEditor block={block} readOnly={readOnly} onChange={onChange} onRemove={onRemove} />
+  if (block.type === 'table') {
+    return (
+      <TableEditor
+        block={block}
+        readOnly={readOnly}
+        noteId={noteId}
+        onDeleteColumn={onTableDeleteColumn}
+        onClearCell={onTableClearCell}
+        onChange={onChange}
+        onRemove={onRemove}
+      />
+    )
+  }
 
   const url = normalizeBackendAssetUrl(attachment?.download_url)
   return (
@@ -1350,7 +1491,7 @@ function BlockEditor({ block, readOnly, activeMarks, attachment, onChange, onIns
   )
 }
 
-function TableEditor({ block, readOnly, onChange, onRemove }: any) {
+function TableEditor({ block, readOnly, noteId, onDeleteColumn, onClearCell, onChange, onRemove }: any) {
   const [menu, setMenu] = useState<{ type: 'row' | 'col'; index: number; x: number; y: number } | null>(null)
   const [hoveredRow, setHoveredRow] = useState<number | null>(null)
   const [hoveredCol, setHoveredCol] = useState<number | null>(null)
@@ -1391,10 +1532,19 @@ function TableEditor({ block, readOnly, onChange, onRemove }: any) {
 
   const removeColumn = (index: number) => {
     if (colCount <= 1) return
-    onChange({
-      ...block,
-      rows: block.rows.map((r: any[]) => r.filter((_: any, ci: number) => ci !== index)),
-    })
+    void (async () => {
+      if (noteId && block.id && onDeleteColumn) {
+        try {
+          await onDeleteColumn(block.id, index)
+        } catch {
+          return
+        }
+      }
+      onChange({
+        ...block,
+        rows: block.rows.map((r: any[]) => r.filter((_: any, ci: number) => ci !== index)),
+      })
+    })()
   }
 
   useEffect(() => {
@@ -1576,7 +1726,17 @@ function TableEditor({ block, readOnly, onChange, onRemove }: any) {
                     }}
                   >
                     <div style={{ padding: '10px 12px', minHeight: 40, wordBreak: 'break-word' }}>
-                      <TableCellEditor cell={cell} readOnly={readOnly} onChange={(next) => updateCell(ri, ci, next)} />
+                      <TableCellEditor
+                        cell={cell}
+                        readOnly={readOnly}
+                        onChange={(next) => {
+                          updateCell(ri, ci, next)
+                          const empty = !(next.text || '').trim() && !(next.html || '').replace(/<br\s*\/?>/gi, '').replace(/&nbsp;/gi, '').trim()
+                          if (empty && noteId && block.id && onClearCell) {
+                            void onClearCell(block.id, ri, ci).catch(() => {})
+                          }
+                        }}
+                      />
                     </div>
                   </td>
                 ))}

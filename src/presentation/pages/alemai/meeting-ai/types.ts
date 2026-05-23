@@ -77,3 +77,35 @@ export interface MeetingAiTTSReportResponse {
   content_type: string;
   filename: string;
 }
+
+export type MeetingAiAnalyzeJobStatus = "queued" | "running" | "completed" | "failed";
+
+export interface MeetingAiAnalyzeJobActionItem {
+  task?: string;
+  owner?: string;
+  deadline?: string | null;
+}
+
+export interface MeetingAiAnalyzeJobResult {
+  transcript?: string;
+  transcription?: MeetingAiTranscriptionResponse;
+  summary?: string | MeetingAiSummary;
+  action_items?: Array<string | MeetingAiAnalyzeJobActionItem>;
+}
+
+export interface MeetingAiAnalyzeJob {
+  job_id: string;
+  status: MeetingAiAnalyzeJobStatus;
+  created_at?: string;
+  updated_at?: string;
+  filename?: string;
+  result?: MeetingAiAnalyzeJobResult | null;
+  error?: string | null;
+}
+
+export interface MeetingAiAnalyzeJobCreated {
+  job_id: string;
+  status: MeetingAiAnalyzeJobStatus;
+  created_at?: string;
+  updated_at?: string;
+}
