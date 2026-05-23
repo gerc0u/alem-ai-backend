@@ -131,12 +131,23 @@ export interface CalendarConflictItem {
   eventTitle: string
   startTime: string
   endTime: string
+  status?: string
+  overlapMinutes?: number
 }
 
 export interface CalendarSuggestedSlot {
   startTime: string
   endTime: string
+  score?: number
+  label?: string
   availableUserIds: number[]
+  conflictedUserIds?: number[]
+}
+
+export interface CalendarConflictsByUser {
+  userId: number
+  userName: string
+  conflicts: CalendarConflictItem[]
 }
 
 export interface CalendarAvailabilityRequest {
@@ -144,11 +155,13 @@ export interface CalendarAvailabilityRequest {
   endTime: string
   attendeeIds: number[]
   excludeEventId?: string | null
+  timezone?: string
 }
 
 export interface CalendarAvailabilityResponse {
   isAvailable: boolean
   conflicts: CalendarConflictItem[]
+  conflictsByUser: CalendarConflictsByUser[]
   suggestedSlots: CalendarSuggestedSlot[]
 }
 

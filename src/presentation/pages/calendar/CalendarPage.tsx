@@ -12,6 +12,7 @@ import CalendarSkeletons from '../../components/calendar/CalendarSkeletons'
 import type { CalendarEventViewModel, CalendarMode, CalendarViewModel } from '../../view-models/CalendarViewModel'
 import type {
   CalendarAvailabilityResponse,
+  CalendarConflictsByUser,
   CalendarRespondStatus,
   CalendarSelectableUser,
   CalendarSuggestedSlot,
@@ -107,6 +108,14 @@ interface CalendarToastItem {
   id: number
   message: string
   variant: 'success' | 'error' | 'warning'
+}
+
+interface EventAvailabilityPayload {
+  startTime: string
+  endTime: string
+  attendeeIds: number[]
+  excludeEventId?: string | null
+  timezone: string
 }
 
 const getErrorStatus = (error: unknown): number | null => {
@@ -305,6 +314,50 @@ const toTimeRangeLabel = (startIso: string, endIso: string, isAllDay: boolean): 
   const start = new Date(startIso)
   const end = new Date(endIso)
   return `${start.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })} - ${end.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`
+}
+
+const formatConflictDateTimeRange = (startIso: string, endIso: string): string => {
+  const start = new Date(startIso)
+  const end = new Date(endIso)
+  if (Number.isNaN(start.valueOf()) || Number.isNaN(end.valueOf())) return ''
+
+  const sameDay = start.toDateString() === end.toDateString()
+  const startLabel = new Intl.DateTimeFormat('ru-RU', {
+    day: '2-digit',
+    month: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(start)
+
+  if (sameDay) {
+    const endTime = new Intl.DateTimeFormat('ru-RU', {
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(end)
+    return `${startLabel} - ${endTime}`
+  }
+
+  const endLabel = new Intl.DateTimeFormat('ru-RU', {
+    day: '2-digit',
+    month: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(end)
+  return `${startLabel} - ${endLabel}`
+}
+
+const formatSuggestedSlotLabel = (startIso: string, endIso: string): string => {
+  const start = new Date(startIso)
+  const end = new Date(endIso)
+  if (Number.isNaN(start.valueOf()) || Number.isNaN(end.valueOf())) return ''
+
+  const dayLabel = new Intl.DateTimeFormat('ru-RU', {
+    weekday: 'short',
+    day: '2-digit',
+    month: 'long',
+  }).format(start)
+  const timeLabel = `${start.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })} - ${end.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`
+  return `${dayLabel}, ${timeLabel}`
 }
 
 const toOccurrenceKey = (event: CalendarEventViewModel): string => `${event.id}__${event.dayKey}__${event.startTime}`
@@ -519,6 +572,8 @@ export default function CalendarPage() {
   const [actionError, setActionError] = useState('')
   const [actionSuccess, setActionSuccess] = useState('')
   const [availabilityResult, setAvailabilityResult] = useState<CalendarAvailabilityResponse | null>(null)
+  const [availabilityLoading, setAvailabilityLoading] = useState(false)
+  const [availabilityError, setAvailabilityError] = useState('')
   const [toastQueue, setToastQueue] = useState<CalendarToastItem[]>([])
   const [fieldErrors, setFieldErrors] = useState<Record<string, boolean>>({})
   const toastIdRef = useRef(0)
@@ -1364,6 +1419,23 @@ export default function CalendarPage() {
 
   }, [eventForm])
 
+  const buildAvailabilityPayload = useCallback((): EventAvailabilityPayload | null => {
+    const allDayRange = eventForm.isAllDay ? toAllDayRange(eventForm.startAt, eventForm.endAt) : null
+    const startIso = allDayRange?.startIso ?? fromLocalDateTimeInputValue(eventForm.startAt)
+    const endIso = allDayRange?.endIso ?? fromLocalDateTimeInputValue(eventForm.endAt)
+
+    if (!startIso || !endIso) return null
+    if (new Date(endIso).valueOf() <= new Date(startIso).valueOf()) return null
+
+    return {
+      startTime: startIso,
+      endTime: endIso,
+      attendeeIds: eventForm.attendeeIds ?? [],
+      excludeEventId: eventEditorMode === 'edit' ? selectedEventId || null : null,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+    }
+  }, [eventEditorMode, eventForm, selectedEventId])
+
   const findConflictingEvent = useCallback((
     _payload: CreateCalendarEventPayload | UpdateCalendarEventPayload,
     _options?: { excludeEventId?: string },
@@ -1521,18 +1593,23 @@ export default function CalendarPage() {
     setActionError('')
     try {
       if (!force) {
-        const availability = await calendarController.checkAvailability({
+        const availability = await runAvailabilityCheck({
           startTime: payload.startTime,
           endTime: payload.endTime,
           attendeeIds: payload.attendeeIds ?? [],
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
         })
-        setAvailabilityResult(availability)
+        if (!availability) {
+          setActionError('Не удалось проверить доступность участников. Попробуйте позже.')
+          return
+        }
         if (!availability.isAvailable) {
-          setActionError('У части участников есть конфликт по времени. Проверьте предложенные слоты или создайте событие принудительно.')
+          setActionError('Выбранное время пересекается с другими событиями участников. Выберите один из предложенных слотов или создайте событие принудительно.')
           return
         }
       } else {
         setAvailabilityResult(null)
+        setAvailabilityError('')
       }
 
       await calendarController.createEvent(payload, { force })
@@ -1542,12 +1619,12 @@ export default function CalendarPage() {
     } catch (error) {
       if (getErrorStatus(error) === 409) {
         try {
-          const availability = await calendarController.checkAvailability({
+          await runAvailabilityCheck({
             startTime: payload.startTime,
             endTime: payload.endTime,
             attendeeIds: payload.attendeeIds ?? [],
+            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
           })
-          setAvailabilityResult(availability)
         } catch {
         }
         await Promise.all([loadCalendar({ force: true }), loadSecondaryData()])
@@ -1585,6 +1662,22 @@ export default function CalendarPage() {
 
     setActionError('')
     try {
+      const availability = await runAvailabilityCheck({
+        startTime: payload.startTime,
+        endTime: payload.endTime,
+        attendeeIds: payload.attendeeIds ?? [],
+        excludeEventId: selectedEventId,
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+      })
+      if (!availability) {
+        setActionError('Не удалось проверить доступность участников. Попробуйте позже.')
+        return
+      }
+      if (!availability.isAvailable) {
+        setActionError('Выбранное время пересекается с другими событиями участников. Выберите другое время или один из предложенных слотов.')
+        return
+      }
+
       await calendarController.updateEvent(selectedEventId, payload)
       setActionSuccess('Событие обновлено.')
       setIsEventEditorOpen(false)
@@ -2015,6 +2108,43 @@ export default function CalendarPage() {
         return { id: Number(id), fullName: `User ${id}`, email: '' }
       })
   }, [calendarUsers, eventForm.attendeeIds, selectedEvent, organizerUserId])
+
+  const groupedAvailabilityConflicts = useMemo<CalendarConflictsByUser[]>(() => {
+    if (!availabilityResult) return []
+    if (availabilityResult.conflictsByUser.length) return availabilityResult.conflictsByUser
+
+    const grouped = new Map<number, CalendarConflictsByUser>()
+    availabilityResult.conflicts.forEach((conflict) => {
+      const existing = grouped.get(conflict.userId)
+      if (existing) {
+        existing.conflicts.push(conflict)
+        return
+      }
+      grouped.set(conflict.userId, {
+        userId: conflict.userId,
+        userName: conflict.userName,
+        conflicts: [conflict],
+      })
+    })
+    return Array.from(grouped.values())
+  }, [availabilityResult])
+
+  const runAvailabilityCheck = useCallback(async (payload: EventAvailabilityPayload) => {
+    setAvailabilityLoading(true)
+    setAvailabilityError('')
+    try {
+      const availability = await calendarController.checkAvailability(payload)
+      setAvailabilityResult(availability)
+      return availability
+    } catch (error) {
+      setAvailabilityResult(null)
+      setAvailabilityError(getErrorMessage(error, 'Не удалось проверить доступность участников. Попробуйте позже.'))
+      return null
+    } finally {
+      setAvailabilityLoading(false)
+    }
+  }, [calendarController])
+
   const applySuggestedSlot = useCallback((slot: CalendarSuggestedSlot) => {
     if (!slot.startTime || !slot.endTime) return
     setEventForm((prev) => ({
@@ -2022,21 +2152,44 @@ export default function CalendarPage() {
       startAt: toLocalDateTimeInputValue(slot.startTime),
       endAt: toLocalDateTimeInputValue(slot.endTime),
     }))
-    setAvailabilityResult(null)
   }, [])
-  useEffect(() => {
-    if (!availabilityResult) return
-    setAvailabilityResult(null)
-  }, [
-    eventForm.attendeeIds,
-    eventForm.startAt,
-    eventForm.endAt,
-    eventForm.isAllDay,
-    eventForm.isOnline,
-  ])
+
   const isEditingEvent = eventEditorMode === 'edit' && Boolean(selectedEventId)
   const isEditingOrganizerEvent = isEditingEvent && Boolean(selectedEvent?.isOrganizer)
   const isEditingInviteEvent = isEditingEvent && selectedEvent?.isOrganizer === false
+
+  useEffect(() => {
+    if (!isEventEditorOpen || isEditingInviteEvent) {
+      setAvailabilityLoading(false)
+      setAvailabilityError('')
+      setAvailabilityResult(null)
+      return
+    }
+
+    const payload = buildAvailabilityPayload()
+    if (!payload) {
+      setAvailabilityLoading(false)
+      setAvailabilityError('')
+      setAvailabilityResult(null)
+      return
+    }
+
+    const timer = window.setTimeout(() => {
+      void runAvailabilityCheck(payload)
+    }, 400)
+
+    return () => window.clearTimeout(timer)
+  }, [
+    buildAvailabilityPayload,
+    eventForm.attendeeIds,
+    eventForm.endAt,
+    eventForm.isAllDay,
+    eventForm.isOnline,
+    eventForm.startAt,
+    isEditingInviteEvent,
+    isEventEditorOpen,
+    runAvailabilityCheck,
+  ])
   const showDesktopRightSidebar = false
   const calendarTimeColumnWidth = isMobile ? (mode === 'day' ? 52 : 44) : 60
   const calendarGridTemplateColumns = `${calendarTimeColumnWidth}px repeat(${visibleDayKeys.length}, minmax(0, 1fr))`
@@ -3459,35 +3612,90 @@ export default function CalendarPage() {
                   </label>
                 </div>
 
-                {availabilityResult && !availabilityResult.isAvailable ? (
-                  <div className="rounded-xl border border-[#F2D5D5] bg-[#FFF7F7] p-3">
-                    <p className="text-sm font-semibold text-[#9F2D2D]">Есть конфликты у участников</p>
-                    <div className="mt-2 space-y-1">
-                      {availabilityResult.conflicts.map((conflict) => (
-                        <div key={`${conflict.userId}-${conflict.eventId}`} className="rounded-lg bg-white px-2 py-1.5 text-xs text-[#6B2C2C]">
-                          <span className="font-semibold">{conflict.userName || `User ${conflict.userId}`}</span>
-                          {' · '}
-                          {conflict.eventTitle || 'Другое событие'}
+                {availabilityLoading ? (
+                  <div className="rounded-xl border border-[#D8E3F2] bg-[#F8FBFF] p-3 text-sm text-[#31507A]">
+                    Проверяем доступность участников...
+                  </div>
+                ) : null}
+
+                {!availabilityLoading && availabilityError ? (
+                  <div className="rounded-xl border border-[#F2D5D5] bg-[#FFF7F7] p-3 text-sm text-[#9F2D2D]">
+                    {availabilityError}
+                  </div>
+                ) : null}
+
+                {!availabilityLoading && availabilityResult?.isAvailable ? (
+                  <div className="rounded-xl border border-[#CDECD8] bg-[#F2FBF5] p-3 text-sm font-semibold text-[#1F7A3D]">
+                    Все участники свободны в это время.
+                  </div>
+                ) : null}
+
+                {!availabilityLoading && availabilityResult && !availabilityResult.isAvailable ? (
+                  <div className="space-y-3 rounded-xl border border-[#F2D5D5] bg-[#FFF7F7] p-3">
+                    <div>
+                      <p className="text-sm font-semibold text-[#9F2D2D]">
+                        Выбранное время пересекается с другими событиями участников
+                      </p>
+                      <p className="mt-1 text-xs text-[#7A4B4B]">
+                        Заняты участников: {groupedAvailabilityConflicts.length}
+                      </p>
+                    </div>
+
+                    <div className="space-y-2">
+                      {groupedAvailabilityConflicts.map((group) => (
+                        <div key={group.userId} className="rounded-xl border border-[#F5E3E3] bg-white p-3">
+                          <p className="text-sm font-semibold text-[#6B2C2C]">
+                            {group.userName || `User ${group.userId}`}
+                          </p>
+                          <div className="mt-2 space-y-2">
+                            {group.conflicts.map((conflict) => (
+                              <div key={`${group.userId}-${conflict.eventId}-${conflict.startTime}`} className="rounded-lg bg-[#FFF7F7] px-3 py-2 text-xs text-[#7A4B4B]">
+                                <p>
+                                  Занят на событии «{conflict.eventTitle || 'Другое событие'}»
+                                </p>
+                                <p className="mt-1">{formatConflictDateTimeRange(conflict.startTime, conflict.endTime)}</p>
+                                <p className="mt-1">
+                                  Пересечение: {conflict.overlapMinutes ?? 0} минут
+                                  {conflict.status ? ` · статус: ${conflict.status}` : ''}
+                                </p>
+                              </div>
+                            ))}
+                          </div>
                         </div>
                       ))}
                     </div>
+
                     {availabilityResult.suggestedSlots.length ? (
-                      <div className="mt-3">
-                        <p className="text-xs font-semibold uppercase tracking-[0.08em] text-[#7A8EAE]">Предлагаемое время</p>
-                        <div className="mt-2 flex flex-wrap gap-2">
+                      <div className="rounded-xl border border-[#D8E3F2] bg-[#F8FBFF] p-3">
+                        <p className="text-sm font-semibold text-[#23466C]">Можно выбрать другое удобное время</p>
+                        <div className="mt-3 space-y-2">
                           {availabilityResult.suggestedSlots.map((slot) => (
-                            <button
-                              key={`${slot.startTime}-${slot.endTime}`}
-                              type="button"
-                              onClick={() => applySuggestedSlot(slot)}
-                              className="rounded-full border border-[#CFE0F7] bg-white px-3 py-1.5 text-xs font-medium text-[#23466C] hover:bg-[#F2F7FF]"
-                            >
-                              {new Date(slot.startTime).toLocaleString()} - {new Date(slot.endTime).toLocaleTimeString()}
-                            </button>
+                            <div key={`${slot.startTime}-${slot.endTime}`} className="flex flex-col gap-3 rounded-xl border border-[#DCE8F7] bg-white p-3 md:flex-row md:items-center md:justify-between">
+                              <div>
+                                <p className="text-sm font-semibold text-[#16324F]">
+                                  {formatSuggestedSlotLabel(slot.startTime, slot.endTime)}
+                                </p>
+                                <p className="mt-1 text-xs text-[#58708F]">
+                                  {slot.label || 'Подходящее время для всех участников'}
+                                  {typeof slot.score === 'number' ? ` · ${slot.score}/100` : ''}
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => applySuggestedSlot(slot)}
+                                className="h-10 rounded-xl bg-[#0E3CF6] px-4 text-sm font-semibold text-white transition hover:bg-[#0C35DB]"
+                              >
+                                Выбрать
+                              </button>
+                            </div>
                           ))}
                         </div>
                       </div>
-                    ) : null}
+                    ) : (
+                      <div className="rounded-xl border border-[#F5E8C8] bg-[#FFF9ED] p-3 text-sm text-[#8A6B22]">
+                        Не удалось автоматически подобрать свободное время. Попробуйте выбрать другой день или изменить длительность события.
+                      </div>
+                    )}
                   </div>
                 ) : null}
 
@@ -3655,7 +3863,7 @@ export default function CalendarPage() {
                     }}
                     className="h-12 rounded-2xl border border-[#FAD2E1] bg-[#FFF0F5] px-6 text-sm font-bold text-[#C52275] transition-all hover:bg-[#FCDAE6] active:scale-[0.97] disabled:opacity-50"
                   >
-                    Создать принудительно
+                    Создать всё равно
                   </button>
                 ) : null}
               </div>

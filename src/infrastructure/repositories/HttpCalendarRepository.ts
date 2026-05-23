@@ -226,11 +226,30 @@ export class HttpCalendarRepository implements CalendarRepository {
         event_title?: string
         start_time?: string
         end_time?: string
+        status?: string
+        overlap_minutes?: number
+      }>
+      conflicts_by_user?: Array<{
+        user_id?: number
+        user_name?: string
+        conflicts?: Array<{
+          user_id?: number
+          user_name?: string
+          event_id?: string
+          event_title?: string
+          start_time?: string
+          end_time?: string
+          status?: string
+          overlap_minutes?: number
+        }>
       }>
       suggested_slots?: Array<{
         start_time?: string
         end_time?: string
+        score?: number
+        label?: string
         available_user_ids?: number[]
+        conflicted_user_ids?: number[]
       }>
     }>(
       ['/api/v1/calendar/events/check-availability', '/api/calendar/events/check-availability', '/calendar/events/check-availability'],
@@ -241,25 +260,49 @@ export class HttpCalendarRepository implements CalendarRepository {
           end_time: toRfc3339NoMillis(payload.endTime),
           attendee_ids: payload.attendeeIds ?? [],
           exclude_event_id: payload.excludeEventId ?? null,
+          timezone: payload.timezone,
         }),
       },
     )
 
+    const mapConflict = (item: {
+      user_id?: number
+      user_name?: string
+      event_id?: string
+      event_title?: string
+      start_time?: string
+      end_time?: string
+      status?: string
+      overlap_minutes?: number
+    }): CalendarConflictItem => ({
+      userId: Number(item.user_id ?? 0),
+      userName: item.user_name ?? '',
+      eventId: item.event_id ?? '',
+      eventTitle: item.event_title ?? '',
+      startTime: item.start_time ?? '',
+      endTime: item.end_time ?? '',
+      status: item.status ?? '',
+      overlapMinutes: Number(item.overlap_minutes ?? 0),
+    })
+
     return {
       isAvailable: Boolean(data.is_available),
-      conflicts: (data.conflicts ?? []).map((item): CalendarConflictItem => ({
-        userId: Number(item.user_id ?? 0),
-        userName: item.user_name ?? '',
-        eventId: item.event_id ?? '',
-        eventTitle: item.event_title ?? '',
-        startTime: item.start_time ?? '',
-        endTime: item.end_time ?? '',
+      conflicts: (data.conflicts ?? []).map(mapConflict),
+      conflictsByUser: (data.conflicts_by_user ?? []).map((group) => ({
+        userId: Number(group.user_id ?? 0),
+        userName: group.user_name ?? '',
+        conflicts: (group.conflicts ?? []).map(mapConflict),
       })),
       suggestedSlots: (data.suggested_slots ?? []).map((item): CalendarSuggestedSlot => ({
         startTime: item.start_time ?? '',
         endTime: item.end_time ?? '',
+        score: typeof item.score === 'number' ? item.score : undefined,
+        label: item.label ?? '',
         availableUserIds: Array.isArray(item.available_user_ids)
           ? item.available_user_ids.filter((id): id is number => typeof id === 'number')
+          : [],
+        conflictedUserIds: Array.isArray(item.conflicted_user_ids)
+          ? item.conflicted_user_ids.filter((id): id is number => typeof id === 'number')
           : [],
       })),
     }
@@ -269,7 +312,10 @@ export class HttpCalendarRepository implements CalendarRepository {
     const data = await this.requestJson<Array<{
       start_time?: string
       end_time?: string
+      score?: number
+      label?: string
       available_user_ids?: number[]
+      conflicted_user_ids?: number[]
     }>>(
       ['/api/v1/calendar/events/suggest-times', '/api/calendar/events/suggest-times', '/calendar/events/suggest-times'],
       {
@@ -288,8 +334,13 @@ export class HttpCalendarRepository implements CalendarRepository {
     return (data ?? []).map((item) => ({
       startTime: item.start_time ?? '',
       endTime: item.end_time ?? '',
+      score: typeof item.score === 'number' ? item.score : undefined,
+      label: item.label ?? '',
       availableUserIds: Array.isArray(item.available_user_ids)
         ? item.available_user_ids.filter((id): id is number => typeof id === 'number')
+        : [],
+      conflictedUserIds: Array.isArray(item.conflicted_user_ids)
+        ? item.conflicted_user_ids.filter((id): id is number => typeof id === 'number')
         : [],
     }))
   }
