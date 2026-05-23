@@ -20,6 +20,8 @@ import type {
   OrgKanbanStats,
   UpdateBoardTaskPayload,
   BoardStats,
+  BoardGoal,
+  BoardProject,
 } from '../../domain/entities/board/BoardModels'
 import type { BoardRepository } from '../../domain/repositories/BoardRepository'
 import type { AuthSessionStore } from '../../domain/services/AuthSessionStore'
@@ -56,11 +58,46 @@ interface ColumnDto {
 interface SprintDto {
   id: string
   board_id: string
+  goal_id?: string
+  project_id?: string
   name: string
   status: string
   start_date?: string
   end_date?: string
 }
+
+interface GoalDto {
+  id: string
+  board_id: string
+  name: string
+  description?: string
+  task_count?: number
+  completed_tasks?: number
+  active_tasks?: number
+  overdue_tasks?: number
+  project_count?: number
+  sprint_count?: number
+  completion_percent?: number
+  top_project_name?: string
+  prediction_label?: string
+  next_action_label?: string
+  created_by: number
+  created_at: string
+  updated_at: string
+}
+
+interface ProjectDto {
+  id: string
+  board_id: string
+  goal_id?: string
+  name: string
+  description?: string
+  status: string
+  created_by: number
+  created_at: string
+  updated_at: string
+}
+
 
 interface LabelDto {
   id: string
@@ -98,6 +135,8 @@ interface TaskDto {
   board_id: string
   column_id: string
   sprint_id?: string
+  goal_id?: string
+  project_id?: string
   task_number?: number
   task_key?: string
   link?: string
@@ -171,6 +210,8 @@ interface BoardDetailsDto {
     total_tasks: number
   }>
   sprints?: SprintDto[]
+  goals?: GoalDto[]
+  projects?: ProjectDto[]
   members?: MemberDto[]
 }
 
@@ -340,6 +381,8 @@ const mapTask = (value: TaskDto): BoardTask => ({
   boardId: value.board_id,
   columnId: value.column_id,
   sprintId: value.sprint_id ?? '',
+  goalId: value.goal_id ?? undefined,
+  projectId: value.project_id ?? undefined,
   taskNumber: Number(value.task_number ?? 0),
   taskKey: value.task_key ?? '',
   link: buildTaskLink(value),
@@ -371,10 +414,44 @@ const mapColumn = (value: ColumnDto): BoardColumn => ({
 const mapSprint = (value: SprintDto): BoardSprint => ({
   id: value.id,
   boardId: value.board_id,
+  goalId: value.goal_id ?? undefined,
+  projectId: value.project_id ?? undefined,
   name: value.name,
   status: value.status,
   startDate: value.start_date ?? '',
   endDate: value.end_date ?? '',
+})
+
+const mapGoal = (value: GoalDto): BoardGoal => ({
+  id: value.id,
+  boardId: value.board_id,
+  name: value.name,
+  description: value.description ?? undefined,
+  taskCount: Number(value.task_count ?? 0),
+  completedTasks: Number(value.completed_tasks ?? 0),
+  activeTasks: Number(value.active_tasks ?? 0),
+  overdueTasks: Number(value.overdue_tasks ?? 0),
+  projectCount: Number(value.project_count ?? 0),
+  sprintCount: Number(value.sprint_count ?? 0),
+  completionPercent: Number(value.completion_percent ?? 0),
+  topProjectName: value.top_project_name ?? undefined,
+  predictionLabel: value.prediction_label ?? undefined,
+  nextActionLabel: value.next_action_label ?? undefined,
+  createdBy: Number(value.created_by ?? 0),
+  createdAt: value.created_at ?? '',
+  updatedAt: value.updated_at ?? '',
+})
+
+const mapProject = (value: ProjectDto): BoardProject => ({
+  id: value.id,
+  boardId: value.board_id,
+  goalId: value.goal_id ?? undefined,
+  name: value.name,
+  description: value.description ?? undefined,
+  status: value.status ?? '',
+  createdBy: Number(value.created_by ?? 0),
+  createdAt: value.created_at ?? '',
+  updatedAt: value.updated_at ?? '',
 })
 
 const mapMember = (value: MemberDto): BoardMember => ({
@@ -417,6 +494,8 @@ const mapBoardDetails = (data: BoardDetailsDto): BoardDetails => ({
     }))
     .sort((a, b) => a.column.position - b.column.position),
   sprints: (data.sprints ?? []).map(mapSprint),
+  goals: (data.goals ?? []).map(mapGoal),
+  projects: (data.projects ?? []).map(mapProject),
   members: (data.members ?? []).map(mapMember),
 })
 
@@ -635,6 +714,8 @@ export class HttpBoardRepository implements BoardRepository {
       body: JSON.stringify({
         board_id: payload.boardId,
         sprint_id: payload.sprintId || undefined,
+        goal_id: payload.goalId || undefined,
+        project_id: payload.projectId || undefined,
         title: payload.title,
         description: payload.description || undefined,
         assignee_ids: payload.assigneeIds,
@@ -684,6 +765,7 @@ export class HttpBoardRepository implements BoardRepository {
 
   async updateTask(taskId: string, payload: UpdateBoardTaskPayload): Promise<void> {
     const dueAt = payload.dueAt?.trim()
+    const ZERO_UUID = '00000000-0000-0000-0000-000000000000'
 
     await this.fetchAuthorized(`/api/v1/kanban/tasks/${taskId}`, {
       method: 'PUT',
@@ -692,7 +774,9 @@ export class HttpBoardRepository implements BoardRepository {
         description: payload.description,
         priority: payload.priority,
         due_at: dueAt || undefined,
-        sprint_id: payload.sprintId,
+        sprint_id: payload.sprintId !== undefined ? (payload.sprintId || ZERO_UUID) : undefined,
+        goal_id: payload.goalId !== undefined ? (payload.goalId || ZERO_UUID) : undefined,
+        project_id: payload.projectId !== undefined ? (payload.projectId || ZERO_UUID) : undefined,
         assignee_ids: payload.assigneeIds,
         original_estimate_sec: payload.originalEstimateSec,
         parent_id: payload.parentId ?? undefined,
@@ -748,11 +832,31 @@ export class HttpBoardRepository implements BoardRepository {
     })
   }
 
-  async createSprint(boardId: string, payload: { name: string; startDate?: string; endDate?: string }): Promise<BoardSprint> {
+  async createSprint(boardId: string, payload: { name: string; goalId?: string; projectId?: string; status?: string; startDate?: string; endDate?: string }): Promise<BoardSprint> {
     const response = await this.fetchAuthorized(`/api/v1/kanban/boards/${boardId}/sprints`, {
       method: 'POST',
       body: JSON.stringify({
         name: payload.name,
+        goal_id: payload.goalId || undefined,
+        project_id: payload.projectId || undefined,
+        status: payload.status || undefined,
+        start_date: payload.startDate || undefined,
+        end_date: payload.endDate || undefined,
+      }),
+    })
+
+    const data = (await response.json()) as SprintDto
+    return mapSprint(data)
+  }
+
+  async updateSprint(boardId: string, sprintId: string, payload: { name: string; goalId?: string; projectId?: string; status?: string; startDate?: string; endDate?: string }): Promise<BoardSprint> {
+    const response = await this.fetchAuthorized(`/api/v1/kanban/boards/${boardId}/sprints/${sprintId}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        name: payload.name,
+        goal_id: payload.goalId || undefined,
+        project_id: payload.projectId || undefined,
+        status: payload.status || undefined,
         start_date: payload.startDate || undefined,
         end_date: payload.endDate || undefined,
       }),
@@ -772,6 +876,70 @@ export class HttpBoardRepository implements BoardRepository {
     const response = await this.fetchAuthorized('/api/v1/kanban/sprints')
     const data = (await response.json()) as SprintDto[]
     return (data ?? []).map(mapSprint)
+  }
+
+  async createGoal(boardId: string, payload: { name: string; description?: string }): Promise<BoardGoal> {
+    const response = await this.fetchAuthorized(`/api/v1/kanban/boards/${boardId}/goals`, {
+      method: 'POST',
+      body: JSON.stringify({
+        name: payload.name,
+        description: payload.description || undefined,
+      }),
+    })
+    const data = (await response.json()) as GoalDto
+    return mapGoal(data)
+  }
+
+  async updateGoal(boardId: string, goalId: string, payload: { name: string; description?: string }): Promise<BoardGoal> {
+    const response = await this.fetchAuthorized(`/api/v1/kanban/boards/${boardId}/goals/${goalId}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        name: payload.name,
+        description: payload.description || undefined,
+      }),
+    })
+    const data = (await response.json()) as GoalDto
+    return mapGoal(data)
+  }
+
+  async deleteGoal(boardId: string, goalId: string): Promise<void> {
+    await this.fetchAuthorized(`/api/v1/kanban/boards/${boardId}/goals/${goalId}`, {
+      method: 'DELETE',
+    })
+  }
+
+  async createProject(boardId: string, payload: { name: string; description?: string; goalId?: string; status?: string }): Promise<BoardProject> {
+    const response = await this.fetchAuthorized(`/api/v1/kanban/boards/${boardId}/projects`, {
+      method: 'POST',
+      body: JSON.stringify({
+        name: payload.name,
+        description: payload.description || undefined,
+        goal_id: payload.goalId || undefined,
+        status: payload.status || 'active',
+      }),
+    })
+    const data = (await response.json()) as ProjectDto
+    return mapProject(data)
+  }
+
+  async updateProject(boardId: string, projectId: string, payload: { name: string; description?: string; goalId?: string; status?: string }): Promise<BoardProject> {
+    const response = await this.fetchAuthorized(`/api/v1/kanban/boards/${boardId}/projects/${projectId}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        name: payload.name,
+        description: payload.description || undefined,
+        goal_id: payload.goalId || undefined,
+        status: payload.status || 'active',
+      }),
+    })
+    const data = (await response.json()) as ProjectDto
+    return mapProject(data)
+  }
+
+  async deleteProject(boardId: string, projectId: string): Promise<void> {
+    await this.fetchAuthorized(`/api/v1/kanban/boards/${boardId}/projects/${projectId}`, {
+      method: 'DELETE',
+    })
   }
 
   async listUsers(): Promise<BoardUser[]> {

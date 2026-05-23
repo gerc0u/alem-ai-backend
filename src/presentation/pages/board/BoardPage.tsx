@@ -18,6 +18,8 @@ import BoardSkeleton from '../../components/board/BoardSkeleton'
 import CreateBoardModal from '../../components/board/CreateBoardModal'
 import CreateSprintModal from '../../components/board/CreateSprintModal'
 import CreateTaskModal from '../../components/board/CreateTaskModal'
+import GoalFormModal from '../../components/board/GoalFormModal'
+import ProjectFormModal from '../../components/board/ProjectFormModal'
 import AiTaskAssistModal from '../../components/board/AiTaskAssistModal'
 import TaskDetailModal from '../../components/board/TaskDetailModal'
 import BoardPickerGrid from '../../components/board/BoardPickerGrid'
@@ -46,6 +48,92 @@ import type {
 
 const LAST_BOARD_KEY = 'superapp.last_board_id'
 const BOARD_VISIT_IDS_KEY = 'superapp.board_visit_ids'
+const SPRINT_LINK_OVERRIDES_KEY_PREFIX = 'superapp.board_sprint_links.'
+
+type SprintLinkOverride = {
+  goalId?: string
+  projectId?: string
+}
+
+const getSprintLinkOverridesStorageKey = (boardId: string) => `${SPRINT_LINK_OVERRIDES_KEY_PREFIX}${boardId}`
+
+const readSprintLinkOverrides = (boardId: string): Record<string, SprintLinkOverride> => {
+  try {
+    const raw = window.localStorage.getItem(getSprintLinkOverridesStorageKey(boardId))
+    if (!raw) return {}
+
+    const parsed = JSON.parse(raw) as unknown
+    if (!parsed || typeof parsed !== 'object') return {}
+
+    return Object.fromEntries(
+      Object.entries(parsed).flatMap(([sprintId, value]) => {
+        if (!value || typeof value !== 'object') return []
+
+        const nextValue = value as { goalId?: unknown; projectId?: unknown }
+        const goalId = typeof nextValue.goalId === 'string' ? nextValue.goalId : undefined
+        const projectId = typeof nextValue.projectId === 'string' ? nextValue.projectId : undefined
+
+        if (!goalId && !projectId) return []
+        return [[sprintId, { goalId, projectId }]]
+      }),
+    )
+  } catch {
+    return {}
+  }
+}
+
+const writeSprintLinkOverrides = (boardId: string, overrides: Record<string, SprintLinkOverride>) => {
+  try {
+    if (Object.keys(overrides).length === 0) {
+      window.localStorage.removeItem(getSprintLinkOverridesStorageKey(boardId))
+      return
+    }
+
+    window.localStorage.setItem(getSprintLinkOverridesStorageKey(boardId), JSON.stringify(overrides))
+  } catch {
+    // Ignore storage sync failures.
+  }
+}
+
+const applySprintLinkOverrides = (
+  details: BoardDetailsViewModel,
+  overrides: Record<string, SprintLinkOverride>,
+): BoardDetailsViewModel => {
+  if (Object.keys(overrides).length === 0) return details
+
+  let hasChanges = false
+  const sprints = details.sprints.map((sprint) => {
+    const override = overrides[sprint.id]
+    if (!override) return sprint
+
+    const nextGoalId = sprint.goalId || override.goalId
+    const nextProjectId = sprint.projectId || override.projectId
+    if (nextGoalId === sprint.goalId && nextProjectId === sprint.projectId) {
+      return sprint
+    }
+
+    hasChanges = true
+    return {
+      ...sprint,
+      goalId: nextGoalId,
+      projectId: nextProjectId,
+    }
+  })
+
+  return hasChanges ? { ...details, sprints } : details
+}
+
+const getSprintStatusMeta = (status: string) => {
+  if (status === 'active') {
+    return { label: 'Активен', className: 'bg-green-100 text-green-800' }
+  }
+
+  if (status === 'planned') {
+    return { label: 'Запланирован', className: 'bg-gray-100 text-gray-800' }
+  }
+
+  return { label: 'Завершен', className: 'bg-slate-200 text-slate-700' }
+}
 
 const pushBoardVisitId = (boardId: string) => {
   try {
@@ -65,6 +153,30 @@ const PRESET_HEX_MAP: Record<string, string> = {
   preset_sand: '#FFF3E8',
   preset_sky: '#EAF3FF',
 }
+
+const GOAL_CARD_TONES = [
+  {
+    shell: 'border-[#D9E7FB] bg-[linear-gradient(180deg,#FFFFFF_0%,#F7FBFF_100%)]',
+    badge: 'bg-[#EBF4FE] text-[#1E88E5]',
+    accent: '#1E88E5',
+    accentTrack: 'bg-[#EAF4FF]',
+    status: 'bg-[#E8F7EE] text-[#1F8F5F]',
+  },
+  {
+    shell: 'border-[#D7F0EA] bg-[linear-gradient(180deg,#FFFFFF_0%,#F5FCFA_100%)]',
+    badge: 'bg-[#E0F2F1] text-[#00897B]',
+    accent: '#00A896',
+    accentTrack: 'bg-[#E8FBF7]',
+    status: 'bg-[#E6F7F4] text-[#0C7B70]',
+  },
+  {
+    shell: 'border-[#E7E2FB] bg-[linear-gradient(180deg,#FFFFFF_0%,#FAF8FF_100%)]',
+    badge: 'bg-[#F1ECFE] text-[#6E59CF]',
+    accent: '#7C5CFA',
+    accentTrack: 'bg-[#F3EEFF]',
+    status: 'bg-[#EFEAFE] text-[#6750C9]',
+  },
+] as const
 
 interface BoardRouteState {
   boardId?: string
@@ -93,6 +205,8 @@ const defaultTaskForm = {
   description: '',
   priority: 'medium' as BoardTask['priority'],
   sprintId: '',
+  goalId: '',
+  projectId: '',
   dueAt: '',
   assigneeIds: [] as number[],
   labelIds: [] as string[],
@@ -196,6 +310,7 @@ export default function BoardPage() {
   const [showCreateBoardModal, setShowCreateBoardModal] = useState(false)
   const [showCreateTaskModal, setShowCreateTaskModal] = useState(false)
   const [showCreateSprintModal, setShowCreateSprintModal] = useState(false)
+  const [showCreateGoalModal, setShowCreateGoalModal] = useState(false)
   const [showMembersModal, setShowMembersModal] = useState(false)
   const [showStatsModal, setShowStatsModal] = useState(false)
   const [showMultiStatsModal, setShowMultiStatsModal] = useState(false)
@@ -205,7 +320,7 @@ export default function BoardPage() {
 
   const [createBoardValue, setCreateBoardValue] = useState('')
   const [createTaskValue, setCreateTaskValue] = useState(defaultTaskForm)
-  const [createSprintValue, setCreateSprintValue] = useState({ name: '', startDate: '', endDate: '' })
+  const [createSprintValue, setCreateSprintValue] = useState({ name: '', goalId: '', projectId: '', status: 'planned', startDate: '', endDate: '' })
   const [selectedTaskId, setSelectedTaskId] = useState('')
   const [selectedTaskDetails, setSelectedTaskDetails] = useState<BoardTask | null>(null)
   const [createTaskColumnId, setCreateTaskColumnId] = useState('')
@@ -278,6 +393,61 @@ export default function BoardPage() {
   const [columnPromptKey, setColumnPromptKey] = useState('')
   const [deleteColumnId, setDeleteColumnId] = useState('')
   const [confirmDeleteTaskOpen, setConfirmDeleteTaskOpen] = useState(false)
+
+  const [activePlanTab, setActivePlanTab] = useState<'board' | 'goals' | 'projects' | 'sprints'>('board')
+  const [goalFormName, setGoalFormName] = useState('')
+  const [goalFormDescription, setGoalFormDescription] = useState('')
+  const [projectFormName, setProjectFormName] = useState('')
+  const [projectFormDescription, setProjectFormDescription] = useState('')
+  const [projectFormGoalId, setProjectFormGoalId] = useState('')
+  const [goalEditState, setGoalEditState] = useState<{ open: boolean; goalId: string; name: string; description: string }>({
+    open: false,
+    goalId: '',
+    name: '',
+    description: '',
+  })
+  const [projectEditState, setProjectEditState] = useState<{ open: boolean; projectId: string; name: string; description: string; goalId: string; status: string }>({
+    open: false,
+    projectId: '',
+    name: '',
+    description: '',
+    goalId: '',
+    status: 'active',
+  })
+  const [sprintEditState, setSprintEditState] = useState<{ open: boolean; sprintId: string; name: string; goalId: string; projectId: string; status: string; startDate: string; endDate: string }>({
+    open: false,
+    sprintId: '',
+    name: '',
+    goalId: '',
+    projectId: '',
+    status: 'planned',
+    startDate: '',
+    endDate: '',
+  })
+  const [sprintLinkOverrides, setSprintLinkOverrides] = useState<Record<string, SprintLinkOverride>>({})
+  const persistSprintLinkOverride = useCallback((boardId: string, sprintId: string, value: SprintLinkOverride) => {
+    setSprintLinkOverrides((prev) => {
+      const next = { ...prev }
+
+      if (value.goalId || value.projectId) {
+        next[sprintId] = value
+      } else {
+        delete next[sprintId]
+      }
+
+      writeSprintLinkOverrides(boardId, next)
+      return next
+    })
+  }, [])
+
+  useEffect(() => {
+    if (!selectedBoardId) {
+      setSprintLinkOverrides({})
+      return
+    }
+
+    setSprintLinkOverrides(readSprintLinkOverrides(selectedBoardId))
+  }, [selectedBoardId])
 
   const selectedTask = useMemo(() => {
     if (!boardDetails || !selectedTaskId) return null
@@ -504,13 +674,14 @@ export default function BoardPage() {
 
     try {
       const details = await boardController.loadBoard(boardId, force)
-      setBoardDetails(details)
+      const hydratedDetails = applySprintLinkOverrides(details, readSprintLinkOverrides(boardId))
+      setBoardDetails(hydratedDetails)
       window.localStorage.setItem(LAST_BOARD_KEY, boardId)
 
       // Initialize pagination
       const hasMore: Record<string, boolean> = {}
       const offsets: Record<string, number> = {}
-      details.columns.forEach((col) => {
+      hydratedDetails.columns.forEach((col) => {
         hasMore[col.id] = col.totalTasks > col.tasks.length
         offsets[col.id] = col.tasks.length
       })
@@ -522,6 +693,15 @@ export default function BoardPage() {
       setIsBoardLoading(false)
     }
   }, [boardController, setApiError])
+
+  useEffect(() => {
+    if (!boardDetails) return
+
+    const hydratedDetails = applySprintLinkOverrides(boardDetails, sprintLinkOverrides)
+    if (hydratedDetails !== boardDetails) {
+      setBoardDetails(hydratedDetails)
+    }
+  }, [boardDetails, sprintLinkOverrides])
 
   const lastLoadTimeRef = useRef<Record<string, number>>({})
 
@@ -1370,8 +1550,163 @@ export default function BoardPage() {
     setBoardView('picker')
     setSelectedBoardId('')
     setBoardDetails(null)
+    setActivePlanTab('board')
     syncBoardUrl()
   }, [syncBoardUrl])
+
+  const handleCreateGoalSubmit = async () => {
+    if (!selectedBoardId || !goalFormName.trim()) return
+    setIsMutating(true)
+    try {
+      await boardController.createGoal(selectedBoardId, {
+        name: goalFormName.trim(),
+        description: goalFormDescription.trim() || undefined,
+      })
+      setGoalFormName('')
+      setGoalFormDescription('')
+      setShowCreateGoalModal(false)
+      await loadBoard(selectedBoardId, { force: true, silent: true })
+      setToast('Цель создана')
+    } catch (error) {
+      setApiError(error, 'Не удалось создать цель')
+    } finally {
+      setIsMutating(false)
+    }
+  }
+
+  const handleCreateProjectSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!selectedBoardId || !projectFormName.trim()) return
+    setIsMutating(true)
+    try {
+      await boardController.createProject(selectedBoardId, {
+        name: projectFormName.trim(),
+        description: projectFormDescription.trim() || undefined,
+        goalId: projectFormGoalId || undefined,
+      })
+      setProjectFormName('')
+      setProjectFormDescription('')
+      setProjectFormGoalId('')
+      await loadBoard(selectedBoardId, { force: true, silent: true })
+      setToast('Проект создан')
+    } catch (error) {
+      setApiError(error, 'Не удалось создать проект')
+    } finally {
+      setIsMutating(false)
+    }
+  }
+
+  const handleUpdateGoalSubmit = async () => {
+    if (!selectedBoardId || !goalEditState.goalId || !goalEditState.name.trim()) return
+    setIsMutating(true)
+    try {
+      await boardController.updateGoal(selectedBoardId, goalEditState.goalId, {
+        name: goalEditState.name.trim(),
+        description: goalEditState.description.trim() || undefined,
+      })
+      setGoalEditState({ open: false, goalId: '', name: '', description: '' })
+      await loadBoard(selectedBoardId, { force: true, silent: true })
+      setToast('Цель обновлена')
+    } catch (error) {
+      setApiError(error, 'Не удалось обновить цель')
+    } finally {
+      setIsMutating(false)
+    }
+  }
+
+  const handleDeleteGoalById = async (goalId: string) => {
+    if (!selectedBoardId || !goalId) return
+    if (!window.confirm('Удалить эту цель? Привязки задач, проектов и спринтов к ней будут очищены.')) return
+    setIsMutating(true)
+    try {
+      await boardController.deleteGoal(selectedBoardId, goalId)
+      await loadBoard(selectedBoardId, { force: true, silent: true })
+      setToast('Цель удалена')
+    } catch (error) {
+      setApiError(error, 'Не удалось удалить цель')
+    } finally {
+      setIsMutating(false)
+    }
+  }
+
+  const handleUpdateProjectSubmit = async () => {
+    if (!selectedBoardId || !projectEditState.projectId || !projectEditState.name.trim()) return
+    setIsMutating(true)
+    try {
+      await boardController.updateProject(selectedBoardId, projectEditState.projectId, {
+        name: projectEditState.name.trim(),
+        description: projectEditState.description.trim() || undefined,
+        goalId: projectEditState.goalId || undefined,
+        status: projectEditState.status,
+      })
+      setProjectEditState({ open: false, projectId: '', name: '', description: '', goalId: '', status: 'active' })
+      await loadBoard(selectedBoardId, { force: true, silent: true })
+      setToast('Проект обновлен')
+    } catch (error) {
+      setApiError(error, 'Не удалось обновить проект')
+    } finally {
+      setIsMutating(false)
+    }
+  }
+
+  const handleDeleteProjectById = async (projectId: string) => {
+    if (!selectedBoardId || !projectId) return
+    if (!window.confirm('Удалить этот проект? Привязки задач и спринтов к нему будут очищены.')) return
+    setIsMutating(true)
+    try {
+      await boardController.deleteProject(selectedBoardId, projectId)
+      await loadBoard(selectedBoardId, { force: true, silent: true })
+      setToast('Проект удален')
+    } catch (error) {
+      setApiError(error, 'Не удалось удалить проект')
+    } finally {
+      setIsMutating(false)
+    }
+  }
+
+  const handleUpdateSprintById = async () => {
+    if (!selectedBoardId || !sprintEditState.sprintId || !sprintEditState.name.trim()) return
+    setIsMutating(true)
+    try {
+      const updatedSprint = await boardController.updateSprint(selectedBoardId, sprintEditState.sprintId, {
+        name: sprintEditState.name.trim(),
+        goalId: sprintEditState.goalId || undefined,
+        projectId: sprintEditState.projectId || undefined,
+        status: sprintEditState.status,
+        startDate: sprintEditState.startDate ? new Date(sprintEditState.startDate).toISOString() : undefined,
+        endDate: sprintEditState.endDate ? new Date(sprintEditState.endDate).toISOString() : undefined,
+      })
+      persistSprintLinkOverride(selectedBoardId, updatedSprint.id, {
+        goalId: updatedSprint.goalId || sprintEditState.goalId || undefined,
+        projectId: updatedSprint.projectId || sprintEditState.projectId || undefined,
+      })
+      setSprintEditState({ open: false, sprintId: '', name: '', goalId: '', projectId: '', status: 'planned', startDate: '', endDate: '' })
+      await loadBoard(selectedBoardId, { force: true, silent: true })
+      setToast('Спринт обновлен')
+    } catch (error) {
+      setApiError(error, 'Не удалось обновить спринт')
+    } finally {
+      setIsMutating(false)
+    }
+  }
+
+  const handleDeleteSprintById = async (sprintId: string) => {
+    if (!selectedBoardId || !sprintId) return
+    if (!window.confirm('Вы уверены, что хотите удалить этот спринт?')) return
+    setIsMutating(true)
+    try {
+      await boardController.deleteSprint(selectedBoardId, sprintId)
+      if (selectedSprintId === sprintId) {
+        setSelectedSprintId('')
+      }
+      await loadBoard(selectedBoardId, { force: true, silent: true })
+      setToast('Спринт удален')
+    } catch (error) {
+      setApiError(error, 'Не удалось удалить спринт')
+    } finally {
+      setIsMutating(false)
+    }
+  }
 
   const handleDeleteBoard = async () => {
     if (!selectedBoardId) return
@@ -1673,7 +2008,61 @@ export default function BoardPage() {
         </div>
       )}
 
-
+      {/* Segmented Planning Tabs */}
+      {boardView === 'kanban' && boardDetails && (
+        <div className="mt-3 mb-1 flex shrink-0 justify-start">
+          <div className="relative inline-flex items-center gap-1 rounded-xl bg-[#0F172A]/[0.03] p-1 border border-[#0F172A]/[0.06] backdrop-blur-md">
+            <button
+              type="button"
+              onClick={() => setActivePlanTab('board')}
+              className={`flex items-center gap-2 rounded-lg px-4.5 py-1.5 text-[13px] font-semibold transition-all duration-200 ${
+                activePlanTab === 'board'
+                  ? 'bg-white text-[#0F172A] shadow-[0_1px_3px_rgba(0,0,0,0.1),0_1px_2px_rgba(0,0,0,0.06)]'
+                  : 'text-[#475569] hover:text-[#0F172A]'
+              }`}
+            >
+              <MaterialSymbol name="view_kanban" size={16} color="currentColor" />
+              <span>Доска</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActivePlanTab('goals')}
+              className={`flex items-center gap-2 rounded-lg px-4.5 py-1.5 text-[13px] font-semibold transition-all duration-200 ${
+                activePlanTab === 'goals'
+                  ? 'bg-white text-[#0F172A] shadow-[0_1px_3px_rgba(0,0,0,0.1),0_1px_2px_rgba(0,0,0,0.06)]'
+                  : 'text-[#475569] hover:text-[#0F172A]'
+              }`}
+            >
+              <MaterialSymbol name="track_changes" size={16} color="currentColor" />
+              <span>Цели</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActivePlanTab('projects')}
+              className={`flex items-center gap-2 rounded-lg px-4.5 py-1.5 text-[13px] font-semibold transition-all duration-200 ${
+                activePlanTab === 'projects'
+                  ? 'bg-white text-[#0F172A] shadow-[0_1px_3px_rgba(0,0,0,0.1),0_1px_2px_rgba(0,0,0,0.06)]'
+                  : 'text-[#475569] hover:text-[#0F172A]'
+              }`}
+            >
+              <MaterialSymbol name="account_tree" size={16} color="currentColor" />
+              <span>Проекты</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActivePlanTab('sprints')}
+              className={`flex items-center gap-2 rounded-lg px-4.5 py-1.5 text-[13px] font-semibold transition-all duration-200 ${
+                activePlanTab === 'sprints'
+                  ? 'bg-white text-[#0F172A] shadow-[0_1px_3px_rgba(0,0,0,0.1),0_1px_2px_rgba(0,0,0,0.06)]'
+                  : 'text-[#475569] hover:text-[#0F172A]'
+              }`}
+            >
+              <MaterialSymbol name="directions_run" size={16} color="currentColor" />
+              <span>Спринты</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* в”Ђв”Ђ Board area в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ */}
       <div className="relative mt-4 flex min-h-0 flex-1 flex-col">
@@ -1786,7 +2175,7 @@ export default function BoardPage() {
         ) : null}
 
         {/* Kanban columns */}
-        {!contentIsLoading && boardView === 'kanban' && boardDetails && filteredColumns.length > 0 ? (
+        {!contentIsLoading && boardView === 'kanban' && activePlanTab === 'board' && boardDetails && filteredColumns.length > 0 ? (
           <section 
             ref={columnsScrollRef}
             className="flex min-h-0 flex-1 flex-col gap-4 overflow-x-auto pb-2 [scrollbar-color:rgba(0,0,0,0.12)_transparent] [scrollbar-width:thin] md:flex-row md:items-stretch md:gap-5 md:pb-4 md:snap-x md:snap-mandatory"
@@ -1891,7 +2280,7 @@ export default function BoardPage() {
         ) : null}
 
         {/* Empty state */}
-        {!contentIsLoading && boardView === 'kanban' && boardDetails && filteredColumns.length === 0 ? (
+        {!contentIsLoading && boardView === 'kanban' && activePlanTab === 'board' && boardDetails && filteredColumns.length === 0 ? (
           <div className="flex flex-1 items-center justify-center p-8">
             <div className="w-full max-w-sm rounded-2xl border border-dashed border-[#DDE3EE] bg-white px-8 py-12 text-center shadow-sm">
               <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EBF4FE]">
@@ -1914,6 +2303,396 @@ export default function BoardPage() {
             </div>
           </div>
         ) : null}
+
+        {/* Planning Views */}
+        {!contentIsLoading && boardView === 'kanban' && activePlanTab !== 'board' && boardDetails && (
+          <div className="flex-1 overflow-y-auto min-h-0 w-full rounded-2xl border border-[#0F172A]/[0.05] bg-white/70 p-6 shadow-sm backdrop-blur-md">
+            {activePlanTab === 'goals' && (
+              <div className="flex flex-col gap-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h2 className="text-xl font-bold text-[#0A1628]">Цели доски</h2>
+                    <p className="mt-0.5 text-sm text-[#5A6F8E]">Крупные ориентиры и вехи для вашей команды</p>
+                  </div>
+                  {currentUserRole !== 'member' ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowCreateGoalModal(true)}
+                      disabled={isMutating}
+                      className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[#1E88E5] px-4 text-xs font-semibold text-white transition hover:bg-[#1878CA] disabled:opacity-50"
+                    >
+                      <MaterialSymbol name="add" size={16} />
+                      Создать цель
+                    </button>
+                  ) : null}
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 md:justify-items-start">
+                    {boardDetails.goals && boardDetails.goals.length > 0 ? (
+                      boardDetails.goals.map((goal, index) => {
+                        const tone = GOAL_CARD_TONES[index % GOAL_CARD_TONES.length]
+                        const totalTasks = goal.taskCount
+                        const completedTasks = goal.completedTasks
+                        const activeTasks = goal.activeTasks
+                        const overdueTasks = goal.overdueTasks
+                        const projectCount = goal.projectCount
+                        const sprintCount = goal.sprintCount
+                        const completionPercent = goal.completionPercent
+                        const topProjectName = goal.topProjectName ?? ''
+                        const predictionLabel = goal.predictionLabel ?? 'Нужна структура'
+                        const nextActionLabel = goal.nextActionLabel ?? 'Добавьте первую задачу'
+
+                        return (
+                          <article
+                            key={goal.id}
+                            className={`relative w-full overflow-hidden rounded-[26px] border p-5 shadow-[0_20px_50px_rgba(15,23,42,0.08)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_24px_60px_rgba(15,23,42,0.12)] md:max-w-[360px] ${tone.shell}`}
+                          >
+                            <div className="absolute inset-x-0 top-0 h-1" style={{ backgroundColor: tone.accent }} />
+
+                            <div className="relative flex h-full flex-col gap-5">
+                              <div className="flex items-start justify-between gap-3">
+                                <div className="space-y-3">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] ${tone.badge}`}>
+                                      <MaterialSymbol name="track_changes" size={12} />
+                                      Цель
+                                    </span>
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-white/80 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-[#5A6F8E]">
+                                      {projectCount} проектов
+                                    </span>
+                                  </div>
+
+                                  <div>
+                                    <h3 className="max-w-[18rem] text-[18px] font-extrabold leading-tight text-[#0A1628]">
+                                      {goal.name}
+                                    </h3>
+                                    <p className="mt-2 line-clamp-3 min-h-[54px] text-[12px] leading-5 text-[#5A6F8E]">
+                                      {goal.description?.trim() || 'Цель пока без описания. Добавьте контекст, чтобы команде было проще двигаться к результату.'}
+                                    </p>
+                                  </div>
+                                </div>
+
+                                {currentUserRole !== 'member' ? (
+                                  <div className="flex shrink-0 items-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => setGoalEditState({
+                                        open: true,
+                                        goalId: goal.id,
+                                        name: goal.name,
+                                        description: goal.description ?? '',
+                                      })}
+                                      className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/70 bg-white/80 text-[#5A6F8E] transition hover:text-[#0A1628]"
+                                      title="Редактировать цель"
+                                    >
+                                      <MaterialSymbol name="edit" size={16} />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleDeleteGoalById(goal.id)}
+                                      className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-red-100 bg-white/80 text-[#C53030] transition hover:bg-red-50"
+                                      title="Удалить цель"
+                                    >
+                                      <MaterialSymbol name="delete" size={16} />
+                                    </button>
+                                  </div>
+                                ) : null}
+                              </div>
+
+                              <div className="grid grid-cols-2 gap-3">
+                                <div className="rounded-2xl border border-white/70 bg-white/75 p-3">
+                                  <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8497B4]">Задачи выполнено</p>
+                                  <div className="mt-2 flex items-end justify-between gap-3">
+                                    <span className="text-sm font-semibold text-[#0A1628]">
+                                      {completedTasks} из {totalTasks}
+                                    </span>
+                                    <span className="text-lg font-extrabold text-[#0A1628]">{completionPercent}%</span>
+                                  </div>
+                                </div>
+                                <div className="rounded-2xl border border-white/70 bg-white/75 p-3">
+                                  <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8497B4]">Охват</p>
+                                  <div className="mt-2 flex items-end justify-between gap-3">
+                                    <span className="text-sm font-semibold text-[#0A1628]">{projectCount} проектов</span>
+                                    <span className="text-sm font-bold text-[#5A6F8E]">{sprintCount} спринтов</span>
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="space-y-2.5">
+                                <div className="flex items-center justify-between gap-3 text-[11px] font-semibold">
+                                  <span className="text-[#8497B4]">Текущий фокус</span>
+                                  <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-bold ${tone.status}`}>
+                                    {predictionLabel}
+                                  </span>
+                                </div>
+                                <p className="text-[13px] font-semibold text-[#0A1628]">{nextActionLabel}</p>
+                                <div className="flex items-center gap-2 text-[11px] text-[#6B7A90]">
+                                  <span className="inline-flex items-center gap-1">
+                                    <MaterialSymbol name="pending_actions" size={14} />
+                                    В работе: {activeTasks}
+                                  </span>
+                                  <span className="inline-flex items-center gap-1">
+                                    <MaterialSymbol name="warning" size={14} />
+                                    Просрочено: {overdueTasks}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <div className="mt-auto space-y-2">
+                                <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.12em] text-[#8497B4]">
+                                  <span>Общий прогресс</span>
+                                  <span>{totalTasks} задач</span>
+                                </div>
+                                <div className={`h-2.5 overflow-hidden rounded-full ${tone.accentTrack}`}>
+                                  <div
+                                    className="h-full rounded-full transition-all duration-500"
+                                    style={{
+                                      width: `${totalTasks > 0 ? Math.min(100, Math.max(6, completionPercent)) : 0}%`,
+                                      background: `linear-gradient(90deg, ${tone.accent} 0%, ${tone.accent} 60%, rgba(255,255,255,0.9) 100%)`,
+                                    }}
+                                  />
+                                </div>
+                                <div className="flex items-center justify-between text-[11px] text-[#6B7A90]">
+                                  <span>{topProjectName || 'Без ведущего проекта'}</span>
+                                  <span className="font-bold text-[#0A1628]">{completionPercent}%</span>
+                                </div>
+                              </div>
+                            </div>
+                          </article>
+                        )
+                      })
+                    ) : (
+                      <div className="rounded-xl border border-dashed border-[#DDE3EE] bg-gray-50/50 p-8 text-center">
+                        <MaterialSymbol name="track_changes" size={32} className="text-[#8497B4] mx-auto mb-2" />
+                        <p className="text-sm font-bold text-[#0A1628]">Нет созданных целей</p>
+                        <p className="text-xs text-[#8497B4] mt-1">Добавьте цель через кнопку сверху, чтобы начать планирование</p>
+                      </div>
+                    )}
+                </div>
+              </div>
+            )}
+
+            {activePlanTab === 'projects' && (
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div className="lg:col-span-2 flex flex-col gap-4">
+                  <div>
+                    <h2 className="text-xl font-bold text-[#0A1628]">Проекты доски</h2>
+                    <p className="text-sm text-[#5A6F8E] mt-0.5">Направления работы и инициативы, связывающие задачи</p>
+                  </div>
+
+                  <div className="flex flex-col gap-3">
+                    {boardDetails.projects && boardDetails.projects.length > 0 ? (
+                      boardDetails.projects.map((project) => {
+                        const relatedGoal = boardDetails.goals?.find((g) => g.id === project.goalId)
+                        return (
+                          <div key={project.id} className="rounded-xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition hover:shadow-md">
+                            <div className="flex items-start justify-between gap-4">
+                              <div className="flex-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <h3 className="font-bold text-[#0A1628]">{project.name}</h3>
+                                  {relatedGoal && (
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5E9] px-2 py-0.5 text-[10px] font-bold text-[#2E7D32]">
+                                      <MaterialSymbol name="track_changes" size={12} />
+                                      {relatedGoal.name}
+                                    </span>
+                                  )}
+                                </div>
+                                {project.description && (
+                                  <p className="text-xs text-[#5A6F8E] mt-1 whitespace-pre-wrap">{project.description}</p>
+                                )}
+                              </div>
+                              <div className="flex shrink-0 items-start gap-2">
+                                <span className="inline-flex items-center gap-1 rounded-full bg-[#E0F2F1] px-2.5 py-1 text-xs font-semibold text-[#00897B]">
+                                  <MaterialSymbol name="task_alt" size={14} />
+                                  Задач: {project.taskCount}
+                                </span>
+                                {currentUserRole !== 'member' ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => setProjectEditState({
+                                        open: true,
+                                        projectId: project.id,
+                                        name: project.name,
+                                        description: project.description ?? '',
+                                        goalId: project.goalId ?? '',
+                                        status: project.status || 'active',
+                                      })}
+                                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#DDE3EE] text-[#5A6F8E] transition hover:bg-[#F8FAFC] hover:text-[#0A1628]"
+                                      title="Редактировать проект"
+                                    >
+                                      <MaterialSymbol name="edit" size={16} />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleDeleteProjectById(project.id)}
+                                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-red-100 text-[#C53030] transition hover:bg-red-50"
+                                      title="Удалить проект"
+                                    >
+                                      <MaterialSymbol name="delete" size={16} />
+                                    </button>
+                                  </>
+                                ) : null}
+                              </div>
+                            </div>
+                          </div>
+                        )
+                      })
+                    ) : (
+                      <div className="rounded-xl border border-dashed border-[#DDE3EE] p-8 text-center bg-gray-50/50">
+                        <MaterialSymbol name="account_tree" size={32} className="text-[#8497B4] mx-auto mb-2" />
+                        <p className="text-sm font-bold text-[#0A1628]">Нет созданных проектов</p>
+                        <p className="text-xs text-[#8497B4] mt-1">Добавьте проект в форме справа, чтобы структурировать задачи</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-[#E5E7EB] bg-[#FAFBFC] p-5">
+                  <h3 className="font-bold text-[#0A1628] mb-4">Создать новый проект</h3>
+                  <form onSubmit={handleCreateProjectSubmit} className="flex flex-col gap-4">
+                    <div>
+                      <label className="block text-xs font-bold text-[#5A6F8E] uppercase tracking-wider mb-1">Название проекта</label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="Например: Интеграция API"
+                        value={projectFormName}
+                        onChange={(e) => setProjectFormName(e.target.value)}
+                        className="w-full h-10 rounded-lg border border-[#E0E0E0] bg-white px-3 text-sm text-[#263238] outline-none transition placeholder:text-[#B0BEC5] focus:border-[#9CA3AF] focus:ring-2 focus:ring-[#9CA3AF]/20"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-[#5A6F8E] uppercase tracking-wider mb-1">Описание (необязательно)</label>
+                      <textarea
+                        rows={3}
+                        placeholder="Опишите рамки или детали проекта..."
+                        value={projectFormDescription}
+                        onChange={(e) => setProjectFormDescription(e.target.value)}
+                        className="w-full rounded-lg border border-[#E0E0E0] bg-white p-3 text-sm text-[#263238] outline-none transition placeholder:text-[#B0BEC5] focus:border-[#9CA3AF] focus:ring-2 focus:ring-[#9CA3AF]/20 resize-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-[#5A6F8E] uppercase tracking-wider mb-1">Привязать к цели (необязательно)</label>
+                      <select
+                        value={projectFormGoalId}
+                        onChange={(e) => setProjectFormGoalId(e.target.value)}
+                        className="w-full h-10 rounded-lg border border-[#E0E0E0] bg-white px-2.5 text-sm text-[#263238] outline-none transition focus:border-[#9CA3AF] focus:ring-2 focus:ring-[#9CA3AF]/20"
+                      >
+                        <option value="">Без цели</option>
+                        {boardDetails.goals?.map((g) => (
+                          <option key={g.id} value={g.id}>{g.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={isMutating}
+                      className="w-full h-10 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#1E88E5] px-4 text-sm font-medium text-white transition hover:bg-[#1878CA] disabled:opacity-50"
+                    >
+                      <MaterialSymbol name="add" size={16} />
+                      Создать проект
+                    </button>
+                  </form>
+                </div>
+              </div>
+            )}
+
+            {activePlanTab === 'sprints' && (
+              <div className="flex flex-col gap-4">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <h2 className="text-xl font-bold text-[#0A1628]">Спринты доски</h2>
+                    <p className="text-sm text-[#5A6F8E] mt-0.5">Временные итерации для циклической работы вашей команды</p>
+                  </div>
+                  {currentUserRole !== 'member' && (
+                    <button
+                      type="button"
+                      onClick={() => setShowCreateSprintModal(true)}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1E88E5] px-4 text-xs font-semibold text-white transition hover:bg-[#1878CA]"
+                    >
+                      <MaterialSymbol name="add" size={16} />
+                      Создать спринт
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {boardDetails.sprints && boardDetails.sprints.length > 0 ? (
+                    boardDetails.sprints.map((sprint) => {
+                      const relatedGoal = boardDetails.goals?.find((goal) => goal.id === sprint.goalId)
+                      const relatedProject = boardDetails.projects?.find((project) => project.id === sprint.projectId)
+
+                      return (
+                      <div key={sprint.id} className="rounded-xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition hover:shadow-md flex flex-col justify-between">
+                        <div>
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex-1">
+                              <h3 className="font-bold text-[#0A1628]">{sprint.name}</h3>
+                              <div className="mt-2 flex flex-wrap gap-2">
+                                {relatedGoal ? (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-[#EBF4FE] px-2 py-0.5 text-[10px] font-bold text-[#1E88E5]">
+                                    <MaterialSymbol name="track_changes" size={12} />
+                                    {relatedGoal.name}
+                                  </span>
+                                ) : null}
+                                {relatedProject ? (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-[#E0F2F1] px-2 py-0.5 text-[10px] font-bold text-[#00897B]">
+                                    <MaterialSymbol name="account_tree" size={12} />
+                                    {relatedProject.name}
+                                  </span>
+                                ) : null}
+                              </div>
+                            </div>
+                            <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ${getSprintStatusMeta(sprint.status).className}`}>
+                              {getSprintStatusMeta(sprint.status).label}
+                            </span>
+                          </div>
+                        </div>
+
+                        {currentUserRole !== 'member' && (
+                          <div className="mt-4 flex items-center justify-end gap-2 border-t border-gray-100 pt-3">
+                            <button
+                              type="button"
+                              onClick={() => setSprintEditState({
+                                open: true,
+                                sprintId: sprint.id,
+                                name: sprint.name,
+                                goalId: sprint.goalId ?? '',
+                                projectId: sprint.projectId ?? '',
+                                status: sprint.status || 'planned',
+                                startDate: sprint.startDate ? sprint.startDate.slice(0, 10) : '',
+                                endDate: sprint.endDate ? sprint.endDate.slice(0, 10) : '',
+                              })}
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#DDE3EE] text-[#5A6F8E] transition hover:bg-[#F8FAFC] hover:text-[#0A1628]"
+                              title="Редактировать спринт"
+                            >
+                              <MaterialSymbol name="edit" size={16} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteSprintById(sprint.id)}
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-red-200 text-red-600 transition hover:bg-red-50 hover:text-red-700"
+                              title="Удалить спринт"
+                            >
+                              <MaterialSymbol name="delete" size={16} />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )})
+                    ) : (
+                    <div className="md:col-span-2 lg:col-span-3 rounded-xl border border-dashed border-[#DDE3EE] p-8 text-center bg-gray-50/50">
+                      <MaterialSymbol name="directions_run" size={32} className="text-[#8497B4] mx-auto mb-2" />
+                      <p className="text-sm font-bold text-[#0A1628]">Нет созданных спринтов</p>
+                      <p className="text-xs text-[#8497B4] mt-1">Добавьте спринт с помощью кнопки вверху</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* No board state */}
         {!contentIsLoading && boardView === 'kanban' && !boardDetails && !isBootstrapLoading && boards.length === 0 ? (
@@ -2112,6 +2891,8 @@ export default function BoardPage() {
         open={showCreateTaskModal}
         users={boardMembersAsUsers}
         sprints={boardDetails?.sprints ?? []}
+        goals={boardDetails?.goals ?? []}
+        projects={boardDetails?.projects ?? []}
         allLabels={labels}
         availableParentTasks={allBoardTasks}
         isSubmitting={isMutating}
@@ -2157,6 +2938,8 @@ export default function BoardPage() {
                 description: createTaskValue.description,
                 priority: createTaskValue.priority,
                 sprintId: createTaskValue.sprintId || undefined,
+                goalId: createTaskValue.goalId || undefined,
+                projectId: createTaskValue.projectId || undefined,
                 assigneeIds: createTaskValue.assigneeIds.length > 0 ? createTaskValue.assigneeIds : undefined,
                 dueAt: createTaskValue.dueAt ? `${createTaskValue.dueAt}T00:00:00Z` : undefined,
                 parentId: createTaskValue.parentId || undefined,
@@ -2229,6 +3012,8 @@ export default function BoardPage() {
       <CreateSprintModal
         open={showCreateSprintModal}
         value={createSprintValue}
+        goals={boardDetails?.goals ?? []}
+        projects={boardDetails?.projects ?? []}
         isSubmitting={isMutating}
         onClose={() => setShowCreateSprintModal(false)}
         onChange={setCreateSprintValue}
@@ -2237,13 +3022,20 @@ export default function BoardPage() {
           void (async () => {
             setIsMutating(true)
             try {
-              await boardController.createSprint(selectedBoardId, {
+              const createdSprint = await boardController.createSprint(selectedBoardId, {
                 name: createSprintValue.name.trim(),
+                goalId: createSprintValue.goalId || undefined,
+                projectId: createSprintValue.projectId || undefined,
+                status: createSprintValue.status,
                 startDate: createSprintValue.startDate ? new Date(createSprintValue.startDate).toISOString() : undefined,
                 endDate: createSprintValue.endDate ? new Date(createSprintValue.endDate).toISOString() : undefined,
               })
+              persistSprintLinkOverride(selectedBoardId, createdSprint.id, {
+                goalId: createdSprint.goalId || createSprintValue.goalId || undefined,
+                projectId: createdSprint.projectId || createSprintValue.projectId || undefined,
+              })
               await loadBoard(selectedBoardId, { force: true, silent: true })
-              setCreateSprintValue({ name: '', startDate: '', endDate: '' })
+              setCreateSprintValue({ name: '', goalId: '', projectId: '', status: 'planned', startDate: '', endDate: '' })
               setShowCreateSprintModal(false)
               setToast('Спринт создан')
             } catch (error) {
@@ -2252,6 +3044,90 @@ export default function BoardPage() {
               setIsMutating(false)
             }
           })()
+        }}
+      />
+
+      <GoalFormModal
+        open={showCreateGoalModal}
+        title="Создать цель"
+        confirmText="Создать"
+        value={{ name: goalFormName, description: goalFormDescription }}
+        isSubmitting={isMutating}
+        onChange={(next) => {
+          setGoalFormName(next.name)
+          setGoalFormDescription(next.description)
+        }}
+        onClose={() => {
+          setShowCreateGoalModal(false)
+          setGoalFormName('')
+          setGoalFormDescription('')
+        }}
+        onSubmit={() => {
+          if (isMutating) return
+          void handleCreateGoalSubmit()
+        }}
+      />
+
+      <GoalFormModal
+        open={goalEditState.open}
+        title="Редактировать цель"
+        confirmText="Сохранить"
+        value={{ name: goalEditState.name, description: goalEditState.description }}
+        isSubmitting={isMutating}
+        onChange={(next) => setGoalEditState((prev) => ({ ...prev, name: next.name, description: next.description }))}
+        onClose={() => setGoalEditState({ open: false, goalId: '', name: '', description: '' })}
+        onSubmit={() => {
+          if (isMutating) return
+          void handleUpdateGoalSubmit()
+        }}
+      />
+
+      <ProjectFormModal
+        open={projectEditState.open}
+        title="Редактировать проект"
+        confirmText="Сохранить"
+        value={{
+          name: projectEditState.name,
+          description: projectEditState.description,
+          goalId: projectEditState.goalId,
+          status: projectEditState.status,
+        }}
+        goals={boardDetails?.goals ?? []}
+        isSubmitting={isMutating}
+        onChange={(next) => setProjectEditState((prev) => ({
+          ...prev,
+          name: next.name,
+          description: next.description,
+          goalId: next.goalId,
+          status: next.status,
+        }))}
+        onClose={() => setProjectEditState({ open: false, projectId: '', name: '', description: '', goalId: '', status: 'active' })}
+        onSubmit={() => {
+          if (isMutating) return
+          void handleUpdateProjectSubmit()
+        }}
+      />
+
+      <CreateSprintModal
+        open={sprintEditState.open}
+        title="Редактировать спринт"
+        confirmText="Сохранить"
+        value={{
+          name: sprintEditState.name,
+          goalId: sprintEditState.goalId,
+          projectId: sprintEditState.projectId,
+          status: sprintEditState.status,
+          startDate: sprintEditState.startDate,
+          endDate: sprintEditState.endDate,
+        }}
+        goals={boardDetails?.goals ?? []}
+        projects={boardDetails?.projects ?? []}
+        isSubmitting={isMutating}
+        onClose={() => setSprintEditState({ open: false, sprintId: '', name: '', goalId: '', projectId: '', status: 'planned', startDate: '', endDate: '' })}
+        onChange={(next) => setSprintEditState((prev) => ({ ...prev, ...next }))}
+        onSubmit={() => {
+          if (isMutating) return
+          void handleUpdateSprintById()
         }}
       />
 
@@ -2348,6 +3224,9 @@ export default function BoardPage() {
         open={showTaskDetailModal}
         task={selectedTaskEntity}
         users={modalUsers}
+        sprints={boardDetails?.sprints ?? []}
+        goals={boardDetails?.goals ?? []}
+        projects={boardDetails?.projects ?? []}
         activity={activity}
         activityLoading={activityLoading}
         labels={labels}

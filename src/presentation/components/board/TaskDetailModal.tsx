@@ -6,6 +6,9 @@ import type {
   BoardLabelViewModel,
   BoardTaskViewModel,
   BoardUserViewModel,
+  BoardGoalViewModel,
+  BoardProjectViewModel,
+  BoardSprintViewModel,
 } from '../../view-models/BoardViewModel'
 import AppConfirmDialog from '../../../shared/ui/AppConfirmDialog'
 import AppSelect from '../../../shared/ui/AppSelect'
@@ -19,7 +22,7 @@ type AttachmentPreviewKind = 'image' | 'video' | 'audio' | 'pdf' | 'text' | 'uns
 
 interface AttachmentPreviewState {
   attachmentId?: string
-  sourceUrl?: string
+  sourceUrl: string
   fileName: string
   mimeType: string
   objectUrl: string
@@ -27,51 +30,39 @@ interface AttachmentPreviewState {
   textContent?: string
 }
 
-const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.svg'])
-const VIDEO_EXTENSIONS = new Set(['.mp4', '.webm', '.mov', '.m4v', '.avi', '.mkv'])
-const AUDIO_EXTENSIONS = new Set(['.mp3', '.wav', '.ogg', '.m4a', '.aac'])
-const TEXT_EXTENSIONS = new Set(['.txt', '.md', '.json', '.log', '.csv', '.xml', '.yaml', '.yml'])
+const IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.svg'])
+const VIDEO_EXTENSIONS = new Set(['.mp4', '.webm', '.ogg', '.mov', '.avi', '.mkv'])
+const AUDIO_EXTENSIONS = new Set(['.mp3', '.wav', '.ogg', '.aac', '.m4a', '.flac'])
+const TEXT_EXTENSIONS = new Set(['.txt', '.log', '.json', '.js', '.ts', '.css', '.html', '.md'])
 
 /** Jira-like tall description panel with internal scroll */
 const DESCRIPTION_PANEL_SCROLL =
   'min-h-[max(320px,min(56vh,560px))] max-h-[max(480px,min(72vh,720px))] overflow-y-auto overscroll-contain [scrollbar-color:#C8D5E8_transparent] [scrollbar-width:thin]'
 
-const getFileExtension = (fileName: string): string => {
-  const normalized = fileName.trim().toLowerCase()
-  const index = normalized.lastIndexOf('.')
-  return index >= 0 ? normalized.slice(index) : ''
-}
+
 
 const getFileNameFromUrl = (url: string): string => {
   try {
-    const parsed = new URL(url)
-    const fromPath = parsed.pathname.split('/').pop()?.trim()
-    return fromPath || 'Вложение'
+    const parsed = new URL(url, window.location.origin)
+    const pathname = parsed.pathname
+    return pathname.slice(pathname.lastIndexOf('/') + 1) || 'file'
   } catch {
-    const fallback = url.split('/').pop()?.split('?')[0]?.trim()
-    return fallback || 'Вложение'
+    return 'file'
   }
 }
 
-const arrayBufferToHex = (buffer: ArrayBuffer): string =>
-  Array.from(new Uint8Array(buffer))
-    .map((value) => value.toString(16).padStart(2, '0'))
-    .join('')
+
 
 const createBlobFingerprint = async (blob: Blob): Promise<string> => {
-  const buffer = await blob.arrayBuffer()
-
-  if (!('subtle' in crypto)) {
-    return `${blob.size}:${blob.type}:${buffer.byteLength}`
-  }
-
-  const digest = await crypto.subtle.digest('SHA-256', buffer)
-  return `${blob.size}:${blob.type}:${arrayBufferToHex(digest)}`
+  const hashBuffer = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())
+  const hashArray = Array.from(new Uint8Array(hashBuffer))
+  return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
 const resolveAttachmentPreviewKind = (mimeType: string, fileName: string): AttachmentPreviewKind => {
-  const normalizedMime = mimeType.toLowerCase()
-  const extension = getFileExtension(fileName)
+  const normalizedMime = mimeType?.trim().toLowerCase() ?? ''
+  const dotIndex = fileName.lastIndexOf('.')
+  const extension = dotIndex !== -1 ? fileName.slice(dotIndex).toLowerCase() : ''
 
   if (normalizedMime.startsWith('image/') || IMAGE_EXTENSIONS.has(extension)) return 'image'
   if (normalizedMime.startsWith('video/') || VIDEO_EXTENSIONS.has(extension)) return 'video'
@@ -85,6 +76,9 @@ interface TaskDetailModalProps {
   open: boolean
   task: BoardTask | null
   users: BoardUserViewModel[]
+  sprints: BoardSprintViewModel[]
+  goals: BoardGoalViewModel[]
+  projects: BoardProjectViewModel[]
   activity: BoardActivityViewModel | null
   activityLoading: boolean
   labels: BoardLabelViewModel[]
@@ -102,6 +96,8 @@ interface TaskDetailModalProps {
     priority?: string
     dueAt?: string
     sprintId?: string
+    goalId?: string
+    projectId?: string
     assigneeIds?: number[]
     parentId?: string | null
     clearParentId?: boolean
@@ -132,6 +128,9 @@ interface TaskAutosavePayload {
   description: string
   priority: BoardTask['priority']
   dueAt: string
+  sprintId: string
+  goalId: string
+  projectId: string
   assigneeIds: number[]
   parentId: string | undefined
   clearParentId: boolean
@@ -322,6 +321,9 @@ export default function TaskDetailModal({
   open,
   task,
   users,
+  sprints,
+  goals,
+  projects,
   activity,
   activityLoading,
   labels,
@@ -358,6 +360,9 @@ export default function TaskDetailModal({
   const [dueAt, setDueAt] = useState(task?.dueAt ? task.dueAt.slice(0, 10) : '')
   const [assigneeIds, setAssigneeIds] = useState<number[]>(task?.assigneeIds ?? [])
   const [parentId, setParentId] = useState(task?.parentId ?? '')
+  const [sprintId, setSprintId] = useState(task?.sprintId ?? '')
+  const [goalId, setGoalId] = useState(task?.goalId ?? '')
+  const [projectId, setProjectId] = useState(task?.projectId ?? '')
   const [status, setStatus] = useState(task?.status ?? 'TODO')
   const [statusMenuOpen, setStatusMenuOpen] = useState(false)
   const [mobileStatusMenuOpen, setMobileStatusMenuOpen] = useState(false)
@@ -388,6 +393,30 @@ export default function TaskDetailModal({
   const lastSavedSnapshotRef = useRef('')
 
   const assignees = users.filter((user) => assigneeIds.includes(user.id))
+
+  const filteredProjectsForSelect = goalId
+    ? projects.filter((p) => p.goalId === goalId)
+    : projects
+
+  const handleGoalChangeForTask = (nextGoalId: string) => {
+    setGoalId(nextGoalId)
+    if (nextGoalId) {
+      const selectedProj = projects.find((p) => p.id === projectId)
+      if (selectedProj && selectedProj.goalId !== nextGoalId) {
+        setProjectId('')
+      }
+    }
+  }
+
+  const handleProjectChangeForTask = (nextProjectId: string) => {
+    setProjectId(nextProjectId)
+    if (nextProjectId) {
+      const selectedProj = projects.find((p) => p.id === nextProjectId)
+      if (selectedProj && selectedProj.goalId) {
+        setGoalId(selectedProj.goalId)
+      }
+    }
+  }
   const taskLabelIds = new Set((task?.labels ?? []).map((label) => label.id))
   const addableLabelOptions = labels
     .filter((label) => !taskLabelIds.has(label.id))
@@ -420,6 +449,9 @@ export default function TaskDetailModal({
     assigneeIds,
     parentId: parentId || undefined,
     clearParentId: !parentId && Boolean(task?.parentId),
+    sprintId,
+    goalId,
+    projectId,
   })
 
   const buildTaskSnapshot = (payload: TaskAutosavePayload) =>
@@ -431,6 +463,9 @@ export default function TaskDetailModal({
       assigneeIds: [...(payload.assigneeIds ?? [])].sort((left, right) => left - right),
       parentId: payload.parentId ?? '',
       clearParentId: Boolean(payload.clearParentId),
+      sprintId: payload.sprintId ?? '',
+      goalId: payload.goalId ?? '',
+      projectId: payload.projectId ?? '',
     })
 
   const persistTaskChanges = async (
@@ -477,6 +512,9 @@ export default function TaskDetailModal({
       setDueAt(task.dueAt ? task.dueAt.slice(0, 10) : '')
       setAssigneeIds(task.assigneeIds ?? [])
       setParentId(task.parentId ?? '')
+      setSprintId(task.sprintId ?? '')
+      setGoalId(task.goalId ?? '')
+      setProjectId(task.projectId ?? '')
       setStatus(task.status || 'TODO')
       setAutosaveError('')
       setDescriptionTab('edit')
@@ -488,6 +526,9 @@ export default function TaskDetailModal({
         assigneeIds: task.assigneeIds ?? [],
         parentId: task.parentId ?? undefined,
         clearParentId: false,
+        sprintId: task.sprintId ?? '',
+        goalId: task.goalId ?? '',
+        projectId: task.projectId ?? '',
       })
     }
   }, [task])
@@ -518,7 +559,7 @@ export default function TaskDetailModal({
         autosaveTimeoutRef.current = null
       }
     }
-  }, [open, task, canEditTask, title, description, priority, dueAt, assigneeIds, parentId])
+  }, [open, task, canEditTask, title, description, priority, dueAt, assigneeIds, parentId, sprintId, goalId, projectId])
 
   useEffect(() => {
     return () => {
@@ -1171,6 +1212,60 @@ export default function TaskDetailModal({
                   />
                 </FieldRow>
 
+                <FieldRow label="Спринт">
+                  {canEditTask ? (
+                    <AppSelect
+                      value={sprintId}
+                      options={[
+                        { value: '', label: 'Без спринта' },
+                        ...sprints.map((s) => ({ value: s.id, label: s.name })),
+                      ]}
+                      onChange={setSprintId}
+                      showButtonAvatar={false}
+                    />
+                  ) : (
+                    <span className="text-xs font-semibold text-[#475569]">
+                      {sprints.find((s) => s.id === sprintId)?.name || 'Без спринта'}
+                    </span>
+                  )}
+                </FieldRow>
+
+                <FieldRow label="Цель">
+                  {canEditTask ? (
+                    <AppSelect
+                      value={goalId}
+                      options={[
+                        { value: '', label: 'Без цели' },
+                        ...goals.map((g) => ({ value: g.id, label: g.name })),
+                      ]}
+                      onChange={handleGoalChangeForTask}
+                      showButtonAvatar={false}
+                    />
+                  ) : (
+                    <span className="text-xs font-semibold text-[#475569]">
+                      {goals.find((g) => g.id === goalId)?.name || 'Без цели'}
+                    </span>
+                  )}
+                </FieldRow>
+
+                <FieldRow label="Проект">
+                  {canEditTask ? (
+                    <AppSelect
+                      value={projectId}
+                      options={[
+                        { value: '', label: 'Без проекта' },
+                        ...filteredProjectsForSelect.map((p) => ({ value: p.id, label: p.name })),
+                      ]}
+                      onChange={handleProjectChangeForTask}
+                      showButtonAvatar={false}
+                    />
+                  ) : (
+                    <span className="text-xs font-semibold text-[#475569]">
+                      {projects.find((p) => p.id === projectId)?.name || 'Без проекта'}
+                    </span>
+                  )}
+                </FieldRow>
+
                 <FieldRow label="Метки">
                   <div className="flex flex-wrap gap-1.5">
                     {(task.labels ?? []).map((l) => (
@@ -1585,7 +1680,7 @@ export default function TaskDetailModal({
                 </div>
               </FieldRow>
 
-              <FieldRow label="Срок">
+               <FieldRow label="Срок">
                 <input
                   type="date"
                   value={dueAt}
@@ -1594,6 +1689,60 @@ export default function TaskDetailModal({
                   onChange={(e) => setDueAt(e.target.value)}
                   className="w-full h-9 rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm text-[#0A1628] outline-none"
                 />
+              </FieldRow>
+
+              <FieldRow label="Спринт">
+                {canEditTask ? (
+                  <AppSelect
+                    value={sprintId}
+                    options={[
+                      { value: '', label: 'Без спринта' },
+                      ...sprints.map((s) => ({ value: s.id, label: s.name })),
+                    ]}
+                    onChange={setSprintId}
+                    showButtonAvatar={false}
+                  />
+                ) : (
+                  <span className="text-xs font-semibold text-[#475569]">
+                    {sprints.find((s) => s.id === sprintId)?.name || 'Без спринта'}
+                  </span>
+                )}
+              </FieldRow>
+
+              <FieldRow label="Цель">
+                {canEditTask ? (
+                  <AppSelect
+                    value={goalId}
+                    options={[
+                      { value: '', label: 'Без цели' },
+                      ...goals.map((g) => ({ value: g.id, label: g.name })),
+                    ]}
+                    onChange={handleGoalChangeForTask}
+                    showButtonAvatar={false}
+                  />
+                ) : (
+                  <span className="text-xs font-semibold text-[#475569]">
+                    {goals.find((g) => g.id === goalId)?.name || 'Без цели'}
+                  </span>
+                )}
+              </FieldRow>
+
+              <FieldRow label="Проект">
+                {canEditTask ? (
+                  <AppSelect
+                    value={projectId}
+                    options={[
+                      { value: '', label: 'Без проекта' },
+                      ...filteredProjectsForSelect.map((p) => ({ value: p.id, label: p.name })),
+                    ]}
+                    onChange={handleProjectChangeForTask}
+                    showButtonAvatar={false}
+                  />
+                ) : (
+                  <span className="text-xs font-semibold text-[#475569]">
+                    {projects.find((p) => p.id === projectId)?.name || 'Без проекта'}
+                  </span>
+                )}
               </FieldRow>
 
               <FieldRow label="Метки">

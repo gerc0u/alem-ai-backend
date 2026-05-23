@@ -54,6 +54,8 @@ export interface BoardTaskViewModel {
   dueAt: string
   dueAtLabel: string
   sprintId: string
+  goalId?: string
+  projectId?: string
   timeSpentLabel: string
   attachmentsCount: number
   originalEstimateSec?: number
@@ -80,6 +82,35 @@ export interface BoardSprintViewModel {
   id: string
   name: string
   status: string
+  goalId?: string
+  projectId?: string
+  startDate: string
+  endDate: string
+}
+
+export interface BoardGoalViewModel {
+  id: string
+  name: string
+  description?: string
+  taskCount: number
+  completedTasks: number
+  activeTasks: number
+  overdueTasks: number
+  projectCount: number
+  sprintCount: number
+  completionPercent: number
+  topProjectName?: string
+  predictionLabel?: string
+  nextActionLabel?: string
+}
+
+export interface BoardProjectViewModel {
+  id: string
+  goalId?: string
+  name: string
+  description?: string
+  status: string
+  taskCount: number
 }
 
 export interface BoardMemberViewModel {
@@ -143,6 +174,8 @@ export interface BoardDetailsViewModel {
   boardName: string
   columns: BoardColumnViewModel[]
   sprints: BoardSprintViewModel[]
+  goals: BoardGoalViewModel[]
+  projects: BoardProjectViewModel[]
   members: BoardMemberViewModel[]
   totalTasks: number
   background: {
@@ -403,6 +436,8 @@ const toTaskViewModel = (task: BoardTask): BoardTaskViewModel => {
     dueAt: task.dueAt,
     dueAtLabel: toDateLabel(task.dueAt),
     sprintId: task.sprintId,
+    goalId: task.goalId,
+    projectId: task.projectId,
     timeSpentLabel: secondsToLabel(task.timeSpentSec),
     attachmentsCount: task.attachments.length,
     originalEstimateSec: task.originalEstimateSec,
@@ -477,6 +512,31 @@ export const toOrgAccessUsersViewModel = (users: OrgAccessUser[]): OrgAccessUser
     createdAtLabel: dateTimeFormatter.format(new Date(item.createdAt)),
   }))
 
+const countRelatedTasks = (
+  columns: Array<{ tasks: BoardTask[] }>,
+  field: 'goalId' | 'projectId',
+  id: string
+): number => {
+  let count = 0
+  const visit = (t: BoardTask) => {
+    if (t[field] === id) {
+      count++
+    }
+    if (t.subtasks) {
+      t.subtasks.forEach(visit)
+    }
+  }
+  columns.forEach((col) => {
+    if (col.tasks) {
+      col.tasks.forEach(visit)
+    }
+  })
+  return count
+}
+
+const countRelatedSprints = (sprints: Array<{ goalId?: string }>, goalId: string): number =>
+  sprints.reduce((count, sprint) => count + (sprint.goalId === goalId ? 1 : 0), 0)
+
 export const toBoardDetailsViewModel = (value: BoardDetails): BoardDetailsViewModel => {
   const columns = value.columns
     .slice()
@@ -498,6 +558,31 @@ export const toBoardDetailsViewModel = (value: BoardDetails): BoardDetailsViewMo
 
   const totalTasks = columns.reduce((sum, column) => sum + column.totalTasks, 0)
 
+  const goals = (value.goals || []).map((item) => ({
+    id: item.id,
+    name: item.name,
+    description: item.description,
+    taskCount: item.taskCount || countRelatedTasks(value.columns, 'goalId', item.id),
+    completedTasks: item.completedTasks ?? 0,
+    activeTasks: item.activeTasks ?? 0,
+    overdueTasks: item.overdueTasks ?? 0,
+    projectCount: item.projectCount ?? 0,
+    sprintCount: Math.max(item.sprintCount ?? 0, countRelatedSprints(value.sprints || [], item.id)),
+    completionPercent: item.completionPercent ?? 0,
+    topProjectName: item.topProjectName,
+    predictionLabel: item.predictionLabel,
+    nextActionLabel: item.nextActionLabel,
+  }))
+
+  const projects = (value.projects || []).map((item) => ({
+    id: item.id,
+    goalId: item.goalId,
+    name: item.name,
+    description: item.description,
+    status: item.status,
+    taskCount: countRelatedTasks(value.columns, 'projectId', item.id),
+  }))
+
   return {
     boardId: value.board.id,
     ownerId: value.board.ownerId,
@@ -507,7 +592,13 @@ export const toBoardDetailsViewModel = (value: BoardDetails): BoardDetailsViewMo
       id: item.id,
       name: item.name,
       status: item.status,
+      goalId: item.goalId,
+      projectId: item.projectId,
+      startDate: item.startDate,
+      endDate: item.endDate,
     })),
+    goals,
+    projects,
     members: value.members.map((item: BoardMember) => ({
       userId: item.userId,
       role: item.role,

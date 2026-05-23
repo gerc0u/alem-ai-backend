@@ -1,4 +1,4 @@
-import type { BoardTask } from '../../domain/entities/board/BoardModels'
+import type { BoardTask, BoardGoal, BoardProject, BoardSprint } from '../../domain/entities/board/BoardModels'
 import { KanbanAdvancedUseCase } from '../../application/use-cases/board/KanbanAdvancedUseCase'
 import { LoadBoardDetailsUseCase } from '../../application/use-cases/board/LoadBoardDetailsUseCase'
 import { LoadBoardUsersUseCase } from '../../application/use-cases/board/LoadBoardUsersUseCase'
@@ -196,6 +196,8 @@ export class BoardController {
     description?: string
     priority?: 'low' | 'medium' | 'high' | 'critical'
     sprintId?: string
+    goalId?: string
+    projectId?: string
     assigneeIds?: number[]
     dueAt?: string
     columnId?: string
@@ -211,6 +213,8 @@ export class BoardController {
       priority: payload.priority,
       status: payload.status,
       sprintId: payload.sprintId,
+      goalId: payload.goalId,
+      projectId: payload.projectId,
       assigneeIds: payload.assigneeIds,
       dueAt: payload.dueAt,
       originalEstimateSec: payload.originalEstimateSec,
@@ -265,13 +269,54 @@ export class BoardController {
     this.invalidateBoard(boardId)
   }
 
-  async createSprint(boardId: string, payload: { name: string; startDate?: string; endDate?: string }): Promise<void> {
-    await this.manageBoardStructureUseCase.createSprint(boardId, payload)
+  async createSprint(boardId: string, payload: { name: string; goalId?: string; projectId?: string; status?: string; startDate?: string; endDate?: string }): Promise<BoardSprint> {
+    const created = await this.manageBoardStructureUseCase.createSprint(boardId, payload)
     this.invalidateBoard(boardId)
+    return created
+  }
+
+  async updateSprint(boardId: string, sprintId: string, payload: { name: string; goalId?: string; projectId?: string; status?: string; startDate?: string; endDate?: string }): Promise<BoardSprint> {
+    const updated = await this.manageBoardStructureUseCase.updateSprint(boardId, sprintId, payload)
+    this.invalidateBoard(boardId)
+    return updated
   }
 
   async deleteSprint(boardId: string, sprintId: string): Promise<void> {
     await this.manageBoardStructureUseCase.deleteSprint(boardId, sprintId)
+    this.invalidateBoard(boardId)
+  }
+
+  async createGoal(boardId: string, payload: { name: string; description?: string }): Promise<BoardGoal> {
+    const created = await this.manageBoardStructureUseCase.createGoal(boardId, payload)
+    this.invalidateBoard(boardId)
+    return created
+  }
+
+  async updateGoal(boardId: string, goalId: string, payload: { name: string; description?: string }): Promise<BoardGoal> {
+    const updated = await this.manageBoardStructureUseCase.updateGoal(boardId, goalId, payload)
+    this.invalidateBoard(boardId)
+    return updated
+  }
+
+  async deleteGoal(boardId: string, goalId: string): Promise<void> {
+    await this.manageBoardStructureUseCase.deleteGoal(boardId, goalId)
+    this.invalidateBoard(boardId)
+  }
+
+  async createProject(boardId: string, payload: { name: string; description?: string; goalId?: string; status?: string }): Promise<BoardProject> {
+    const created = await this.manageBoardStructureUseCase.createProject(boardId, payload)
+    this.invalidateBoard(boardId)
+    return created
+  }
+
+  async updateProject(boardId: string, projectId: string, payload: { name: string; description?: string; goalId?: string; status?: string }): Promise<BoardProject> {
+    const updated = await this.manageBoardStructureUseCase.updateProject(boardId, projectId, payload)
+    this.invalidateBoard(boardId)
+    return updated
+  }
+
+  async deleteProject(boardId: string, projectId: string): Promise<void> {
+    await this.manageBoardStructureUseCase.deleteProject(boardId, projectId)
     this.invalidateBoard(boardId)
   }
 

@@ -40,6 +40,8 @@ export interface BoardColumn {
 export interface BoardSprint {
   id: string
   boardId: string
+  goalId?: string
+  projectId?: string
   name: string
   status: string
   startDate: string
@@ -53,6 +55,39 @@ export interface BoardLabel {
   color: string
   createdAt: string
 }
+
+export interface BoardGoal {
+  id: string
+  boardId: string
+  name: string
+  description?: string
+  taskCount: number
+  completedTasks: number
+  activeTasks: number
+  overdueTasks: number
+  projectCount: number
+  sprintCount: number
+  completionPercent: number
+  topProjectName?: string
+  predictionLabel?: string
+  nextActionLabel?: string
+  createdBy: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface BoardProject {
+  id: string
+  boardId: string
+  goalId?: string
+  name: string
+  description?: string
+  status: string
+  createdBy: number
+  createdAt: string
+  updatedAt: string
+}
+
 
 export interface BoardAttachment {
   id: string
@@ -70,6 +105,8 @@ export interface BoardTask {
   boardId: string
   columnId: string
   sprintId: string
+  goalId?: string
+  projectId?: string
   taskNumber: number
   taskKey: string
   link: string
@@ -193,6 +230,8 @@ export interface BoardDetails {
     totalTasks: number
   }>
   sprints: BoardSprint[]
+  goals: BoardGoal[]
+  projects: BoardProject[]
   members: BoardMember[]
 }
 
@@ -221,6 +260,8 @@ export interface KanbanTaskSearchParams {
 export interface CreateBoardTaskPayload {
   boardId: string
   sprintId?: string
+  goalId?: string
+  projectId?: string
   title: string
   description?: string
   assigneeIds?: number[]
@@ -238,6 +279,8 @@ export interface UpdateBoardTaskPayload {
   priority?: string
   dueAt?: string
   sprintId?: string
+  goalId?: string
+  projectId?: string
   assigneeIds?: number[]
   originalEstimateSec?: number
   parentId?: string | null

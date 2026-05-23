@@ -17,6 +17,8 @@ import type {
   OrgKanbanStats,
   UpdateBoardTaskPayload,
   BoardStats,
+  BoardGoal,
+  BoardProject,
 } from '../entities/board/BoardModels'
 
 export interface BoardRepository {
@@ -54,9 +56,17 @@ export interface BoardRepository {
   uploadKanbanFile(file: File): Promise<{ fileId: string; downloadUrl: string; fileName: string }>
   attachExistingFile(taskId: string, fileId: string): Promise<void>
 
-  createSprint(boardId: string, payload: { name: string; startDate?: string; endDate?: string }): Promise<BoardSprint>
+  createSprint(boardId: string, payload: { name: string; goalId?: string; projectId?: string; status?: string; startDate?: string; endDate?: string }): Promise<BoardSprint>
+  updateSprint(boardId: string, sprintId: string, payload: { name: string; goalId?: string; projectId?: string; status?: string; startDate?: string; endDate?: string }): Promise<BoardSprint>
   deleteSprint(boardId: string, sprintId: string): Promise<void>
   listSprints(): Promise<BoardSprint[]>
+
+  createGoal(boardId: string, payload: { name: string; description?: string }): Promise<BoardGoal>
+  updateGoal(boardId: string, goalId: string, payload: { name: string; description?: string }): Promise<BoardGoal>
+  deleteGoal(boardId: string, goalId: string): Promise<void>
+  createProject(boardId: string, payload: { name: string; description?: string; goalId?: string; status?: string }): Promise<BoardProject>
+  updateProject(boardId: string, projectId: string, payload: { name: string; description?: string; goalId?: string; status?: string }): Promise<BoardProject>
+  deleteProject(boardId: string, projectId: string): Promise<void>
 
   listUsers(): Promise<BoardUser[]>
   getUserDetails(userId: number): Promise<BoardUser>

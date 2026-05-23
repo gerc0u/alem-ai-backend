@@ -1,4 +1,4 @@
-import type { BoardSprintViewModel, BoardUserViewModel, BoardLabelViewModel, BoardTaskViewModel } from '../../view-models/BoardViewModel'
+import type { BoardSprintViewModel, BoardUserViewModel, BoardLabelViewModel, BoardTaskViewModel, BoardGoalViewModel, BoardProjectViewModel } from '../../view-models/BoardViewModel'
 import type { BoardTask } from '../../../domain/entities/board/BoardModels'
 import type { KanbanAssigneeAdviceResponse } from '../../../domain/entities/AiTools'
 import { useEffect, useState, type ChangeEvent, type ClipboardEvent, type DragEvent } from 'react'
@@ -18,6 +18,8 @@ interface CreateTaskModalProps {
   open: boolean
   users: BoardUserViewModel[]
   sprints: BoardSprintViewModel[]
+  goals: BoardGoalViewModel[]
+  projects: BoardProjectViewModel[]
   allLabels: BoardLabelViewModel[]
   availableParentTasks: BoardTaskViewModel[]
   isSubmitting: boolean
@@ -26,6 +28,8 @@ interface CreateTaskModalProps {
     description: string
     priority: BoardTask['priority']
     sprintId: string
+    goalId: string
+    projectId: string
     dueAt: string
     assigneeIds: number[]
     labelIds: string[]
@@ -53,6 +57,8 @@ export default function CreateTaskModal({
   open,
   users,
   sprints,
+  goals,
+  projects,
   allLabels,
   availableParentTasks,
   isSubmitting,
@@ -77,6 +83,32 @@ export default function CreateTaskModal({
   const [assigneeAdvice, setAssigneeAdvice] = useState<KanbanAssigneeAdviceResponse | null>(null)
   const [assigneeAdviceError, setAssigneeAdviceError] = useState('')
   const [isAssigneeAdviceLoading, setIsAssigneeAdviceLoading] = useState(false)
+
+  const filteredProjects = value.goalId
+    ? projects.filter((p) => p.goalId === value.goalId)
+    : projects
+
+  const handleGoalChangeForTask = (goalId: string) => {
+    let nextProjectId = value.projectId
+    if (goalId) {
+      const selectedProj = projects.find((p) => p.id === value.projectId)
+      if (selectedProj && selectedProj.goalId !== goalId) {
+        nextProjectId = ''
+      }
+    }
+    onChange({ ...value, goalId, projectId: nextProjectId })
+  }
+
+  const handleProjectChangeForTask = (projectId: string) => {
+    let nextGoalId = value.goalId
+    if (projectId) {
+      const selectedProj = projects.find((p) => p.id === projectId)
+      if (selectedProj && selectedProj.goalId) {
+        nextGoalId = selectedProj.goalId
+      }
+    }
+    onChange({ ...value, projectId, goalId: nextGoalId })
+  }
 
   useEffect(() => {
     if (!open) {
@@ -345,6 +377,38 @@ export default function CreateTaskModal({
               ]}
               onChange={(next) => onChange({ ...value, sprintId: next })}
               ariaLabel="Выбор спринта"
+              showButtonAvatar={false}
+              buttonClassName={COMPACT_SELECT}
+              menuClassName={TASK_FORM.selectMenu}
+            />
+          </label>
+
+          <label>
+            <span className={COMPACT_LABEL}>Цель</span>
+            <AppSelect
+              value={value.goalId}
+              options={[
+                { value: '', label: 'Без цели' },
+                ...goals.map((g) => ({ value: g.id, label: g.name })),
+              ]}
+              onChange={handleGoalChangeForTask}
+              ariaLabel="Выбор цели"
+              showButtonAvatar={false}
+              buttonClassName={COMPACT_SELECT}
+              menuClassName={TASK_FORM.selectMenu}
+            />
+          </label>
+
+          <label>
+            <span className={COMPACT_LABEL}>Проект</span>
+            <AppSelect
+              value={value.projectId}
+              options={[
+                { value: '', label: 'Без проекта' },
+                ...filteredProjects.map((p) => ({ value: p.id, label: p.name })),
+              ]}
+              onChange={handleProjectChangeForTask}
+              ariaLabel="Выбор проекта"
               showButtonAvatar={false}
               buttonClassName={COMPACT_SELECT}
               menuClassName={TASK_FORM.selectMenu}
