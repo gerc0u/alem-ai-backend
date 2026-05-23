@@ -2,13 +2,13 @@ import React, { useEffect, useState, useRef } from 'react';
 import { listFiles, uploadFile, createFolder, listSharedItems, listOwnItems, listRecentFiles, deleteFile, deleteFolder, updateFolder, updateFile, getFileTypes, getMyPermission, getSharedUsers } from '../api/files';
 import { getMe } from '../api/auth';
 import FileTableRow from '../components/FileTableRow';
-import { Loader2, UploadCloud, FolderPlus, ArrowLeft, Search, X, Check } from 'lucide-react';
+import FileCard from '../components/FileCard';
+import { Loader2, UploadCloud, FolderPlus, ArrowLeft, Search, X, Check, Folder, ChevronRight, Grid, List, Sparkles, MoreVertical } from 'lucide-react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import ShareModal from '../components/ShareModal';
 import { useToast } from '../components/Toast';
 import ImagePreviewModal from '../components/ImagePreviewModal';
-import CreateMenu from '../components/CreateMenu';
 import CreateFileModal from '../components/CreateFileModal';
 import DeleteConfirmModal from '../components/DeleteConfirmModal';
 import RenameModal from '../components/RenameModal';
@@ -20,14 +20,9 @@ const container = {
     show: {
         opacity: 1,
         transition: {
-            staggerChildren: 0.1
+            staggerChildren: 0.05
         }
     }
-};
-
-const item = {
-    hidden: { opacity: 0, y: 20 },
-    show: { opacity: 1, y: 0 }
 };
 
 const ALLOWED_UPLOAD_EXTENSIONS = ['docx', 'xlsx', 'pdf', 'pptx', 'txt'];
@@ -39,6 +34,8 @@ const ALLOWED_UPLOAD_MIME_TYPES = new Set([
     'text/plain',
 ]);
 
+const clamp = (val, min, max) => Math.max(min, Math.min(val, max));
+
 const Drive = ({ mode = 'my-drive' }) => {
     const { folderId: urlFolderId } = useParams();
     const currentFolderId = urlFolderId || 'root';
@@ -46,8 +43,6 @@ const Drive = ({ mode = 'my-drive' }) => {
     const [files, setFiles] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
-    // const [currentFolderId, setCurrentFolderId] = useState('root');
-    // const [folderHistory, setFolderHistory] = useState([]);
     const [isCreatingFolder, setIsCreatingFolder] = useState(false);
     const [newFolderName, setNewFolderName] = useState('');
     const [shareModalOpen, setShareModalOpen] = useState(false);
@@ -61,7 +56,22 @@ const Drive = ({ mode = 'my-drive' }) => {
     const [renameModalOpen, setRenameModalOpen] = useState(false);
     const [fileToRename, setFileToRename] = useState(null);
     const [searchQuery, setSearchQuery] = useState('');
-    const [filterType, setFilterType] = useState('all');
+    
+    // View state
+    const [viewMode, setViewMode] = useState(() => {
+        try {
+            return localStorage.getItem('alem_drive_view_mode') || 'list';
+        } catch {
+            return 'list';
+        }
+    });
+    const [showAiBanner, setShowAiBanner] = useState(() => {
+        try {
+            return localStorage.getItem('alem_drive_ai_banner_visible') !== 'false';
+        } catch {
+            return true;
+        }
+    });
 
     // Messenger state
     const [messengerModalOpen, setMessengerModalOpen] = useState(false);
@@ -117,14 +127,29 @@ const Drive = ({ mode = 'my-drive' }) => {
 
     // Reset folder items selection when mode or folder changes
     useEffect(() => {
-        // loadFiles will be triggered by currentFolderId change in the next effect
         setSelectedItems(new Set());
     }, [mode, currentFolderId]);
 
     useEffect(() => {
         loadFiles(currentFolderId);
         setSelectedItems(new Set());
-    }, [currentFolderId, activeFileType, sortBy, sortOrder, mode]); // Add mode back to ensure reload on switch
+    }, [currentFolderId, activeFileType, sortBy, sortOrder, mode]);
+
+    // Listen to sidebar create actions
+    useEffect(() => {
+        const handleSidebarCreate = (e) => {
+            const actionType = e.detail;
+            if (actionType === 'folder') {
+                setIsCreatingFolder(true);
+            } else if (actionType === 'upload') {
+                handleUploadClick();
+            } else {
+                handleCreateFileClick(actionType);
+            }
+        };
+        document.addEventListener('alem-drive-create', handleSidebarCreate);
+        return () => document.removeEventListener('alem-drive-create', handleSidebarCreate);
+    }, [currentFolderId]);
 
     const reqIdRef = useRef(0);
 
@@ -153,15 +178,11 @@ const Drive = ({ mode = 'my-drive' }) => {
             }
 
             if (reqId === reqIdRef.current) {
-                // Ensure data is array or extract files property
                 const rawData = data ? (Array.isArray(data) ? data : data.files || []) : [];
                 
-                // Transform nested DriveItem into flat structure expected by the UI
                 const flattenedData = rawData.map(item => {
-                    // Check if it's already flat (shouldn't be, but for robustness)
                     if (item.id && (item.name || item.real_name)) return item;
 
-                    // It's a DriveItem or RecentItem
                     const base = item.folder || item.file || item;
                     if (!base || typeof base !== 'object') return item;
 
@@ -169,9 +190,7 @@ const Drive = ({ mode = 'my-drive' }) => {
                         ...base,
                         type: item.type === 'folder' || item.type === 'dir' || base.mime_type === 'application/x-directory' ? 'dir' : 'file',
                         name: base.name || base.real_name || '',
-                        // Recent items have last_accessed_at at the top level
                         last_accessed_at: item.last_accessed_at || base.last_accessed_at,
-                        // Ensure ID is present at top level
                         id: base.id || item.id
                     };
                 });
@@ -191,11 +210,9 @@ const Drive = ({ mode = 'my-drive' }) => {
     };
 
     const handleFileClick = async (file) => {
-        // Robust image check: either has image mime type OR has image extension (including HEIC)
         const isImage = (file.mime_type && file.mime_type.startsWith('image/')) ||
             /\.(jpg|jpeg|png|gif|webp|heic|heif|bmp)$/i.test(file.name);
         const isPdf = (file.mime_type === 'application/pdf') || /\.pdf$/i.test(file.name);
-        // Video check
         const isVideo = (file.mime_type && file.mime_type.startsWith('video/')) ||
             /\.(mp4|mov|webm|avi|mkv|3gp)$/i.test(file.name);
 
@@ -206,15 +223,12 @@ const Drive = ({ mode = 'my-drive' }) => {
             setFileToPreview(file);
             setPreviewModalOpen(true);
         } else {
-            // Navigate to editor for files
-            // Check permissions first
             try {
                 const permission = await getMyPermission(file.id, 'file');
-                const mode = permission?.role === 'editor' || permission?.role === 'owner' ? 'edit' : 'view';
-                navigate(`/drive/editor/${file.id}`, { state: { file, mode, role: permission?.role } });
+                const editMode = permission?.role === 'editor' || permission?.role === 'owner' ? 'edit' : 'view';
+                navigate(`/drive/editor/${file.id}`, { state: { file, mode: editMode, role: permission?.role } });
             } catch (error) {
                 console.error("Failed to check permissions", error);
-                // Fallback to view mode if check fails
                 navigate(`/drive/editor/${file.id}`, { state: { file, mode: 'view' } });
             }
         }
@@ -263,7 +277,7 @@ const Drive = ({ mode = 'my-drive' }) => {
             await createFolder(newFolderName, currentFolderId);
             setNewFolderName('');
             setIsCreatingFolder(false);
-            loadFiles(currentFolderId); // Refresh
+            loadFiles(currentFolderId);
         } catch (err) {
             console.error("Failed to create folder", err);
             addToast("Не удалось создать папку", 'error');
@@ -325,10 +339,7 @@ const Drive = ({ mode = 'my-drive' }) => {
             const newFile = await uploadFile(file, currentFolderId);
             addToast(`Файл "${fileName}" успешно создан`, 'success');
 
-            // Optimistic update
             setFiles(prev => [newFile, ...prev]);
-
-            // Background refresh to ensure consistency
             loadFiles(currentFolderId);
         } catch (err) {
             console.error("File creation failed", err);
@@ -377,14 +388,12 @@ const Drive = ({ mode = 'my-drive' }) => {
                 setIsBulkDeleting(true);
                 addToast(`Удаление ${selectedItems.size} элементов...`, 'info');
 
-                // Execute deletes in parallel
-                // Note: ideally backend supports bulk delete. Since not, we loop.
                 const deletePromises = Array.from(selectedItems).map(id => {
                     const file = files.find(f => f.id === id);
                     const isFolder = file && (file.type === 'dir' || file.mime_type === 'application/x-directory');
                     return isFolder ? deleteFolder(id) : deleteFile(id);
                 });
-                await Promise.allSettled(deletePromises); // Use allSettled to continue even if some fail
+                await Promise.allSettled(deletePromises);
 
                 addToast(`Выбранные элементы удалены`, 'success');
                 setFiles(prev => prev.filter(f => !selectedItems.has(f.id)));
@@ -394,7 +403,7 @@ const Drive = ({ mode = 'my-drive' }) => {
                 addToast("Ошибка при массовом удалении", 'error');
             } finally {
                 setIsBulkDeleting(false);
-                loadFiles(currentFolderId); // Refresh to be sure
+                loadFiles(currentFolderId);
             }
         } else {
             try {
@@ -405,7 +414,6 @@ const Drive = ({ mode = 'my-drive' }) => {
                     await deleteFile(fileToDelete.id);
                 }
                 addToast(`${isFolder ? 'Папка' : 'Файл'} "${fileToDelete.name}" удален`, 'success');
-                // Optimistic update
                 setFiles(prev => prev.filter(f => f.id !== fileToDelete.id));
             } catch (err) {
                 console.error("Delete failed", err, err.response?.data);
@@ -434,59 +442,65 @@ const Drive = ({ mode = 'my-drive' }) => {
         try {
             await uploadFile(file, currentFolderId);
             addToast(`Файл "${file.name}" успешно загружен`, 'success');
-            loadFiles(currentFolderId); // Refresh list
+            loadFiles(currentFolderId);
         } catch (err) {
             console.error("Upload failed", err);
             addToast("Не удалось загрузить файл", 'error');
         } finally {
             if (fileInputRef.current) {
-                fileInputRef.current.value = ''; // Reset input
+                fileInputRef.current.value = '';
             }
         }
+    };
+
+    const toggleViewMode = (modeVal) => {
+        setViewMode(modeVal);
+        try {
+            localStorage.setItem('alem_drive_view_mode', modeVal);
+        } catch {}
+    };
+
+    const toggleAiBanner = (visible) => {
+        setShowAiBanner(visible);
+        try {
+            localStorage.setItem('alem_drive_ai_banner_visible', String(visible));
+        } catch {}
     };
 
     const filteredFiles = files.filter(file => {
         const isFolder = file.type === 'dir' || file.mime_type === 'application/x-directory';
 
-        // Search filter
         if (searchQuery && !file.name.toLowerCase().includes(searchQuery.toLowerCase())) {
             return false;
         }
 
-        // Type filter (placeholder logic)
-        // if (activeFileType && activeFileType.type !== (isFolder ? 'dir' : 'file') && activeFileType.type !== 'all') { ... }
-
-        // Shared User Filter
         if (mode === 'shared' && activeSharedUser && file.owner_id !== activeSharedUser.id) {
             return false;
         }
 
-        if (filterType === 'all' && !activeFileType) return true;
-        if (filterType === 'folder') return isFolder;
-        if (isFolder) return false; // Hide folders when specific file filter is active (optional, usually better to focus)
-
-        const name = file.name.toLowerCase();
-        const mime = file.mime_type || '';
-
-        switch (filterType) {
-            case 'doc':
-                return name.endsWith('.docx') || name.endsWith('.doc') || name.endsWith('.txt') || name.endsWith('.pdf') || mime.includes('document') || mime.includes('text');
-            case 'sheet':
-                return name.endsWith('.xlsx') || name.endsWith('.xls') || name.endsWith('.csv') || mime.includes('spreadsheet') || mime.includes('excel');
-            case 'slide':
-                return name.endsWith('.pptx') || name.endsWith('.ppt') || mime.includes('presentation') || mime.includes('powerpoint');
-            case 'image':
-                return mime.startsWith('image/') || /\.(jpg|jpeg|png|gif|webp|heic|bmp)$/i.test(name);
-            default:
-                return true;
+        if (activeFileType) {
+            if (activeFileType.type === 'folder' && !isFolder) return false;
+            if (activeFileType.type !== 'folder' && isFolder) return false;
+            
+            const ext = file.name.split('.').pop()?.toLowerCase();
+            if (activeFileType.type === 'docx' && ext !== 'docx' && ext !== 'doc') return false;
+            if (activeFileType.type === 'xlsx' && ext !== 'xlsx' && ext !== 'xls') return false;
+            if (activeFileType.type === 'pptx' && ext !== 'pptx') return false;
+            if (activeFileType.type === 'pdf' && ext !== 'pdf') return false;
+            if (activeFileType.type === 'txt' && ext !== 'txt') return false;
         }
+
+        return true;
     });
 
+    // Split folders and files
+    const foldersList = filteredFiles.filter(file => file.type === 'dir' || file.mime_type === 'application/x-directory');
+    const filesList = filteredFiles.filter(file => file.type !== 'dir' && file.mime_type !== 'application/x-directory');
 
     if (loading && files.length === 0) {
         return (
             <div className="flex h-full items-center justify-center">
-                <Loader2 className="h-8 w-8 text-blue-500 animate-spin" />
+                <Loader2 className="h-8 w-8 text-[#1E88E5] animate-spin" />
             </div>
         );
     }
@@ -495,47 +509,46 @@ const Drive = ({ mode = 'my-drive' }) => {
         <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-            className="flex flex-col h-full bg-gray-50 text-gray-900"
+            transition={{ duration: 0.4 }}
+            className="flex flex-col h-full bg-transparent text-gray-900 select-none pb-20"
         >
-            {/* Google Drive Style Header */}
-            <div className="flex flex-col items-center justify-center mb-8 pt-4">
-                <h1 className="text-2xl font-medium text-gray-800 mb-6">
-                    Добро пожаловать в Alem Drive{user?.full_name ? `, ${user.full_name}` : ''}
-                </h1>
-
-                {/* Centered Search */}
-                <div className="relative w-full max-w-2xl px-4 mb-4">
+            {/* Search and filters toolbar */}
+            <div className="mb-6 flex w-full flex-col items-stretch gap-3 px-2 sm:px-0 md:flex-row md:items-center md:justify-between">
+                <div className="relative w-full md:max-w-[780px] md:flex-1">
                     <div className="relative group">
-                        <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400 group-focus-within:text-blue-500 transition-colors" />
+                        <Search className="absolute left-5 top-1/2 transform -translate-y-1/2 h-5 w-5 text-[#94A3B8] group-focus-within:text-[#1E88E5] transition-colors stroke-[2.5]" />
                         <input
                             type="text"
-                            placeholder="Поиск на Диске"
+                            placeholder="Поиск файлов и папок"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            className="w-full pl-12 pr-4 py-3 bg-gray-100/50 hover:bg-gray-100 border-none rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:bg-white shadow-[0_1px_2px_rgba(0,0,0,0.05)] focus:shadow-[0_4px_12px_rgba(0,0,0,0.1)] transition-all text-gray-700 placeholder-gray-500"
+                            className="w-full pl-13 pr-12 py-3.5 bg-white border border-[#E2E8F0] rounded-3xl outline-none focus:border-[#1E88E5] focus:ring-4 focus:ring-[#1E88E5]/5 shadow-[0_2px_8px_rgba(0,0,0,0.015)] focus:shadow-[0_8px_32px_rgba(15,23,42,0.06)] transition-all text-sm font-semibold text-gray-700 placeholder-[#94A3B8]"
                         />
                         {searchQuery && (
                             <button
                                 onClick={() => setSearchQuery('')}
-                                className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                                className="absolute right-5 top-1/2 transform -translate-y-1/2 text-[#94A3B8] hover:text-[#475569] p-1 rounded-lg hover:bg-slate-100 transition-colors"
                             >
-                                <X className="h-4 w-4" />
+                                <X className="h-4 w-4 stroke-[2.5]" />
                             </button>
                         )}
                     </div>
                 </div>
 
-                <div className="flex items-center flex-wrap gap-2 px-4 pb-2">
+                <div className="flex w-full shrink-0 items-center justify-end gap-2 md:w-auto">
                     {/* Type Filter Dropdown */}
                     <div className="relative" ref={typeFilterRef}>
                         <button
                             onClick={() => setShowTypeFilter(!showTypeFilter)}
-                            className={`flex items-center space-x-1 px-4 py-1.5 border rounded-lg text-sm transition-colors whitespace-nowrap shadow-sm ${activeFileType ? 'bg-blue-50 border-blue-200 text-blue-700' : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'}`}
+                            className={`flex items-center space-x-1.5 px-4 py-3.5 border rounded-3xl text-[11px] font-bold uppercase tracking-wider transition-all whitespace-nowrap shadow-[0_1px_3px_rgba(0,0,0,0.01)] ${
+                                activeFileType 
+                                    ? 'bg-[#EBF4FE] border-[#90CAF9] text-[#1E88E5]' 
+                                    : 'bg-white border-[#E2E8F0] text-[#64748B] hover:bg-[#F8FAFC]'
+                            }`}
                         >
-                            <span>{activeFileType ? activeFileType.label : 'Тип'}</span>
-                            <svg className={`w-4 h-4 text-gray-500 transition-transform ${showTypeFilter ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                            <span>{activeFileType ? activeFileType.label : 'Тип файла'}</span>
+                            <svg className={`w-3 h-3 text-[#94A3B8] transition-transform duration-200 ${showTypeFilter ? 'rotate-180 text-[#1E88E5]' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
                             </svg>
                         </button>
 
@@ -546,21 +559,21 @@ const Drive = ({ mode = 'my-drive' }) => {
                                     animate={{ opacity: 1, y: 0 }}
                                     exit={{ opacity: 0, y: 5 }}
                                     transition={{ duration: 0.1 }}
-                                    className="absolute left-0 mt-2 w-48 bg-white rounded-xl shadow-xl border border-gray-100 py-1 z-50 max-h-64 overflow-y-auto"
+                                    className="absolute right-0 mt-2 w-48 max-w-[calc(100vw-2rem)] bg-white rounded-2xl shadow-[0_12px_32px_rgba(0,0,0,0.08)] border border-[#E2E8F0] py-1.5 z-50 max-h-64 overflow-y-auto"
                                 >
                                     <button
                                         onClick={() => { setActiveFileType(null); setShowTypeFilter(false); }}
-                                        className={`w-full text-left px-4 py-2 text-sm hover:bg-gray-50 ${!activeFileType ? 'font-medium text-blue-600 bg-blue-50' : 'text-gray-700'}`}
+                                        className={`w-full text-left px-4 py-2 text-xs font-semibold hover:bg-[#F8FAFC] ${!activeFileType ? 'text-[#1E88E5] bg-[#EBF4FE]/50' : 'text-[#64748B]'}`}
                                     >
                                         Все типы
                                     </button>
-                                    {fileTypes.map((item, index) => (
+                                    {fileTypes.map((itemVal, idx) => (
                                         <button
-                                            key={item.type || index}
-                                            onClick={() => { setActiveFileType(item); setShowTypeFilter(false); }}
-                                            className={`w-full text-left px-4 py-2 text-sm hover:bg-gray-50 ${activeFileType?.type === item.type ? 'font-medium text-blue-600 bg-blue-50' : 'text-gray-700'}`}
+                                            key={itemVal.type || idx}
+                                            onClick={() => { setActiveFileType(itemVal); setShowTypeFilter(false); }}
+                                            className={`w-full text-left px-4 py-2 text-xs font-semibold hover:bg-[#F8FAFC] ${activeFileType?.type === itemVal.type ? 'text-[#1E88E5] bg-[#EBF4FE]/50' : 'text-[#64748B]'}`}
                                         >
-                                            {item.label}
+                                            {itemVal.label}
                                         </button>
                                     ))}
                                 </motion.div>
@@ -572,11 +585,15 @@ const Drive = ({ mode = 'my-drive' }) => {
                         <div className="relative" ref={userFilterRef}>
                             <button
                                 onClick={() => setShowUserFilter(!showUserFilter)}
-                                className={`flex items-center space-x-1 px-4 py-1.5 border rounded-lg text-sm transition-colors whitespace-nowrap shadow-sm ${activeSharedUser ? 'bg-blue-50 border-blue-200 text-blue-700' : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'}`}
+                                className={`flex items-center space-x-1.5 px-4 py-3.5 border rounded-3xl text-[11px] font-bold uppercase tracking-wider transition-all whitespace-nowrap shadow-[0_1px_3px_rgba(0,0,0,0.01)] ${
+                                    activeSharedUser 
+                                        ? 'bg-[#EBF4FE] border-[#90CAF9] text-[#1E88E5]' 
+                                        : 'bg-white border-[#E2E8F0] text-[#64748B] hover:bg-[#F8FAFC]'
+                                }`}
                             >
-                                <span>{activeSharedUser ? (activeSharedUser.full_name || activeSharedUser.username) : 'Люди'}</span>
-                                <svg className={`w-4 h-4 text-gray-500 transition-transform ${showUserFilter ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                                <span>{activeSharedUser ? (activeSharedUser.full_name || activeSharedUser.username) : 'Отправитель'}</span>
+                                <svg className={`w-3 h-3 text-[#94A3B8] transition-transform duration-200 ${showUserFilter ? 'rotate-180 text-[#1E88E5]' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
                                 </svg>
                             </button>
 
@@ -587,11 +604,11 @@ const Drive = ({ mode = 'my-drive' }) => {
                                         animate={{ opacity: 1, y: 0 }}
                                         exit={{ opacity: 0, y: 5 }}
                                         transition={{ duration: 0.1 }}
-                                        className="absolute left-0 mt-2 w-56 bg-white rounded-xl shadow-xl border border-gray-100 py-1 z-50 max-h-64 overflow-y-auto"
+                                    className="absolute right-0 mt-2 w-56 max-w-[calc(100vw-2rem)] bg-white rounded-2xl shadow-[0_12px_32px_rgba(0,0,0,0.08)] border border-[#E2E8F0] py-1.5 z-50 max-h-64 overflow-y-auto"
                                     >
                                         <button
                                             onClick={() => { setActiveSharedUser(null); setShowUserFilter(false); }}
-                                            className={`w-full text-left px-4 py-2 text-sm hover:bg-gray-50 ${!activeSharedUser ? 'font-medium text-blue-600 bg-blue-50' : 'text-gray-700'}`}
+                                            className={`w-full text-left px-4 py-2 text-xs font-semibold hover:bg-[#F8FAFC] ${!activeSharedUser ? 'text-[#1E88E5] bg-[#EBF4FE]/50' : 'text-[#64748B]'}`}
                                         >
                                             Все пользователи
                                         </button>
@@ -599,9 +616,9 @@ const Drive = ({ mode = 'my-drive' }) => {
                                             <button
                                                 key={u.id}
                                                 onClick={() => { setActiveSharedUser(u); setShowUserFilter(false); }}
-                                                className={`w-full text-left px-4 py-2 text-sm hover:bg-gray-50 flex items-center ${activeSharedUser?.id === u.id ? 'font-medium text-blue-600 bg-blue-50' : 'text-gray-700'}`}
+                                                className={`w-full text-left px-4 py-2 text-xs font-semibold hover:bg-[#F8FAFC] flex items-center ${activeSharedUser?.id === u.id ? 'text-[#1E88E5] bg-[#EBF4FE]/50' : 'text-[#64748B]'}`}
                                             >
-                                                <div className="h-6 w-6 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 font-bold text-xs mr-2 flex-shrink-0">
+                                                <div className="h-5 w-5 rounded-full bg-[#EBF4FE] flex items-center justify-center text-[#1E88E5] font-bold text-[9px] mr-2 flex-shrink-0">
                                                     {u.username?.[0]?.toUpperCase()}
                                                 </div>
                                                 <span className="truncate">{u.full_name || u.username}</span>
@@ -615,41 +632,65 @@ const Drive = ({ mode = 'my-drive' }) => {
                 </div>
             </div>
 
+
+
             {/* Navigation & Actions Toolbar */}
-            <div className="flex justify-between items-center mb-4 px-2">
-                <div className="flex items-center space-x-4">
+            <div className="flex justify-between items-center mb-6 px-2">
+                <div className="flex items-center space-x-2">
                     {currentFolderId !== 'root' && (
-                        <button onClick={handleGoBack} className="p-2 hover:bg-gray-100 rounded-full transition-colors text-gray-500">
-                            <ArrowLeft className="h-5 w-5" />
+                        <button onClick={handleGoBack} className="p-2 border border-[#E2E8F0] hover:bg-[#F8FAFC] rounded-xl transition-all text-[#64748B] hover:text-[#1E293B] active:scale-95 mr-1 bg-white cursor-pointer">
+                            <ArrowLeft className="h-4.5 w-4.5 stroke-[2.5]" />
                         </button>
                     )}
-                    <h2 className="text-lg font-medium text-gray-800">
-                        {currentFolderId === 'root' ? (mode === 'shared' ? 'Доступные мне' : mode === 'recent' ? 'Недавние' : 'Рекомендуемые файлы') : 'Папка'}
+                    <h2 className="text-base font-bold text-[#1E293B] tracking-tight uppercase flex items-center gap-1.5">
+                        <span>{currentFolderId === 'root' ? (mode === 'shared' ? 'Доступные мне' : mode === 'recent' ? 'Недавние' : 'Файлы') : 'Папка'}</span>
                     </h2>
                 </div>
 
                 <div className="flex items-center space-x-3">
+                    {/* View Switch */}
+                    <div className="flex items-center bg-[#E2E8F0]/70 p-0.5 rounded-xl border border-[#DCE4EC]">
+                        <button
+                            type="button"
+                            onClick={() => toggleViewMode('list')}
+                            className={`p-1.5 rounded-lg transition-all active:scale-95 cursor-pointer ${viewMode === 'list' ? 'bg-white shadow-sm text-[#1E88E5]' : 'text-[#64748B] hover:text-[#1E293B]'}`}
+                            title="Список"
+                        >
+                            <List className="h-4.5 w-4.5 stroke-[2.5]" />
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => toggleViewMode('grid')}
+                            className={`p-1.5 rounded-lg transition-all active:scale-95 cursor-pointer ${viewMode === 'grid' ? 'bg-white shadow-sm text-[#1E88E5]' : 'text-[#64748B] hover:text-[#1E293B]'}`}
+                            title="Сетка"
+                        >
+                            <Grid className="h-4.5 w-4.5 stroke-[2.5]" />
+                        </button>
+                    </div>
+
                     {/* Bulk Selection Actions */}
                     {selectedItems.size > 0 && (
-                        <div className="flex items-center space-x-2 bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-100 animate-in fade-in slide-in-from-top-2 duration-200 mr-2">
-                            <span className="text-sm font-medium text-blue-600">{selectedItems.size}</span>
-                            <div className="h-4 w-px bg-blue-200 mx-2" />
+                        <div className="flex items-center space-x-2 bg-[#EBF4FE] px-3 py-1.5 rounded-xl border border-[#BBDEFB] animate-in fade-in slide-in-from-top-2 duration-200">
+                            <span className="text-xs font-bold text-[#1E88E5]">{selectedItems.size}</span>
+                            <div className="h-4 w-px bg-[#90CAF9] mx-1.5" />
                             <button
                                 onClick={handleSelectAll}
-                                className="text-xs font-medium text-blue-600 hover:text-blue-700 hover:underline transition-colors"
+                                className="text-xs font-bold text-[#1E88E5] hover:underline transition-colors cursor-pointer"
                             >
-                                {selectedItems.size === files.length ? 'Нет' : 'Все'}
+                                {selectedItems.size === files.length ? 'Отменить все' : 'Выбрать все'}
                             </button>
                             <button
                                 onClick={confirmBulkDelete}
-                                className="text-xs font-medium text-red-600 hover:text-red-700 hover:underline transition-colors ml-1"
+                                className="text-xs font-bold text-red-600 hover:underline transition-colors ml-1.5 cursor-pointer"
                             >
                                 Удалить
                             </button>
                         </div>
                     )}
+
+                    {/* Create Inline folder form */}
                     {mode === 'my-drive' && isCreatingFolder && (
-                        <form onSubmit={handleCreateFolder} className="flex items-center space-x-2">
+                        <form onSubmit={handleCreateFolder} className="flex items-center space-x-2 bg-white border border-[#E2E8F0] p-1 rounded-2xl shadow-sm">
                             <input
                                 autoFocus
                                 type="text"
@@ -657,162 +698,202 @@ const Drive = ({ mode = 'my-drive' }) => {
                                 onChange={(e) => setNewFolderName(e.target.value)}
                                 placeholder="Имя папки"
                                 disabled={isSubmittingFolder}
-                                className="border border-gray-300 rounded px-2 py-1 text-sm bg-white text-gray-900 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 w-32"
+                                className="border-0 bg-transparent px-3 py-1 text-xs font-semibold text-gray-700 placeholder-[#94A3B8] focus:outline-none w-32"
                                 onBlur={() => !newFolderName && !isSubmittingFolder && setIsCreatingFolder(false)}
                             />
-                            <button type="submit" disabled={isSubmittingFolder} className="text-blue-600 hover:text-blue-700 bg-blue-50 p-1 rounded"><Check className="h-4 w-4" /></button>
-                        </form>
-                    )}
-                    {mode === 'my-drive' && !isCreatingFolder && (
-                        <div className="flex items-center space-x-2">
-                            <button
-                                onClick={handleUploadClick}
-                                className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50"
-                            >
-                                <UploadCloud className="h-4 w-4" />
-                                <span>Загрузить</span>
+                            <button type="submit" disabled={isSubmittingFolder} className="text-[#1E88E5] hover:bg-[#EBF4FE] p-1.5 rounded-xl transition-all cursor-pointer">
+                                <Check className="h-4 w-4 stroke-[2.5]" />
                             </button>
-                            <CreateMenu
-                                onCreateFolder={() => setIsCreatingFolder(true)}
-                                onCreateFile={(type) => {
-                                    setFileTypeToCreate(type);
-                                    setCreateFileModalOpen(true);
-                                }}
-                            />
-                        </div>
+                        </form>
                     )}
                 </div>
             </div>
 
             {error ? (
                 <div className="text-center text-red-500 mt-10">
-                    <p>{error}</p>
-                    <button onClick={() => loadFiles(currentFolderId)} className="mt-4 text-blue-500 hover:underline">Повторить</button>
+                    <p className="font-semibold">{error}</p>
+                    <button onClick={() => loadFiles(currentFolderId)} className="mt-4 px-4 py-2 border border-[#E2E8F0] bg-white text-xs font-bold rounded-xl hover:bg-[#F8FAFC] transition-colors cursor-pointer">Повторить</button>
                 </div>
             ) : files.length === 0 ? (
-                <div className="text-center py-20">
-                    <div className="bg-gray-100 rounded-full h-20 w-20 flex items-center justify-center mx-auto mb-4">
-                        <UploadCloud className="h-10 w-10 text-gray-400" />
+                <div className="text-center py-20 bg-white border border-[#E2E8F0] rounded-3xl mx-2 shadow-[0_4px_24px_rgba(0,0,0,0.01)]">
+                    <div className="bg-[#F8FAFC] border border-[#EBF0F6] rounded-full h-20 w-20 flex items-center justify-center mx-auto mb-4">
+                        <UploadCloud className="h-10 w-10 text-[#94A3B8]" />
                     </div>
-                    <h3 className="text-lg font-medium text-gray-900">
+                    <h3 className="text-sm font-bold text-gray-800 uppercase tracking-tight">
                         {mode === 'shared' ? 'Нет доступных файлов' : mode === 'recent' ? 'Нет недавних файлов' : 'Папка пуста'}
                     </h3>
+                    <p className="mt-1 text-xs text-[#94A3B8]">Создайте новую папку или добавьте файлы в левом меню.</p>
                 </div>
             ) : (
-                <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse">
-                        <thead>
-                            <tr className="border-b border-gray-200 text-xs font-semibold tracking-wide text-gray-500 uppercase bg-gray-50/50">
-                                <th className="w-12 px-4 py-3">
-                                    <div onClick={handleSelectAll} className="w-5 h-5 rounded border border-gray-300 bg-white flex items-center justify-center cursor-pointer hover:border-gray-400">
-                                        {selectedItems.size > 0 && <div className={`w-3 h-3 ${selectedItems.size === files.length ? 'bg-blue-600' : 'bg-gray-400'} rounded-sm`} />}
+                <div className="space-y-6">
+                    {/* Recommended Folders Grid (Only show if foldersList contains folders) */}
+                    {foldersList.length > 0 && (
+                        <div className="px-2">
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-[#64748B] mb-3">Папки</h3>
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+                                {foldersList.map((folder) => (
+                                    <div
+                                        key={folder.id}
+                                        onClick={() => handleFileClick(folder)}
+                                        className="bg-white border border-[#E2E8F0] p-4 rounded-3xl flex items-center justify-between gap-3 hover:shadow-[0_8px_24px_rgba(30,136,229,0.04)] hover:border-[#1E88E5]/30 transition-all hover:-translate-y-0.5 group/folder relative cursor-pointer"
+                                    >
+                                        <div className="flex items-center gap-3.5 min-w-0">
+                                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#EBF4FE] text-[#1E88E5] border border-[#BBDEFB]">
+                                                <Folder className="h-5 w-5 fill-current text-[#1E88E5]" />
+                                            </div>
+                                            <div className="min-w-0">
+                                                <p className="text-xs font-bold text-[#1E293B] truncate leading-tight group-hover/folder:text-[#1E88E5] transition-colors">{folder.name}</p>
+                                                <p className="text-[10px] text-[#94A3B8] font-semibold mt-1">Папка</p>
+                                            </div>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={(e) => { e.stopPropagation(); handleRenameClick(folder); }}
+                                            className="p-1 rounded-lg text-[#94A3B8] hover:text-[#475569] hover:bg-slate-100 transition-colors shrink-0"
+                                            title="Переименовать"
+                                        >
+                                            <MoreVertical className="h-4 w-4" />
+                                        </button>
                                     </div>
-                                </th>
-                                <th
-                                    className="px-4 py-3 cursor-pointer hover:bg-gray-100 transition-colors"
-                                    onClick={() => {
-                                        if (sortBy === 'name') {
-                                            setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
-                                        } else {
-                                            setSortBy('name');
-                                            setSortOrder('asc');
-                                        }
-                                    }}
-                                >
-                                    <div className="flex items-center space-x-1">
-                                        <span>Имя</span>
-                                        {sortBy === 'name' && (
-                                            <span className="text-gray-400">
-                                                {sortOrder === 'asc' ? '↑' : '↓'}
-                                            </span>
-                                        )}
-                                    </div>
-                                </th>
-                                {mode === 'shared' && (
-                                    <th className="px-4 py-3 hidden sm:table-cell">
-                                        Создатель
-                                    </th>
-                                )}
-                                <th
-                                    className="px-4 py-3 hidden sm:table-cell cursor-pointer hover:bg-gray-100 transition-colors"
-                                    onClick={() => {
-                                        if (sortBy === 'size') {
-                                            setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
-                                        } else {
-                                            setSortBy('size');
-                                            setSortOrder('asc');
-                                        }
-                                    }}
-                                >
-                                    <div className="flex items-center space-x-1">
-                                        <span>Размер</span>
-                                        {sortBy === 'size' && (
-                                            <span className="text-gray-400">
-                                                {sortOrder === 'asc' ? '↑' : '↓'}
-                                            </span>
-                                        )}
-                                    </div>
-                                </th>
-                                <th
-                                    className="px-4 py-3 hidden lg:table-cell cursor-pointer hover:bg-gray-100 transition-colors"
-                                    onClick={() => {
-                                        if (sortBy === 'created_at') {
-                                            setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
-                                        } else {
-                                            setSortBy('created_at');
-                                            setSortOrder('asc');
-                                        }
-                                    }}
-                                >
-                                    <div className="flex items-center space-x-1">
-                                        <span>Создан</span>
-                                        {sortBy === 'created_at' && (
-                                            <span className="text-gray-400">
-                                                {sortOrder === 'asc' ? '↑' : '↓'}
-                                            </span>
-                                        )}
-                                    </div>
-                                </th>
-                                <th
-                                    className="px-4 py-3 hidden md:table-cell cursor-pointer hover:bg-gray-100 transition-colors"
-                                    onClick={() => {
-                                        if (sortBy === 'updated_at') {
-                                            setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
-                                        } else {
-                                            setSortBy('updated_at');
-                                            setSortOrder('asc');
-                                        }
-                                    }}
-                                >
-                                    <div className="flex items-center space-x-1">
-                                        <span>Изменен</span>
-                                        {sortBy === 'updated_at' && (
-                                            <span className="text-gray-400">
-                                                {sortOrder === 'asc' ? '↑' : '↓'}
-                                            </span>
-                                        )}
-                                    </div>
-                                </th>
-                                <th className="px-4 py-3 text-right"></th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-100 bg-white">
-                            {filteredFiles.map((file) => (
-                                <FileTableRow
-                                    key={file.id}
-                                    file={file}
-                                    onEdit={handleFileClick}
-                                    onDelete={handleDeleteClick}
-                                    onRename={handleRenameClick}
-                                    onShare={handleShareClick}
-                                    onSendToMessenger={handleSendToMessengerClick}
-                                    selected={selectedItems.has(file.id)}
-                                    onSelect={handleToggleSelection}
-                                    showOwnerFio={mode === 'shared'}
-                                />
-                            ))}
-                        </tbody>
-                    </table>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Files Section */}
+                    {filesList.length > 0 && (
+                        <div className="px-2">
+                            {foldersList.length > 0 && (
+                                <h3 className="text-xs font-bold uppercase tracking-wider text-[#64748B] mb-3">Файлы</h3>
+                            )}
+                            
+                            {viewMode === 'list' ? (
+                                <div className="overflow-x-auto bg-white border border-[#E2E8F0] rounded-3xl shadow-[0_4px_24px_rgba(0,0,0,0.01)]">
+                                    <table className="w-full text-left border-collapse">
+                                        <thead>
+                                            <tr className="border-b border-[#E2E8F0] text-[10px] font-bold uppercase tracking-wider text-[#64748B] bg-[#F8FAFC]">
+                                                <th className="w-12 px-4 py-3.5 text-center">
+                                                    <div onClick={handleSelectAll} className="w-5 h-5 rounded border border-[#CBD5E1] bg-white flex items-center justify-center cursor-pointer hover:border-[#1E88E5] transition-colors mx-auto">
+                                                        {selectedItems.size > 0 && <div className={`w-2.5 h-2.5 ${selectedItems.size === files.length ? 'bg-[#1E88E5]' : 'bg-[#94A3B8]'} rounded-sm`} />}
+                                                    </div>
+                                                </th>
+                                                <th
+                                                    className="px-4 py-3.5 cursor-pointer hover:bg-slate-100 transition-colors"
+                                                    onClick={() => {
+                                                        if (sortBy === 'name') {
+                                                            setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+                                                        } else {
+                                                            setSortBy('name');
+                                                            setSortOrder('asc');
+                                                        }
+                                                    }}
+                                                >
+                                                    <div className="flex items-center space-x-1">
+                                                        <span>Название</span>
+                                                        {sortBy === 'name' && (
+                                                            <span className="text-[#1E88E5]">{sortOrder === 'asc' ? '↑' : '↓'}</span>
+                                                        )}
+                                                    </div>
+                                                </th>
+                                                {mode === 'shared' && (
+                                                    <th className="px-4 py-3.5 hidden sm:table-cell">
+                                                        Создатель
+                                                    </th>
+                                                )}
+                                                <th
+                                                    className="px-4 py-3.5 hidden sm:table-cell cursor-pointer hover:bg-slate-100 transition-colors"
+                                                    onClick={() => {
+                                                        if (sortBy === 'size') {
+                                                            setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+                                                        } else {
+                                                            setSortBy('size');
+                                                            setSortOrder('asc');
+                                                        }
+                                                    }}
+                                                >
+                                                    <div className="flex items-center space-x-1">
+                                                        <span>Размер</span>
+                                                        {sortBy === 'size' && (
+                                                            <span className="text-[#1E88E5]">{sortOrder === 'asc' ? '↑' : '↓'}</span>
+                                                        )}
+                                                    </div>
+                                                </th>
+                                                <th
+                                                    className="px-4 py-3.5 hidden lg:table-cell cursor-pointer hover:bg-slate-100 transition-colors"
+                                                    onClick={() => {
+                                                        if (sortBy === 'created_at') {
+                                                            setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+                                                        } else {
+                                                            setSortBy('created_at');
+                                                            setSortOrder('asc');
+                                                        }
+                                                    }}
+                                                >
+                                                    <div className="flex items-center space-x-1">
+                                                        <span>Создан</span>
+                                                        {sortBy === 'created_at' && (
+                                                            <span className="text-[#1E88E5]">{sortOrder === 'asc' ? '↑' : '↓'}</span>
+                                                        )}
+                                                    </div>
+                                                </th>
+                                                <th
+                                                    className="px-4 py-3.5 hidden md:table-cell cursor-pointer hover:bg-slate-100 transition-colors"
+                                                    onClick={() => {
+                                                        if (sortBy === 'updated_at') {
+                                                            setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+                                                        } else {
+                                                            setSortBy('updated_at');
+                                                            setSortOrder('asc');
+                                                        }
+                                                    }}
+                                                >
+                                                    <div className="flex items-center space-x-1">
+                                                        <span>Изменен</span>
+                                                        {sortBy === 'updated_at' && (
+                                                            <span className="text-[#1E88E5]">{sortOrder === 'asc' ? '↑' : '↓'}</span>
+                                                        )}
+                                                    </div>
+                                                </th>
+                                                <th className="px-4 py-3.5 text-right w-16"></th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-[#E2E8F0] bg-white">
+                                            {filesList.map((file) => (
+                                                <FileTableRow
+                                                    key={file.id}
+                                                    file={file}
+                                                    onEdit={handleFileClick}
+                                                    onDelete={handleDeleteClick}
+                                                    onRename={handleRenameClick}
+                                                    onShare={handleShareClick}
+                                                    onSendToMessenger={handleSendToMessengerClick}
+                                                    selected={selectedItems.has(file.id)}
+                                                    onSelect={handleToggleSelection}
+                                                    showOwnerFio={mode === 'shared'}
+                                                />
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            ) : (
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                                    {filesList.map((file) => (
+                                        <FileCard
+                                            key={file.id}
+                                            file={file}
+                                            onEdit={handleFileClick}
+                                            onDelete={handleDeleteClick}
+                                            onRename={handleRenameClick}
+                                            onShare={handleShareClick}
+                                            onSendToMessenger={handleSendToMessengerClick}
+                                            selected={selectedItems.has(file.id)}
+                                            onSelect={handleToggleSelection}
+                                        />
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    )}
                 </div>
             )}
 
@@ -840,8 +921,6 @@ const Drive = ({ mode = 'my-drive' }) => {
                 type={fileTypeToCreate}
                 onCreate={handleCreateFileConfirm}
             />
-
-
 
             <input
                 type="file"

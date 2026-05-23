@@ -258,7 +258,7 @@ const Notebook = () => {
                 <button
                     type="button"
                     onClick={() => window.location.reload()}
-                    className="px-5 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-medium hover:bg-slate-800"
+                    className="px-5 py-2.5 rounded-xl bg-[#1E88E5] text-white text-sm font-medium hover:bg-[#1565C0]"
                 >
                     Обновить
                 </button>
@@ -271,7 +271,7 @@ const Notebook = () => {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.2 }}
-            className={`flex h-full min-h-0 w-full min-w-0 flex-col ${isTablet ? '-m-4 sm:-m-8' : '-m-8 mt-0'} bg-[#f8f9fa]`}
+            className={`flex h-full min-h-0 w-full min-w-0 flex-col bg-[#f8f9fa]`}
         >
             <AnimatePresence mode="wait">
                 {selectedChatId ? (
@@ -355,7 +355,7 @@ const Notebook = () => {
                                 {/* Action Buttons */}
                                 <button
                                     onClick={openCreateChatModal}
-                                    className="inline-flex items-center gap-1.5 bg-[#0F172A] text-white text-xs font-semibold px-4 py-2 rounded-xl hover:bg-slate-800 hover:scale-[1.01] active:scale-[0.99] transition-all shadow-sm"
+                                    className="inline-flex items-center gap-1.5 bg-[#1E88E5] text-white text-xs font-semibold px-4 py-2 rounded-xl hover:bg-[#1565C0] hover:scale-[1.01] active:scale-[0.99] transition-all shadow-sm"
                                 >
                                     <Plus className="w-4 h-4" />
                                     Создать блокнот
@@ -556,7 +556,7 @@ const Notebook = () => {
                                     type="button"
                                     onClick={handleConfirmCreateChat}
                                     disabled={creatingChat || !chatNameInput.trim()}
-                                    className="px-5 py-2 text-xs font-semibold rounded-xl bg-slate-900 text-white hover:bg-slate-800 disabled:opacity-60 disabled:cursor-not-allowed transition-all"
+                                    className="px-5 py-2 text-xs font-semibold rounded-xl bg-[#1E88E5] text-white hover:bg-[#1565C0] disabled:opacity-60 disabled:cursor-not-allowed transition-all"
                                 >
                                     {creatingChat ? 'Создание…' : 'Создать'}
                                 </button>

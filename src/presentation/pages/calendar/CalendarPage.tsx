@@ -126,7 +126,7 @@ const getReminderEditorValue = (value: string): string => (isReminderPresetValue
 const getMiniCalendarEventDots = (events: CalendarEventViewModel[]) =>
   events.slice(0, MINI_CALENDAR_MAX_DOTS).map((event, index) => ({
     key: `${event.id}-${index}`,
-    color: event.color || '#1A73E8',
+    color: event.color || '#1E88E5',
   }))
 
 const buildQuickReminderOptions = (value: string): AppSelectOption[] => {
@@ -1812,7 +1812,7 @@ export default function CalendarPage() {
                         {getOnlineMeetingStatusLabel(selectedEvent)}
                       </p>
                     </div>
-                    <span className="rounded-full bg-[#E4F0FF] px-2 py-0.5 text-[10px] font-semibold text-[#1A73E8]">
+                    <span className="rounded-full bg-[#E4F0FF] px-2 py-0.5 text-[10px] font-semibold text-[#1E88E5]">
                       Онлайн
                     </span>
                   </div>
@@ -1821,7 +1821,7 @@ export default function CalendarPage() {
                       <button
                         type="button"
                         onClick={() => openMeetingLink(selectedEvent.joinUrl)}
-                        className="h-8 flex-1 rounded-lg bg-[#1A73E8] px-2 text-[11px] font-semibold text-white hover:bg-[#1666CC]"
+                        className="h-8 flex-1 rounded-lg bg-[#1E88E5] px-2 text-[11px] font-semibold text-white hover:bg-[#1666CC]"
                       >
                         Войти
                       </button>
@@ -1903,7 +1903,7 @@ export default function CalendarPage() {
                 className="cursor-pointer rounded-xl border border-[#E5ECF7] bg-white p-2.5 transition hover:border-[#C8DCF8] hover:bg-[#F4F9FF]"
               >
                 <div className="mb-1 flex items-center gap-2">
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: event.color || '#1A73E8' }} />
+                  <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: event.color || '#1E88E5' }} />
                   <p className="truncate text-sm font-semibold text-[#233B5A]">{event.title}</p>
                 </div>
                 <p className="text-xs text-[#6F84A3]">{event.timeLabel}</p>
@@ -1920,7 +1920,7 @@ export default function CalendarPage() {
       <section className="rounded-xl border border-[#E5ECF7] bg-[#FAFCFF] p-3">
         <div className="mb-2 flex items-center justify-between">
           <h3 className="text-sm font-semibold text-[#263C5A]">Ближайшие события</h3>
-          <button type="button" onClick={() => { void loadSecondaryData() }} className="text-[11px] font-semibold text-[#1A73E8]">Обновить</button>
+          <button type="button" onClick={() => { void loadSecondaryData() }} className="text-[11px] font-semibold text-[#1E88E5]">Обновить</button>
         </div>
         <div className="space-y-1.5">
           {upcomingEvents.slice(0, 4).map((event) => (
@@ -2048,7 +2048,7 @@ export default function CalendarPage() {
               <button
                 type="button"
                 onClick={openCreateEventEditor}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#0E3CF6] text-white shadow-[0_4px_12px_rgba(14,60,246,0.2)] active:scale-[0.95] transition"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#1E88E5] text-white shadow-[0_4px_12px_rgba(30,136,229,0.2)] active:scale-[0.95] transition"
                 aria-label="Создать событие"
               >
                 <MaterialSymbol name="add" size={18} color="currentColor" />
@@ -2110,7 +2110,7 @@ export default function CalendarPage() {
                   value={searchTitle}
                   onChange={(event) => setSearchTitle(event.target.value)}
                   placeholder="Поиск событий..."
-                  className="h-10 w-full rounded-full border border-[#E2E8F0] bg-[#F8FAFC] pl-9 pr-9 text-sm text-[#1F2E45] outline-none transition focus:bg-white focus:border-[#0E3CF6] focus:ring-4 focus:ring-[#E8F1FF]"
+                  className="h-10 w-full rounded-full border border-[#E2E8F0] bg-[#F8FAFC] pl-9 pr-9 text-sm text-[#1F2E45] outline-none transition focus:bg-white focus:border-[#1E88E5] focus:ring-4 focus:ring-[#EBF4FE]"
                 />
                 {searchLoading ? (
                   <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#90A3BF]">
@@ -2136,7 +2136,7 @@ export default function CalendarPage() {
                     openCreateEventEditor()
                   }}
                   disabled={isReadOnlyExternalCalendar}
-                  className="hidden h-10 items-center gap-1.5 rounded-full bg-[#0E3CF6] text-white px-4 text-xs font-bold shadow-[0_4px_12px_rgba(14,60,246,0.18)] hover:bg-[#0A30D0] hover:shadow-[0_6px_16px_rgba(14,60,246,0.25)] transition duration-200 md:inline-flex"
+                  className="hidden h-10 items-center gap-1.5 rounded-full bg-[#1E88E5] text-white px-4 text-xs font-bold shadow-[0_4px_12px_rgba(30,136,229,0.18)] hover:bg-[#1565C0] hover:shadow-[0_6px_16px_rgba(30,136,229,0.25)] transition duration-200 md:inline-flex"
                 >
                   <MaterialSymbol name="add" size={16} color="currentColor" />
                   Создать
@@ -2163,7 +2163,7 @@ export default function CalendarPage() {
                   openCreateEventEditor()
                 }}
                 disabled={isReadOnlyExternalCalendar}
-                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-[#0E3CF6] text-white text-sm font-bold shadow-[0_6px_20px_rgba(14,60,246,0.25)] hover:shadow-[0_8px_24px_rgba(14,60,246,0.35)] hover:bg-[#0A30D0] transition active:scale-[0.98] duration-200"
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-[#1E88E5] text-white text-sm font-bold shadow-[0_6px_20px_rgba(30,136,229,0.25)] hover:shadow-[0_8px_24px_rgba(30,136,229,0.35)] hover:bg-[#1565C0] transition active:scale-[0.98] duration-200"
               >
                 <MaterialSymbol name="add" size={18} color="currentColor" />
                 Создать
@@ -2200,9 +2200,9 @@ export default function CalendarPage() {
                         className={[
                           'flex h-7 w-7 items-center justify-center text-[13px] font-bold rounded-full transition-all duration-200',
                           cell.isSelected
-                            ? 'bg-[#0E3CF6] text-white shadow-[0_4px_12px_rgba(14,60,246,0.3)] scale-110'
+                            ? 'bg-[#1E88E5] text-white shadow-[0_4px_12px_rgba(30,136,229,0.3)] scale-110'
                             : cell.isToday
-                            ? 'bg-[#E8F1FF] text-[#0E3CF6] font-extrabold'
+                            ? 'bg-[#EBF4FE] text-[#1E88E5] font-extrabold'
                             : 'text-[#2D3F58] hover:bg-[#F2F6FC]'
                         ].join(' ')}
                       >
@@ -2242,7 +2242,7 @@ export default function CalendarPage() {
                   placeholder="Поиск сотрудника..."
                   value={userSearch}
                   onChange={(e) => setUserSearch(e.target.value)}
-                  className="w-full rounded-lg border border-[#DDE5F2] bg-[#F8FAFD] py-1.5 pl-8 pr-3 text-sm focus:border-[#1A73E8] focus:outline-none focus:ring-1 focus:ring-[#1A73E8]"
+                  className="w-full rounded-lg border border-[#DDE5F2] bg-[#F8FAFD] py-1.5 pl-8 pr-3 text-sm focus:border-[#1E88E5] focus:outline-none focus:ring-1 focus:ring-[#1E88E5]"
                 />
                 <div className="absolute left-2.5 top-1/2 -translate-y-1/2">
                   <MaterialSymbol
@@ -2339,7 +2339,7 @@ export default function CalendarPage() {
                   onClick={() => {
                     void loadCalendar({ force: true })
                   }}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1A73E8] px-3 text-xs font-semibold text-white hover:bg-[#1565C0]"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1E88E5] px-3 text-xs font-semibold text-white hover:bg-[#1565C0]"
                 >
                   <MaterialSymbol name="refresh" size={14} color="#fff" />
                   Повторить
@@ -2386,7 +2386,7 @@ export default function CalendarPage() {
                             <button
                               type="button"
                               onClick={handleToday}
-                              className="text-xs font-semibold text-[#0E3CF6] px-2 py-1 rounded-md hover:bg-[#E8F1FF] transition"
+                              className="text-xs font-semibold text-[#1E88E5] px-2 py-1 rounded-md hover:bg-[#EBF4FE] transition"
                             >
                               Сегодня
                             </button>
@@ -2422,15 +2422,15 @@ export default function CalendarPage() {
                                   }}
                                   className="flex flex-col items-center flex-1 py-1 relative group"
                                 >
-                                  <span className={`text-[10px] font-bold uppercase tracking-wider mb-2 transition-colors ${isSelected ? 'text-[#0E3CF6]' : 'text-[#A0B1C6]'}`}>
+                                  <span className={`text-[10px] font-bold uppercase tracking-wider mb-2 transition-colors ${isSelected ? 'text-[#1E88E5]' : 'text-[#A0B1C6]'}`}>
                                     {capitalizedWeekday}
                                   </span>
                                   <span
                                     className={`flex h-8 w-8 items-center justify-center text-sm font-bold rounded-full transition-all duration-300 ${
                                       isSelected
-                                        ? 'bg-[#0E3CF6] text-white shadow-[0_6px_16px_rgba(14,60,246,0.3)] scale-110'
+                                        ? 'bg-[#1E88E5] text-white shadow-[0_6px_16px_rgba(30,136,229,0.3)] scale-110'
                                         : isToday
-                                        ? 'border border-[#0E3CF6]/30 text-[#0E3CF6] font-extrabold bg-[#E8F1FF]/40'
+                                        ? 'border border-[#1E88E5]/30 text-[#1E88E5] font-extrabold bg-[#EBF4FE]/40'
                                         : 'text-[#2D3F58] hover:bg-[#F2F6FC]'
                                     }`}
                                   >
@@ -2491,8 +2491,8 @@ export default function CalendarPage() {
                                   className="absolute left-0 right-0 z-20 pointer-events-none flex items-center"
                                   style={{ top: `${lineTop}px` }}
                                 >
-                                  <span className="h-2.5 w-2.5 rounded-full bg-[#0E3CF6] shadow-[0_0_8px_rgba(14,60,246,0.6)] -ml-[5px]" />
-                                  <div className="flex-1 h-[2px] bg-[#0E3CF6] opacity-75 shadow-[0_1px_3px_rgba(14,60,246,0.2)]" />
+                                  <span className="h-2.5 w-2.5 rounded-full bg-[#1E88E5] shadow-[0_0_8px_rgba(30,136,229,0.6)] -ml-[5px]" />
+                                  <div className="flex-1 h-[2px] bg-[#1E88E5] opacity-75 shadow-[0_1px_3px_rgba(30,136,229,0.2)]" />
                                 </div>
                               )
                             })()}
@@ -2511,7 +2511,7 @@ export default function CalendarPage() {
                                     <button
                                       type="button"
                                       onClick={openCreateEventEditor}
-                                      className="mt-4 px-4 py-2 bg-[#0E3CF6] text-white text-xs font-bold rounded-xl shadow-[0_4px_12px_rgba(14,60,246,0.2)] active:scale-[0.97] transition"
+                                      className="mt-4 px-4 py-2 bg-[#1E88E5] text-white text-xs font-bold rounded-xl shadow-[0_4px_12px_rgba(30,136,229,0.2)] active:scale-[0.97] transition"
                                     >
                                       Создать событие
                                     </button>
@@ -2522,7 +2522,7 @@ export default function CalendarPage() {
                               return dayEvents.map((item) => {
                                 const widthPercent = 100 / item.lanes
                                 const leftPercent = item.lane * widthPercent
-                                const baseColor = item.event.color || '#1A73E8'
+                                const baseColor = item.event.color || '#1E88E5'
                                 const isDeclined = item.event.myRsvpStatus === 'declined'
                                 const isPending = item.event.myRsvpStatus === 'needs_action' && !item.event.isOrganizer
                                 
@@ -2569,7 +2569,7 @@ export default function CalendarPage() {
                                         {toTimeRangeLabel(item.event.startTime, item.event.endTime, item.event.isAllDay)}
                                       </span>
                                       
-                                      <div className="h-5 w-5 rounded-full bg-[#F2F6FC] flex items-center justify-center text-[#7A8FA6] hover:bg-[#E8F1FF] hover:text-[#0E3CF6] transition">
+                                      <div className="h-5 w-5 rounded-full bg-[#F2F6FC] flex items-center justify-center text-[#7A8FA6] hover:bg-[#EBF4FE] hover:text-[#1E88E5] transition">
                                         <MaterialSymbol name="north_east" size={10} color="currentColor" />
                                       </div>
                                     </div>
@@ -2600,12 +2600,12 @@ export default function CalendarPage() {
                                 key={`head-${dayKey}`}
                                 type="button"
                                 onClick={() => setSelectedDayKey(dayKey)}
-                                className={`min-w-0 border-r border-[#E5ECF7] px-1 py-3 text-center transition-all duration-200 md:px-2 ${selected ? 'bg-[#1A73E8]/5' : 'hover:bg-[#1A73E8]/3'}`}
+                                className={`min-w-0 border-r border-[#E5ECF7] px-1 py-3 text-center transition-all duration-200 md:px-2 ${selected ? 'bg-[#1E88E5]/5' : 'hover:bg-[#1E88E5]/3'}`}
                               >
                                 <div className="truncate text-[11px] font-semibold uppercase tracking-[0.06em] text-[#7B8EA9]">
                                   {new Intl.DateTimeFormat('ru-RU', { weekday: 'short' }).format(date)}
                                 </div>
-                                <div className={`mx-auto mt-1 inline-flex h-8 min-w-[30px] items-center justify-center rounded-full px-1.5 text-sm font-semibold ${isToday ? 'bg-[#1A73E8] text-white' : 'text-[#263C5A]'}`}>
+                                <div className={`mx-auto mt-1 inline-flex h-8 min-w-[30px] items-center justify-center rounded-full px-1.5 text-sm font-semibold ${isToday ? 'bg-[#1E88E5] text-white' : 'text-[#263C5A]'}`}>
                                   {date.getDate()}
                                 </div>
                               </button>
@@ -2625,7 +2625,7 @@ export default function CalendarPage() {
                                   {dayAllDayEvents.slice(0, 3).map((event) => {
                                     const isAllDayDeclined = event.myRsvpStatus === 'declined'
                                     const isAllDayPending = event.myRsvpStatus === 'needs_action' && !event.isOrganizer
-                                    const adBaseColor = event.color || '#1A73E8'
+                                    const adBaseColor = event.color || '#1E88E5'
                                     return (
                                       <button
                                         key={`all-day-chip-${event.id}-${event.dayKey}`}
@@ -2704,7 +2704,7 @@ export default function CalendarPage() {
 
                               {dragSelection && dragSelection.dayKey === dayKey ? (
                                 <div
-                                  className="absolute left-[3px] right-[3px] z-[8] flex flex-col justify-between rounded-xl border border-[#0E3CF6] bg-[#0E3CF6]/10 px-2 py-1 text-[11px] font-semibold text-[#0E3CF6] shadow-[0_4px_16px_rgba(14,60,246,0.12)] pointer-events-none transition-all"
+                                  className="absolute left-[3px] right-[3px] z-[8] flex flex-col justify-between rounded-xl border border-[#1E88E5] bg-[#1E88E5]/10 px-2 py-1 text-[11px] font-semibold text-[#1E88E5] shadow-[0_4px_16px_rgba(30,136,229,0.12)] pointer-events-none transition-all"
                                   style={{
                                     top: `${dragSelection.startMinutes + 1}px`,
                                     height: `${dragSelection.endMinutes - dragSelection.startMinutes - 2}px`,
@@ -2728,8 +2728,8 @@ export default function CalendarPage() {
 
                               {isToday ? (
                                 <div className="pointer-events-none absolute left-0 right-0 z-[5]" style={{ top: `${(nowMinutes / 60) * HOUR_ROW_HEIGHT}px` }}>
-                                  <div className="relative h-[2px] bg-[#0E3CF6] shadow-[0_0_8px_rgba(14,60,246,0.3)]">
-                                    <span className="absolute -left-1.5 -top-1.5 h-3.5 w-3.5 rounded-full bg-[#0E3CF6] border-2 border-white shadow-[0_0_10px_rgba(14,60,246,0.5)]" />
+                                  <div className="relative h-[2px] bg-[#1E88E5] shadow-[0_0_8px_rgba(30,136,229,0.3)]">
+                                    <span className="absolute -left-1.5 -top-1.5 h-3.5 w-3.5 rounded-full bg-[#1E88E5] border-2 border-white shadow-[0_0_10px_rgba(30,136,229,0.5)]" />
                                   </div>
                                 </div>
                               ) : null}
@@ -2742,7 +2742,7 @@ export default function CalendarPage() {
                                   const isDeclined = item.event.myRsvpStatus === 'declined'
                                   const isPending = item.event.myRsvpStatus === 'needs_action' && !item.event.isOrganizer
                                   
-                                  const baseColor = item.event.color || '#1A73E8'
+                                  const baseColor = item.event.color || '#1E88E5'
                                   const bgCol = 'white'
                                   const borderCol = isDeclined ? '#E2E8F0' : '#E9F0F8'
 
@@ -2758,7 +2758,7 @@ export default function CalendarPage() {
                                       }}
                                       className={`group/event absolute z-[6] overflow-hidden rounded-[14px] border p-2 text-xs transition-all duration-200 shadow-[0_4px_12px_rgba(28,45,70,0.02)] hover:scale-[1.005] hover:shadow-[0_8px_24px_rgba(28,45,70,0.06)] ${
                                         item.event.isOrganizer ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
-                                      } ${isEditing ? 'ring-2 ring-[#0E3CF6]/35' : ''} ${
+                                      } ${isEditing ? 'ring-2 ring-[#1E88E5]/35' : ''} ${
                                         isDeclined ? 'opacity-60 grayscale-[30%]' : ''
                                       } ${
                                         isPending ? 'border-dashed' : ''
@@ -2827,13 +2827,13 @@ export default function CalendarPage() {
                               {activeEdit && activeEdit.mode === 'move' && activeEdit.draftDayKey === dayKey && activeEdit.originalDayKey !== dayKey ? (
                                 <article
                                   key={`draft-${activeEdit.event.id}`}
-                                  className="pointer-events-none absolute z-[8] overflow-hidden rounded-lg border border-[#BFD6FF] bg-[#E8F1FF]/95 p-1.5 text-xs text-[#1F4F8A] shadow-[0_8px_20px_rgba(26,115,232,0.28)] ring-2 ring-[#1A73E8]/35"
+                                  className="pointer-events-none absolute z-[8] overflow-hidden rounded-lg border border-[#90CAF9] bg-[#EBF4FE]/95 p-1.5 text-xs text-[#1F4F8A] shadow-[0_8px_20px_rgba(30,136,229,0.28)] ring-2 ring-[#1E88E5]/35"
                                   style={{
                                     top: `${(activeEdit.draftStartMinutes / 60) * HOUR_ROW_HEIGHT + 1}px`,
                                     height: `${((activeEdit.draftEndMinutes - activeEdit.draftStartMinutes) / 60) * HOUR_ROW_HEIGHT - 2}px`,
                                     left: '3px',
                                     width: 'calc(100% - 6px)',
-                                    borderLeft: `3px solid ${activeEdit.event.color || '#1A73E8'}`,
+                                    borderLeft: `3px solid ${activeEdit.event.color || '#1E88E5'}`,
                                   }}
                                   title={`${activeEdit.event.title} · ${activeEdit.event.timeLabel}`}
                                 >
@@ -2926,7 +2926,7 @@ export default function CalendarPage() {
                 <div className="flex items-center gap-2">
                   <span
                     className="h-3 w-3 rounded-full shadow-sm"
-                    style={{ backgroundColor: activePreviewEvent.color || '#1A73E8' }}
+                    style={{ backgroundColor: activePreviewEvent.color || '#1E88E5' }}
                   />
                   <span className="text-[10px] font-bold text-[#7A8FA6] uppercase tracking-wider">
                     Детали встречи
@@ -2973,7 +2973,7 @@ export default function CalendarPage() {
                   <h2 className="text-lg font-extrabold leading-snug tracking-tight text-[#1F2E45]">
                     {activePreviewEvent.title}
                   </h2>
-                  <p className="mt-1.5 inline-flex items-center gap-1 text-xs font-bold text-[#0E3CF6] bg-[#E8F1FF]/50 px-2.5 py-1 rounded-lg">
+                  <p className="mt-1.5 inline-flex items-center gap-1 text-xs font-bold text-[#1E88E5] bg-[#EBF4FE]/50 px-2.5 py-1 rounded-lg">
                     <MaterialSymbol name="schedule" size={14} color="currentColor" />
                     {activePreviewEvent.timeLabel}
                   </p>
@@ -2990,7 +2990,7 @@ export default function CalendarPage() {
                             <p className="text-xs font-bold text-[#4A5E73]">
                               {getOnlineMeetingProviderLabel(activePreviewEvent)}
                             </p>
-                            <span className="rounded-full bg-[#E8F1FF] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#1A73E8]">
+                            <span className="rounded-full bg-[#EBF4FE] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#1E88E5]">
                               Онлайн
                             </span>
                           </div>
@@ -3002,7 +3002,7 @@ export default function CalendarPage() {
                               <button
                                 type="button"
                                 onClick={() => openMeetingLink(activePreviewEvent.joinUrl)}
-                                className="inline-flex h-9 items-center justify-center rounded-xl bg-[#1A73E8] px-3 text-xs font-semibold text-white transition hover:bg-[#1666CC]"
+                                className="inline-flex h-9 items-center justify-center rounded-xl bg-[#1E88E5] px-3 text-xs font-semibold text-white transition hover:bg-[#1666CC]"
                               >
                                 Присоединиться
                               </button>
@@ -3087,7 +3087,7 @@ export default function CalendarPage() {
                           return (
                             <div key={`preview-att-${attendee.id}`} className="flex items-center justify-between text-xs">
                               <div className="flex items-center gap-2.5 min-w-0">
-                                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E8F1FF] text-[10px] font-extrabold text-[#0E3CF6]">
+                                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#EBF4FE] text-[10px] font-extrabold text-[#1E88E5]">
                                   {initials}
                                 </div>
                                 <div className="min-w-0">
@@ -3167,7 +3167,7 @@ export default function CalendarPage() {
               <button
                 type="button"
                 onClick={handleCloseEventEditor}
-                className="group flex h-11 w-11 items-center justify-center rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B] transition-all hover:bg-[#F1F5F9] hover:text-[#0E3CF6] active:scale-95"
+                className="group flex h-11 w-11 items-center justify-center rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B] transition-all hover:bg-[#F1F5F9] hover:text-[#1E88E5] active:scale-95"
                 aria-label="Закрыть редактор"
               >
                 <MaterialSymbol name="close" size={22} color="currentColor" />
@@ -3189,7 +3189,7 @@ export default function CalendarPage() {
                 />
                 <div
                   className={`absolute -bottom-1 left-0 h-[2px] transition-all duration-300 peer-focus:w-full ${
-                    fieldErrors.title ? 'w-full bg-[#E53935]' : 'w-0 bg-[#0E3CF6]'
+                    fieldErrors.title ? 'w-full bg-[#E53935]' : 'w-0 bg-[#1E88E5]'
                   }`}
                 />
                 <span
@@ -3222,7 +3222,7 @@ export default function CalendarPage() {
                           )
                           if (fieldErrors.startAt) setFieldErrors((prev) => ({ ...prev, startAt: false }))
                         }}
-                        className={`h-12 w-full rounded-2xl border px-4 text-sm outline-none transition focus:bg-white focus:border-[#0E3CF6] focus:ring-4 focus:ring-[#0E3CF6]/10 ${
+                        className={`h-12 w-full rounded-2xl border px-4 text-sm outline-none transition focus:bg-white focus:border-[#1E88E5] focus:ring-4 focus:ring-[#1E88E5]/10 ${
                           fieldErrors.startAt
                             ? 'border-[#E53935] bg-[#FFEBEE] ring-4 ring-[#E53935]/10'
                             : 'border-[#E2E8F0] bg-[#F8FAFC]'
@@ -3244,7 +3244,7 @@ export default function CalendarPage() {
                         buttonClassName={
                           fieldErrors.startAt
                             ? ''
-                            : `!h-12 !rounded-2xl !border !border-[#E2E8F0] !bg-[#F8FAFC] hover:!bg-[#F1F5F9] focus:!border-[#0E3CF6] focus:!ring-4 focus:!ring-[#0E3CF6]/10 ${isEditingInviteEvent ? 'opacity-70' : ''}`
+                            : `!h-12 !rounded-2xl !border !border-[#E2E8F0] !bg-[#F8FAFC] hover:!bg-[#F1F5F9] focus:!border-[#1E88E5] focus:!ring-4 focus:!ring-[#1E88E5]/10 ${isEditingInviteEvent ? 'opacity-70' : ''}`
                         }
                       />
                     </div>
@@ -3262,7 +3262,7 @@ export default function CalendarPage() {
                           setEventForm((prev) => ({ ...prev, endAt: `${event.target.value}T${prev.endAt.slice(11, 16) || '10:00'}` }))
                           if (fieldErrors.endAt) setFieldErrors((prev) => ({ ...prev, endAt: false }))
                         }}
-                        className={`h-12 w-full rounded-2xl border px-4 text-sm outline-none transition focus:bg-white focus:border-[#0E3CF6] focus:ring-4 focus:ring-[#0E3CF6]/10 ${
+                        className={`h-12 w-full rounded-2xl border px-4 text-sm outline-none transition focus:bg-white focus:border-[#1E88E5] focus:ring-4 focus:ring-[#1E88E5]/10 ${
                           fieldErrors.endAt
                             ? 'border-[#E53935] bg-[#FFEBEE] ring-4 ring-[#E53935]/10'
                             : 'border-[#E2E8F0] bg-[#F8FAFC]'
@@ -3279,7 +3279,7 @@ export default function CalendarPage() {
                         buttonClassName={
                           fieldErrors.endAt
                             ? ''
-                            : `!h-12 !rounded-2xl !border !border-[#E2E8F0] !bg-[#F8FAFC] hover:!bg-[#F1F5F9] focus:!border-[#0E3CF6] focus:!ring-4 focus:!ring-[#0E3CF6]/10 ${isEditingInviteEvent ? 'opacity-70' : ''}`
+                            : `!h-12 !rounded-2xl !border !border-[#E2E8F0] !bg-[#F8FAFC] hover:!bg-[#F1F5F9] focus:!border-[#1E88E5] focus:!ring-4 focus:!ring-[#1E88E5]/10 ${isEditingInviteEvent ? 'opacity-70' : ''}`
                         }
                       />
                     </div>
@@ -3293,7 +3293,7 @@ export default function CalendarPage() {
                     disabled={isEditingInviteEvent}
                     onChange={(event) => setEventForm((prev) => ({ ...prev, location: event.target.value }))}
                     placeholder="Укажите место проведения"
-                    className={`h-12 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 text-sm text-[#1E293B] outline-none transition placeholder:text-[#94A3B8] focus:bg-white focus:border-[#0E3CF6] focus:ring-4 focus:ring-[#0E3CF6]/10 ${isEditingInviteEvent ? 'opacity-70' : ''}`}
+                    className={`h-12 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 text-sm text-[#1E293B] outline-none transition placeholder:text-[#94A3B8] focus:bg-white focus:border-[#1E88E5] focus:ring-4 focus:ring-[#1E88E5]/10 ${isEditingInviteEvent ? 'opacity-70' : ''}`}
                   />
                   <div className="space-y-2">
                     <AppSelect
@@ -3312,7 +3312,7 @@ export default function CalendarPage() {
                       }}
                       placeholder="Уведомление"
                       ariaLabel="Выбор времени уведомления"
-                      buttonClassName={`h-12 rounded-2xl !border !border-[#E2E8F0] !bg-[#F8FAFC] px-4 text-sm hover:!bg-[#F1F5F9] focus:!border-[#0E3CF6] focus:!ring-4 focus:!ring-[#0E3CF6]/10 ${isEditingInviteEvent ? 'opacity-70' : ''}`}
+                      buttonClassName={`h-12 rounded-2xl !border !border-[#E2E8F0] !bg-[#F8FAFC] px-4 text-sm hover:!bg-[#F1F5F9] focus:!border-[#1E88E5] focus:!ring-4 focus:!ring-[#1E88E5]/10 ${isEditingInviteEvent ? 'opacity-70' : ''}`}
                       menuClassName="z-[460]"
                     />
                     {reminderEditorValue === REMINDER_CUSTOM_VALUE ? (
@@ -3323,7 +3323,7 @@ export default function CalendarPage() {
                         value={eventForm.reminderMinutes}
                         onChange={(event) => setEventForm((prev) => ({ ...prev, reminderMinutes: event.target.value.replace(/[^\d]/g, '') }))}
                         placeholder="Свое значение, мин"
-                        className="h-12 w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 text-sm outline-none transition focus:bg-white focus:border-[#0E3CF6] focus:ring-4 focus:ring-[#0E3CF6]/10"
+                        className="h-12 w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 text-sm outline-none transition focus:bg-white focus:border-[#1E88E5] focus:ring-4 focus:ring-[#1E88E5]/10"
                       />
                     ) : null}
                   </div>
@@ -3336,7 +3336,7 @@ export default function CalendarPage() {
                     }}
                     placeholder="Повторение"
                     ariaLabel="Выбор периодичности события"
-                    buttonClassName={`h-12 rounded-2xl !border !border-[#E2E8F0] !bg-[#F8FAFC] px-4 text-sm hover:!bg-[#F1F5F9] focus:!border-[#0E3CF6] focus:!ring-4 focus:!ring-[#0E3CF6]/10 ${isEditingInviteEvent ? 'opacity-70' : ''}`}
+                    buttonClassName={`h-12 rounded-2xl !border !border-[#E2E8F0] !bg-[#F8FAFC] px-4 text-sm hover:!bg-[#F1F5F9] focus:!border-[#1E88E5] focus:!ring-4 focus:!ring-[#1E88E5]/10 ${isEditingInviteEvent ? 'opacity-70' : ''}`}
                     menuClassName="z-[460]"
                   />
                 </div>
@@ -3371,7 +3371,7 @@ export default function CalendarPage() {
                       placeholder={calendarUsersLoading ? 'Загрузка гостей...' : 'Выберите гостей'}
                       ariaLabel="Выбор гостя"
                       className="w-full"
-                      buttonClassName={`h-12 rounded-2xl !border !border-[#E2E8F0] !bg-white px-4 text-sm hover:!bg-[#F8FAFC] focus:!border-[#0E3CF6] focus:!ring-4 focus:!ring-[#0E3CF6]/10 ${isEditingInviteEvent ? 'opacity-70' : ''}`}
+                      buttonClassName={`h-12 rounded-2xl !border !border-[#E2E8F0] !bg-white px-4 text-sm hover:!bg-[#F8FAFC] focus:!border-[#1E88E5] focus:!ring-4 focus:!ring-[#1E88E5]/10 ${isEditingInviteEvent ? 'opacity-70' : ''}`}
                       menuClassName="z-[460]"
                       disabled={calendarUsersLoading || isEditingInviteEvent}
                     />
@@ -3379,7 +3379,7 @@ export default function CalendarPage() {
                       {selectedGuestUsers.length ? (
                         <div className="flex flex-wrap gap-1.5">
                           {selectedGuestUsers.map((user) => (
-                            <span key={user.id} className="inline-flex items-center gap-1.5 rounded-full bg-[#EBF3FF] border border-[#D0E2FF] pl-2.5 pr-1.5 py-1 text-xs font-semibold text-[#0E3CF6] hover:bg-[#DCE9FF] transition-all">
+                            <span key={user.id} className="inline-flex items-center gap-1.5 rounded-full bg-[#EBF4FE] border border-[#BBDEFB] pl-2.5 pr-1.5 py-1 text-xs font-semibold text-[#1E88E5] hover:bg-[#DBEAFE] transition-all">
                               {user.fullName}
                               {user.id !== organizerUserId ? (
                                 <button
@@ -3390,7 +3390,7 @@ export default function CalendarPage() {
                                       attendeeIds: prev.attendeeIds.filter((id) => id !== user.id),
                                     }))
                                   }}
-                                  className="flex h-4.5 w-4.5 items-center justify-center rounded-full bg-[#0E3CF6]/10 text-[#0E3CF6] hover:bg-[#0E3CF6]/20 transition-all font-bold text-[10px] ml-0.5"
+                                  className="flex h-4.5 w-4.5 items-center justify-center rounded-full bg-[#1E88E5]/10 text-[#1E88E5] hover:bg-[#1E88E5]/20 transition-all font-bold text-[10px] ml-0.5"
                                   aria-label={`Убрать гостя ${user.fullName}`}
                                 >
                                   ×
@@ -3407,7 +3407,7 @@ export default function CalendarPage() {
                 </div>
 
                  <div className="flex gap-6 text-sm text-[#475569] px-1 py-1">
-                  <label className="inline-flex items-center gap-2.5 text-sm font-semibold text-[#475569] cursor-pointer hover:text-[#0E3CF6] transition-colors">
+                  <label className="inline-flex items-center gap-2.5 text-sm font-semibold text-[#475569] cursor-pointer hover:text-[#1E88E5] transition-colors">
                     <input
                       type="checkbox"
                       checked={eventForm.isAllDay}
@@ -3416,17 +3416,17 @@ export default function CalendarPage() {
                         const checked = event.target.checked
                         setEventForm((prev) => (checked ? normalizeFormForAllDay(prev) : { ...prev, isAllDay: false }))
                       }}
-                      className="w-5 h-5 rounded-lg border-2 border-[#CBD5E1] text-[#0E3CF6] focus:ring-[#0E3CF6]/20 cursor-pointer transition-all"
+                      className="w-5 h-5 rounded-lg border-2 border-[#CBD5E1] text-[#1E88E5] focus:ring-[#1E88E5]/20 cursor-pointer transition-all"
                     />
                     Весь день
                   </label>
-                 <label className="inline-flex items-center gap-2.5 text-sm font-semibold text-[#475569] cursor-pointer hover:text-[#0E3CF6] transition-colors">
+                 <label className="inline-flex items-center gap-2.5 text-sm font-semibold text-[#475569] cursor-pointer hover:text-[#1E88E5] transition-colors">
                     <input
                       type="checkbox"
                       checked={eventForm.isOnline}
                       disabled={isEditingInviteEvent}
                       onChange={(event) => setEventForm((prev) => ({ ...prev, isOnline: event.target.checked }))}
-                      className="w-5 h-5 rounded-lg border-2 border-[#CBD5E1] text-[#0E3CF6] focus:ring-[#0E3CF6]/20 cursor-pointer transition-all"
+                      className="w-5 h-5 rounded-lg border-2 border-[#CBD5E1] text-[#1E88E5] focus:ring-[#1E88E5]/20 cursor-pointer transition-all"
                     />
                     Онлайн
                   </label>
@@ -3470,7 +3470,7 @@ export default function CalendarPage() {
                   disabled={isEditingInviteEvent}
                   onChange={(event) => setEventForm((prev) => ({ ...prev, description: event.target.value }))}
                   placeholder="Добавьте описание"
-                  className={`w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3.5 text-sm text-[#1E293B] placeholder:text-[#94A3B8] outline-none transition focus:bg-white focus:border-[#0E3CF6] focus:ring-4 focus:ring-[#0E3CF6]/10 ${isEditingInviteEvent ? 'opacity-70' : ''}`}
+                  className={`w-full rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3.5 text-sm text-[#1E293B] placeholder:text-[#94A3B8] outline-none transition focus:bg-white focus:border-[#1E88E5] focus:ring-4 focus:ring-[#1E88E5]/10 ${isEditingInviteEvent ? 'opacity-70' : ''}`}
                 />
               </div>
 
@@ -3511,7 +3511,7 @@ export default function CalendarPage() {
                         return (
                           <div key={`edit-sidebar-att-${user.id}`} className="flex items-center justify-between gap-1.5 text-xs">
                             <div className="flex items-center gap-2 min-w-0">
-                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#EBF3FF] text-[11px] font-bold text-[#0E3CF6]">
+                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#EBF4FE] text-[11px] font-bold text-[#1E88E5]">
                                 {initials}
                               </div>
                               <div className="min-w-0">
@@ -3615,7 +3615,7 @@ export default function CalendarPage() {
                       void handleUpdateEvent()
                     }
                   }}
-                  className="h-12 min-w-[140px] rounded-2xl bg-[#0E3CF6] px-8 text-sm font-bold text-white shadow-[0_4px_16px_rgba(14,60,246,0.2)] transition-all hover:bg-[#0C35DB] hover:shadow-[0_6px_24px_rgba(14,60,246,0.3)] active:scale-[0.97] disabled:opacity-50"
+                  className="h-12 min-w-[140px] rounded-2xl bg-[#1E88E5] px-8 text-sm font-bold text-white shadow-[0_4px_16px_rgba(30,136,229,0.2)] transition-all hover:bg-[#1565C0] hover:shadow-[0_6px_24px_rgba(30,136,229,0.3)] active:scale-[0.97] disabled:opacity-50"
                 >
                   {actionLoading ? 'Сохранение...' : 'Сохранить'}
                 </button>
