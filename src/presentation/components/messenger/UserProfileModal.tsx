@@ -1,5 +1,5 @@
-﻿import { useEffect, useMemo, useState } from 'react'
-import type { CSSProperties, ReactNode } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import type { CSSProperties } from 'react'
 import type {
   CreateUserReviewInput,
   UserDirectoryEducationItem,
@@ -51,8 +51,6 @@ interface ReviewCriterion {
   accent: string
   tint: string
 }
-
-
 
 const REVIEW_CRITERIA: ReviewCriterion[] = [
   {
@@ -111,7 +109,7 @@ const REVIEW_LEVEL_LABELS: Record<number, string> = {
   5: 'Отлично',
 }
 
-const noticeStyles: Record<ReviewNoticeTone, { background: string; border: string; text: string }> = {
+const noticeStyles: Record<ReviewNoticeTone, { border: string; background: string; text: string }> = {
   success: {
     background: '#ECFDF5',
     border: '#BBF7D0',
@@ -151,7 +149,6 @@ const formatDateTime = (value: string | null | undefined): string => {
   })
 }
 
-
 const formatReviewPeriod = (value: string): string => {
   switch (value) {
     case 'current_month':
@@ -167,7 +164,6 @@ const formatReviewPeriod = (value: string): string => {
   }
 }
 
-const formatPresenceLabel = (isOnline: boolean): string => (isOnline ? 'В сети' : 'Не в сети')
 
 const profileMonthYearFormatter = new Intl.DateTimeFormat('ru-RU', {
   month: 'short',
@@ -230,129 +226,143 @@ const getOverallReviewScore = (stats: UserDirectoryReviewStats | null | undefine
   return values.reduce((sum, value) => sum + value, 0) / values.length
 }
 
-const ActionCard = ({
-  icon,
-  label,
-  onClick,
-  interactive = true,
-}: {
-  icon: string
-  label: string
-  onClick?: () => void
-  interactive?: boolean
-}) => (
-  <button
-    type="button"
-    onClick={onClick}
-    disabled={!interactive}
-    style={{
-      height: 92,
-      borderRadius: 18,
-      border: `1px solid ${C.borderLight}`,
-      background: '#FFFFFF',
-      display: 'grid',
-      placeItems: 'center',
-      gap: 6,
-      boxShadow: '0 10px 26px rgba(10,22,40,0.04)',
-      color: C.blue,
-      cursor: interactive ? 'pointer' : 'default',
-      opacity: interactive ? 1 : 0.58,
-      padding: '10px 12px',
-    }}
-  >
-    <MS name={icon} size={24} color={C.blue} />
-    <span style={{ fontSize: 13, fontWeight: 800, color: C.blue }}>{label}</span>
-  </button>
-)
-
-const ProfileSectionLabel = ({ children }: { children: ReactNode }) => (
-  <div
-    style={{
-      padding: '18px 18px 8px',
-      fontSize: 12,
-      fontWeight: 900,
-      letterSpacing: '0.08em',
-      color: C.inkMuted,
-    }}
-  >
-    {children}
-  </div>
-)
-
 const ProfileSectionEmpty = ({ message }: { message: string }) => (
   <div
     style={{
-      borderRadius: 22,
+      borderRadius: 20,
       border: `1px dashed ${C.borderLight}`,
-      background: '#F9FBFF',
-      padding: '18px 16px',
+      background: '#FFFFFF',
+      padding: '16px',
       fontSize: 13,
       lineHeight: 1.6,
       color: C.inkMuted,
       textAlign: 'center',
+      margin: '0 16px 16px',
     }}
   >
     {message}
   </div>
 )
 
+const TelegramInfoRow = ({
+  label,
+  value,
+  isClickable = false,
+  onClick,
+  showChevron = false,
+  showCopy = false,
+}: {
+  label: string
+  value: string
+  isClickable?: boolean
+  onClick?: () => void
+  showChevron?: boolean
+  showCopy?: boolean
+}) => {
+  const [copied, setCopied] = useState(false)
+
+  const handleCopy = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    navigator.clipboard.writeText(value)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+
+  const rowContent = (
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        width: '100%',
+        padding: '12px 16px',
+      }}
+    >
+      <div style={{ display: 'grid', gap: 3, minWidth: 0, flex: 1, textAlign: 'left' }}>
+        <span style={{ fontSize: 11, color: C.blue, fontWeight: 600, textTransform: 'lowercase' }}>{label}</span>
+        <span style={{ fontSize: 14, color: C.ink, fontWeight: 500, wordBreak: 'break-word', lineHeight: 1.4 }}>{value}</span>
+      </div>
+      {showCopy && (
+        <button
+          type="button"
+          onClick={handleCopy}
+          style={{
+            background: 'transparent',
+            border: 'none',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 6,
+            color: copied ? C.green : C.blue,
+            transition: 'color 0.2s ease',
+          }}
+          title={copied ? 'Скопировано!' : 'Копировать'}
+        >
+          <MS name={copied ? 'check' : 'content_copy'} size={18} color="currentColor" />
+        </button>
+      )}
+      {showChevron && <MS name="chevron_right" size={20} color={C.inkMuted} />}
+    </div>
+  )
+
+  if (isClickable && onClick) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        style={{
+          width: '100%',
+          background: '#FFFFFF',
+          border: 'none',
+          padding: 0,
+          textAlign: 'left',
+          cursor: 'pointer',
+          display: 'block',
+          outline: 'none',
+        }}
+      >
+        {rowContent}
+      </button>
+    )
+  }
+
+  return <div style={{ background: '#FFFFFF' }}>{rowContent}</div>
+}
+
 function EducationPreviewCard({ item }: { item: UserDirectoryEducationItem }) {
   const subtitle = [item.degree, item.fieldOfStudy].filter(Boolean).join(', ')
   const period = formatProfileDateRange(item.startDate, item.endDate)
 
   return (
-    <article
+    <div
       style={{
-        borderRadius: 24,
-        border: `1px solid ${C.borderLight}`,
-        background: 'linear-gradient(135deg, #FFFFFF 0%, #F7FAFF 100%)',
-        padding: 18,
+        padding: '14px 16px',
         display: 'flex',
-        gap: 14,
-        alignItems: 'flex-start',
-        boxShadow: '0 14px 32px rgba(10,22,40,0.05)',
+        gap: 12,
+        alignItems: 'center',
       }}
     >
       <MessengerAvatar
         initials={getInitials(item.schoolName)}
         imageUrl={item.schoolAvatarUrl}
-        size={56}
+        size={42}
         seed={getSeed(item.schoolName)}
       />
       <div style={{ minWidth: 0, flex: 1 }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'flex-start',
-            justifyContent: 'space-between',
-            gap: 10,
-            flexWrap: 'wrap',
-          }}
-        >
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyItems: 'space-between', justifyContent: 'space-between', gap: 8 }}>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 20, fontWeight: 900, color: C.ink, lineHeight: 1.12 }}>{item.schoolName}</div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: C.ink, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.schoolName}</div>
             {subtitle ? (
-              <div style={{ marginTop: 6, fontSize: 14, color: C.inkMuted, lineHeight: 1.45 }}>{subtitle}</div>
+              <div style={{ fontSize: 12, color: C.inkMuted, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{subtitle}</div>
             ) : null}
           </div>
           {period ? (
-            <span
-              style={{
-                padding: '6px 10px',
-                borderRadius: 999,
-                background: '#EEF6FF',
-                color: C.blue,
-                fontSize: 11,
-                fontWeight: 800,
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {period}
-            </span>
+            <span style={{ fontSize: 11, color: C.blue, fontWeight: 600, whiteSpace: 'nowrap' }}>{period}</span>
           ) : null}
         </div>
       </div>
-    </article>
+    </div>
   )
 }
 
@@ -361,65 +371,40 @@ function LicensePreviewCard({ item }: { item: UserDirectoryLicenseCertificationI
   const hasPreview = Boolean(item.attachmentDownloadUrl) && isProfileAttachmentImage(item.attachmentContentType)
 
   return (
-    <article
+    <div
       style={{
-        borderRadius: 24,
-        border: `1px solid ${C.borderLight}`,
-        background: 'linear-gradient(135deg, #FFFFFF 0%, #FCFDFF 100%)',
-        padding: 18,
+        padding: '14px 16px',
         display: 'flex',
-        gap: 14,
-        alignItems: 'flex-start',
-        boxShadow: '0 14px 32px rgba(10,22,40,0.05)',
+        gap: 12,
+        alignItems: 'center',
       }}
     >
-      <MessengerAvatar initials={getInitials(item.name)} imageUrl={item.avatarUrl} size={56} seed={getSeed(item.name)} />
+      <MessengerAvatar initials={getInitials(item.name)} imageUrl={item.avatarUrl} size={42} seed={getSeed(item.name)} />
       <div style={{ minWidth: 0, flex: 1 }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'flex-start',
-            justifyContent: 'space-between',
-            gap: 10,
-            flexWrap: 'wrap',
-          }}
-        >
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyItems: 'space-between', justifyContent: 'space-between', gap: 8 }}>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 20, fontWeight: 900, color: C.ink, lineHeight: 1.12 }}>{item.name}</div>
-            <div style={{ marginTop: 6, fontSize: 14, color: C.inkMuted, lineHeight: 1.45 }}>{item.issuingOrganization}</div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: C.ink, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.name}</div>
+            <div style={{ fontSize: 12, color: C.inkMuted, marginTop: 2 }}>{item.issuingOrganization}</div>
             {issueDate ? (
-              <div style={{ marginTop: 6, fontSize: 13, color: C.inkFaint, lineHeight: 1.45 }}>{issueDate}</div>
+              <div style={{ fontSize: 11, color: C.inkFaint, marginTop: 3 }}>{issueDate}</div>
             ) : null}
           </div>
           {item.skillName ? (
-            <span
-              style={{
-                padding: '6px 10px',
-                borderRadius: 999,
-                background: '#F6F8FB',
-                color: C.inkMuted,
-                fontSize: 11,
-                fontWeight: 800,
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {item.skillName}
-            </span>
+            <span style={{ fontSize: 11, color: C.blue, fontWeight: 600, whiteSpace: 'nowrap' }}>{item.skillName}</span>
           ) : null}
         </div>
 
         {item.attachmentFileName || item.attachmentDownloadUrl ? (
           <div
             style={{
-              marginTop: 14,
-              borderRadius: 18,
+              marginTop: 10,
+              borderRadius: 12,
               border: `1px solid ${C.borderLight}`,
-              background: '#FBFDFF',
-              padding: 12,
+              background: '#F8FAFC',
+              padding: 8,
               display: 'flex',
-              gap: 12,
+              gap: 10,
               alignItems: 'center',
-              flexWrap: 'wrap',
             }}
           >
             {hasPreview ? (
@@ -428,9 +413,9 @@ function LicensePreviewCard({ item }: { item: UserDirectoryLicenseCertificationI
                 target="_blank"
                 rel="noreferrer"
                 style={{
-                  width: 84,
-                  height: 64,
-                  borderRadius: 14,
+                  width: 46,
+                  height: 36,
+                  borderRadius: 6,
                   overflow: 'hidden',
                   border: `1px solid ${C.borderLight}`,
                   background: '#FFFFFF',
@@ -446,9 +431,9 @@ function LicensePreviewCard({ item }: { item: UserDirectoryLicenseCertificationI
             ) : (
               <div
                 style={{
-                  width: 64,
-                  height: 64,
-                  borderRadius: 16,
+                  width: 36,
+                  height: 36,
+                  borderRadius: 8,
                   background: '#EFF6FF',
                   display: 'flex',
                   alignItems: 'center',
@@ -457,16 +442,13 @@ function LicensePreviewCard({ item }: { item: UserDirectoryLicenseCertificationI
                   flexShrink: 0,
                 }}
               >
-                <MS name="description" size={24} color={C.blue} />
+                <MS name="description" size={18} color={C.blue} />
               </div>
             )}
 
             <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{ fontSize: 13, fontWeight: 800, color: C.ink, lineHeight: 1.35 }}>
-                {item.attachmentFileName ?? 'Файл подтверждения'}
-              </div>
-              <div style={{ marginTop: 4, fontSize: 12, color: C.inkMuted, lineHeight: 1.45 }}>
-                {item.attachmentContentType ?? 'Документ доступен для просмотра'}
+              <div style={{ fontSize: 11, fontWeight: 700, color: C.ink, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {item.attachmentFileName ?? 'Файл'}
               </div>
             </div>
 
@@ -476,111 +458,26 @@ function LicensePreviewCard({ item }: { item: UserDirectoryLicenseCertificationI
                 target="_blank"
                 rel="noreferrer"
                 style={{
-                  height: 36,
-                  padding: '0 14px',
-                  borderRadius: 999,
+                  padding: '4px 10px',
+                  borderRadius: 6,
                   border: `1px solid ${C.borderLight}`,
                   background: '#FFFFFF',
                   color: C.blue,
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: 8,
-                  fontSize: 13,
-                  fontWeight: 800,
+                  gap: 4,
+                  fontSize: 11,
+                  fontWeight: 700,
                   textDecoration: 'none',
                 }}
               >
-                <MS name="open_in_new" size={16} color={C.blue} />
+                <MS name="open_in_new" size={12} color={C.blue} />
                 Открыть
               </a>
             ) : null}
           </div>
         ) : null}
       </div>
-    </article>
-  )
-}
-
-const InfoRow = ({
-  label,
-  value,
-  accent = false,
-  onClick,
-  showChevron = false,
-}: {
-  label: string
-  value: string
-  accent?: boolean
-  onClick?: () => void
-  showChevron?: boolean
-}) => {
-  const content = (
-    <>
-      <span style={{ fontSize: 14, color: C.ink, fontWeight: 500 }}>{label}</span>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-          minWidth: 0,
-          maxWidth: '70%',
-          justifyContent: 'flex-end',
-        }}
-      >
-        <span
-          style={{
-            fontSize: 14,
-            color: accent ? C.blue : C.inkMuted,
-            fontWeight: accent ? 700 : 500,
-            textAlign: 'right',
-            lineHeight: 1.45,
-            wordBreak: 'break-word',
-          }}
-        >
-          {value}
-        </span>
-        {showChevron ? <MS name="chevron_right" size={18} color={C.inkFaint} /> : null}
-      </div>
-    </>
-  )
-
-  if (onClick) {
-    return (
-      <button
-        type="button"
-        onClick={onClick}
-        style={{
-          width: '100%',
-          minHeight: 56,
-          border: 'none',
-          background: '#FFFFFF',
-          padding: '0 18px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 12,
-          textAlign: 'left',
-          cursor: 'pointer',
-        }}
-      >
-        {content}
-      </button>
-    )
-  }
-
-  return (
-    <div
-      style={{
-        minHeight: 56,
-        background: '#FFFFFF',
-        padding: '0 18px',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 12,
-      }}
-    >
-      {content}
     </div>
   )
 }
@@ -709,55 +606,6 @@ function ReviewScoreRow({
   )
 }
 
-function ReviewStatCard({
-  criterion,
-  stats,
-}: {
-  criterion: ReviewCriterion
-  stats: UserDirectoryReviewStats | null | undefined
-}) {
-  const value = getMetricValue(stats, criterion.statKey)
-  const displayValue = value === null ? '—' : value.toFixed(1)
-
-  return (
-    <div
-      style={{
-        minHeight: 122,
-        borderRadius: 20,
-        border: `1px solid ${criterion.accent}1F`,
-        background: '#FFFFFF',
-        padding: 16,
-        display: 'grid',
-        alignContent: 'space-between',
-        gap: 14,
-        boxShadow: '0 16px 34px rgba(10,22,40,0.05)',
-      }}
-    >
-      <div
-        style={{
-          width: 42,
-          height: 42,
-          borderRadius: 14,
-          background: criterion.tint,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <MS name={criterion.icon} size={20} color={criterion.accent} />
-      </div>
-
-      <div>
-        <div style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.4, color: C.ink }}>{criterion.label}</div>
-        <div style={{ marginTop: 8, display: 'flex', alignItems: 'baseline', gap: 6 }}>
-          <span style={{ fontSize: 24, fontWeight: 900, color: criterion.accent }}>{displayValue}</span>
-          <span style={{ fontSize: 12, fontWeight: 700, color: C.inkMuted }}>/ 5</span>
-        </div>
-      </div>
-    </div>
-  )
-}
-
 const sheetButtonStyle: CSSProperties = {
   height: 44,
   borderRadius: 14,
@@ -769,7 +617,6 @@ const sheetButtonStyle: CSSProperties = {
 export default function UserProfileModal({
   isOpen,
   user,
-  currentUserId,
   isOnline,
   isLoading,
   error,
@@ -807,10 +654,8 @@ export default function UserProfileModal({
   }, [isOpen, user?.id])
 
   const title = user?.fullName || user?.username || (user ? `User ${user.id}` : 'Профиль')
-  const username = user?.username ? `@${user.username}` : '@username'
   const bossId = user?.bossId ?? null
   const isVirtualProfile = Boolean(user && user.id <= 0)
-  const isOwnProfile = Boolean(user && currentUserId !== null && user.id === currentUserId)
   const canReviewProfile = Boolean(user && user.id > 0 && !user.isSupport)
   const reviewSummary = user?.reviewStats
     ? `${user.reviewStats.reviewCount} отзывов за ${formatReviewPeriod(user.reviewStats.period)}`
@@ -876,6 +721,7 @@ export default function UserProfileModal({
 
   return (
     <>
+      {/* Backdrop */}
       <div
         style={{
           position: 'fixed',
@@ -890,13 +736,14 @@ export default function UserProfileModal({
         }}
         onClick={onClose}
       >
+        {/* Modal Window Container */}
         <div
           style={{
-            width: 760,
+            width: 580,
             maxWidth: 'calc(100vw - 24px)',
-            maxHeight: 'min(90vh, 920px)',
-            borderRadius: 28,
-            background: '#F5F7FB',
+            maxHeight: 'min(90vh, 840px)',
+            borderRadius: 24,
+            background: '#F1F3F6',
             boxShadow: '0 28px 80px rgba(10,22,40,0.16)',
             overflow: 'hidden',
             display: 'flex',
@@ -905,36 +752,42 @@ export default function UserProfileModal({
           }}
           onClick={(event) => event.stopPropagation()}
         >
+          {/* 1. Telegram-style Header Navigation */}
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: '44px 1fr 44px',
+              gridTemplateColumns: '100px 1fr 100px',
               alignItems: 'center',
-              padding: '18px 18px 10px',
-              background: '#FFFFFF',
+              padding: '14px 18px',
+              background: '#F1F3F6',
+              borderBottom: '1px solid #E8EDF2',
             }}
           >
             <button
               type="button"
               onClick={onClose}
               style={{
-                width: 40,
-                height: 40,
-                borderRadius: 12,
-                border: 'none',
                 background: 'transparent',
+                border: 'none',
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'center',
+                gap: 4,
+                color: C.blue,
+                fontSize: 15,
+                fontWeight: 600,
                 cursor: 'pointer',
+                padding: 0,
+                outline: 'none',
               }}
             >
-              <MS name="chevron_left" size={20} color={C.ink} />
+              <MS name="chevron_left" size={24} color={C.blue} />
+              <span>Назад</span>
             </button>
-            <div style={{ textAlign: 'center', fontSize: 16, fontWeight: 900, color: C.ink }}>Профиль</div>
+            <div style={{ textAlign: 'center', fontSize: 16, fontWeight: 700, color: C.ink }}>Информация</div>
             <div />
           </div>
 
+          {/* 2. Scrollable Body Content */}
           <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
             {isLoading ? (
               <div style={{ padding: 24, display: 'grid', gap: 18 }}>
@@ -990,15 +843,8 @@ export default function UserProfileModal({
               </div>
             ) : user ? (
               <>
-                <div
-                  style={{
-                    background: '#FFFFFF',
-                    padding: '6px 24px 24px',
-                    display: 'grid',
-                    justifyItems: 'center',
-                    gap: 14,
-                  }}
-                >
+                {/* 3. Avatar and Title Area */}
+                <div style={{ display: 'grid', justifyItems: 'center', padding: '24px 24px 16px', background: '#F1F3F6' }}>
                   <button
                     type="button"
                     onClick={() => setIsAvatarZoomed(true)}
@@ -1012,7 +858,7 @@ export default function UserProfileModal({
                       transition: 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
                     }}
                     onMouseEnter={(e) => {
-                      e.currentTarget.style.transform = 'scale(1.05)'
+                      e.currentTarget.style.transform = 'scale(1.03)'
                     }}
                     onMouseLeave={(e) => {
                       e.currentTarget.style.transform = 'scale(1)'
@@ -1028,280 +874,363 @@ export default function UserProfileModal({
                     />
                   </button>
 
-                  <div style={{ textAlign: 'center' }}>
-                    <div style={{ fontSize: 20, fontWeight: 900, color: C.ink }}>{title}</div>
-                    {isOwnProfile ? <div style={{ fontSize: 14, color: C.inkMuted, marginTop: 6 }}>{username}</div> : null}
-                  </div>
-
-                  <div
-                    style={{
-                      minHeight: 34,
-                      padding: '0 16px',
-                      borderRadius: 999,
-                      background: '#FFFFFF',
-                      border: `1px solid ${C.borderLight}`,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 8,
-                      color: C.inkMuted,
-                      fontSize: 13,
-                      fontWeight: 700,
-                      boxShadow: '0 8px 20px rgba(10,22,40,0.04)',
-                    }}
-                  >
-                    <span
-                      style={{
-                        width: 8,
-                        height: 8,
-                        borderRadius: '50%',
-                        background: isOnline ? C.green : '#D8E0ED',
-                      }}
-                    />
-                    {formatPresenceLabel(isOnline)}
-                  </div>
-
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-                      gap: 12,
-                      width: '100%',
-                      maxWidth: 340,
-                    }}
-                  >
-                    <ActionCard icon="forum" label="Чат" onClick={onOpenChat} />
-                    {MESSENGER_VIDEO_CALLS_ENABLED ? (
-                      <ActionCard icon="videocam" label="Видеозвонок" onClick={onCall} interactive={Boolean(onCall) && !isVirtualProfile} />
-                    ) : (
-                      <ActionCard icon="videocam" label="Видеозвонок" interactive={false} />
-                    )}
-                  </div>
+                  <h2 style={{ marginTop: 16, fontSize: 20, fontWeight: 700, color: C.ink, textAlign: 'center' }}>{title}</h2>
+                  <p style={{ marginTop: 4, fontSize: 13, color: isOnline ? C.green : C.inkMuted, fontWeight: 500 }}>
+                    {isOnline ? 'в сети' : 'был(а) недавно'}
+                  </p>
                 </div>
 
-                <div style={{ padding: '14px 18px 8px', fontSize: 12, fontWeight: 900, letterSpacing: '0.08em', color: C.inkMuted }}>
-                  ИНФОРМАЦИЯ
-                </div>
-
+                {/* 4. Horizontal Pill-shaped action buttons */}
                 <div
                   style={{
-                    background: '#FFFFFF',
-                    borderTop: `1px solid ${C.borderLight}`,
-                    borderBottom: `1px solid ${C.borderLight}`,
+                    display: 'flex',
+                    justifyContent: 'center',
+                    gap: 12,
+                    padding: '12px 24px 24px',
+                    background: '#F1F3F6',
+                    width: '100%',
                   }}
                 >
-                  <InfoRow label="Гос. орган" value={user.stateBodyName || 'Не указано'} />
-                  <div style={{ height: 1, background: C.borderLight, margin: '0 18px' }} />
-                  <InfoRow
+                  {/* Чат */}
+                  <button
+                    type="button"
+                    onClick={onOpenChat}
+                    style={{
+                      flex: 1,
+                      maxWidth: 120,
+                      height: 68,
+                      borderRadius: 20,
+                      background: '#FFFFFF',
+                      border: 'none',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 6,
+                      boxShadow: '0 4px 12px rgba(10,22,40,0.03)',
+                      cursor: 'pointer',
+                      transition: 'transform 0.15s ease',
+                      outline: 'none',
+                    }}
+                    onMouseDown={(e) => { e.currentTarget.style.transform = 'scale(0.96)' }}
+                    onMouseUp={(e) => { e.currentTarget.style.transform = 'scale(1)' }}
+                    onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)' }}
+                  >
+                    <MS name="forum" size={22} color={C.blue} />
+                    <span style={{ fontSize: 12, fontWeight: 600, color: C.blue }}>Чат</span>
+                  </button>
+
+                  {/* Видеозвонок / Звонок */}
+                  {MESSENGER_VIDEO_CALLS_ENABLED ? (
+                    <button
+                      type="button"
+                      onClick={onCall}
+                      disabled={!onCall || isVirtualProfile}
+                      style={{
+                        flex: 1,
+                        maxWidth: 120,
+                        height: 68,
+                        borderRadius: 20,
+                        background: '#FFFFFF',
+                        border: 'none',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 6,
+                        boxShadow: '0 4px 12px rgba(10,22,40,0.03)',
+                        cursor: onCall && !isVirtualProfile ? 'pointer' : 'default',
+                        opacity: onCall && !isVirtualProfile ? 1 : 0.5,
+                        transition: 'transform 0.15s ease',
+                        outline: 'none',
+                      }}
+                      onMouseDown={(e) => { if (onCall && !isVirtualProfile) e.currentTarget.style.transform = 'scale(0.96)' }}
+                      onMouseUp={(e) => { e.currentTarget.style.transform = 'scale(1)' }}
+                      onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)' }}
+                    >
+                      <MS name="videocam" size={22} color={C.blue} />
+                      <span style={{ fontSize: 12, fontWeight: 600, color: C.blue }}>Звонок</span>
+                    </button>
+                  ) : (
+                    <div
+                      style={{
+                        flex: 1,
+                        maxWidth: 120,
+                        height: 68,
+                        borderRadius: 20,
+                        background: '#FFFFFF',
+                        border: 'none',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 6,
+                        boxShadow: '0 4px 12px rgba(10,22,40,0.03)',
+                        opacity: 0.5,
+                      }}
+                    >
+                      <MS name="videocam" size={22} color={C.blue} />
+                      <span style={{ fontSize: 12, fontWeight: 600, color: C.blue }}>Звонок</span>
+                    </div>
+                  )}
+
+                  {/* Оценить */}
+                  <button
+                    type="button"
+                    onClick={handleOpenReviewSheet}
+                    disabled={!canReviewProfile || user.hasReviewedThisMonth}
+                    style={{
+                      flex: 1,
+                      maxWidth: 120,
+                      height: 68,
+                      borderRadius: 20,
+                      background: '#FFFFFF',
+                      border: 'none',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 6,
+                      boxShadow: '0 4px 12px rgba(10,22,40,0.03)',
+                      cursor: canReviewProfile && !user.hasReviewedThisMonth ? 'pointer' : 'default',
+                      opacity: canReviewProfile && !user.hasReviewedThisMonth ? 1 : 0.5,
+                      transition: 'transform 0.15s ease',
+                      outline: 'none',
+                    }}
+                    onMouseDown={(e) => { if (canReviewProfile && !user.hasReviewedThisMonth) e.currentTarget.style.transform = 'scale(0.96)' }}
+                    onMouseUp={(e) => { e.currentTarget.style.transform = 'scale(1)' }}
+                    onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)' }}
+                  >
+                    <MS name="more_horiz" size={22} color={C.blue} />
+                    <span style={{ fontSize: 12, fontWeight: 600, color: C.blue }}>Оценить</span>
+                  </button>
+                </div>
+
+                {/* 5. ИНФОРМАЦИЯ Card */}
+                <div
+                  style={{
+                    borderRadius: 20,
+                    overflow: 'hidden',
+                    background: '#FFFFFF',
+                    margin: '0 16px 16px',
+                    boxShadow: '0 2px 8px rgba(10,22,40,0.01)',
+                    border: `1px solid ${C.borderLight}`,
+                  }}
+                >
+                  <TelegramInfoRow label="Имя пользователя" value={user.username ? `@${user.username}` : '@username'} showCopy={true} />
+                  <div style={{ height: 1, background: C.borderLight, margin: '0 16px' }} />
+                  <TelegramInfoRow label="Гос. орган" value={user.stateBodyName || 'Не указано'} />
+                  <div style={{ height: 1, background: C.borderLight, margin: '0 16px' }} />
+                  <TelegramInfoRow
                     label={isVirtualProfile ? 'Описание' : 'Руководитель'}
                     value={isVirtualProfile ? 'Виртуальный ассистент Alem Workspace' : user.bossName || 'Не указано'}
-                    accent={!isVirtualProfile && bossId !== null}
+                    isClickable={!isVirtualProfile && bossId !== null}
                     onClick={!isVirtualProfile && bossId !== null ? () => onOpenUserProfile(bossId) : undefined}
                     showChevron={!isVirtualProfile && bossId !== null}
                   />
                 </div>
 
-                <div style={{ padding: '18px 18px 8px', fontSize: 12, fontWeight: 900, letterSpacing: '0.08em', color: C.inkMuted }}>
-                  АКТИВНОСТЬ
-                </div>
-
+                {/* 6. АКТИВНОСТЬ Card */}
                 <div
                   style={{
+                    borderRadius: 20,
+                    overflow: 'hidden',
                     background: '#FFFFFF',
-                    borderTop: `1px solid ${C.borderLight}`,
-                    borderBottom: `1px solid ${C.borderLight}`,
+                    margin: '0 16px 16px',
+                    boxShadow: '0 2px 8px rgba(10,22,40,0.01)',
+                    border: `1px solid ${C.borderLight}`,
                   }}
                 >
-                  <InfoRow label="Последний вход" value={formatDateTime(user.lastLoginAt)} />
-                  <div style={{ height: 1, background: C.borderLight, margin: '0 18px' }} />
-                  <InfoRow label="Последняя активность" value={formatDateTime(user.lastSeenAt)} />
-                  <div style={{ height: 1, background: C.borderLight, margin: '0 18px' }} />
-                  <InfoRow label="Создан" value={formatDateTime(user.createdAt)} />
+                  <TelegramInfoRow label="Последний вход" value={formatDateTime(user.lastLoginAt)} />
+                  <div style={{ height: 1, background: C.borderLight, margin: '0 16px' }} />
+                  <TelegramInfoRow label="Последняя активность" value={formatDateTime(user.lastSeenAt)} />
+                  <div style={{ height: 1, background: C.borderLight, margin: '0 16px' }} />
+                  <TelegramInfoRow label="Создан" value={formatDateTime(user.createdAt)} />
                 </div>
 
-                {canReviewProfile ? (
-                  <div style={{ padding: '18px 18px 8px', fontSize: 12, fontWeight: 900, letterSpacing: '0.08em', color: C.inkMuted }}>
-                    ОТЗЫВЫ
+                {/* 7. ОБРАЗОВАНИЕ Card */}
+                <div style={{ padding: '4px 24px 8px', fontSize: 12, fontWeight: 700, color: C.inkMuted, letterSpacing: '0.04em' }}>
+                  ОБРАЗОВАНИЕ
+                </div>
+                {user.educations.length ? (
+                  <div
+                    style={{
+                      borderRadius: 20,
+                      overflow: 'hidden',
+                      background: '#FFFFFF',
+                      margin: '0 16px 16px',
+                      border: `1px solid ${C.borderLight}`,
+                      display: 'grid',
+                    }}
+                  >
+                    {user.educations.map((item, index) => (
+                      <div key={item.id}>
+                        <EducationPreviewCard item={item} />
+                        {index < user.educations.length - 1 && <div style={{ height: 1, background: C.borderLight, margin: '0 16px' }} />}
+                      </div>
+                    ))}
                   </div>
-                ) : null}
+                ) : (
+                  <ProfileSectionEmpty message="Пользователь пока не добавил записи об образовании." />
+                )}
 
-                <ProfileSectionLabel>ОБРАЗОВАНИЕ</ProfileSectionLabel>
-
-                <div style={{ padding: '0 18px 8px', display: 'grid', gap: 12 }}>
-                  {user.educations.length ? (
-                    user.educations.map((item) => <EducationPreviewCard key={item.id} item={item} />)
-                  ) : (
-                    <ProfileSectionEmpty message="Пользователь пока не добавил записи об образовании." />
-                  )}
+                {/* 8. ЛИЦЕНЗИИ И СЕРТИФИКАТЫ Card */}
+                <div style={{ padding: '4px 24px 8px', fontSize: 12, fontWeight: 700, color: C.inkMuted, letterSpacing: '0.04em' }}>
+                  ЛИЦЕНЗИИ И СЕРТИФИКАТЫ
                 </div>
+                {user.licenses.length ? (
+                  <div
+                    style={{
+                      borderRadius: 20,
+                      overflow: 'hidden',
+                      background: '#FFFFFF',
+                      margin: '0 16px 16px',
+                      border: `1px solid ${C.borderLight}`,
+                      display: 'grid',
+                    }}
+                  >
+                    {user.licenses.map((item, index) => (
+                      <div key={item.id}>
+                        <LicensePreviewCard item={item} />
+                        {index < user.licenses.length - 1 && <div style={{ height: 1, background: C.borderLight, margin: '0 16px' }} />}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <ProfileSectionEmpty message="В профиле пока нет лицензий и сертификатов." />
+                )}
 
-                <ProfileSectionLabel>ЛИЦЕНЗИИ И СЕРТИФИКАТЫ</ProfileSectionLabel>
-
-                <div style={{ padding: '0 18px 8px', display: 'grid', gap: 12 }}>
-                  {user.licenses.length ? (
-                    user.licenses.map((item) => <LicensePreviewCard key={item.id} item={item} />)
-                  ) : (
-                    <ProfileSectionEmpty message="В профиле пока нет лицензий и сертификатов." />
-                  )}
-                </div>
-
-                {canReviewProfile ? (
-                  <div style={{ padding: '0 18px 18px', display: 'grid', gap: 14 }}>
+                {/* 9. ЕЖЕМЕСЯЧНАЯ ОЦЕНКА Card */}
+                {canReviewProfile && (
+                  <div>
+                    <div style={{ padding: '4px 24px 8px', fontSize: 12, fontWeight: 700, color: C.inkMuted, letterSpacing: '0.04em' }}>
+                      ЕЖЕМЕСЯЧНАЯ ОЦЕНКА
+                    </div>
                     <div
                       style={{
-                        borderRadius: 24,
-                        padding: 20,
-                        background: 'linear-gradient(135deg, #FFFFFF 0%, #F4F9FF 52%, #EEF7FF 100%)',
+                        borderRadius: 20,
+                        overflow: 'hidden',
+                        background: '#FFFFFF',
+                        margin: '0 16px 16px',
+                        padding: 16,
                         border: `1px solid ${C.borderLight}`,
-                        boxShadow: '0 18px 42px rgba(10,22,40,0.06)',
                         display: 'grid',
                         gap: 16,
                       }}
                     >
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'flex-start',
-                          justifyContent: 'space-between',
-                          gap: 16,
-                          flexWrap: 'wrap',
-                        }}
-                      >
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontSize: 12, fontWeight: 900, color: '#7B8CA8', letterSpacing: '0.08em' }}>
-                            ЕЖЕМЕСЯЧНАЯ ОЦЕНКА
-                          </div>
-                          <div style={{ marginTop: 10, display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
-                            <span style={{ fontSize: 36, fontWeight: 900, color: C.ink }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <div>
+                          <div style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
+                            <span style={{ fontSize: 32, fontWeight: 800, color: C.ink }}>
                               {overallReviewScore === null ? '—' : overallReviewScore.toFixed(1)}
                             </span>
-                            <span style={{ fontSize: 14, fontWeight: 700, color: C.inkMuted }}>из 5</span>
+                            <span style={{ fontSize: 14, color: C.inkMuted, fontWeight: 600 }}>/ 5.0</span>
                           </div>
-                          <div style={{ marginTop: 8, fontSize: 13, lineHeight: 1.55, color: C.inkMuted }}>
-                            {reviewSummary}
-                          </div>
+                          <div style={{ fontSize: 12, color: C.inkMuted, marginTop: 4 }}>{reviewSummary}</div>
                         </div>
-
-                        <div style={{ display: 'grid', gap: 8, minWidth: 210 }}>
-                          <div
-                            style={{
-                              minHeight: 40,
-                              padding: '0 14px',
-                              borderRadius: 14,
-                              background: '#FFFFFF',
-                              border: `1px solid ${C.borderLight}`,
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: 8,
-                              color: C.ink,
-                              fontSize: 13,
-                              fontWeight: 700,
-                            }}
-                          >
-                            <MS name="rate_review" size={18} color={C.blue} />
-                            {user.reviewStats?.reviewCount ? `${user.reviewStats.reviewCount} отзывов` : 'Отзывов пока нет'}
-                          </div>
-                          <div
-                            style={{
-                              minHeight: 40,
-                              padding: '0 14px',
-                              borderRadius: 14,
-                              background: user.hasReviewedThisMonth ? '#ECFDF5' : '#FFFFFF',
-                              border: `1px solid ${user.hasReviewedThisMonth ? '#BBF7D0' : C.borderLight}`,
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: 8,
-                              color: user.hasReviewedThisMonth ? '#15803D' : C.inkMuted,
-                              fontSize: 13,
-                              fontWeight: 700,
-                            }}
-                          >
-                            <MS
-                              name={user.hasReviewedThisMonth ? 'task_alt' : 'history'}
-                              size={18}
-                              color={user.hasReviewedThisMonth ? '#15803D' : C.inkMuted}
-                            />
-                            {user.hasReviewedThisMonth ? 'Ваш отзыв уже учтен' : 'Можно оставить 1 отзыв в месяц'}
-                          </div>
+                        
+                        <div style={{ background: '#F5F7FB', padding: '6px 12px', borderRadius: 10, fontSize: 12, fontWeight: 600, color: C.ink, display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <MS name="stars" size={16} color={C.blue} />
+                          <span>{user.reviewStats?.reviewCount ? `${user.reviewStats.reviewCount} оценок` : 'Оценок нет'}</span>
                         </div>
                       </div>
 
-                      <div
-                        style={{
-                          display: 'grid',
-                          gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
-                          gap: 12,
-                        }}
-                      >
-                        {REVIEW_CRITERIA.map((criterion) => (
-                          <ReviewStatCard key={criterion.key} criterion={criterion} stats={user.reviewStats} />
-                        ))}
+                      <div style={{ height: 1, background: C.borderLight }} />
+
+                      <div style={{ display: 'grid', gap: 10 }}>
+                        {REVIEW_CRITERIA.map((criterion) => {
+                          const score = getMetricValue(user.reviewStats, criterion.statKey)
+                          const displayScore = score === null ? '—' : score.toFixed(1)
+                          return (
+                            <div key={criterion.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 13 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                <div style={{ width: 24, height: 24, borderRadius: 6, background: criterion.tint, display: 'flex', alignItems: 'center', justifyItems: 'center', justifyContent: 'center' }}>
+                                  <MS name={criterion.icon} size={14} color={criterion.accent} />
+                                </div>
+                                <span style={{ color: C.ink, fontWeight: 500 }}>{criterion.label}</span>
+                              </div>
+                              <span style={{ fontWeight: 700, color: criterion.accent }}>{displayScore} / 5.0</span>
+                            </div>
+                          )
+                        })}
                       </div>
                     </div>
                   </div>
-                ) : null}
+                )}
+
+                {/* 10. Rating Status block inside scroll */}
+                {user && !isLoading && !error && canReviewProfile && (
+                  <div style={{ margin: '8px 16px 24px' }}>
+                    {reviewNotice && (
+                      <div
+                        style={{
+                          borderRadius: 14,
+                          border: `1px solid ${noticeStyles[reviewNotice.tone].border}`,
+                          background: noticeStyles[reviewNotice.tone].background,
+                          color: noticeStyles[reviewNotice.tone].text,
+                          padding: 12,
+                          fontSize: 13,
+                          fontWeight: 600,
+                          marginBottom: 12,
+                          textAlign: 'center',
+                        }}
+                      >
+                        {reviewNotice.message}
+                      </div>
+                    )}
+
+                    {user.hasReviewedThisMonth ? (
+                      <div
+                        style={{
+                          borderRadius: 20,
+                          border: `1px solid ${C.borderLight}`,
+                          background: '#FFFFFF',
+                          padding: 16,
+                          textAlign: 'center',
+                          fontSize: 13,
+                          color: C.inkMuted,
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, color: C.green, fontWeight: 700 }}>
+                          <MS name="check_circle" size={18} color={C.green} />
+                          <span>Оценка на этот месяц успешно принята</span>
+                        </div>
+                        <div style={{ marginTop: 4, fontSize: 11 }}>Повторно оценить пользователя можно будет в следующем месяце.</div>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleOpenReviewSheet}
+                        style={{
+                          width: '100%',
+                          height: 48,
+                          borderRadius: 20,
+                          border: 'none',
+                          background: C.blue,
+                          color: '#FFFFFF',
+                          fontSize: 14,
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          boxShadow: '0 4px 12px rgba(30,136,229,0.15)',
+                          transition: 'transform 0.15s ease',
+                          outline: 'none',
+                        }}
+                        onMouseDown={(e) => { e.currentTarget.style.transform = 'scale(0.98)' }}
+                        onMouseUp={(e) => { e.currentTarget.style.transform = 'scale(1)' }}
+                        onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)' }}
+                      >
+                        Оставить анонимный отзыв
+                      </button>
+                    )}
+                  </div>
+                )}
               </>
             ) : null}
           </div>
-
-          {user && !isLoading && !error && canReviewProfile ? (
-            <div
-              style={{
-                flexShrink: 0,
-                borderTop: `1px solid ${C.borderLight}`,
-                background: '#FFFFFF',
-                padding: '16px 18px 18px',
-                display: 'grid',
-                gap: 10,
-              }}
-            >
-              {reviewNotice ? (
-                <div
-                  style={{
-                    borderRadius: 16,
-                    border: `1px solid ${noticeStyles[reviewNotice.tone].border}`,
-                    background: noticeStyles[reviewNotice.tone].background,
-                    color: noticeStyles[reviewNotice.tone].text,
-                    padding: '12px 14px',
-                    fontSize: 13,
-                    fontWeight: 700,
-                    lineHeight: 1.45,
-                  }}
-                >
-                  {reviewNotice.message}
-                </div>
-              ) : null}
-
-              <button
-                type="button"
-                onClick={handleOpenReviewSheet}
-                disabled={user.hasReviewedThisMonth}
-                style={{
-                  height: 48,
-                  borderRadius: 16,
-                  border: 'none',
-                  background: user.hasReviewedThisMonth
-                    ? '#EEF2F8'
-                    : 'linear-gradient(135deg, #1E7BFF 0%, #63B3FF 100%)',
-                  color: user.hasReviewedThisMonth ? '#8AA0BF' : '#FFFFFF',
-                  fontSize: 15,
-                  fontWeight: 900,
-                  cursor: user.hasReviewedThisMonth ? 'default' : 'pointer',
-                  boxShadow: user.hasReviewedThisMonth ? 'none' : '0 18px 36px rgba(30,123,255,0.22)',
-                }}
-              >
-                {user.hasReviewedThisMonth ? 'Отзыв уже оставлен' : 'Оставить отзыв'}
-              </button>
-
-              <div style={{ textAlign: 'center', fontSize: 12, lineHeight: 1.5, color: C.inkMuted }}>
-                {user.hasReviewedThisMonth
-                  ? 'В этом месяце повторно оценить пользователя нельзя.'
-                  : 'Оценка анонимная и влияет только на агрегированную статистику навыков.'}
-              </div>
-            </div>
-          ) : null}
         </div>
       </div>
 
+      {/* 11. Anonymous Rating Modal Dialog */}
       {user && isReviewSheetOpen ? (
         <div
           style={{
@@ -1382,6 +1311,7 @@ export default function UserProfileModal({
                     justifyContent: 'center',
                     cursor: isSubmittingReview ? 'default' : 'pointer',
                     flexShrink: 0,
+                    outline: 'none',
                   }}
                 >
                   <MS name="close" size={18} color={C.inkMuted} />
@@ -1526,6 +1456,7 @@ export default function UserProfileModal({
           </div>
         </div>
       ) : null}
+
       {user && (
         <AvatarLightbox
           isOpen={isAvatarZoomed}

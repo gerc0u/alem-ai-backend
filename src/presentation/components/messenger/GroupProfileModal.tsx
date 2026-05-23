@@ -34,7 +34,6 @@ interface GroupProfileModalProps {
   onCall?: () => void
 }
 
-
 export default function GroupProfileModal({
   isOpen,
   onClose,
@@ -71,6 +70,8 @@ export default function GroupProfileModal({
   useEffect(() => {
     if (!isOpen) {
       setZoomedAvatar(null)
+      setIsAddMembersOpen(false)
+      setMemberSearch('')
     }
   }, [isOpen])
 
@@ -92,202 +93,266 @@ export default function GroupProfileModal({
     .slice(0, 10)
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 500,
-        background: 'rgba(10,22,40,0.24)',
-        backdropFilter: 'blur(12px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 16,
-      }}
-      onClick={onClose}
-    >
+    <>
+      <style>{`
+        @keyframes scaleUp {
+          from {
+            transform: scale(0.96);
+            opacity: 0;
+          }
+          to {
+            transform: scale(1);
+            opacity: 1;
+          }
+        }
+        .animate-scale-up {
+          animation: scaleUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .custom-profile-scroll::-webkit-scrollbar {
+          width: 5px;
+        }
+        .custom-profile-scroll::-webkit-scrollbar-track {
+          background: transparent;
+        }
+        .custom-profile-scroll::-webkit-scrollbar-thumb {
+          background: #E2E8F0;
+          border-radius: 99px;
+        }
+        .custom-profile-scroll::-webkit-scrollbar-thumb:hover {
+          background: #CBD5E1;
+        }
+      `}</style>
+
+      {/* Backdrop */}
       <div
         style={{
-          width: 760,
-          maxWidth: 'calc(100vw - 24px)',
-          maxHeight: 'min(90vh, 920px)',
-          borderRadius: 28,
-          background: '#F5F7FB',
-          boxShadow: '0 28px 80px rgba(10,22,40,0.16)',
-          overflow: 'hidden',
+          position: 'fixed',
+          inset: 0,
+          zIndex: 560,
+          background: 'rgba(10,22,40,0.18)',
+          backdropFilter: 'blur(10px)',
           display: 'flex',
-          flexDirection: 'column',
-          position: 'relative',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: 16,
         }}
-        onClick={(event) => event.stopPropagation()}
+        onClick={onClose}
       >
-        {/* Header */}
+        {/* Modal Main Panel */}
         <div
           style={{
-            display: 'grid',
-            gridTemplateColumns: '44px 1fr 44px',
-            alignItems: 'center',
-            padding: '18px 18px 10px',
-            background: '#FFFFFF',
-            borderBottom: `1px solid ${C.borderLight}`,
+            width: 580,
+            maxWidth: 'calc(100vw - 24px)',
+            height: 'min(90vh, 840px)',
+            background: '#F1F3F6',
+            borderRadius: 24,
+            boxShadow: '0 28px 80px rgba(10,22,40,0.16)',
+            display: 'flex',
+            flexDirection: 'column',
+            overflow: 'hidden',
+            position: 'relative',
           }}
+          className="animate-scale-up"
+          onClick={(event) => event.stopPropagation()}
         >
-          <button
-            type="button"
-            onClick={onClose}
-            style={{
-              width: 40,
-              height: 40,
-              borderRadius: 12,
-              border: 'none',
-              background: 'transparent',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-            }}
-          >
-            <MS name="close" size={20} color={C.ink} />
-          </button>
-          <div style={{ textAlign: 'center', fontSize: 16, fontWeight: 900, color: C.ink }}>Группа</div>
-          <div />
-        </div>
-
-        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
-          {/* Group Profile Card */}
+          {/* 1. Header Navigation Bar */}
           <div
             style={{
-              background: '#FFFFFF',
-              padding: '24px',
               display: 'grid',
-              justifyItems: 'center',
-              gap: 16,
+              gridTemplateColumns: '100px 1fr 100px',
+              alignItems: 'center',
+              padding: '14px 18px',
+              background: '#F1F3F6',
+              borderBottom: '1px solid #E8EDF2',
             }}
           >
             <button
               type="button"
-              onClick={() => {
-                setZoomedAvatar({
-                  imageUrl: activeChat.avatarUrl,
-                  initials: activeChat.avatar,
-                  seed: activeChat.seed,
-                  title: activeChat.title,
-                })
-              }}
+              onClick={onClose}
               style={{
-                background: 'none',
+                background: 'transparent',
                 border: 'none',
-                padding: 0,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 4,
+                color: C.ink,
                 cursor: 'pointer',
-                borderRadius: '50%',
+                padding: 0,
                 outline: 'none',
-                transition: 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
               }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.transform = 'scale(1.05)'
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.transform = 'scale(1)'
-              }}
-              title="Нажмите, чтобы увеличить аватарку"
             >
-              <MessengerAvatar
-                initials={activeChat.avatar}
-                imageUrl={activeChat.avatarUrl}
-                size={96}
-                seed={activeChat.seed}
-                online={false}
-              />
+              <MS name="close" size={20} color={C.ink} />
             </button>
+            <div style={{ textAlign: 'center', fontSize: 16, fontWeight: 700, color: C.ink }}>Группа</div>
+            <div />
+          </div>
 
-            <div style={{ textAlign: 'center' }}>
-              <div style={{ fontSize: 22, fontWeight: 900, color: C.ink }}>{activeChat.title}</div>
-              <div style={{ fontSize: 14, color: C.inkMuted, marginTop: 6 }}>{groupMembers.length} участников</div>
+          {/* 2. Scrollable Body Content */}
+          <div style={{ flex: 1, overflowY: 'auto' }} className="custom-profile-scroll">
+            <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100%' }}>
+            {/* Profile Header Block */}
+            <div style={{ display: 'grid', justifyItems: 'center', padding: '24px 24px 16px', background: '#F1F3F6' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setZoomedAvatar({
+                    imageUrl: activeChat.avatarUrl,
+                    initials: activeChat.avatar,
+                    seed: activeChat.seed,
+                    title: activeChat.title,
+                  })
+                }}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  padding: 0,
+                  cursor: 'pointer',
+                  borderRadius: '50%',
+                  outline: 'none',
+                  transition: 'transform 0.2s ease',
+                }}
+                onMouseEnter={(e) => { e.currentTarget.style.transform = 'scale(1.03)' }}
+                onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)' }}
+              >
+                <MessengerAvatar initials={activeChat.avatar} imageUrl={activeChat.avatarUrl} size={96} seed={activeChat.seed} />
+              </button>
+
+              <h2 style={{ marginTop: 16, fontSize: 20, fontWeight: 700, color: C.ink, textAlign: 'center' }}>{activeChat.title}</h2>
+              <p style={{ marginTop: 4, fontSize: 13, color: C.inkMuted, fontWeight: 500 }}>
+                {groupMembers.length} участников
+              </p>
             </div>
 
+            {/* Description Row (White Card) */}
             {groupDetails?.description && (
               <div
                 style={{
-                  width: '100%',
-                  maxWidth: 480,
-                  background: '#F8FAFD',
-                  padding: '14px 18px',
-                  borderRadius: 16,
-                  fontSize: 14,
-                  lineHeight: 1.6,
-                  color: C.ink,
+                  borderRadius: 20,
+                  overflow: 'hidden',
+                  background: '#FFFFFF',
+                  margin: '0 16px 16px',
+                  padding: 16,
                   border: `1px solid ${C.borderLight}`,
-                  textAlign: 'center',
+                  fontSize: 14,
+                  lineHeight: 1.5,
+                  color: C.ink,
+                  textAlign: 'left',
                 }}
               >
-                {groupDetails.description}
+                <div style={{ fontSize: 11, color: C.inkMuted, fontWeight: 600, textTransform: 'lowercase', marginBottom: 4 }}>описание</div>
+                <div style={{ fontWeight: 500 }}>{groupDetails.description}</div>
               </div>
             )}
-          </div>
 
-          <div style={{ padding: '16px 20px', display: 'grid', gap: 24 }}>
+            {/* Notifications switch Row (White Card) */}
             {onToggleMute ? (
-              <button
-                type="button"
-                disabled={muteBusy}
-                onClick={onToggleMute}
+              <div
                 style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '14px 18px',
-                  borderRadius: 16,
-                  border: `1px solid ${C.borderLight}`,
+                  borderRadius: 20,
+                  overflow: 'hidden',
                   background: '#FFFFFF',
-                  cursor: muteBusy ? 'default' : 'pointer',
-                  opacity: muteBusy ? 0.75 : 1,
-                  width: '100%',
-                  boxSizing: 'border-box',
+                  margin: '0 16px 16px',
+                  boxShadow: '0 2px 8px rgba(10,22,40,0.01)',
+                  border: `1px solid ${C.borderLight}`,
                 }}
               >
-                <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <MS name={isMuted ? 'notifications_off' : 'notifications'} size={22} color={isMuted ? C.inkMuted : C.blue} />
-                  <span style={{ fontSize: 15, fontWeight: 800, color: C.ink }}>
-                    {isMuted ? 'Уведомления выключены' : 'Уведомления включены'}
+                <button
+                  type="button"
+                  disabled={muteBusy}
+                  onClick={onToggleMute}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '12px 16px',
+                    background: 'transparent',
+                    border: 'none',
+                    cursor: muteBusy ? 'default' : 'pointer',
+                    outline: 'none',
+                    opacity: muteBusy ? 0.75 : 1,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <MS name={isMuted ? 'notifications_off' : 'notifications'} size={20} color={isMuted ? C.inkMuted : C.blue} />
+                    <span style={{ fontSize: 14, fontWeight: 500, color: C.ink }}>
+                      {isMuted ? 'Уведомления выключены' : 'Уведомления включены'}
+                    </span>
+                  </div>
+                  <span style={{ fontSize: 14, color: isMuted ? C.blue : C.inkMuted, fontWeight: 500 }}>
+                    {isMuted ? 'Включить' : 'Отключить'}
                   </span>
-                </span>
-                <span style={{ fontSize: 13, fontWeight: 700, color: C.inkMuted }}>{isMuted ? 'Включить' : 'Отключить'}</span>
-              </button>
+                </button>
+              </div>
             ) : null}
 
+            {/* Video Call Row (White Card) */}
             {MESSENGER_VIDEO_CALLS_ENABLED && onCall ? (
-              <button
-                type="button"
-                onClick={onCall}
+              <div
                 style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '14px 18px',
-                  borderRadius: 16,
-                  border: `1px solid ${C.blue}33`,
-                  background: '#EEF5FF',
-                  cursor: 'pointer',
-                  width: '100%',
-                  boxSizing: 'border-box',
-                  boxShadow: '0 8px 18px rgba(30,136,229,0.08)',
+                  borderRadius: 20,
+                  overflow: 'hidden',
+                  background: '#FFFFFF',
+                  margin: '0 16px 16px',
+                  boxShadow: '0 2px 8px rgba(10,22,40,0.01)',
+                  border: `1px solid ${C.borderLight}`,
                 }}
               >
-                <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <MS name="videocam" size={22} color={C.blue} />
-                  <span style={{ fontSize: 15, fontWeight: 800, color: C.ink }}>
-                    Видеозвонок
+                <button
+                  type="button"
+                  onClick={onCall}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '12px 16px',
+                    background: 'transparent',
+                    border: 'none',
+                    cursor: 'pointer',
+                    outline: 'none',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <MS name="videocam" size={20} color={C.blue} />
+                    <span style={{ fontSize: 14, fontWeight: 500, color: C.ink }}>
+                      Видеозвонок
+                    </span>
+                  </div>
+                  <span style={{ fontSize: 14, color: C.blue, fontWeight: 700 }}>
+                    Начать
                   </span>
-                </span>
-                <span style={{ fontSize: 13, fontWeight: 700, color: C.blue }}>Начать</span>
-              </button>
+                </button>
+              </div>
             ) : null}
 
-            {/* Members Section */}
+            {/* 3. Members section */}
             <div>
+              {/* Member Search / Add Block */}
               {isAddMembersOpen && (
-                <div style={{ marginBottom: 16, background: '#FFFFFF', borderRadius: 20, padding: 18, border: `1px solid ${C.blue}33`, boxShadow: '0 10px 30px rgba(37,99,235,0.06)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, background: '#F5F7FB', borderRadius: 14, padding: '0 14px', marginBottom: 12 }}>
+                <div 
+                  style={{ 
+                    borderRadius: 20, 
+                    overflow: 'hidden',
+                    background: '#FFFFFF', 
+                    margin: '0 16px 16px', 
+                    padding: 16, 
+                    border: `1px solid ${C.borderLight}`,
+                    boxShadow: '0 4px 12px rgba(10,22,40,0.01)',
+                  }}
+                >
+                  <div 
+                    style={{ 
+                      display: 'flex', 
+                      alignItems: 'center', 
+                      gap: 8, 
+                      background: '#F1F3F6', 
+                      borderRadius: 12, 
+                      padding: '6px 12px', 
+                      marginBottom: 12,
+                      border: `1px solid ${C.borderLight}`
+                    }}
+                  >
                     <MS name="search" size={18} color={C.inkMuted} />
                     <input
                       value={memberSearch}
@@ -295,7 +360,7 @@ export default function GroupProfileModal({
                       placeholder="Поиск по имени или почте..."
                       style={{
                         flex: 1,
-                        height: 44,
+                        height: 32,
                         border: 'none',
                         background: 'transparent',
                         outline: 'none',
@@ -307,10 +372,10 @@ export default function GroupProfileModal({
                   
                   {userSearchError && <div style={{ fontSize: 12, color: C.red, marginBottom: 12, paddingLeft: 4 }}>{userSearchError}</div>}
                   
-                  <div style={{ display: 'grid', gap: 8, maxHeight: 300, overflowY: 'auto' }}>
-                    {isSearchingUsers ? <div style={{ textAlign: 'center', padding: 20, color: C.inkMuted }}>Загрузка...</div> : null}
+                  <div style={{ display: 'grid', gap: 8, maxHeight: 200, overflowY: 'auto' }} className="custom-profile-scroll">
+                    {isSearchingUsers ? <div style={{ textAlign: 'center', padding: 14, color: C.inkMuted, fontSize: 13 }}>Загрузка...</div> : null}
                     {!isSearchingUsers && filteredAvailableUsers.length === 0 && (
-                      <div style={{ textAlign: 'center', padding: 20, color: C.inkMuted }}>Пользователи не найдены</div>
+                      <div style={{ textAlign: 'center', padding: 14, color: C.inkMuted, fontSize: 13 }}>Пользователи не найдены</div>
                     )}
                     {filteredAvailableUsers.map((user) => (
                       <button
@@ -322,13 +387,14 @@ export default function GroupProfileModal({
                           display: 'flex',
                           alignItems: 'center',
                           gap: 12,
-                          padding: '10px 14px',
+                          padding: '8px 12px',
                           borderRadius: 14,
                           border: `1px solid ${C.borderLight}`,
-                          background: '#F8FAFD',
+                          background: '#F8FAFC',
                           width: '100%',
                           textAlign: 'left',
                           cursor: 'pointer',
+                          outline: 'none',
                         }}
                       >
                         <MessengerAvatar initials={getInitials(user.fullName)} imageUrl={user.avatarUrl} size={36} seed={getSeed(user.fullName)} />
@@ -338,17 +404,18 @@ export default function GroupProfileModal({
                           </div>
                           <div style={{ fontSize: 12, color: C.inkMuted }}>@{user.username || 'user'}</div>
                         </div>
-                        <MS name="add_circle" size={20} color={C.blue} />
+                        <MS name="add_circle" size={20} color={C.blue} style={{ flexShrink: 0 }} />
                       </button>
                     ))}
                   </div>
                 </div>
               )}
 
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, paddingLeft: 6 }}>
-                <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: '0.08em', color: C.inkMuted }}>
+              {/* Members Header */}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, padding: '0 24px' }}>
+                <span style={{ fontSize: 11, fontWeight: 700, color: C.inkMuted, letterSpacing: '0.04em' }}>
                   УЧАСТНИКИ ({groupMembers.length})
-                </div>
+                </span>
                 {canManageGroupMembers && (
                   <button
                     type="button"
@@ -358,38 +425,48 @@ export default function GroupProfileModal({
                     }}
                     style={{
                       fontSize: 12,
-                      fontWeight: 800,
+                      fontWeight: 700,
                       color: C.blue,
                       background: 'transparent',
                       border: 'none',
                       cursor: 'pointer',
-                      padding: '4px 8px',
+                      padding: 0,
+                      outline: 'none',
                     }}
                   >
-                    {isAddMembersOpen ? 'Закрыть поиск' : 'Добавить участника'}
+                    {isAddMembersOpen ? 'Скрыть поиск' : 'Добавить участника'}
                   </button>
                 )}
               </div>
 
-              <div style={{ background: '#FFFFFF', borderRadius: 20, overflow: 'hidden', border: `1px solid ${C.borderLight}` }}>
-                {groupMembersError ? <div style={{ padding: 18, color: C.red, fontSize: 13 }}>{groupMembersError}</div> : null}
+              {/* Members list inside Telegram-style white card wrapper */}
+              <div 
+                style={{ 
+                  background: '#FFFFFF', 
+                  borderRadius: 20, 
+                  overflow: 'hidden', 
+                  margin: '0 16px 16px',
+                  border: `1px solid ${C.borderLight}` 
+                }}
+              >
+                {groupMembersError ? <div style={{ padding: 14, color: C.red, fontSize: 13 }}>{groupMembersError}</div> : null}
                 {groupMembers.map((member, idx) => {
                   const isCurrentUser = member.id === currentUserId
                   const canManageThis = canManageGroupMembers && !isCurrentUser && member.role !== 'owner'
-                  const title = member.fullName || member.username || `User ${member.id}`
+                  const memberTitle = member.fullName || member.username || `User ${member.id}`
                   
                   return (
                     <div key={member.id}>
-                      {idx > 0 && <div style={{ height: 1, background: C.borderLight, margin: '0 18px' }} />}
-                      <div style={{ padding: '12px 18px', display: 'flex', alignItems: 'center', gap: 14 }}>
+                      {idx > 0 && <div style={{ height: 1, background: C.borderLight, margin: '0 16px' }} />}
+                      <div style={{ padding: '10px 16px', display: 'flex', alignItems: 'center', gap: 12 }}>
                         <button
                           type="button"
                           onClick={() => {
                             setZoomedAvatar({
                               imageUrl: member.avatarUrl,
-                              initials: getInitials(title),
-                              seed: getSeed(title),
-                              title: title,
+                              initials: getInitials(memberTitle),
+                              seed: getSeed(memberTitle),
+                              title: memberTitle,
                             })
                           }}
                           style={{
@@ -399,77 +476,121 @@ export default function GroupProfileModal({
                             cursor: 'pointer',
                             borderRadius: '50%',
                             outline: 'none',
-                            transition: 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+                            transition: 'transform 0.2s ease',
                           }}
-                          onMouseEnter={(e) => {
-                            e.currentTarget.style.transform = 'scale(1.08)'
-                          }}
-                          onMouseLeave={(e) => {
-                            e.currentTarget.style.transform = 'scale(1)'
-                          }}
-                          title="Нажмите, чтобы увеличить аватарку"
+                          onMouseEnter={(e) => { e.currentTarget.style.transform = 'scale(1.05)' }}
+                          onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)' }}
                         >
-                          <MessengerAvatar initials={getInitials(title)} imageUrl={member.avatarUrl} size={42} seed={getSeed(title)} />
+                          <MessengerAvatar initials={getInitials(memberTitle)} imageUrl={member.avatarUrl} size={38} seed={getSeed(memberTitle)} />
                         </button>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <span style={{ fontSize: 15, fontWeight: 700, color: C.ink }}>{title}</span>
+                        
+                        <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            <span style={{ fontSize: 14, fontWeight: 700, color: C.ink }}>{memberTitle}</span>
                             <span 
                               style={{ 
-                                fontSize: 11, 
+                                fontSize: 9, 
                                 fontWeight: 800, 
                                 color: member.role === 'owner' ? '#B45309' : member.role === 'admin' ? C.blue : C.inkMuted,
                                 background: member.role === 'owner' ? '#FFFBEB' : member.role === 'admin' ? C.blueSoft : '#F1F5F9',
-                                padding: '2px 8px',
-                                borderRadius: 6,
+                                padding: '1px 6px',
+                                borderRadius: 4,
                                 textTransform: 'uppercase'
                               }}
                             >
                               {member.role === 'owner' ? 'Владелец' : member.role === 'admin' ? 'Админ' : 'Участник'}
                             </span>
                           </div>
-                          <div style={{ fontSize: 13, color: C.inkMuted, marginTop: 2 }}>
+                          <div style={{ fontSize: 12, color: C.inkMuted, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {member.username ? `@${member.username}` : member.email}
                           </div>
                         </div>
                         
-                        <div style={{ display: 'flex', gap: 6 }}>
+                        {/* Member item controls */}
+                        <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
                           <button
                             type="button"
                             onClick={() => onOpenUserProfile(member.id)}
-                            style={{ width: 34, height: 34, borderRadius: 10, border: 'none', background: '#F1F5F9', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                            style={{ 
+                              width: 32, 
+                              height: 32, 
+                              borderRadius: 10, 
+                              border: 'none', 
+                              background: '#F1F3F6', 
+                              display: 'flex', 
+                              alignItems: 'center', 
+                              justifyContent: 'center', 
+                              cursor: 'pointer',
+                              outline: 'none',
+                            }}
                             title="Профиль"
                           >
-                            <MS name="person" size={18} color={C.blue} />
+                            <MS name="person" size={16} color={C.blue} />
                           </button>
+                          
                           {canManageThis && (
                             <>
                               <button
                                 type="button"
                                 onClick={() => onUpdateGroupMemberRole(member.id, member.role === 'admin' ? 'member' : 'admin')}
-                                style={{ width: 34, height: 34, borderRadius: 10, border: 'none', background: '#F1F5F9', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                                style={{ 
+                                  width: 32, 
+                                  height: 32, 
+                                  borderRadius: 10, 
+                                  border: 'none', 
+                                  background: '#F1F3F6', 
+                                  display: 'flex', 
+                                  alignItems: 'center', 
+                                  justifyContent: 'center', 
+                                  cursor: 'pointer',
+                                  outline: 'none',
+                                }}
                                 title={member.role === 'admin' ? "Назначить участником" : "Назначить админом"}
                               >
-                                <MS name={member.role === 'admin' ? "arrow_downward" : "arrow_upward"} size={18} color={C.blue} />
+                                <MS name={member.role === 'admin' ? "arrow_downward" : "arrow_upward"} size={16} color={C.blue} />
                               </button>
+                              
                               <button
                                 type="button"
                                 onClick={() => onRemoveGroupMember(member.id)}
-                                style={{ width: 34, height: 34, borderRadius: 10, border: 'none', background: '#FFF1F2', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                                style={{ 
+                                  width: 32, 
+                                  height: 32, 
+                                  borderRadius: 10, 
+                                  border: 'none', 
+                                  background: '#FFF1F2', 
+                                  display: 'flex', 
+                                  alignItems: 'center', 
+                                  justifyContent: 'center', 
+                                  cursor: 'pointer',
+                                  outline: 'none',
+                                }}
                                 title="Удалить из группы"
                               >
-                                <MS name="delete" size={18} color={C.red} />
+                                <MS name="delete" size={16} color={C.red} />
                               </button>
                             </>
                           )}
+                          
                           {isCurrentUser && member.role !== 'owner' && (
                             <button
                               type="button"
                               onClick={onLeaveGroup}
-                              style={{ width: 34, height: 34, borderRadius: 10, border: 'none', background: '#FFF1F2', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                              style={{ 
+                                width: 32, 
+                                height: 32, 
+                                borderRadius: 10, 
+                                border: 'none', 
+                                background: '#FFF1F2', 
+                                display: 'flex', 
+                                alignItems: 'center', 
+                                justifyContent: 'center', 
+                                cursor: 'pointer',
+                                outline: 'none',
+                              }}
                               title="Выйти из группы"
                             >
-                              <MS name="logout" size={18} color={C.red} />
+                              <MS name="logout" size={16} color={C.red} />
                             </button>
                           )}
                         </div>
@@ -478,47 +599,55 @@ export default function GroupProfileModal({
                   )
                 })}
               </div>
-              {groupMembersActionError ? <div style={{ marginTop: 8, color: C.red, fontSize: 12, paddingLeft: 6 }}>{groupMembersActionError}</div> : null}
+              {groupMembersActionError ? <div style={{ marginTop: 4, color: C.red, fontSize: 11, paddingLeft: 24, marginBottom: 12 }}>{groupMembersActionError}</div> : null}
             </div>
+
+            {/* 4. Leave Group Footer button inside scroll */}
+            {currentGroupMember && currentGroupMember.role !== 'owner' && (
+              <div style={{ margin: 'auto 16px 32px 16px' }}>
+                <button
+                  type="button"
+                  onClick={onLeaveGroup}
+                  style={{
+                    width: '100%',
+                    height: 48,
+                    borderRadius: 20,
+                    background: '#FFFFFF',
+                    color: '#FF3B30',
+                    fontSize: 14,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    boxShadow: '0 2px 8px rgba(10,22,40,0.02)',
+                    border: `1px solid ${C.borderLight}`,
+                    transition: 'transform 0.15s ease',
+                    outline: 'none',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                  }}
+                  onMouseDown={(e) => { e.currentTarget.style.transform = 'scale(0.98)' }}
+                  onMouseUp={(e) => { e.currentTarget.style.transform = 'scale(1)' }}
+                  onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)' }}
+                >
+                  <MS name="logout" size={18} color="#FF3B30" />
+                  <span>Выйти из группы</span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
-
-        {/* Footer Area with Leave Action if not owner */}
-        {currentGroupMember && currentGroupMember.role !== 'owner' && (
-          <div style={{ padding: '16px 20px 24px', background: '#FFFFFF', borderTop: `1px solid ${C.borderLight}` }}>
-            <button
-              type="button"
-              onClick={onLeaveGroup}
-              style={{
-                width: '100%',
-                height: 52,
-                borderRadius: 16,
-                border: `1px solid ${C.red}33`,
-                background: '#FFF1F2',
-                color: C.red,
-                fontSize: 15,
-                fontWeight: 800,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 10,
-              }}
-            >
-              <MS name="logout" size={20} color={C.red} />
-              Bыйти из группы
-            </button>
-          </div>
-        )}
-        <AvatarLightbox
-          isOpen={zoomedAvatar !== null}
-          imageUrl={zoomedAvatar?.imageUrl}
-          initials={zoomedAvatar?.initials ?? ''}
-          seed={zoomedAvatar?.seed ?? 0}
-          title={zoomedAvatar?.title ?? ''}
-          onClose={() => setZoomedAvatar(null)}
-        />
       </div>
     </div>
+
+      <AvatarLightbox
+        isOpen={zoomedAvatar !== null}
+        imageUrl={zoomedAvatar?.imageUrl}
+        initials={zoomedAvatar?.initials ?? ''}
+        seed={zoomedAvatar?.seed ?? 0}
+        title={zoomedAvatar?.title ?? ''}
+        onClose={() => setZoomedAvatar(null)}
+      />
+    </>
   )
 }
