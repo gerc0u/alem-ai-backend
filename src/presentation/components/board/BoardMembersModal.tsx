@@ -203,42 +203,40 @@ export default function BoardMembersModal({
                           )}
                         </div>
 
-                        {!isMemberOwner ? (
-                          <div className="mt-2 flex min-h-[32px] items-center">
-                            {isOwner ? (
-                              <label className="block w-full max-w-[280px]">
-                                <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.08em] text-[#8AA0BD]">
-                                  Роль в команде
-                                </span>
-                                <input
-                                  type="text"
-                                  value={teamRoleDrafts[member.userId] ?? ''}
-                                  onChange={(event) =>
-                                    setTeamRoleDrafts((prev) => ({
-                                      ...prev,
-                                      [member.userId]: event.target.value,
-                                    }))
-                                  }
-                                  onBlur={() => {
-                                    const initialValue = member.teamRole ?? ''
-                                    const draftValue = (teamRoleDrafts[member.userId] ?? '').trim()
-                                    if (draftValue === initialValue) return
-                                    onUpdateTeamRole(member.userId, draftValue)
-                                  }}
-                                  disabled={isSubmitting}
-                                  placeholder="Например: Frontend"
-                                  className="h-9 w-full rounded-xl border border-[#E4EBF5] bg-[#FCFDFF] px-3 text-[12px] font-medium text-[#506B90] outline-none transition placeholder:text-[#A4B2C7] focus:border-[#1E88E5] focus:ring-2 focus:ring-[#1E88E5]/10"
-                                />
-                              </label>
-                            ) : member.teamRole ? (
-                              <span className="inline-flex h-7 items-center rounded-full border border-[#DCE7F6] bg-[#F4F8FF] px-3 text-[11px] font-semibold text-[#5778A3]">
-                                {member.teamRole}
+                        <div className="mt-2 flex min-h-[32px] items-center">
+                          {isOwner ? (
+                            <label className="block w-full max-w-[280px]">
+                              <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.08em] text-[#8AA0BD]">
+                                Роль в команде
                               </span>
-                            ) : (
-                              <span className="text-[11px] text-[#9AA9BF]">Роль в команде не указана</span>
-                            )}
-                          </div>
-                        ) : null}
+                              <input
+                                type="text"
+                                value={teamRoleDrafts[member.userId] ?? ''}
+                                onChange={(event) =>
+                                  setTeamRoleDrafts((prev) => ({
+                                    ...prev,
+                                    [member.userId]: event.target.value,
+                                  }))
+                                }
+                                onBlur={() => {
+                                  const initialValue = member.teamRole ?? ''
+                                  const draftValue = (teamRoleDrafts[member.userId] ?? '').trim()
+                                  if (draftValue === initialValue) return
+                                  onUpdateTeamRole(member.userId, draftValue)
+                                }}
+                                disabled={isSubmitting}
+                                placeholder="Например: Frontend"
+                                className="h-9 w-full rounded-xl border border-[#E4EBF5] bg-[#FCFDFF] px-3 text-[12px] font-medium text-[#506B90] outline-none transition placeholder:text-[#A4B2C7] focus:border-[#1E88E5] focus:ring-2 focus:ring-[#1E88E5]/10"
+                              />
+                            </label>
+                          ) : member.teamRole ? (
+                            <span className="inline-flex h-7 items-center rounded-full border border-[#DCE7F6] bg-[#F4F8FF] px-3 text-[11px] font-semibold text-[#5778A3]">
+                              {member.teamRole}
+                            </span>
+                          ) : (
+                            <span className="text-[11px] text-[#9AA9BF]">Роль в команде не указана</span>
+                          )}
+                        </div>
                       </div>
                     </div>
 
