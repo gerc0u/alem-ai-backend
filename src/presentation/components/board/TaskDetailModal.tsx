@@ -315,10 +315,11 @@ export default function TaskDetailModal({
   const [assigneeIds, setAssigneeIds] = useState<number[]>(task?.assigneeIds ?? [])
   const [parentId, setParentId] = useState(task?.parentId ?? '')
   const [status, setStatus] = useState(task?.status ?? 'TODO')
+  const [statusMenuOpen, setStatusMenuOpen] = useState(false)
+  const [mobileStatusMenuOpen, setMobileStatusMenuOpen] = useState(false)
+  const [activeFeedTab, setActiveFeedTab] = useState<'comments' | 'history' | 'worklog'>('comments')
   const [worklogHours, setWorklogHours] = useState('1')
   const [worklogComment, setWorklogComment] = useState('')
-  const [showWorklogForm, setShowWorklogForm] = useState(false)
-  const [selectedUploadFile, setSelectedUploadFile] = useState<File | null>(null)
   const [uploadStatus, setUploadStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
   const [isUploading, setIsUploading] = useState(false)
   const [preview, setPreview] = useState<AttachmentPreviewState | null>(null)
@@ -357,6 +358,15 @@ export default function TaskDetailModal({
     (attachment) => !hiddenTaskAttachmentIds.includes(attachment.id),
   )
   const previewableAttachments = visibleTaskAttachments.filter((attachment) => Boolean(attachment.downloadUrl))
+
+  const handleStatusChange = (next: string) => {
+    setStatus(next)
+    setStatusMenuOpen(false)
+    setMobileStatusMenuOpen(false)
+    if (onUpdateStatus) {
+      void onUpdateStatus(next)
+    }
+  }
 
   const buildPersistPayload = (): TaskAutosavePayload => ({
     title,
@@ -425,8 +435,6 @@ export default function TaskDetailModal({
       setParentId(task.parentId ?? '')
       setStatus(task.status || 'TODO')
       setAutosaveError('')
-      setShowWorklogForm(false)
-      setWorklogComment('')
       setDescriptionTab('edit')
       lastSavedSnapshotRef.current = buildTaskSnapshot({
         title: task.title || '',
@@ -806,290 +814,367 @@ export default function TaskDetailModal({
       onDragOver={handleDragOver}
     >
       <div className="flex h-full w-full max-w-[1440px] flex-col overflow-hidden rounded-2xl border border-[#DCE4F1] bg-white shadow-[0_24px_70px_rgba(10,22,40,0.35)]">
-        <header className="flex items-center justify-between border-b border-[#E1E7F2] bg-white px-4 py-3 sm:px-6">
+        
+        {/* Modern Jira-style Header */}
+        <header className="flex items-center justify-between border-b border-[#E2E8F0] bg-white px-4 py-2 sm:px-5">
           <div className="flex min-w-0 flex-1 items-center gap-3">
-            <button
-              type="button"
-              onClick={handleCopyTaskLink}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-[#EEF3FF] px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-[#3F51B5] transition hover:bg-[#E1E9FF]"
-              title="Скопировать ссылку на задачу"
-            >
-              <MaterialSymbol name="content_copy" size={13} color="currentColor" />
-              {taskDisplayKey}
-            </button>
-            <input
-              value={title}
-              readOnly={!canEditTask}
-              onChange={(e) => setTitle(e.target.value)}
-              className={`w-full bg-transparent text-lg font-bold text-[#0A1628] outline-none placeholder:text-[#8497B4] ${!canEditTask ? 'cursor-default' : ''}`}
-              placeholder="Название задачи"
-            />
+            <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-[#64748B]">
+              <MaterialSymbol name="view_kanban" size={14} className="text-[#3F51B5]" />
+              <span>Проекты</span>
+              <span>/</span>
+              <span>Алем Доска</span>
+              <span>/</span>
+              <button
+                type="button"
+                onClick={handleCopyTaskLink}
+                className="inline-flex items-center gap-1 rounded bg-[#F1F5F9] px-2 py-0.5 text-xs font-bold text-[#3F51B5] hover:bg-[#E2E8F0] transition"
+                title="Скопировать ссылку"
+              >
+                <MaterialSymbol name="content_copy" size={11} />
+                {taskDisplayKey}
+              </button>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
+          
+          <div className="flex items-center gap-3">
             {canEditTask ? (
-              <span className="hidden text-xs font-medium text-[#7B8DAA] sm:inline">
-                {saving ? 'Сохраняем...' : 'Все изменения сохраняются автоматически'}
+              <span className="hidden text-xs font-medium text-[#64748B] sm:inline">
+                {saving ? (
+                  <span className="flex items-center gap-1">
+                    <MaterialSymbol name="sync" size={12} className="animate-spin" />
+                    Сохраняем...
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-1 text-[#10B981]">
+                    <MaterialSymbol name="cloud_done" size={12} />
+                    Сохранено автоматически
+                  </span>
+                )}
               </span>
             ) : null}
             <button
               type="button"
               onClick={() => void handleShareTask()}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#DDE3EE] bg-white text-[#4D6486] transition hover:bg-[#F3F7FE]"
-              aria-label="Поделиться задачей"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#475569] transition hover:bg-[#F8FAFC]"
               title="Поделиться"
             >
-              <MaterialSymbol name="share" size={18} color="currentColor" />
+              <MaterialSymbol name="share" size={16} />
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#DDE3EE] bg-white text-[#4D6486] transition hover:bg-[#F3F7FE]"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#475569] transition hover:bg-[#F8FAFC]"
               aria-label="Закрыть"
             >
-              <MaterialSymbol name="close" size={18} color="currentColor" />
+              <MaterialSymbol name="close" size={16} />
             </button>
           </div>
         </header>
 
         <main className="flex min-h-0 flex-1 overflow-hidden">
-          <div className="flex-1 overflow-y-auto bg-white p-4 [scrollbar-color:#C8D5E8_transparent] [scrollbar-width:thin] sm:p-6">
-            <div className="grid grid-cols-1 gap-6">
-              <article className="md:col-span-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <SectionLabel className="mb-0">Описание</SectionLabel>
-                  <div className="flex items-center gap-2">
-                    {onAiAssist && (
-                      <button
-                        type="button"
-                        onClick={onAiAssist}
-                        disabled={isAiProcessing || (!title.trim() && !description.trim())}
-                        className="flex items-center gap-1.5 rounded-lg border border-[#DDE3EE] bg-white px-2 py-1 text-[11px] font-bold text-[#1E88E5] transition hover:border-[#1E88E5] hover:bg-[#F0F7FF] disabled:opacity-50"
-                      >
-                        {isAiProcessing ? (
-                          <MaterialSymbol name="progress_activity" size={14} className="animate-spin" />
-                        ) : (
-                          <MaterialSymbol name="auto_fix" size={14} />
-                        )}
-                        ИИ помощник
-                      </button>
+          
+          {/* Main Content Column (Left) */}
+          <div className="flex-1 overflow-y-auto bg-white p-3.5 sm:p-4 [scrollbar-color:#C8D5E8_transparent] [scrollbar-width:thin]">
+            <div className="max-w-[880px] mx-auto space-y-2.5">
+              
+              {/* Task Title (Massive & Borderless) */}
+              <div className="-mb-1">
+                <input
+                  value={title}
+                  readOnly={!canEditTask}
+                  onChange={(e) => setTitle(e.target.value)}
+                  className={`w-full bg-transparent text-xl font-extrabold text-[#0F172A] outline-none placeholder:text-[#94A3B8] hover:bg-[#F1F5F9]/60 focus:bg-white rounded-lg px-2 py-0.5 -ml-2 transition-all duration-150 ${!canEditTask ? 'cursor-default' : ''}`}
+                  placeholder="Название задачи"
+                />
+              </div>
+
+              {/* Action Toolbar */}
+              <div className="flex flex-wrap items-center gap-2 border-b border-[#F1F5F9] pb-1">
+                <label className={[
+                  'flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-bold transition',
+                  isUploading 
+                    ? 'border-[#CBD5E1] bg-slate-50 text-[#94A3B8] cursor-not-allowed'
+                    : 'border-[#E2E8F0] bg-white text-[#475569] hover:bg-[#F8FAFC]'
+                ].join(' ')}>
+                  {isUploading ? (
+                    <MaterialSymbol name="sync" size={13} className="animate-spin" />
+                  ) : (
+                    <MaterialSymbol name="attach_file" size={13} />
+                  )}
+                  <span>{isUploading ? 'Загрузка...' : 'Вложить файл'}</span>
+                  <input
+                    type="file"
+                    className="hidden"
+                    disabled={isUploading}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      if (!file) return
+                      setUploadStatus(null)
+                      setIsUploading(true)
+                      void (async () => {
+                        try {
+                          await onUpload(file)
+                          setUploadStatus({ type: 'success', text: `Файл «${file.name}» успешно загружен` })
+                        } catch (error) {
+                          const message = error instanceof Error && error.message ? error.message : 'Не удалось загрузить файл'
+                          setUploadStatus({ type: 'error', text: message })
+                        } finally {
+                          setIsUploading(false)
+                        }
+                      })()
+                    }}
+                  />
+                </label>
+
+                {canEditTask && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDescriptionTab('edit')
+                      setTimeout(() => {
+                        descriptionRef.current?.focus()
+                      }, 50)
+                    }}
+                    className="flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white px-2 py-0.5 text-[11px] font-bold text-[#475569] transition hover:bg-[#F8FAFC]"
+                  >
+                    <MaterialSymbol name="edit" size={13} />
+                    <span>Описание</span>
+                  </button>
+                )}
+
+                {onAiAssist && (
+                  <button
+                    type="button"
+                    onClick={onAiAssist}
+                    disabled={isAiProcessing || (!title.trim() && !description.trim())}
+                    className="flex items-center gap-1 rounded-lg border border-indigo-100 bg-indigo-50/50 px-2 py-0.5 text-[11px] font-bold text-indigo-600 transition hover:bg-indigo-100/40 disabled:opacity-50"
+                  >
+                    {isAiProcessing ? (
+                      <MaterialSymbol name="progress_activity" size={12} className="animate-spin" />
+                    ) : (
+                      <MaterialSymbol name="auto_awesome" size={12} />
                     )}
-                    {canEditTask ? (
-                    <div className="flex rounded-lg border border-[#DDE3EE] bg-[#F8F9FD] p-0.5">
+                    <span>ИИ Помощник</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Description Section */}
+              <div className="space-y-1">
+                <SectionLabel className="!mb-0 text-[10px] font-bold text-[#64748B] uppercase tracking-wider">Описание</SectionLabel>
+                {canEditTask && descriptionTab === 'edit' ? (
+                  <div className="space-y-1">
+                    <textarea
+                      ref={descriptionRef}
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                      className="w-full min-h-[100px] resize-y overflow-hidden rounded-lg border border-[#E2E8F0] bg-white px-2 py-1 font-sans text-sm leading-relaxed text-[#1E293B] outline-none focus:ring-2 focus:ring-[#3F51B5] focus:border-transparent transition-all shadow-sm"
+                      placeholder="Markdown: **жирный**, `код`, списки..."
+                      spellCheck={false}
+                    />
+                    <div className="flex items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => setDescriptionTab('edit')}
-                        className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
-                          descriptionTab === 'edit'
-                            ? 'bg-white text-[#0A1628] shadow-sm'
-                            : 'text-[#8497B4] hover:text-[#4D6486]'
-                        }`}
+                        onClick={() => setDescriptionTab('preview')}
+                        className="rounded-md bg-[#3F51B5] px-2 py-0.5 text-[11px] font-bold text-white transition hover:bg-[#303F9F]"
                       >
-                        Текст
+                        Сохранить
                       </button>
                       <button
                         type="button"
                         onClick={() => setDescriptionTab('preview')}
-                        className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
-                          descriptionTab === 'preview'
-                            ? 'bg-white text-[#0A1628] shadow-sm'
-                            : 'text-[#8497B4] hover:text-[#4D6486]'
-                        }`}
+                        className="rounded-md border border-[#E2E8F0] bg-white px-2 py-0.5 text-[11px] font-bold text-[#475569] transition hover:bg-[#F8FAFC]"
                       >
-                        Предпросмотр
+                        Отмена
                       </button>
                     </div>
-                  ) : null}
-                </div>
-              </div>
-              {canEditTask && descriptionTab === 'edit' ? (
-                  <textarea
-                    ref={descriptionRef}
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    className="mt-2 w-full min-h-[120px] resize-y overflow-hidden rounded-xl border border-[#DDE3EE] bg-[#F8F9FD] p-3 font-mono text-sm leading-relaxed text-[#0A1628] outline-none focus:border-[#3F51B5]"
-                    placeholder="Markdown: **жирный**, `код`, списки, заголовки ##"
-                    spellCheck={false}
-                  />
+                  </div>
                 ) : (
-                  <div className="mt-2 min-h-[120px] rounded-xl border border-[#DDE3EE] bg-[#F8F9FD] p-3 max-h-[min(52vh,440px)] overflow-y-auto [scrollbar-color:#C8D5E8_transparent] [scrollbar-width:thin]">
+                  <div 
+                    onClick={() => canEditTask && setDescriptionTab('edit')}
+                    className="min-h-[100px] rounded-lg border border-transparent hover:border-[#E2E8F0] hover:bg-[#F8FAFC]/40 px-2 py-1 transition-all duration-200 cursor-pointer max-h-[min(52vh,440px)] overflow-y-auto [scrollbar-color:#C8D5E8_transparent] [scrollbar-width:thin]"
+                  >
                     <TaskDescriptionMarkdown
                       source={description}
-                      emptyLabel="Описание не заполнено."
+                      emptyLabel="Нажмите, чтобы добавить описание к этой задаче..."
                     />
                   </div>
                 )}
                 {autosaveError ? (
                   <p className="mt-2 text-xs font-semibold text-[#C53030]">{autosaveError}</p>
                 ) : null}
-              </article>
+              </div>
 
-              <article className="xl:hidden">
-                <SectionLabel>Приоритет</SectionLabel>
-                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-                  <button
-                    type="button"
-                    disabled={!canEditTask}
-                    onClick={() => setPriority('critical')}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-semibold transition ${
-                      priority === 'critical' ? 'border-[#F8D7D7] bg-[#7C2D12] text-white' : 'border-[#DDE3EE] bg-white text-[#6F86A8]'
-                    } ${!canEditTask ? 'opacity-70 cursor-default' : ''}`}
-                  >
-                    Критичный
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!canEditTask}
-                    onClick={() => setPriority('high')}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-semibold transition ${
-                      priority === 'high' ? 'border-[#F8D7D7] bg-[#FFF5F5] text-[#C53030]' : 'border-[#DDE3EE] bg-white text-[#6F86A8]'
-                    } ${!canEditTask ? 'opacity-70 cursor-default' : ''}`}
-                  >
-                    Высокий
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!canEditTask}
-                    onClick={() => setPriority('medium')}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-semibold transition ${
-                      priority === 'medium' ? 'border-[#FAEFCF] bg-[#FFFDF5] text-[#916A00]' : 'border-[#DDE3EE] bg-white text-[#6F86A8]'
-                    } ${!canEditTask ? 'opacity-70 cursor-default' : ''}`}
-                  >
-                    Средний
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!canEditTask}
-                    onClick={() => setPriority('low')}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-semibold transition ${
-                      priority === 'low' ? 'border-[#D1FAE5] bg-[#F0FDF4] text-[#166534]' : 'border-[#DDE3EE] bg-white text-[#6F86A8]'
-                    } ${!canEditTask ? 'opacity-70 cursor-default' : ''}`}
-                  >
-                    Низкий
-                  </button>
+              {/* Mobile details block (Visible only on mobile screen widths) */}
+              <article className="xl:hidden border-t border-b border-[#E2E8F0] py-3 my-4 space-y-2.5">
+                <div className="flex items-center gap-2 mb-1">
+                  <MaterialSymbol name="info" size={15} className="text-[#5E7596]" />
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#5E7596]">Параметры задачи</span>
                 </div>
-              </article>
-
-              <article className="xl:hidden">
-                <SectionLabel>Статус</SectionLabel>
-                <div className="relative">
-                  <ItemBox className="flex h-10 items-center justify-between py-0!">
-                    <select
-                      className="w-full appearance-none bg-transparent text-sm font-bold uppercase text-[#0A1628] outline-none"
-                      value={status}
-                      onChange={(e) => {
-                        const next = e.target.value
-                        setStatus(next)
-                        if (onUpdateStatus) {
-                          void onUpdateStatus(next)
-                        }
-                      }}
+                
+                <FieldRow label="Статус">
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setMobileStatusMenuOpen(!mobileStatusMenuOpen)}
+                      className={[
+                        'flex h-8 w-full items-center justify-between gap-2.5 rounded-lg border px-2.5 py-1 text-left text-xs font-semibold transition-all cursor-pointer bg-white outline-none',
+                        status === 'TODO' ? 'border-slate-200 text-[#42526e] hover:bg-slate-50' : '',
+                        status === 'IN_PROGRESS' ? 'border-[#b3d4ff] bg-[#deebff]/80 text-[#0052cc] hover:bg-[#deebff]' : '',
+                        status === 'TEST' ? 'border-purple-200 bg-purple-50 text-purple-700 hover:bg-purple-100/50' : '',
+                        status === 'DONE' ? 'border-[#abf5d1] bg-[#e3fcef]/80 text-[#006644] hover:bg-[#e3fcef]' : '',
+                      ].filter(Boolean).join(' ')}
                     >
-                      <option value="TODO">К ВЫПОЛНЕНИЮ</option>
-                      <option value="IN_PROGRESS">В РАБОТЕ</option>
-                      <option value="TEST">ПРОВЕРКА</option>
-                      <option value="DONE">ГОТОВО</option>
-                    </select>
-                    <MaterialSymbol name="expand_more" size={16} color="#6F86A8" />
-                  </ItemBox>
-                </div>
-              </article>
+                      <div className="flex items-center gap-1.5">
+                        <MaterialSymbol
+                          name={
+                            status === 'TODO' ? 'radio_button_unchecked' :
+                            status === 'IN_PROGRESS' ? 'change_circle' :
+                            status === 'TEST' ? 'visibility' : 'check_circle'
+                          }
+                          size={14}
+                          color="currentColor"
+                        />
+                        <span>
+                          {status === 'TODO' ? 'К выполнению' :
+                           status === 'IN_PROGRESS' ? 'В работе' :
+                           status === 'TEST' ? 'Проверка' : 'Готово'}
+                        </span>
+                      </div>
+                      <MaterialSymbol name="expand_more" size={14} color="currentColor" />
+                    </button>
 
-              <article className="xl:hidden">
-                <SectionLabel>Исполнитель</SectionLabel>
-                <div className="flex flex-col gap-2">
+                    {mobileStatusMenuOpen && (
+                      <>
+                        <div className="fixed inset-0 z-[1000]" onClick={() => setMobileStatusMenuOpen(false)} />
+                        <div className="absolute top-[calc(100%+6px)] left-0 z-[1010] w-full overflow-hidden rounded-xl border border-[#EDF2F8] bg-white p-1 shadow-[0_12px_32px_rgba(15,35,62,0.12)]">
+                          {[
+                            { value: 'TODO', label: 'К выполнению', icon: 'radio_button_unchecked', color: '#42526e', hoverClass: 'hover:bg-slate-50 text-[#42526e]' },
+                            { value: 'IN_PROGRESS', label: 'В работе', icon: 'change_circle', color: '#0052cc', hoverClass: 'hover:bg-[#deebff]/40 text-[#0052cc]' },
+                            { value: 'TEST', label: 'Проверка', icon: 'visibility', color: '#6D28D9', hoverClass: 'hover:bg-purple-50/40 text-purple-700' },
+                            { value: 'DONE', label: 'Готово', icon: 'check_circle', color: '#006644', hoverClass: 'hover:bg-[#e3fcef]/40 text-[#006644]' }
+                          ].map((opt) => (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              onClick={() => handleStatusChange(opt.value)}
+                              className={[
+                                'flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold transition-colors border-0 bg-transparent cursor-pointer',
+                                status === opt.value ? 'bg-slate-100 font-bold' : opt.hoverClass,
+                              ].join(' ')}
+                            >
+                              <MaterialSymbol name={opt.icon} size={14} color={opt.color} />
+                              <span>{opt.label}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </FieldRow>
+
+                <FieldRow label="Исполнитель">
                   {canEditTask ? (
-                    <>
-                      <AppSelect
-                        multiple
-                        selectedValues={assigneeIds.map(String)}
-                        options={users.map((u) => ({
-                          value: String(u.id),
-                          label: u.fullName,
-                          image: u.avatarUrl,
-                        }))}
-                        value=""
-                        onChange={() => {}}
-                        onSelectedValuesChange={(next) => {
-                          setAssigneeIds(next.map(Number).filter(Boolean))
-                        }}
-                        className="w-full sm:w-72"
-                        searchable
-                        searchPlaceholder="Найти исполнителей..."
-                        placeholder="Добавить исполнителя..."
-                      />
-                      {assigneeIds.length > 0 && (
-                        <div className="mt-2 flex flex-wrap gap-2">
-                          {assigneeIds.map((uid) => {
-                            const user = users.find((u) => u.id === uid)
-                            if (!user) return null
-                            return (
-                              <span
-                                key={uid}
-                                className="inline-flex items-center gap-1.5 rounded-full border border-[#DDE3EE] bg-white px-2 py-0.5 pr-1 text-xs font-medium text-[#29405F] shadow-sm"
-                              >
-                                {user.avatarUrl ? (
-                                  <img src={user.avatarUrl} alt="" className="h-5 w-5 rounded-full object-cover" />
-                                ) : (
-                                  <div className="flex h-5 w-5 items-center justify-center rounded-full bg-[#EBF4FE] text-[10px] font-bold text-[#1E88E5]">
-                                    {user.fullName.slice(0, 2).toUpperCase()}
-                                  </div>
-                                )}
-                                <span className="max-w-[120px] truncate">{user.fullName}</span>
-                                <button
-                                  type="button"
-                                  onClick={() => setAssigneeIds((prev) => prev.filter((id) => id !== uid))}
-                                  className="ml-1 flex h-4 w-4 items-center justify-center rounded-full text-[#8497B4] hover:bg-[#FDEAEA] hover:text-[#C53030]"
-                                >
-                                  ×
-                                </button>
-                              </span>
-                            )
-                          })}
-                        </div>
-                      )}
-                    </>
-                  ) : assignees.length > 0 ? (
-                    <div className="flex flex-wrap gap-2">
-                      {assignees.map((user) => (
-                        <div
-                          key={user.id}
-                          className="inline-flex items-center gap-3 rounded-2xl border border-[#F0F4FA] bg-[#F9FBFE] pl-2 pr-4 py-1.5 shadow-sm"
-                        >
-                          {user.avatarUrl ? (
-                            <img src={user.avatarUrl} alt="" className="h-7 w-7 rounded-full object-cover" />
-                          ) : (
-                            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1E88E5] text-[11px] font-bold text-white uppercase">
-                              {user.fullName.slice(0, 2)}
-                            </div>
-                          )}
-                          <span className="text-sm font-bold text-[#0A1628]">{user.fullName}</span>
-                        </div>
-                      ))}
-                    </div>
+                    <AppSelect
+                      multiple
+                      selectedValues={assigneeIds.map(String)}
+                      options={users.map((u) => ({
+                        value: String(u.id),
+                        label: u.fullName,
+                        image: u.avatarUrl,
+                      }))}
+                      value=""
+                      onChange={() => {}}
+                      onSelectedValuesChange={(next) => {
+                        setAssigneeIds(next.map(Number).filter(Boolean))
+                      }}
+                      selectedSummaryText={(selected) => selected.map(o => o.label).join(', ')}
+                      searchable
+                      searchPlaceholder="Найти исполнителей..."
+                      placeholder="Добавить исполнителя..."
+                    />
                   ) : (
-                    <span className="text-sm font-medium text-[#8497B4]">Не назначен</span>
+                    <span className="text-xs font-semibold text-[#475569]">
+                      {assignees.length > 0 ? assignees.map((u) => u.fullName).join(', ') : 'Не назначен'}
+                    </span>
                   )}
-                </div>
-              </article>
+                </FieldRow>
 
-              <article className="xl:hidden">
-                <SectionLabel>Срок выполнения</SectionLabel>
-                <div className="flex items-center gap-2">
-                  <MaterialSymbol name="calendar_today" size={18} color="#6F86A8" />
+                <FieldRow label="Приоритет">
+                  <div className="flex flex-wrap gap-1">
+                    {[
+                      { id: 'critical', label: 'Крит', activeClass: 'border-red-200 bg-red-50 text-red-700 ring-1 ring-red-100' },
+                      { id: 'high', label: 'Выс', activeClass: 'border-amber-200 bg-amber-50 text-amber-700 ring-1 ring-amber-100' },
+                      { id: 'medium', label: 'Сред', activeClass: 'border-yellow-200 bg-yellow-50 text-yellow-700 ring-1 ring-yellow-100' },
+                      { id: 'low', label: 'Низ', activeClass: 'border-emerald-200 bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100' }
+                    ].map((item) => {
+                      const isActive = priority === item.id
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          disabled={!canEditTask}
+                          onClick={() => setPriority(item.id as any)}
+                          className={[
+                            'rounded-lg border px-2 py-0.5 text-[10px] font-extrabold tracking-wider transition-all cursor-pointer outline-none uppercase',
+                            isActive ? item.activeClass : 'border-[#CBD5E1] bg-white text-[#64748B] hover:border-[#94A3B8] hover:text-[#334155]'
+                          ].join(' ')}
+                        >
+                          {item.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </FieldRow>
+
+                <FieldRow label="Срок">
                   <input
                     type="date"
                     value={dueAt}
                     min={new Date().toLocaleDateString('en-CA')}
                     readOnly={!canEditTask}
                     onChange={(e) => setDueAt(e.target.value)}
-                    className={`bg-transparent text-sm font-medium text-[#0A1628] outline-none ${!canEditTask ? 'cursor-default' : ''}`}
+                    className="w-full h-8 rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs text-[#0A1628] outline-none"
                   />
-                </div>
+                </FieldRow>
+
+                <FieldRow label="Метки">
+                  <div className="flex flex-wrap gap-1.5">
+                    {(task.labels ?? []).map((l) => (
+                      <span
+                        key={l.id}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#D9E4F3] bg-[#F8FBFF] px-2 py-0.5 text-xs text-[#294869] shadow-sm"
+                      >
+                        <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: l.color }} />
+                        <span className="font-semibold">{l.name}</span>
+                        {canEditTask && (
+                          <button
+                            type="button"
+                            onClick={() => void onRemoveTaskLabel(l.id)}
+                            className="text-red-500 hover:text-red-700"
+                          >
+                            ×
+                          </button>
+                        )}
+                      </span>
+                    ))}
+                    {canEditTask && (
+                      <AppSelect
+                        value=""
+                        options={[{ value: '', label: 'Добавить...' }, ...addableLabelOptions]}
+                        onChange={(val) => val && void onAddTaskLabel(val)}
+                        className="min-w-[100px]"
+                        buttonClassName="!h-7 !px-2 !rounded-lg !text-[11px]"
+                      />
+                    )}
+                  </div>
+                </FieldRow>
               </article>
 
-              <article className="md:col-span-2">
-                <SectionLabel>Родительская задача</SectionLabel>
-                <div className="flex flex-col gap-2">
+              {/* Parent issue block (Desktop) */}
+              <div className="hidden xl:block border-t border-[#F1F5F9] pt-3">
+                <SectionLabel className="text-xs font-bold text-[#64748B]">Родительская задача</SectionLabel>
+                <div className="flex flex-col gap-2 mt-2">
                   {canEditTask ? (
                     <AppSelect
                       value={parentId}
@@ -1101,6 +1186,7 @@ export default function TaskDetailModal({
                       className="w-full sm:w-96"
                       searchable
                       searchPlaceholder="Поиск задач..."
+                      buttonClassName="!h-8 !px-2.5 !rounded-lg !text-xs"
                     />
                   ) : null}
 
@@ -1120,18 +1206,19 @@ export default function TaskDetailModal({
                     <span className="text-sm font-medium text-[#8497B4]">Нет родительской задачи</span>
                   ) : null}
                 </div>
-              </article>
+              </div>
 
+              {/* Subtasks Section */}
               {(task.subtasks?.length ?? 0) > 0 ? (
-                <article className="md:col-span-2">
-                  <SectionLabel>Подзадачи</SectionLabel>
-                  <div className="space-y-2">
+                <div className="border-t border-[#F1F5F9] pt-3">
+                  <SectionLabel className="text-xs font-bold text-[#64748B]">Подзадачи</SectionLabel>
+                  <div className="space-y-1.5 mt-2">
                     {(task.subtasks ?? []).map((subtask) => (
                       <button
                         key={subtask.id}
                         type="button"
                         onClick={() => onOpenTask(subtask.id)}
-                        className="flex w-full items-center justify-between gap-3 rounded-xl border border-[#DDE3EE] bg-white px-3 py-2 text-left transition hover:border-[#1E88E5] hover:bg-[#F8FBFF]"
+                        className="flex w-full items-center justify-between gap-3 rounded-lg border border-[#DDE3EE] bg-white px-2.5 py-1.5 text-left transition hover:border-[#1E88E5] hover:bg-[#F8FBFF]"
                       >
                         <span className="min-w-0">
                           <span className="block truncate text-sm font-semibold text-[#0A1628]">{subtask.title}</span>
@@ -1141,224 +1228,249 @@ export default function TaskDetailModal({
                       </button>
                     ))}
                   </div>
-                </article>
+                </div>
               ) : null}
 
-              <article className="md:col-span-2">
-                <div className="space-y-4">
-                  <SectionLabel className="!mb-0">Вложения</SectionLabel>
-                  <ItemBox className="flex items-center justify-between border-dashed">
-                    <span className="truncate pr-3 text-sm text-[#5E7596]">
-                      {selectedUploadFile ? selectedUploadFile.name : 'Файл не выбран'}
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <label className="cursor-pointer rounded-lg border border-[#D5DEEC] bg-white px-3 py-1.5 text-xs font-bold text-[#39527A] hover:bg-[#F2F6FD]">
-                        Выбрать файл
-                        <input
-                          type="file"
-                          className="hidden"
-                          onChange={(e) => {
-                            setUploadStatus(null)
-                            setSelectedUploadFile(e.target.files?.[0] ?? null)
-                          }}
-                        />
-                      </label>
-                      <button
-                        type="button"
-                        disabled={!selectedUploadFile || isUploading || saving}
-                        onClick={() => {
-                          if (!selectedUploadFile) return
+              {/* Attachments Section */}
+              <div className="border-t border-[#F1F5F9] pt-3">
+                <SectionLabel className="text-xs font-bold text-[#64748B]">Вложения</SectionLabel>
+                
+                {/* Upload Status */}
+                {uploadStatus ? (
+                  <p className={`text-xs font-semibold mb-2 ${uploadStatus.type === 'success' ? 'text-[#1B8F4D]' : 'text-[#C53030]'}`}>
+                    {uploadStatus.text}
+                  </p>
+                ) : null}
 
-                          void (async () => {
-                            setIsUploading(true)
-                            setUploadStatus(null)
-
-                            try {
-                              await onUpload(selectedUploadFile)
-                              setUploadStatus({ type: 'success', text: `Файл «${selectedUploadFile.name}» загружен` })
-                              setSelectedUploadFile(null)
-                            } catch (error) {
-                              const message =
-                                error instanceof Error && error.message
-                                  ? error.message
-                                  : 'Не удалось загрузить файл'
-                              setUploadStatus({ type: 'error', text: message })
-                            } finally {
-                              setIsUploading(false)
-                            }
-                          })()
-                        }}
-                        className="rounded-lg bg-[#3F51B5] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#303F9F] disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        {isUploading ? 'Загрузка...' : 'Загрузить'}
-                      </button>
-                    </div>
-                  </ItemBox>
-
-                  {uploadStatus ? (
-                    <p
-                      className={`text-xs font-semibold ${
-                        uploadStatus.type === 'success' ? 'text-[#1B8F4D]' : 'text-[#C53030]'
-                      }`}
-                    >
-                      {uploadStatus.text}
-                    </p>
-                  ) : null}
-
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                    {visibleTaskAttachments.length > 0 ? (
-                      visibleTaskAttachments.map((attachment) => (
-                        <TaskAttachmentCard
-                          key={`${attachment.id}:${attachment.downloadUrl}:${attachment.mimeType}`}
-                          attachment={attachment}
-                          onLoadAttachment={onLoadAttachment}
-                          onOpenAttachment={handleOpenAttachment}
-                          onDelete={() => setAttachmentToDelete({ id: attachment.id, fileName: attachment.fileName || 'Файл' })}
-                          deleteDisabled={saving}
-                        />
-                      ))
-                    ) : (
-                      <p className="text-xs text-[#8497B4]">Вложений пока нет</p>
-                    )}
-                  </div>
-
-                  {previewError ? (
-                    <p className="text-xs font-semibold text-[#C53030]">{previewError}</p>
-                  ) : null}
-                </div>
-              </article>
-
-              <article className="md:col-span-2">
-                <SectionLabel icon="refresh" iconOnClick={onRefreshComments} iconDisabled={commentsLoading} iconSpinning={commentsLoading}>Комментарии</SectionLabel>
-                <div className="mb-3 rounded-xl border border-[#E4EAF5] bg-[#FBFCFF] p-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setShowWorklogForm((prev) => !prev)}
-                    className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left transition hover:bg-[#F3F7FF]"
-                  >
-                    <span className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#5C7395]">
-                      <MaterialSymbol name="schedule" size={14} color="currentColor" />
-                      Учет времени
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#3F51B5]">
-                      {showWorklogForm ? 'Скрыть' : 'Добавить'}
-                      <MaterialSymbol name={showWorklogForm ? 'expand_less' : 'expand_more'} size={14} color="currentColor" />
-                    </span>
-                  </button>
-
-                  {showWorklogForm ? (
-                    <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-[90px_minmax(0,1fr)_auto_auto]">
-                      <input
-                        type="number"
-                        value={worklogHours}
-                        onChange={(e) => setWorklogHours(e.target.value)}
-                        className="h-8 rounded-lg border border-[#DDE3EE] bg-white px-2.5 text-xs outline-none"
-                        placeholder="Часы"
+                {/* Attachments Grid */}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 mt-3">
+                  {visibleTaskAttachments.length > 0 ? (
+                    visibleTaskAttachments.map((attachment) => (
+                      <TaskAttachmentCard
+                        key={`${attachment.id}:${attachment.downloadUrl}:${attachment.mimeType}`}
+                        attachment={attachment}
+                        onLoadAttachment={onLoadAttachment}
+                        onOpenAttachment={handleOpenAttachment}
+                        onDelete={() => setAttachmentToDelete({ id: attachment.id, fileName: attachment.fileName || 'Файл' })}
+                        deleteDisabled={saving}
                       />
-                      <input
-                        value={worklogComment}
-                        onChange={(e) => setWorklogComment(e.target.value)}
-                        className="h-8 rounded-lg border border-[#DDE3EE] bg-white px-2.5 text-xs outline-none"
-                        placeholder="Комментарий к времени..."
+                    ))
+                  ) : (
+                    <p className="text-xs text-[#94A3B8]">Вложений пока нет. Перетащите файлы сюда или прикрепите через панель действий.</p>
+                  )}
+                </div>
+                {previewError ? (
+                  <p className="text-xs font-semibold text-[#C53030] mt-2">{previewError}</p>
+                ) : null}
+              </div>
+
+              {/* Unified Secondary Activity Feed Section */}
+              <div className="border-t border-[#F1F5F9] pt-1">
+                <div className="border-b border-[#E2E8F0] mb-2.5">
+                  <div className="flex gap-4">
+                    {[
+                      { id: 'comments', label: 'Комментарии', icon: 'forum', count: comments.length },
+                      { id: 'history', label: 'История изменений', icon: 'history', count: historyItems.length },
+                      { id: 'worklog', label: 'Учет времени', icon: 'schedule' }
+                    ].map((tab) => {
+                      const isActive = activeFeedTab === tab.id
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setActiveFeedTab(tab.id as any)}
+                          className={`flex items-center gap-1.5 pb-1.5 text-xs font-bold border-b-2 transition-all outline-none ${
+                            isActive
+                              ? 'border-[#3F51B5] text-[#3F51B5]'
+                              : 'border-transparent text-[#64748B] hover:text-[#475569]'
+                          }`}
+                        >
+                          <MaterialSymbol name={tab.icon} size={14} />
+                          <span>{tab.label}</span>
+                          {tab.count !== undefined && tab.count > 0 && (
+                            <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                              isActive ? 'bg-[#EEF2FF] text-[#3F51B5]' : 'bg-[#F1F5F9] text-[#64748B]'
+                            }`}>
+                              {tab.count}
+                            </span>
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                <div className="min-h-[160px] pb-6">
+                  {activeFeedTab === 'comments' && (
+                    <div className="space-y-4">
+                      {onRefreshComments && (
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            onClick={onRefreshComments}
+                            disabled={commentsLoading}
+                            className="flex items-center gap-1 text-xs font-semibold text-[#3F51B5] hover:underline"
+                          >
+                            <MaterialSymbol name="refresh" size={13} className={commentsLoading ? 'animate-spin' : ''} />
+                            <span>Обновить комментарии</span>
+                          </button>
+                        </div>
+                      )}
+                      <BoardCommentsSection
+                        selectedTask={task}
+                        comments={comments}
+                        isLoading={commentsLoading}
+                        isSubmitting={saving}
+                        showContainer={false}
+                        showHeader={false}
+                        onCreateComment={onCreateComment}
+                        onCreatePhotoComment={onCreatePhotoComment}
+                        onLoadAttachment={onLoadAttachment}
+                        onOpenAttachment={(url) => handleOpenAttachment({ url })}
+                        onUpdateComment={onUpdateComment}
+                        onDeleteComment={onDeleteComment}
                       />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const h = Number(worklogHours)
-                          if (!h || h <= 0) return
-                          onAddWorklog({ timeSpentSec: Math.round(h * 3600), comment: worklogComment })
-                          setWorklogComment('')
-                          setShowWorklogForm(false)
-                        }}
-                        disabled={saving}
-                        className="inline-flex h-8 items-center justify-center rounded-lg bg-[#3F51B5] px-3 text-xs font-semibold text-white transition hover:bg-[#303F9F] disabled:opacity-50"
-                      >
-                        Записать
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowWorklogForm(false)
-                          setWorklogComment('')
-                        }}
-                        className="inline-flex h-8 items-center justify-center rounded-lg border border-[#DDE3EE] bg-white px-3 text-xs font-semibold text-[#486383] transition hover:bg-[#F3F7FF]"
-                      >
-                        Отмена
-                      </button>
                     </div>
-                  ) : null}
-                </div>
-                <BoardCommentsSection
-                  selectedTask={task}
-                  comments={comments}
-                  isLoading={commentsLoading}
-                  isSubmitting={saving}
-                  showContainer={false}
-                  showHeader={false}
-                  onCreateComment={onCreateComment}
-                  onCreatePhotoComment={onCreatePhotoComment}
-                  onLoadAttachment={onLoadAttachment}
-                  onOpenAttachment={(url) => handleOpenAttachment({ url })}
-                  onUpdateComment={onUpdateComment}
-                  onDeleteComment={onDeleteComment}
-                />
-              </article>
+                  )}
 
-              <article className="xl:hidden">
-                <div className="rounded-[24px] border border-[#E1E9F5] bg-[linear-gradient(180deg,#F9FBFF_0%,#F3F7FD_100%)] shadow-[0_10px_30px_rgba(15,23,42,0.05)]">
-                  <div className="flex items-center justify-between border-b border-[#E1E9F5] px-4 py-4 sm:px-5">
-                    <div>
-                      <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#6F86A8]">История</p>
-                      <p className="mt-1 text-sm text-[#6B7E99]">
-                        {historyItems.length > 0 ? `${historyItems.length} событий по задаче` : 'Последние изменения по задаче'}
-                      </p>
+                  {activeFeedTab === 'history' && (
+                    <div className="space-y-4">
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          onClick={onRefreshActivity}
+                          disabled={activityLoading}
+                          className="flex items-center gap-1 text-xs font-semibold text-[#3F51B5] hover:underline"
+                        >
+                          <MaterialSymbol name="refresh" size={13} className={activityLoading ? 'animate-spin' : ''} />
+                          <span>Обновить историю</span>
+                        </button>
+                      </div>
+                      <TaskHistoryList items={historyItems} loading={activityLoading} />
                     </div>
-                    <button
-                      type="button"
-                      onClick={onRefreshActivity}
-                      disabled={activityLoading}
-                      aria-label="Обновить историю"
-                      className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#D8E3F1] bg-white text-[#6F86A8] transition ${
-                        activityLoading ? 'cursor-not-allowed opacity-60' : 'hover:border-[#1E88E5] hover:text-[#1E88E5]'
-                      }`}
-                    >
-                      <span className={activityLoading ? 'animate-spin' : ''}>
-                        <MaterialSymbol name="refresh" size={18} color="currentColor" />
-                      </span>
-                    </button>
-                  </div>
+                  )}
 
-                  <div className="max-h-[420px] overflow-y-auto p-4 [scrollbar-color:#C8D5E8_transparent] [scrollbar-width:thin] sm:p-5">
-                    <TaskHistoryList items={historyItems} loading={activityLoading} />
-                  </div>
+                  {activeFeedTab === 'worklog' && (
+                    <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC]/50 p-3">
+                      <div className="flex items-center gap-2 mb-2">
+                        <MaterialSymbol name="schedule" size={16} className="text-[#3F51B5]" />
+                        <span className="text-xs font-bold uppercase tracking-wider text-[#475569]">Учет рабочего времени</span>
+                      </div>
+                      <p className="text-xs text-[#64748B] mb-4">Записывайте время, затраченное на выполнение этой задачи, для точной отчетности.</p>
+                      
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-[100px_1fr_auto]">
+                        <div className="space-y-1">
+                          <span className="text-[10px] font-bold text-[#64748B] uppercase">Часы</span>
+                          <input
+                            type="number"
+                            value={worklogHours}
+                            onChange={(e) => setWorklogHours(e.target.value)}
+                            className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 text-sm outline-none focus:border-[#3F51B5]"
+                            placeholder="1"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <span className="text-[10px] font-bold text-[#64748B] uppercase">Комментарий</span>
+                          <input
+                            value={worklogComment}
+                            onChange={(e) => setWorklogComment(e.target.value)}
+                            className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 text-sm outline-none focus:border-[#3F51B5]"
+                            placeholder="Что было сделано..."
+                          />
+                        </div>
+                        <div className="flex items-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const h = Number(worklogHours)
+                              if (!h || h <= 0) return
+                              onAddWorklog({ timeSpentSec: Math.round(h * 3600), comment: worklogComment })
+                              setWorklogComment('')
+                              setWorklogHours('1')
+                            }}
+                            disabled={saving}
+                            className="h-9 rounded-lg bg-[#3F51B5] px-4 text-xs font-semibold text-white transition hover:bg-[#303F9F] disabled:opacity-50"
+                          >
+                            Записать
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
-              </article>
+              </div>
+
             </div>
           </div>
 
-          <aside className="hidden w-[400px] overflow-y-auto border-l border-[#E1E7F2] bg-[#F8FBFF] [scrollbar-color:#C8D5E8_transparent] [scrollbar-width:thin] xl:flex xl:flex-col">
-            <header className="border-b border-[#E1E7F2] px-6 py-4">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#6F86A8]">Сведения</span>
+          {/* Metadata Sidebar details (Desktop right panel) */}
+          <aside className="hidden w-[360px] overflow-y-auto border-l border-[#E2E8F0] bg-[#FAFBFC] [scrollbar-color:#C8D5E8_transparent] [scrollbar-width:thin] xl:flex xl:flex-col">
+            <header className="border-b border-[#E2E8F0] px-3 py-1.5">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#64748B]">Сведения</span>
             </header>
-            <div className="space-y-4 border-b border-[#E1E7F2] p-6">
+            
+            <div className="space-y-1.5 p-2.5 border-b border-[#E2E8F0]">
               <FieldRow label="Статус">
-                <select
-                  className="w-full rounded-lg border border-[#DDE3EE] bg-white px-3 py-1.5 text-sm font-semibold text-[#0A1628] outline-none"
-                  value={status}
-                  onChange={(e) => {
-                    const next = e.target.value
-                    setStatus(next)
-                    if (onUpdateStatus) {
-                      void onUpdateStatus(next)
-                    }
-                  }}
-                >
-                  <option value="TODO">К ВЫПОЛНЕНИЮ</option>
-                  <option value="IN_PROGRESS">В РАБОТЕ</option>
-                  <option value="TEST">ПРОВЕРКА</option>
-                  <option value="DONE">ГОТОВО</option>
-                </select>
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setStatusMenuOpen(!statusMenuOpen)}
+                    className={[
+                      'flex h-[28px] w-full items-center justify-between gap-2 rounded-lg border px-2 py-0.5 text-left text-xs font-semibold transition-all cursor-pointer bg-white outline-none',
+                      status === 'TODO' ? 'border-slate-200 text-[#42526e] hover:bg-slate-50' : '',
+                      status === 'IN_PROGRESS' ? 'border-[#b3d4ff] bg-[#deebff]/80 text-[#0052cc] hover:bg-[#deebff]' : '',
+                      status === 'TEST' ? 'border-purple-200 bg-purple-50 text-purple-700 hover:bg-purple-100/50' : '',
+                      status === 'DONE' ? 'border-[#abf5d1] bg-[#e3fcef]/80 text-[#006644] hover:bg-[#e3fcef]' : '',
+                    ].filter(Boolean).join(' ')}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <MaterialSymbol
+                        name={
+                          status === 'TODO' ? 'radio_button_unchecked' :
+                          status === 'IN_PROGRESS' ? 'change_circle' :
+                          status === 'TEST' ? 'visibility' : 'check_circle'
+                        }
+                        size={13}
+                        color="currentColor"
+                      />
+                      <span>
+                        {status === 'TODO' ? 'К выполнению' :
+                         status === 'IN_PROGRESS' ? 'В работе' :
+                         status === 'TEST' ? 'Проверка' : 'Готово'}
+                      </span>
+                    </div>
+                    <MaterialSymbol name="expand_more" size={14} color="currentColor" />
+                  </button>
+
+                  {statusMenuOpen && (
+                    <>
+                      <div className="fixed inset-0 z-[1000]" onClick={() => setStatusMenuOpen(false)} />
+                      <div className="absolute top-[calc(100%+6px)] left-0 z-[1010] w-full overflow-hidden rounded-xl border border-[#EDF2F8] bg-white p-1 shadow-[0_12px_32px_rgba(15,35,62,0.12)] animate-in fade-in slide-in-from-top-1 duration-150">
+                        {[
+                          { value: 'TODO', label: 'К выполнению', icon: 'radio_button_unchecked', color: '#42526e', hoverClass: 'hover:bg-slate-50 text-[#42526e]' },
+                          { value: 'IN_PROGRESS', label: 'В работе', icon: 'change_circle', color: '#0052cc', hoverClass: 'hover:bg-[#deebff]/40 text-[#0052cc]' },
+                          { value: 'TEST', label: 'Проверка', icon: 'visibility', color: '#6D28D9', hoverClass: 'hover:bg-purple-50/40 text-purple-700' },
+                          { value: 'DONE', label: 'Готово', icon: 'check_circle', color: '#006644', hoverClass: 'hover:bg-[#e3fcef]/40 text-[#006644]' }
+                        ].map((opt) => (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => handleStatusChange(opt.value)}
+                            className={[
+                              'flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold transition-colors border-0 bg-transparent cursor-pointer',
+                              status === opt.value ? 'bg-slate-100 font-bold' : opt.hoverClass,
+                            ].join(' ')}
+                          >
+                            <MaterialSymbol name={opt.icon} size={14} color={opt.color} />
+                            <span>{opt.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
               </FieldRow>
+              
               <FieldRow label="Исполнитель">
                 {canEditTask ? (
                   <AppSelect
@@ -1374,87 +1486,65 @@ export default function TaskDetailModal({
                     onSelectedValuesChange={(next) => {
                       setAssigneeIds(next.map(Number).filter(Boolean))
                     }}
+                    selectedSummaryText={(selected) => selected.map(o => o.label).join(', ')}
                     searchable
                     searchPlaceholder="Найти исполнителей..."
                     placeholder="Добавить исполнителя..."
                   />
                 ) : (
-                  <span className="text-sm font-medium text-[#415A77]">
+                  <span className="text-xs font-semibold text-[#475569]">
                     {assignees.length > 0 ? assignees.map((u) => u.fullName).join(', ') : 'Не назначен'}
                   </span>
                 )}
               </FieldRow>
+
               <FieldRow label="Приоритет">
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    disabled={!canEditTask}
-                    onClick={() => setPriority('critical')}
-                    className={`rounded-full border px-2.5 py-1 text-[10px] font-bold transition ${
-                      priority === 'critical'
-                        ? 'border-transparent bg-[#7C2D12] text-white shadow-sm'
-                        : 'border-[#DDE3EE] bg-white text-[#6F86A8] hover:border-[#94A3B8]'
-                    }`}
-                  >
-                    КРИТ
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!canEditTask}
-                    onClick={() => setPriority('high')}
-                    className={`rounded-full border px-2.5 py-1 text-[10px] font-bold transition ${
-                      priority === 'high'
-                        ? 'border-[#F8D7D7] bg-[#FFF5F5] text-[#C53030] shadow-sm'
-                        : 'border-[#DDE3EE] bg-white text-[#6F86A8] hover:border-[#94A3B8]'
-                    }`}
-                  >
-                    ВЫС
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!canEditTask}
-                    onClick={() => setPriority('medium')}
-                    className={`rounded-full border px-2.5 py-1 text-[10px] font-bold transition ${
-                      priority === 'medium'
-                        ? 'border-[#FAEFCF] bg-[#FFFDF5] text-[#916A00] shadow-sm'
-                        : 'border-[#DDE3EE] bg-white text-[#6F86A8] hover:border-[#94A3B8]'
-                    }`}
-                  >
-                    СРЕД
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!canEditTask}
-                    onClick={() => setPriority('low')}
-                    className={`rounded-full border px-2.5 py-1 text-[10px] font-bold transition ${
-                      priority === 'low'
-                        ? 'border-[#D1FAE5] bg-[#F0FDF4] text-[#166534] shadow-sm'
-                        : 'border-[#DDE3EE] bg-white text-[#6F86A8] hover:border-[#94A3B8]'
-                    }`}
-                  >
-                    НИЗ
-                  </button>
+                <div className="flex flex-wrap gap-1">
+                  {[
+                    { id: 'critical', label: 'Крит', activeClass: 'border-red-200 bg-red-50 text-red-700 ring-1 ring-red-100' },
+                    { id: 'high', label: 'Выс', activeClass: 'border-amber-200 bg-amber-50 text-amber-700 ring-1 ring-amber-100' },
+                    { id: 'medium', label: 'Сред', activeClass: 'border-yellow-200 bg-yellow-50 text-yellow-700 ring-1 ring-yellow-100' },
+                    { id: 'low', label: 'Низ', activeClass: 'border-emerald-200 bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100' }
+                  ].map((item) => {
+                    const isActive = priority === item.id
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        disabled={!canEditTask}
+                        onClick={() => setPriority(item.id as any)}
+                        className={[
+                          'rounded-md border px-1.5 py-0.5 text-[10px] font-bold tracking-wider transition-all cursor-pointer outline-none uppercase',
+                          isActive ? item.activeClass : 'border-[#CBD5E1] bg-white text-[#64748B] hover:border-[#94A3B8] hover:text-[#334155]'
+                        ].join(' ')}
+                      >
+                        {item.label}
+                      </button>
+                    )
+                  })}
                 </div>
               </FieldRow>
-              <FieldRow label="Срок исполнения">
+
+              <FieldRow label="Срок">
                 <input
                   type="date"
                   value={dueAt}
                   min={new Date().toLocaleDateString('en-CA')}
                   readOnly={!canEditTask}
                   onChange={(e) => setDueAt(e.target.value)}
-                  className="w-full rounded-lg border border-[#DDE3EE] bg-white px-3 py-1.5 text-sm text-[#0A1628] outline-none"
+                  className="w-full h-[28px] rounded-lg border border-[#CBD5E1] bg-white px-2 py-0.5 text-xs text-[#0A1628] outline-none"
                 />
               </FieldRow>
+
               <FieldRow label="Метки">
                 <div className="space-y-2">
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-1.5">
                     {(task.labels ?? []).map((l) => (
                       <span
                         key={l.id}
-                        className="inline-flex items-center gap-2 rounded-full border border-[#D9E4F3] bg-[#F8FBFF] px-3 py-1.5 text-xs text-[#294869] shadow-sm"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#D9E4F3] bg-[#F8FBFF] px-2 py-0.5 text-xs text-[#294869] shadow-sm"
                       >
-                        <span className="h-2 w-2 rounded-full" style={{ backgroundColor: l.color }} />
+                        <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: l.color }} />
                         <span className="font-semibold">{l.name}</span>
                         {canEditTask && (
                           <button
@@ -1472,7 +1562,8 @@ export default function TaskDetailModal({
                         value=""
                         options={[{ value: '', label: 'Добавить...' }, ...addableLabelOptions]}
                         onChange={(val) => val && void onAddTaskLabel(val)}
-                        className="min-w-[120px]"
+                        className="min-w-[100px]"
+                        buttonClassName="!h-7 !px-2 !rounded-lg !text-[11px]"
                       />
                     )}
                   </div>
@@ -1490,8 +1581,8 @@ export default function TaskDetailModal({
                       <input
                         value={newLabelName}
                         onChange={(e) => setNewLabelName(e.target.value)}
-                        placeholder="Имя метки..."
-                        className="h-9 flex-1 rounded-lg border border-[#DDE3EE] bg-white px-3 text-xs outline-none focus:border-[#3F51B5]"
+                        placeholder="Имя..."
+                        className="h-8 flex-1 rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-xs outline-none focus:border-[#3F51B5]"
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') {
                             e.preventDefault()
@@ -1518,11 +1609,11 @@ export default function TaskDetailModal({
                 </div>
               </FieldRow>
             </div>
-            <header className="flex items-center justify-between border-b border-[#E1E7F2] px-6 py-4">
+            <header className="flex items-center justify-between border-b border-[#E1E7F2] px-4 py-2.5">
               <div>
                 <span className="text-xs font-bold uppercase tracking-wider text-[#6F86A8]">История</span>
-                <p className="mt-1 text-xs text-[#7B8DAA]">
-                  {historyItems.length > 0 ? `${historyItems.length} событий по задаче` : 'Изменения статуса, исполнителей и полей'}
+                <p className="mt-0.5 text-[11px] text-[#7B8DAA]">
+                  {historyItems.length > 0 ? `${historyItems.length} событий` : 'Изменения полей и статусов'}
                 </p>
               </div>
               <button
@@ -1539,7 +1630,7 @@ export default function TaskDetailModal({
                 </span>
               </button>
             </header>
-            <div className="p-5 pb-6">
+            <div className="p-4 pb-5">
               <TaskHistoryList items={historyItems} loading={activityLoading} />
             </div>
           </aside>
@@ -1600,10 +1691,10 @@ export default function TaskDetailModal({
                       type="button"
                       onClick={() => openAttachmentByIndex(currentPreviewIndex + 1)}
                       disabled={!canOpenNextAttachment}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#DDE3EE] bg-white px-3 text-xs font-semibold text-[#334E73] transition hover:bg-[#F3F7FE] disabled:cursor-not-allowed disabled:opacity-50"
+                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#DDE3EE] bg-white px-2 text-[10px] font-semibold text-[#334E73] transition hover:bg-[#F3F7FE] disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      <span>Следующий</span>
-                      <MaterialSymbol name="chevron_right" size={16} color="currentColor" />
+                      <span>Вперед</span>
+                      <MaterialSymbol name="chevron_right" size={14} color="currentColor" />
                     </button>
                   </>
                 ) : null}
@@ -1705,7 +1796,7 @@ function SectionLabel({
   className?: string
 }) {
   return (
-    <div className={`mb-2 flex items-center justify-between ${className || ''}`}>
+    <div className={`mb-1 flex items-center justify-between ${className || ''}`}>
       <span className="text-[10px] font-bold uppercase tracking-wider text-[#6F86A8]">{children}</span>
       {icon ? (
         <button
@@ -1725,15 +1816,11 @@ function SectionLabel({
   )
 }
 
-function ItemBox({ children, className = '' }: { children: React.ReactNode; className?: string }) {
-  return <div className={`rounded-xl border border-[#DDE3EE] bg-[#F8F9FD] p-3 ${className}`}>{children}</div>
-}
-
 function FieldRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="space-y-1.5">
-      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6F86A8]">{label}</p>
-      {children}
+    <div className="grid grid-cols-[100px_1fr] items-center gap-3 py-0.5">
+      <span className="text-xs font-semibold text-[#5E7596] truncate">{label}</span>
+      <div className="min-w-0">{children}</div>
     </div>
   )
 }

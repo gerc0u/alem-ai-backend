@@ -133,7 +133,7 @@ export default function BoardCommentsSection({
           onChange={(event) => setText(event.target.value)}
           placeholder={selectedTask ? 'Введите комментарий' : 'Выберите задачу, чтобы добавить комментарий'}
           disabled={!selectedTask || isSubmitting}
-          className="h-10 min-w-[220px] flex-1 rounded-xl border border-[#DDE3EE] bg-[#F9FBFE] px-3 text-sm text-[#0A1628] outline-none focus:border-[#1E88E5] disabled:cursor-not-allowed disabled:opacity-60"
+          className="h-[34px] min-w-[220px] flex-1 rounded-lg border border-[#DDE3EE] bg-[#F9FBFE] px-2.5 text-sm text-[#0A1628] outline-none focus:border-[#1E88E5] disabled:cursor-not-allowed disabled:opacity-60"
         />
         <button
           type="button"
@@ -141,11 +141,11 @@ export default function BoardCommentsSection({
           onClick={() => {
             void onCreateComment({ content: text.trim() }).then(() => setText(''))
           }}
-          className="h-10 rounded-xl bg-[#1E88E5] px-4 text-sm font-semibold text-white transition hover:bg-[#1976D2] disabled:cursor-not-allowed disabled:opacity-60"
+          className="h-[34px] rounded-lg bg-[#1E88E5] px-3 text-xs font-semibold text-white transition hover:bg-[#1976D2] disabled:cursor-not-allowed disabled:opacity-60"
         >
           Отправить
         </button>
-        <label className="inline-flex h-10 cursor-pointer items-center rounded-xl border border-[#DDE3EE] bg-white px-3 text-sm font-semibold text-[#334E73] transition hover:bg-[#F9FAFB]">
+        <label className="inline-flex h-[34px] cursor-pointer items-center rounded-lg border border-[#DDE3EE] bg-white px-2.5 text-xs font-semibold text-[#334E73] transition hover:bg-[#F9FAFB]">
           Фото
           <input
             type="file"
@@ -174,14 +174,14 @@ export default function BoardCommentsSection({
       ) : null}
 
       {isLoading ? (
-        <div className="mt-3 space-y-2">
-          <div className="h-12 animate-pulse rounded-xl bg-[#EEF3FB]" />
-          <div className="h-12 animate-pulse rounded-xl bg-[#EEF3FB]" />
+        <div className="mt-3 space-y-1.5">
+          <div className="h-12 animate-pulse rounded-lg bg-[#EEF3FB]" />
+          <div className="h-12 animate-pulse rounded-lg bg-[#EEF3FB]" />
         </div>
       ) : comments.length ? (
-        <div className="mt-3 space-y-2">
+        <div className="mt-3 space-y-1.5">
           {comments.map((comment) => (
-            <div key={comment.id} className="rounded-xl border border-[#E7EEF8] bg-[#FAFCFF] p-2.5">
+            <div key={comment.id} className="rounded-lg border border-[#E7EEF8] bg-[#FAFCFF] px-2.5 py-1.5">
               <p className="text-xs font-semibold text-[#0A1628]">{comment.authorName}</p>
               {editingId === comment.id ? (
                 <input
@@ -345,7 +345,7 @@ function CommentAttachmentPreview({
   }, [attachmentUrl, fileName, onLoadAttachment])
 
   return (
-    <div className="mt-2 max-w-[220px] overflow-hidden rounded-2xl border border-[#DDE6F2] bg-white shadow-[0_10px_24px_rgba(10,22,40,0.06)]">
+    <div className="mt-2 max-w-[220px] overflow-hidden rounded-xl border border-[#DDE6F2] bg-white shadow-[0_10px_24px_rgba(10,22,40,0.06)]">
       <div className="group relative">
         <button
           type="button"
@@ -377,7 +377,7 @@ function CommentAttachmentPreview({
             )}
           </div>
 
-          <div className="border-t border-[#E6ECF5] px-3 py-2.5">
+          <div className="border-t border-[#E6ECF5] px-2.5 py-1.5">
             <p className="truncate text-xs font-semibold text-[#0A1628]">{fileName}</p>
             {previewFailed ? <p className="mt-1 text-[11px] text-[#8497B4]">Миниатюра не загрузилась</p> : null}
           </div>

@@ -133,7 +133,7 @@ export default function TaskAttachmentCard({
   }
 
   return (
-    <div className="group relative overflow-hidden rounded-2xl border border-[#DDE6F2] bg-white shadow-[0_10px_24px_rgba(10,22,40,0.06)]">
+    <div className="group relative overflow-hidden rounded-xl border border-[#DDE6F2] bg-white shadow-[0_10px_24px_rgba(10,22,40,0.06)]">
       <button
         type="button"
         onClick={handleOpen}
@@ -171,7 +171,7 @@ export default function TaskAttachmentCard({
           )}
         </div>
 
-        <div className="border-t border-[#E6ECF5] px-3 py-2.5">
+        <div className="border-t border-[#E6ECF5] px-2.5 py-1.5">
           <p className="truncate text-sm font-semibold text-[#0A1628]">{fileName}</p>
           <p className="mt-1 text-xs text-[#8497B4]">{formatAttachmentSize(attachment.fileSize)}</p>
         </div>
