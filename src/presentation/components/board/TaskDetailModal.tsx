@@ -201,6 +201,76 @@ const getHistoryEventMeta = (action: string) => {
   }
 }
 
+function TaskHistoryItem({
+  item,
+  meta,
+  isLast,
+}: {
+  item: TaskHistoryEntry
+  meta: ReturnType<typeof getHistoryEventMeta>
+  isLast: boolean
+}) {
+  const [isExpanded, setIsExpanded] = useState(false)
+  const details = item.details || item.action
+  const threshold = 180
+
+  const shouldTruncate = details.length > threshold
+  const displayedText = shouldTruncate && !isExpanded
+    ? `${details.slice(0, threshold)}...`
+    : details
+
+  return (
+    <div className="relative pl-14">
+      {!isLast ? (
+        <div className="absolute left-[19px] top-12 h-[calc(100%+16px)] w-px bg-[#D9E4F3]" />
+      ) : null}
+
+      <div
+        className="absolute left-0 top-1 flex h-10 w-10 items-center justify-center rounded-2xl border border-white shadow-sm"
+        style={{ backgroundColor: meta.iconBackground, color: meta.iconColor }}
+      >
+        <MaterialSymbol name={meta.icon} size={18} color="currentColor" />
+      </div>
+
+      <div className="rounded-2xl border border-[#E1E9F5] bg-white p-4 shadow-[0_6px_24px_rgba(15,23,42,0.04)]">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold text-[#1A2D45]">{item.userName}</p>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <span className={`inline-flex rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${meta.badgeClassName}`}>
+                {item.action}
+              </span>
+            </div>
+          </div>
+          <span className="shrink-0 rounded-full bg-[#F4F7FB] px-2.5 py-1 text-[11px] font-medium text-[#6B7E99]">
+            {item.createdAtLabel}
+          </span>
+        </div>
+
+        <div className="mt-3">
+          <p className="break-words text-sm leading-6 text-[#415A77] whitespace-pre-wrap">
+            {displayedText}
+          </p>
+          {shouldTruncate && (
+            <button
+              type="button"
+              onClick={() => setIsExpanded(!isExpanded)}
+              className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-[#3F51B5] hover:text-[#303F9F] transition duration-150 outline-none"
+            >
+              <span>{isExpanded ? 'Скрыть' : 'Показать полностью'}</span>
+              <MaterialSymbol 
+                name={isExpanded ? 'expand_less' : 'expand_more'} 
+                size={14} 
+                className="transition-transform duration-200" 
+              />
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function TaskHistoryList({
   items,
   loading,
@@ -232,44 +302,14 @@ function TaskHistoryList({
 
   return (
     <div className="space-y-3">
-      {items.map((item, idx) => {
-        const meta = getHistoryEventMeta(item.action)
-
-        return (
-          <div key={item.id} className="relative pl-14">
-            {idx !== items.length - 1 ? (
-              <div className="absolute left-[19px] top-12 h-[calc(100%+16px)] w-px bg-[#D9E4F3]" />
-            ) : null}
-
-            <div
-              className="absolute left-0 top-1 flex h-10 w-10 items-center justify-center rounded-2xl border border-white shadow-sm"
-              style={{ backgroundColor: meta.iconBackground, color: meta.iconColor }}
-            >
-              <MaterialSymbol name={meta.icon} size={18} color="currentColor" />
-            </div>
-
-            <div className="rounded-2xl border border-[#E1E9F5] bg-white p-4 shadow-[0_6px_24px_rgba(15,23,42,0.04)]">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-[#1A2D45]">{item.userName}</p>
-                  <div className="mt-1 flex flex-wrap items-center gap-2">
-                    <span className={`inline-flex rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${meta.badgeClassName}`}>
-                      {item.action}
-                    </span>
-                  </div>
-                </div>
-                <span className="shrink-0 rounded-full bg-[#F4F7FB] px-2.5 py-1 text-[11px] font-medium text-[#6B7E99]">
-                  {item.createdAtLabel}
-                </span>
-              </div>
-
-              <p className="mt-3 break-words text-sm leading-6 text-[#415A77]">
-                {item.details || item.action}
-              </p>
-            </div>
-          </div>
-        )
-      })}
+      {items.map((item, idx) => (
+        <TaskHistoryItem
+          key={item.id}
+          item={item}
+          meta={getHistoryEventMeta(item.action)}
+          isLast={idx === items.length - 1}
+        />
+      ))}
     </div>
   )
 }
@@ -1163,8 +1203,10 @@ export default function TaskDetailModal({
                         value=""
                         options={[{ value: '', label: 'Добавить...' }, ...addableLabelOptions]}
                         onChange={(val) => val && void onAddTaskLabel(val)}
-                        className="min-w-[100px]"
+                        className="min-w-[170px] max-w-full"
                         buttonClassName="!h-7 !px-2 !rounded-lg !text-[11px]"
+                        showButtonAvatar={false}
+                        showOptionAvatar={false}
                       />
                     )}
                   </div>
@@ -1558,31 +1600,35 @@ export default function TaskDetailModal({
                       </span>
                     ))}
                     {canEditTask && (
-                      <AppSelect
-                        value=""
-                        options={[{ value: '', label: 'Добавить...' }, ...addableLabelOptions]}
-                        onChange={(val) => val && void onAddTaskLabel(val)}
-                        className="min-w-[100px]"
-                        buttonClassName="!h-7 !px-2 !rounded-lg !text-[11px]"
-                      />
+                      <div className="flex items-center gap-1.5">
+                        <AppSelect
+                          value=""
+                          options={[{ value: '', label: 'Добавить...' }, ...addableLabelOptions]}
+                          onChange={(val) => val && void onAddTaskLabel(val)}
+                          className="min-w-[170px] max-w-full"
+                          buttonClassName="!h-7 !px-2 !rounded-lg !text-[11px]"
+                          showButtonAvatar={false}
+                          showOptionAvatar={false}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowNewLabelForm(!showNewLabelForm)}
+                          aria-label={showNewLabelForm ? 'Скрыть форму новой метки' : 'Добавить новую метку'}
+                          title={showNewLabelForm ? 'Скрыть форму' : 'Добавить метку'}
+                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#CFE0F5] bg-[#EFF6FF] text-[#1E88E5] transition hover:bg-[#DBEAFE]"
+                        >
+                          <MaterialSymbol name={showNewLabelForm ? 'close' : 'add'} size={14} color="currentColor" />
+                        </button>
+                      </div>
                     )}
                   </div>
-                  {canEditTask && (
-                    <button
-                      type="button"
-                      onClick={() => setShowNewLabelForm(!showNewLabelForm)}
-                      className="text-[10px] font-bold uppercase tracking-wider text-[#1E88E5] hover:underline"
-                    >
-                      {showNewLabelForm ? 'Отмена' : '+ Создать метку'}
-                    </button>
-                  )}
                   {showNewLabelForm && (
-                    <div className="flex items-center gap-2 animate-in fade-in slide-in-from-top-1 duration-200">
+                    <div className="flex flex-wrap items-center gap-2 animate-in fade-in slide-in-from-top-1 duration-200">
                       <input
                         value={newLabelName}
                         onChange={(e) => setNewLabelName(e.target.value)}
                         placeholder="Имя..."
-                        className="h-8 flex-1 rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-xs outline-none focus:border-[#3F51B5]"
+                        className="h-8 min-w-0 flex-1 rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-xs outline-none focus:border-[#3F51B5]"
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') {
                             e.preventDefault()
