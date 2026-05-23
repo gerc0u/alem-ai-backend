@@ -704,6 +704,21 @@ export default function TaskDetailModal({
     }
   }, [preview, previewLoading, canOpenPrevAttachment, canOpenNextAttachment, currentPreviewIndex, previewableAttachments])
 
+  useEffect(() => {
+    if (!open) return
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      onClose()
+    }
+
+    document.addEventListener('keydown', handleEscape)
+    return () => {
+      document.removeEventListener('keydown', handleEscape)
+    }
+  }, [open, onClose])
+
   const handleOpenPreviewInNewTab = () => {
     if (!preview?.objectUrl) return
 
@@ -849,6 +864,11 @@ export default function TaskDetailModal({
   return (
     <div 
       className="fixed inset-0 z-[600] flex items-center justify-center bg-[#091728]/45 p-4 backdrop-blur-sm sm:p-6 lg:p-8"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose()
+        }
+      }}
       onPaste={handlePaste}
       onDrop={handleDrop}
       onDragOver={handleDragOver}
@@ -895,7 +915,7 @@ export default function TaskDetailModal({
             <button
               type="button"
               onClick={() => void handleShareTask()}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#475569] transition hover:bg-[#F8FAFC]"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#475569] transition hover:bg-[#F8FAFC]"
               title="Поделиться"
             >
               <MaterialSymbol name="share" size={16} />
@@ -903,7 +923,7 @@ export default function TaskDetailModal({
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#475569] transition hover:bg-[#F8FAFC]"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#475569] transition hover:bg-[#F8FAFC]"
               aria-label="Закрыть"
             >
               <MaterialSymbol name="close" size={16} />
@@ -931,15 +951,15 @@ export default function TaskDetailModal({
               {/* Action Toolbar */}
               <div className="flex flex-wrap items-center gap-2 border-b border-[#F1F5F9] pb-1">
                 <label className={[
-                  'flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-bold transition',
+                  'flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-sm font-semibold transition',
                   isUploading 
                     ? 'border-[#CBD5E1] bg-slate-50 text-[#94A3B8] cursor-not-allowed'
                     : 'border-[#E2E8F0] bg-white text-[#475569] hover:bg-[#F8FAFC]'
                 ].join(' ')}>
                   {isUploading ? (
-                    <MaterialSymbol name="sync" size={13} className="animate-spin" />
+                    <MaterialSymbol name="sync" size={15} className="animate-spin" />
                   ) : (
-                    <MaterialSymbol name="attach_file" size={13} />
+                    <MaterialSymbol name="attach_file" size={15} />
                   )}
                   <span>{isUploading ? 'Загрузка...' : 'Вложить файл'}</span>
                   <input
@@ -975,9 +995,9 @@ export default function TaskDetailModal({
                         descriptionRef.current?.focus()
                       }, 50)
                     }}
-                    className="flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white px-2 py-0.5 text-[11px] font-bold text-[#475569] transition hover:bg-[#F8FAFC]"
+                    className="flex h-9 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3 text-sm font-semibold text-[#475569] transition hover:bg-[#F8FAFC]"
                   >
-                    <MaterialSymbol name="edit" size={13} />
+                    <MaterialSymbol name="edit" size={15} />
                     <span>Описание</span>
                   </button>
                 )}
@@ -987,12 +1007,12 @@ export default function TaskDetailModal({
                     type="button"
                     onClick={onAiAssist}
                     disabled={isAiProcessing || (!title.trim() && !description.trim())}
-                    className="flex items-center gap-1 rounded-lg border border-indigo-100 bg-indigo-50/50 px-2 py-0.5 text-[11px] font-bold text-indigo-600 transition hover:bg-indigo-100/40 disabled:opacity-50"
+                    className="flex h-9 items-center gap-1.5 rounded-lg border border-indigo-100 bg-indigo-50/50 px-3 text-sm font-semibold text-indigo-600 transition hover:bg-indigo-100/40 disabled:opacity-50"
                   >
                     {isAiProcessing ? (
-                      <MaterialSymbol name="progress_activity" size={12} className="animate-spin" />
+                      <MaterialSymbol name="progress_activity" size={14} className="animate-spin" />
                     ) : (
-                      <MaterialSymbol name="auto_awesome" size={12} />
+                      <MaterialSymbol name="auto_awesome" size={14} />
                     )}
                     <span>ИИ Помощник</span>
                   </button>
@@ -1016,14 +1036,14 @@ export default function TaskDetailModal({
                       <button
                         type="button"
                         onClick={() => setDescriptionTab('preview')}
-                        className="rounded-md bg-[#3F51B5] px-2 py-0.5 text-[11px] font-bold text-white transition hover:bg-[#303F9F]"
+                        className="inline-flex h-9 items-center rounded-md bg-[#3F51B5] px-4 text-sm font-semibold text-white transition hover:bg-[#303F9F]"
                       >
                         Сохранить
                       </button>
                       <button
                         type="button"
                         onClick={() => setDescriptionTab('preview')}
-                        className="rounded-md border border-[#E2E8F0] bg-white px-2 py-0.5 text-[11px] font-bold text-[#475569] transition hover:bg-[#F8FAFC]"
+                        className="inline-flex h-9 items-center rounded-md border border-[#E2E8F0] bg-white px-4 text-sm font-semibold text-[#475569] transition hover:bg-[#F8FAFC]"
                       >
                         Отмена
                       </button>
@@ -1058,7 +1078,7 @@ export default function TaskDetailModal({
                       type="button"
                       onClick={() => setMobileStatusMenuOpen(!mobileStatusMenuOpen)}
                       className={[
-                        'flex h-8 w-full items-center justify-between gap-2.5 rounded-lg border px-2.5 py-1 text-left text-xs font-semibold transition-all cursor-pointer bg-white outline-none',
+                        'flex h-9 w-full items-center justify-between gap-2.5 rounded-lg border px-3 text-left text-sm font-semibold transition-all cursor-pointer bg-white outline-none',
                         status === 'TODO' ? 'border-slate-200 text-[#42526e] hover:bg-slate-50' : '',
                         status === 'IN_PROGRESS' ? 'border-[#b3d4ff] bg-[#deebff]/80 text-[#0052cc] hover:bg-[#deebff]' : '',
                         status === 'TEST' ? 'border-purple-200 bg-purple-50 text-purple-700 hover:bg-purple-100/50' : '',
@@ -1156,7 +1176,7 @@ export default function TaskDetailModal({
                           disabled={!canEditTask}
                           onClick={() => setPriority(item.id as any)}
                           className={[
-                            'rounded-lg border px-2 py-0.5 text-[10px] font-extrabold tracking-wider transition-all cursor-pointer outline-none uppercase',
+                            'inline-flex h-8 items-center rounded-lg border px-2.5 text-xs font-extrabold tracking-wider transition-all cursor-pointer outline-none uppercase',
                             isActive ? item.activeClass : 'border-[#CBD5E1] bg-white text-[#64748B] hover:border-[#94A3B8] hover:text-[#334155]'
                           ].join(' ')}
                         >
@@ -1174,7 +1194,7 @@ export default function TaskDetailModal({
                     min={new Date().toLocaleDateString('en-CA')}
                     readOnly={!canEditTask}
                     onChange={(e) => setDueAt(e.target.value)}
-                    className="w-full h-8 rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs text-[#0A1628] outline-none"
+                    className="w-full h-9 rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm text-[#0A1628] outline-none"
                   />
                 </FieldRow>
 
@@ -1204,7 +1224,7 @@ export default function TaskDetailModal({
                         options={[{ value: '', label: 'Добавить...' }, ...addableLabelOptions]}
                         onChange={(val) => val && void onAddTaskLabel(val)}
                         className="min-w-[170px] max-w-full"
-                        buttonClassName="!h-7 !px-2 !rounded-lg !text-[11px]"
+                        buttonClassName="!h-9 !px-3 !rounded-lg !text-sm"
                         showButtonAvatar={false}
                         showOptionAvatar={false}
                       />
@@ -1228,7 +1248,7 @@ export default function TaskDetailModal({
                       className="w-full sm:w-96"
                       searchable
                       searchPlaceholder="Поиск задач..."
-                      buttonClassName="!h-8 !px-2.5 !rounded-lg !text-xs"
+                      buttonClassName="!h-9 !px-3 !rounded-lg !text-sm"
                     />
                   ) : null}
 
@@ -1321,13 +1341,13 @@ export default function TaskDetailModal({
                           key={tab.id}
                           type="button"
                           onClick={() => setActiveFeedTab(tab.id as any)}
-                          className={`flex items-center gap-1.5 pb-1.5 text-xs font-bold border-b-2 transition-all outline-none ${
+                          className={`inline-flex h-10 items-center gap-2 pb-1.5 text-sm font-semibold border-b-2 transition-all outline-none ${
                             isActive
                               ? 'border-[#3F51B5] text-[#3F51B5]'
                               : 'border-transparent text-[#64748B] hover:text-[#475569]'
                           }`}
                         >
-                          <MaterialSymbol name={tab.icon} size={14} />
+                          <MaterialSymbol name={tab.icon} size={16} />
                           <span>{tab.label}</span>
                           {tab.count !== undefined && tab.count > 0 && (
                             <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
@@ -1446,7 +1466,7 @@ export default function TaskDetailModal({
           </div>
 
           {/* Metadata Sidebar details (Desktop right panel) */}
-          <aside className="hidden w-[360px] overflow-y-auto border-l border-[#E2E8F0] bg-[#FAFBFC] [scrollbar-color:#C8D5E8_transparent] [scrollbar-width:thin] xl:flex xl:flex-col">
+          <aside className="hidden w-[392px] overflow-y-auto border-l border-[#E2E8F0] bg-[#FAFBFC] [scrollbar-color:#C8D5E8_transparent] [scrollbar-width:thin] xl:flex xl:flex-col">
             <header className="border-b border-[#E2E8F0] px-3 py-1.5">
               <span className="text-xs font-bold uppercase tracking-wider text-[#64748B]">Сведения</span>
             </header>
@@ -1458,7 +1478,7 @@ export default function TaskDetailModal({
                     type="button"
                     onClick={() => setStatusMenuOpen(!statusMenuOpen)}
                     className={[
-                      'flex h-[28px] w-full items-center justify-between gap-2 rounded-lg border px-2 py-0.5 text-left text-xs font-semibold transition-all cursor-pointer bg-white outline-none',
+                      'flex h-9 w-full items-center justify-between gap-2.5 rounded-lg border px-3 text-left text-sm font-semibold transition-all cursor-pointer bg-white outline-none',
                       status === 'TODO' ? 'border-slate-200 text-[#42526e] hover:bg-slate-50' : '',
                       status === 'IN_PROGRESS' ? 'border-[#b3d4ff] bg-[#deebff]/80 text-[#0052cc] hover:bg-[#deebff]' : '',
                       status === 'TEST' ? 'border-purple-200 bg-purple-50 text-purple-700 hover:bg-purple-100/50' : '',
@@ -1556,7 +1576,7 @@ export default function TaskDetailModal({
                         disabled={!canEditTask}
                         onClick={() => setPriority(item.id as any)}
                         className={[
-                          'rounded-md border px-1.5 py-0.5 text-[10px] font-bold tracking-wider transition-all cursor-pointer outline-none uppercase',
+                          'inline-flex h-8 items-center rounded-md border px-2.5 text-xs font-bold tracking-wider transition-all cursor-pointer outline-none uppercase',
                           isActive ? item.activeClass : 'border-[#CBD5E1] bg-white text-[#64748B] hover:border-[#94A3B8] hover:text-[#334155]'
                         ].join(' ')}
                       >
@@ -1574,7 +1594,7 @@ export default function TaskDetailModal({
                   min={new Date().toLocaleDateString('en-CA')}
                   readOnly={!canEditTask}
                   onChange={(e) => setDueAt(e.target.value)}
-                  className="w-full h-[28px] rounded-lg border border-[#CBD5E1] bg-white px-2 py-0.5 text-xs text-[#0A1628] outline-none"
+                  className="w-full h-9 rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm text-[#0A1628] outline-none"
                 />
               </FieldRow>
 
@@ -1606,7 +1626,7 @@ export default function TaskDetailModal({
                           options={[{ value: '', label: 'Добавить...' }, ...addableLabelOptions]}
                           onChange={(val) => val && void onAddTaskLabel(val)}
                           className="min-w-[170px] max-w-full"
-                          buttonClassName="!h-7 !px-2 !rounded-lg !text-[11px]"
+                          buttonClassName="!h-9 !px-3 !rounded-lg !text-sm"
                           showButtonAvatar={false}
                           showOptionAvatar={false}
                         />
@@ -1615,7 +1635,7 @@ export default function TaskDetailModal({
                           onClick={() => setShowNewLabelForm(!showNewLabelForm)}
                           aria-label={showNewLabelForm ? 'Скрыть форму новой метки' : 'Добавить новую метку'}
                           title={showNewLabelForm ? 'Скрыть форму' : 'Добавить метку'}
-                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[#CFE0F5] bg-[#EFF6FF] text-[#1E88E5] transition hover:bg-[#DBEAFE]"
+                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[#CFE0F5] bg-[#EFF6FF] text-[#1E88E5] transition hover:bg-[#DBEAFE]"
                         >
                           <MaterialSymbol name={showNewLabelForm ? 'close' : 'add'} size={14} color="currentColor" />
                         </button>
@@ -1628,7 +1648,7 @@ export default function TaskDetailModal({
                         value={newLabelName}
                         onChange={(e) => setNewLabelName(e.target.value)}
                         placeholder="Имя..."
-                        className="h-8 min-w-0 flex-1 rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-xs outline-none focus:border-[#3F51B5]"
+                        className="h-9 min-w-0 flex-1 rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm outline-none focus:border-[#3F51B5]"
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') {
                             e.preventDefault()
@@ -1646,7 +1666,7 @@ export default function TaskDetailModal({
                         type="button"
                         onClick={handleCreateLabel}
                         disabled={!newLabelName.trim()}
-                        className="h-9 rounded-lg bg-[#3F51B5] px-3 text-xs font-bold text-white transition hover:bg-[#303F9F] disabled:opacity-50"
+                        className="h-9 rounded-lg bg-[#3F51B5] px-4 text-sm font-semibold text-white transition hover:bg-[#303F9F] disabled:opacity-50"
                       >
                         ОК
                       </button>
@@ -1667,7 +1687,7 @@ export default function TaskDetailModal({
                 onClick={onRefreshActivity}
                 disabled={activityLoading}
                 aria-label="Обновить историю"
-                className={`inline-flex h-7 w-7 items-center justify-center rounded-lg text-[#6F86A8] transition ${
+                className={`inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#6F86A8] transition ${
                   activityLoading ? 'cursor-not-allowed opacity-60' : 'hover:bg-[#EAEFF8] hover:text-[#3F51B5]'
                 }`}
               >

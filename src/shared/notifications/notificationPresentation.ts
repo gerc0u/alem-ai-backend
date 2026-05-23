@@ -187,7 +187,17 @@ const localeToIntl: Record<AppLocale, string> = {
   en: 'en-US',
 }
 
-const knownLocaleKeys = ['app:locale', 'locale', 'lang', 'language', 'i18nextLng']
+const knownLocaleKeys = [
+  'app:locale',
+  'app_locale',
+  'superapp.locale',
+  'locale',
+  'lang',
+  'language',
+  'preferred_language',
+  'ui.locale',
+  'i18nextLng',
+]
 const technicalCallIdPattern = /\s*[•·]\s*call(?:_group)?_[^\s•·]+/gi
 
 const normalizeLocaleValue = (value: string | null | undefined): AppLocale | null => {
@@ -210,19 +220,22 @@ const safeStorageValue = (key: string): string | null => {
 }
 
 export const detectAppLocale = (): AppLocale => {
-  if (typeof document !== 'undefined') {
-    const fromDocument = normalizeLocaleValue(document.documentElement.lang)
-    if (fromDocument) return fromDocument
-  }
-
   for (const key of knownLocaleKeys) {
     const fromStorage = normalizeLocaleValue(safeStorageValue(key))
     if (fromStorage) return fromStorage
   }
 
+  if (typeof document !== 'undefined') {
+    const fromDocument = normalizeLocaleValue(document.documentElement.lang)
+    // In this project `index.html` uses `lang="en"` by default.
+    // Do not treat that template default as a real app locale override.
+    if (fromDocument && fromDocument !== 'en') return fromDocument
+  }
+
   if (typeof navigator !== 'undefined') {
     const fromNavigator = normalizeLocaleValue(navigator.language)
-    if (fromNavigator) return fromNavigator
+    // Keep Russian as the fallback UI language unless ru/kk is explicitly detected.
+    if (fromNavigator === 'ru' || fromNavigator === 'kk') return fromNavigator
   }
 
   return 'ru'
