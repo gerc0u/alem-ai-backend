@@ -1757,11 +1757,6 @@ export default function CalendarPage() {
         return { id: Number(id), fullName: `User ${id}`, email: '' }
       })
   }, [calendarUsers, eventForm.attendeeIds, selectedEvent, organizerUserId])
-  const estimatedMeetingProvider = useMemo(() => {
-    if (!eventForm.isOnline) return 'none'
-    return eventForm.attendeeIds.length + 1 <= 5 ? 'livekit' : 'cisco'
-  }, [eventForm.attendeeIds.length, eventForm.isOnline])
-
   const applySuggestedSlot = useCallback((slot: CalendarSuggestedSlot) => {
     if (!slot.startTime || !slot.endTime) return
     setEventForm((prev) => ({
@@ -2835,16 +2830,6 @@ export default function CalendarPage() {
                     />
                     Онлайн
                   </label>
-                </div>
-
-                <div className="rounded-xl border border-[#DDE7F5] bg-[#F8FBFF] px-3 py-2 text-sm text-[#355473]">
-                  {eventForm.isOnline ? (
-                    estimatedMeetingProvider === 'livekit'
-                      ? 'Для этой встречи будет использован LiveKit: участников вместе с организатором не больше 5.'
-                      : 'Для этой встречи будет использовано Cisco-совещание: участников вместе с организатором больше 5.'
-                  ) : (
-                    'Онлайн-совещание не требуется.'
-                  )}
                 </div>
 
                 {availabilityResult && !availabilityResult.isAvailable ? (
