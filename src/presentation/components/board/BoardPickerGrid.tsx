@@ -5,6 +5,8 @@ import type { BoardOptionViewModel } from '../../view-models/BoardViewModel'
 interface BoardPickerGridProps {
   boards: BoardOptionViewModel[]
   highlightedBoardId?: string
+  progressByBoardId?: Record<string, number>
+  membersByBoardId?: Record<string, Array<{ initials: string; name: string; avatarUrl?: string }>>
   onSelectBoard: (boardId: string) => void
   onCreateBoard?: () => void
 }
@@ -145,7 +147,10 @@ function Sparkline({ values, seed }: { values: number[]; seed: string }) {
 export default function BoardPickerGrid({
   boards,
   highlightedBoardId,
+  progressByBoardId = {},
+  membersByBoardId = {},
   onSelectBoard,
+  onCreateBoard: _onCreateBoard,
 }: BoardPickerGridProps) {
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState<SortMode>('name')
@@ -191,8 +196,10 @@ export default function BoardPickerGrid({
           <div className="flex gap-3 overflow-x-auto pb-2 [scrollbar-width:thin] sm:gap-4">
             {recentBoards.map((board) => {
               const isCurrent = highlightedBoardId === board.id
-              const progress = getProgressPercent(board.id)
-              const members = getMemberInitials(board.name)
+              const progress = progressByBoardId[board.id] ?? getProgressPercent(board.id)
+              const members = membersByBoardId[board.id]?.length
+                ? membersByBoardId[board.id].map((member) => member.initials)
+                : getMemberInitials(board.name)
               
               return (
                 <button
@@ -296,8 +303,10 @@ export default function BoardPickerGrid({
             {filteredSorted.map((board) => {
               const isCurrent = highlightedBoardId === board.id
               const spark = hashToSpark(board.id + board.name)
-              const progress = getProgressPercent(board.id)
-              const members = getMemberInitials(board.name)
+              const progress = progressByBoardId[board.id] ?? getProgressPercent(board.id)
+              const members = membersByBoardId[board.id]?.length
+                ? membersByBoardId[board.id].map((member) => member.initials)
+                : getMemberInitials(board.name)
 
               return (
                 <li key={board.id}>
