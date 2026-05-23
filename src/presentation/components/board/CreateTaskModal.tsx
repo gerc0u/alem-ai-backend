@@ -1,6 +1,7 @@
 import type { BoardSprintViewModel, BoardUserViewModel, BoardLabelViewModel, BoardTaskViewModel } from '../../view-models/BoardViewModel'
 import type { BoardTask } from '../../../domain/entities/board/BoardModels'
-import { useState, type ChangeEvent, type ClipboardEvent, type DragEvent } from 'react'
+import type { KanbanAssigneeAdviceResponse } from '../../../domain/entities/AiTools'
+import { useEffect, useState, type ChangeEvent, type ClipboardEvent, type DragEvent } from 'react'
 import AppSelect from '../../../shared/ui/AppSelect'
 import MaterialSymbol from '../../../shared/ui/MaterialSymbol'
 import TaskDescriptionMarkdown from './TaskDescriptionMarkdown'
@@ -33,6 +34,12 @@ interface CreateTaskModalProps {
   onCreateBoardLabel: (payload: { name: string; color: string }) => Promise<void>
   onAiAssist?: () => Promise<void>
   isAiProcessing?: boolean
+  onAnalyzeAssigneeWorkload?: (payload: {
+    title: string
+    description: string
+    userId: number
+    teamRole: string
+  }) => Promise<KanbanAssigneeAdviceResponse>
 }
 
 export default function CreateTaskModal({
@@ -52,6 +59,7 @@ export default function CreateTaskModal({
   onCreateBoardLabel,
   onAiAssist,
   isAiProcessing,
+  onAnalyzeAssigneeWorkload,
 }: CreateTaskModalProps) {
   const [isUploading, setIsUploading] = useState(false)
   const [uploadError, setUploadError] = useState('')
@@ -59,8 +67,56 @@ export default function CreateTaskModal({
   const [newLabelName, setNewLabelName] = useState('')
   const [newLabelColor, setNewLabelColor] = useState('#42A5F5')
   const [descriptionTab, setDescriptionTab] = useState<'edit' | 'preview'>('edit')
+  const [assigneeAdvice, setAssigneeAdvice] = useState<KanbanAssigneeAdviceResponse | null>(null)
+  const [assigneeAdviceError, setAssigneeAdviceError] = useState('')
+  const [isAssigneeAdviceLoading, setIsAssigneeAdviceLoading] = useState(false)
+
+  useEffect(() => {
+    if (!open) {
+      setAssigneeAdvice(null)
+      setAssigneeAdviceError('')
+      setIsAssigneeAdviceLoading(false)
+    }
+  }, [open])
 
   if (!open) return null
+
+  const primaryAssigneeId = value.assigneeIds[0]
+  const primaryAssignee = primaryAssigneeId != null ? users.find((user) => user.id === primaryAssigneeId) : undefined
+  const primaryTeamRole = primaryAssignee?.teamRole?.trim() || ''
+  const recommendedAssigneeId = assigneeAdvice?.recommended_assignee?.user_id
+  const canAnalyzeAssignee =
+    Boolean(onAnalyzeAssigneeWorkload) &&
+    Boolean(value.title.trim()) &&
+    primaryAssigneeId != null &&
+    Boolean(primaryTeamRole) &&
+    !isAssigneeAdviceLoading
+
+  const handleAnalyzeAssigneeWorkload = async () => {
+    if (!onAnalyzeAssigneeWorkload || primaryAssigneeId == null || !primaryTeamRole) return
+
+    setIsAssigneeAdviceLoading(true)
+    setAssigneeAdviceError('')
+    try {
+      const result = await onAnalyzeAssigneeWorkload({
+        title: value.title.trim(),
+        description: value.description.trim(),
+        userId: primaryAssigneeId,
+        teamRole: primaryTeamRole,
+      })
+      setAssigneeAdvice(result)
+    } catch (error) {
+      setAssigneeAdvice(null)
+      setAssigneeAdviceError(error instanceof Error ? error.message : 'Не удалось проанализировать нагрузку')
+    } finally {
+      setIsAssigneeAdviceLoading(false)
+    }
+  }
+
+  const handleApplyRecommendedAssignee = () => {
+    if (!assigneeAdvice?.recommended_assignee) return
+    onChange({ ...value, assigneeIds: [assigneeAdvice.recommended_assignee.user_id] })
+  }
 
   const priorityStyle = getPriorityStyle(value.priority)
 
@@ -347,15 +403,100 @@ export default function CreateTaskModal({
               buttonClassName={TASK_FORM.selectBtn}
               menuClassName={TASK_FORM.selectMenu}
             />
+            {primaryAssigneeId != null && !primaryTeamRole ? (
+              <p className="mt-2 text-xs font-medium text-amber-700">
+                Укажите роль на доске (team role) для выбранного исполнителя в настройках участников.
+              </p>
+            ) : null}
+
+            {onAnalyzeAssigneeWorkload ? (
+              <button
+                type="button"
+                onClick={() => void handleAnalyzeAssigneeWorkload()}
+                disabled={!canAnalyzeAssignee}
+                className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-indigo-100 bg-indigo-50/60 px-3 py-2.5 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-100/50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isAssigneeAdviceLoading ? (
+                  <MaterialSymbol name="progress_activity" size={16} className="animate-spin" />
+                ) : (
+                  <MaterialSymbol name="psychology" size={16} />
+                )}
+                Проанализировать нагрузку сотрудника с ИИ
+              </button>
+            ) : null}
+
+            {assigneeAdviceError ? (
+              <p className="mt-2 text-xs font-semibold text-[#C53030]">{assigneeAdviceError}</p>
+            ) : null}
+
+            {assigneeAdvice ? (
+              <div
+                className={`mt-3 space-y-3 rounded-xl border px-3.5 py-3 ${
+                  assigneeAdvice.can_assign
+                    ? 'border-emerald-200 bg-emerald-50/50'
+                    : 'border-amber-200 bg-amber-50/40'
+                }`}
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                      assigneeAdvice.can_assign
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-amber-100 text-amber-900'
+                    }`}
+                  >
+                    {assigneeAdvice.can_assign ? 'Можно назначить' : 'Высокая нагрузка'}
+                  </span>
+                  {primaryTeamRole ? (
+                    <span className="text-[11px] font-medium text-[#64748B]">роль: {primaryTeamRole}</span>
+                  ) : null}
+                </div>
+                <p className="text-sm leading-relaxed text-[#334155]">{assigneeAdvice.rationale}</p>
+
+                {assigneeAdvice.recommended_assignee &&
+                assigneeAdvice.recommended_assignee.user_id !== primaryAssigneeId ? (
+                  <div className="rounded-lg border border-emerald-200 bg-white p-3 shadow-sm">
+                    <p className="text-[11px] font-bold uppercase tracking-wide text-emerald-800">Рекомендуемый исполнитель</p>
+                    <p className="mt-1 text-sm font-semibold text-[#0F172A]">
+                      {assigneeAdvice.recommended_assignee.fio}
+                    </p>
+                    <p className="mt-0.5 text-xs text-[#64748B]">
+                      {assigneeAdvice.recommended_assignee.note ||
+                        `активных: ${assigneeAdvice.recommended_assignee.active_tasks_count}, просрочено: ${assigneeAdvice.recommended_assignee.overdue_tasks_count}`}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleApplyRecommendedAssignee}
+                      className="mt-2.5 inline-flex h-9 items-center rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white transition hover:bg-emerald-700"
+                    >
+                      Назначить рекомендуемого
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
             {value.assigneeIds.length > 0 ? (
               <div className="mt-2 flex flex-wrap gap-2">
                 {value.assigneeIds.map((uid) => {
                   const user = users.find((u) => u.id === uid)
                   if (!user) return null
+                  const isRecommended = recommendedAssigneeId === uid
+                  const isOverloadedProposed =
+                    assigneeAdvice != null &&
+                    !assigneeAdvice.can_assign &&
+                    assigneeAdvice.assignee_user_id === uid
                   return (
                     <span
                       key={uid}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-[#ECEFF1] bg-[#FAFAFA] py-0.5 pl-1 pr-2 text-xs font-medium text-[#455A64]"
+                      className={[
+                        'inline-flex items-center gap-1.5 rounded-full border bg-[#FAFAFA] py-0.5 pl-1 pr-2 text-xs font-medium text-[#455A64]',
+                        isRecommended
+                          ? 'border-emerald-400 bg-emerald-50 ring-2 ring-emerald-300'
+                          : isOverloadedProposed
+                            ? 'border-amber-400 bg-amber-50 ring-2 ring-amber-300'
+                            : 'border-[#ECEFF1]',
+                      ].join(' ')}
                     >
                       {user.avatarUrl ? (
                         <img src={user.avatarUrl} alt="" className="h-6 w-6 rounded-full object-cover" />

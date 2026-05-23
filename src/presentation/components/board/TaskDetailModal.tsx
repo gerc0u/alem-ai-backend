@@ -32,6 +32,10 @@ const VIDEO_EXTENSIONS = new Set(['.mp4', '.webm', '.mov', '.m4v', '.avi', '.mkv
 const AUDIO_EXTENSIONS = new Set(['.mp3', '.wav', '.ogg', '.m4a', '.aac'])
 const TEXT_EXTENSIONS = new Set(['.txt', '.md', '.json', '.log', '.csv', '.xml', '.yaml', '.yml'])
 
+/** Jira-like tall description panel with internal scroll */
+const DESCRIPTION_PANEL_SCROLL =
+  'min-h-[max(320px,min(56vh,560px))] max-h-[max(480px,min(72vh,720px))] overflow-y-auto overscroll-contain [scrollbar-color:#C8D5E8_transparent] [scrollbar-width:thin]'
+
 const getFileExtension = (fileName: string): string => {
   const normalized = fileName.trim().toLowerCase()
   const index = normalized.lastIndexOf('.')
@@ -232,8 +236,8 @@ function TaskHistoryItem({
         <MaterialSymbol name={meta.icon} size={18} color="currentColor" />
       </div>
 
-      <div className="rounded-2xl border border-[#E1E9F5] bg-white p-4 shadow-[0_6px_24px_rgba(15,23,42,0.04)]">
-        <div className="flex flex-wrap items-start justify-between gap-2">
+      <div className="rounded-2xl border border-[#E1E9F5] bg-white p-4 shadow-[0_4px_16px_rgba(15,23,42,0.04)]">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="truncate text-sm font-bold text-[#1A2D45]">{item.userName}</p>
             <div className="mt-1 flex flex-wrap items-center gap-2">
@@ -301,7 +305,7 @@ function TaskHistoryList({
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-5">
       {items.map((item, idx) => (
         <TaskHistoryItem
           key={item.id}
@@ -515,14 +519,6 @@ export default function TaskDetailModal({
       }
     }
   }, [open, task, canEditTask, title, description, priority, dueAt, assigneeIds, parentId])
-
-  useEffect(() => {
-    if (!canEditTask || descriptionTab !== 'edit') return
-    const textarea = descriptionRef.current
-    if (!textarea) return
-    textarea.style.height = 'auto'
-    textarea.style.height = `${textarea.scrollHeight}px`
-  }, [description, open, task?.id, canEditTask, descriptionTab])
 
   useEffect(() => {
     return () => {
@@ -753,23 +749,45 @@ export default function TaskDetailModal({
     }
   }
 
+  const uploadFiles = async (files: FileList | File[]) => {
+    const list = Array.from(files).filter(Boolean)
+    if (!list.length) return
+
+    setIsUploading(true)
+    setUploadStatus(null)
+    try {
+      for (const file of list) {
+        await onUpload(file)
+      }
+      setUploadStatus({
+        type: 'success',
+        text:
+          list.length === 1
+            ? `Файл «${list[0].name}» успешно загружен`
+            : `${list.length} файл(ов) загружено`,
+      })
+    } catch (error) {
+      const message = error instanceof Error && error.message ? error.message : 'Не удалось загрузить файл'
+      setUploadStatus({ type: 'error', text: message })
+    } finally {
+      setIsUploading(false)
+    }
+  }
+
+  const handleAttachmentInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = event.target.files
+    if (!files?.length) return
+    void uploadFiles(files)
+    event.target.value = ''
+  }
+
   const handlePaste = async (e: React.ClipboardEvent) => {
     const items = e.clipboardData.items
     for (const item of items) {
       if (item.type.includes('image') || item.kind === 'file') {
         const file = item.getAsFile()
         if (file) {
-          setIsUploading(true)
-          setUploadStatus(null)
-          try {
-            await onUpload(file)
-            setUploadStatus({ type: 'success', text: `Файл «${file.name}» загружен` })
-          } catch (error) {
-            const message = error instanceof Error && error.message ? error.message : 'Не удалось загрузить файл'
-            setUploadStatus({ type: 'error', text: message })
-          } finally {
-            setIsUploading(false)
-          }
+          await uploadFiles([file])
         }
       }
     }
@@ -779,20 +797,8 @@ export default function TaskDetailModal({
     e.preventDefault()
     e.stopPropagation()
     const files = e.dataTransfer.files
-    if (files && files.length > 0) {
-      setIsUploading(true)
-      setUploadStatus(null)
-      try {
-        for (let i = 0; i < files.length; i++) {
-          await onUpload(files[i])
-        }
-        setUploadStatus({ type: 'success', text: `${files.length} файл(ов) загружено` })
-      } catch (error) {
-        const message = error instanceof Error && error.message ? error.message : 'Не удалось загрузить файлы'
-        setUploadStatus({ type: 'error', text: message })
-      } finally {
-        setIsUploading(false)
-      }
+    if (files?.length) {
+      await uploadFiles(files)
     }
   }
 
@@ -873,10 +879,10 @@ export default function TaskDetailModal({
       onDrop={handleDrop}
       onDragOver={handleDragOver}
     >
-      <div className="flex h-full w-full max-w-[1440px] flex-col overflow-hidden rounded-2xl border border-[#DCE4F1] bg-white shadow-[0_24px_70px_rgba(10,22,40,0.35)]">
+      <div className="flex h-full max-h-[min(94vh,960px)] w-full max-w-[1440px] flex-col overflow-hidden rounded-2xl border border-[#DCE4F1] bg-white shadow-[0_24px_70px_rgba(10,22,40,0.35)]">
         
         {/* Modern Jira-style Header */}
-        <header className="flex items-center justify-between border-b border-[#E2E8F0] bg-white px-4 py-2 sm:px-5">
+        <header className="flex shrink-0 items-center justify-between border-b border-[#E2E8F0] bg-white px-5 py-3 sm:px-6">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-[#64748B]">
               <MaterialSymbol name="view_kanban" size={14} className="text-[#3F51B5]" />
@@ -934,105 +940,51 @@ export default function TaskDetailModal({
         <main className="flex min-h-0 flex-1 overflow-hidden">
           
           {/* Main Content Column (Left) */}
-          <div className="flex-1 overflow-y-auto bg-white p-3.5 sm:p-4 [scrollbar-color:#C8D5E8_transparent] [scrollbar-width:thin]">
-            <div className="max-w-[980px] mx-auto space-y-2.5">
+          <div className="flex-1 overflow-y-auto bg-white p-5 sm:p-6 lg:p-8 [scrollbar-color:#C8D5E8_transparent] [scrollbar-width:thin]">
+            <div className="mx-auto flex w-full min-h-full max-w-[980px] flex-col space-y-5">
               
               {/* Task Title (Massive & Borderless) */}
-              <div className="-mb-1">
+              <div className="shrink-0">
                 <input
                   value={title}
                   readOnly={!canEditTask}
                   onChange={(e) => setTitle(e.target.value)}
-                  className={`w-full bg-transparent text-xl font-extrabold text-[#0F172A] outline-none placeholder:text-[#94A3B8] hover:bg-[#F1F5F9]/60 focus:bg-white rounded-lg px-2 py-0.5 -ml-2 transition-all duration-150 ${!canEditTask ? 'cursor-default' : ''}`}
+                  className={`w-full rounded-xl bg-transparent px-1 py-2 text-2xl font-extrabold leading-tight tracking-tight text-[#0F172A] outline-none placeholder:text-[#94A3B8] transition-all duration-150 hover:bg-[#F8FAFC] focus:bg-white focus:ring-2 focus:ring-[#3F51B5]/15 sm:text-[26px] ${!canEditTask ? 'cursor-default' : ''}`}
                   placeholder="Название задачи"
                 />
               </div>
 
-              {/* Action Toolbar */}
-              <div className="flex flex-wrap items-center gap-2 border-b border-[#F1F5F9] pb-1">
-                <label className={[
-                  'flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-sm font-semibold transition',
-                  isUploading 
-                    ? 'border-[#CBD5E1] bg-slate-50 text-[#94A3B8] cursor-not-allowed'
-                    : 'border-[#E2E8F0] bg-white text-[#475569] hover:bg-[#F8FAFC]'
-                ].join(' ')}>
-                  {isUploading ? (
-                    <MaterialSymbol name="sync" size={15} className="animate-spin" />
-                  ) : (
-                    <MaterialSymbol name="attach_file" size={15} />
-                  )}
-                  <span>{isUploading ? 'Загрузка...' : 'Вложить файл'}</span>
-                  <input
-                    type="file"
-                    className="hidden"
-                    disabled={isUploading}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0]
-                      if (!file) return
-                      setUploadStatus(null)
-                      setIsUploading(true)
-                      void (async () => {
-                        try {
-                          await onUpload(file)
-                          setUploadStatus({ type: 'success', text: `Файл «${file.name}» успешно загружен` })
-                        } catch (error) {
-                          const message = error instanceof Error && error.message ? error.message : 'Не удалось загрузить файл'
-                          setUploadStatus({ type: 'error', text: message })
-                        } finally {
-                          setIsUploading(false)
-                        }
-                      })()
-                    }}
-                  />
-                </label>
-
-                {canEditTask && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDescriptionTab('edit')
-                      setTimeout(() => {
-                        descriptionRef.current?.focus()
-                      }, 50)
-                    }}
-                    className="flex h-9 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3 text-sm font-semibold text-[#475569] transition hover:bg-[#F8FAFC]"
-                  >
-                    <MaterialSymbol name="edit" size={15} />
-                    <span>Описание</span>
-                  </button>
-                )}
-
-                {onAiAssist && (
-                  <button
-                    type="button"
-                    onClick={onAiAssist}
-                    disabled={isAiProcessing || (!title.trim() && !description.trim())}
-                    className="flex h-9 items-center gap-1.5 rounded-lg border border-indigo-100 bg-indigo-50/50 px-3 text-sm font-semibold text-indigo-600 transition hover:bg-indigo-100/40 disabled:opacity-50"
-                  >
-                    {isAiProcessing ? (
-                      <MaterialSymbol name="progress_activity" size={14} className="animate-spin" />
-                    ) : (
-                      <MaterialSymbol name="auto_awesome" size={14} />
-                    )}
-                    <span>ИИ Помощник</span>
-                  </button>
-                )}
-              </div>
-
-              {/* Description Section */}
-              <div className="space-y-1">
-                <SectionLabel className="!mb-0 text-[10px] font-bold text-[#64748B] uppercase tracking-wider">Описание</SectionLabel>
+              {/* Description — tall Jira-style panel */}
+              <div className="flex min-h-0 flex-1 flex-col space-y-3">
                 {canEditTask && descriptionTab === 'edit' ? (
-                  <div className="space-y-1">
-                    <textarea
-                      ref={descriptionRef}
-                      value={description}
-                      onChange={(e) => setDescription(e.target.value)}
-                      className="w-full min-h-[100px] resize-y overflow-hidden rounded-lg border border-[#E2E8F0] bg-white px-2 py-1 font-sans text-sm leading-relaxed text-[#1E293B] outline-none focus:ring-2 focus:ring-[#3F51B5] focus:border-transparent transition-all shadow-sm"
-                      placeholder="Markdown: **жирный**, `код`, списки..."
-                      spellCheck={false}
-                    />
-                    <div className="flex items-center gap-1.5">
+                  <div className="flex min-h-0 flex-1 flex-col space-y-3">
+                    <div className="relative flex min-h-0 flex-1 flex-col">
+                      {onAiAssist ? (
+                        <button
+                          type="button"
+                          onClick={() => void onAiAssist()}
+                          disabled={isAiProcessing || (!title.trim() && !description.trim())}
+                          title="ИИ помощник"
+                          aria-label="ИИ помощник"
+                          className="absolute right-3 top-3 z-10 inline-flex h-8 w-8 items-center justify-center rounded-lg border border-indigo-100 bg-white/95 text-indigo-600 shadow-sm transition hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {isAiProcessing ? (
+                            <MaterialSymbol name="progress_activity" size={16} className="animate-spin" />
+                          ) : (
+                            <MaterialSymbol name="auto_awesome" size={16} />
+                          )}
+                        </button>
+                      ) : null}
+                      <textarea
+                        ref={descriptionRef}
+                        value={description}
+                        onChange={(e) => setDescription(e.target.value)}
+                        className={`block h-full w-full resize-none rounded-xl border border-[#E2E8F0] bg-white px-5 py-4 pr-14 font-sans text-[15px] leading-7 text-[#1E293B] shadow-sm outline-none transition-all focus:border-transparent focus:ring-2 focus:ring-[#3F51B5]/20 ${DESCRIPTION_PANEL_SCROLL}`}
+                        placeholder="Добавьте описание: шаги воспроизведения, ожидаемый результат, детали..."
+                        spellCheck={false}
+                      />
+                    </div>
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => setDescriptionTab('preview')}
@@ -1050,14 +1002,35 @@ export default function TaskDetailModal({
                     </div>
                   </div>
                 ) : (
-                  <div 
-                    onClick={() => canEditTask && setDescriptionTab('edit')}
-                    className="min-h-[100px] rounded-lg border border-transparent hover:border-[#E2E8F0] hover:bg-[#F8FAFC]/40 px-2 py-1 transition-all duration-200 cursor-pointer max-h-[min(52vh,440px)] overflow-y-auto [scrollbar-color:#C8D5E8_transparent] [scrollbar-width:thin]"
-                  >
-                    <TaskDescriptionMarkdown
-                      source={description}
-                      emptyLabel="Нажмите, чтобы добавить описание к этой задаче..."
-                    />
+                  <div className="relative flex min-h-0 flex-1 flex-col">
+                    {onAiAssist && canEditTask ? (
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          void onAiAssist()
+                        }}
+                        disabled={isAiProcessing || (!title.trim() && !description.trim())}
+                        title="ИИ помощник"
+                        aria-label="ИИ помощник"
+                        className="absolute right-3 top-3 z-10 inline-flex h-8 w-8 items-center justify-center rounded-lg border border-indigo-100 bg-white/95 text-indigo-600 shadow-sm transition hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {isAiProcessing ? (
+                          <MaterialSymbol name="progress_activity" size={16} className="animate-spin" />
+                        ) : (
+                          <MaterialSymbol name="auto_awesome" size={16} />
+                        )}
+                      </button>
+                    ) : null}
+                    <div
+                      onClick={() => canEditTask && setDescriptionTab('edit')}
+                      className={`h-full cursor-pointer rounded-xl border border-[#EEF2F6] bg-[#FAFBFC] px-5 py-4 pr-14 transition-all duration-200 hover:border-[#E2E8F0] hover:bg-[#F8FAFC] ${DESCRIPTION_PANEL_SCROLL}`}
+                    >
+                      <TaskDescriptionMarkdown
+                        source={description}
+                        emptyLabel="Нажмите, чтобы добавить описание к этой задаче..."
+                      />
+                    </div>
                   </div>
                 )}
                 {autosaveError ? (
@@ -1066,8 +1039,8 @@ export default function TaskDetailModal({
               </div>
 
               {/* Mobile details block (Visible only on mobile screen widths) */}
-              <article className="xl:hidden border-t border-b border-[#E2E8F0] py-3 my-4 space-y-2.5">
-                <div className="flex items-center gap-2 mb-1">
+              <article className="xl:hidden my-2 space-y-4 rounded-2xl border border-[#E2E8F0] bg-[#FAFBFC] p-5">
+                <div className="mb-2 flex items-center gap-2">
                   <MaterialSymbol name="info" size={15} className="text-[#5E7596]" />
                   <span className="text-xs font-bold uppercase tracking-wider text-[#5E7596]">Параметры задачи</span>
                 </div>
@@ -1161,7 +1134,7 @@ export default function TaskDetailModal({
                 </FieldRow>
 
                 <FieldRow label="Приоритет">
-                  <div className="flex flex-wrap gap-1">
+                  <div className="flex flex-wrap gap-1.5">
                     {[
                       { id: 'critical', label: 'Крит', activeClass: 'border-red-200 bg-red-50 text-red-700 ring-1 ring-red-100' },
                       { id: 'high', label: 'Выс', activeClass: 'border-amber-200 bg-amber-50 text-amber-700 ring-1 ring-amber-100' },
@@ -1234,9 +1207,9 @@ export default function TaskDetailModal({
               </article>
 
               {/* Parent issue block (Desktop) */}
-              <div className="hidden xl:block border-t border-[#F1F5F9] pt-3">
+              <div className="hidden border-t border-[#EEF2F6] pt-6 xl:block">
                 <SectionLabel className="text-xs font-bold text-[#64748B]">Родительская задача</SectionLabel>
-                <div className="flex flex-col gap-2 mt-2">
+                <div className="mt-3 flex flex-col gap-3">
                   {canEditTask ? (
                     <AppSelect
                       value={parentId}
@@ -1256,7 +1229,7 @@ export default function TaskDetailModal({
                     <button
                       type="button"
                       onClick={() => onOpenTask(parentTask.id)}
-                      className="flex w-full items-center justify-between gap-3 rounded-xl border border-[#DDE3EE] bg-[#F8F9FD] px-3 py-2 text-left transition hover:border-[#1E88E5] hover:bg-[#F1F7FE]"
+                      className="flex w-full items-center justify-between gap-3 rounded-xl border border-[#DDE3EE] bg-[#F8F9FD] px-4 py-3 text-left transition hover:border-[#1E88E5] hover:bg-[#F1F7FE]"
                     >
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-semibold text-[#0A1628]">{parentTask.title}</span>
@@ -1272,15 +1245,15 @@ export default function TaskDetailModal({
 
               {/* Subtasks Section */}
               {(task.subtasks?.length ?? 0) > 0 ? (
-                <div className="border-t border-[#F1F5F9] pt-3">
+                <div className="border-t border-[#EEF2F6] pt-6">
                   <SectionLabel className="text-xs font-bold text-[#64748B]">Подзадачи</SectionLabel>
-                  <div className="space-y-1.5 mt-2">
+                  <div className="mt-3 space-y-2">
                     {(task.subtasks ?? []).map((subtask) => (
                       <button
                         key={subtask.id}
                         type="button"
                         onClick={() => onOpenTask(subtask.id)}
-                        className="flex w-full items-center justify-between gap-3 rounded-lg border border-[#DDE3EE] bg-white px-2.5 py-1.5 text-left transition hover:border-[#1E88E5] hover:bg-[#F8FBFF]"
+                        className="flex w-full items-center justify-between gap-3 rounded-xl border border-[#DDE3EE] bg-white px-3.5 py-2.5 text-left transition hover:border-[#1E88E5] hover:bg-[#F8FBFF]"
                       >
                         <span className="min-w-0">
                           <span className="block truncate text-sm font-semibold text-[#0A1628]">{subtask.title}</span>
@@ -1294,18 +1267,41 @@ export default function TaskDetailModal({
               ) : null}
 
               {/* Attachments Section */}
-              <div className="border-t border-[#F1F5F9] pt-3">
-                <SectionLabel className="text-xs font-bold text-[#64748B]">Вложения</SectionLabel>
-                
-                {/* Upload Status */}
+              <div className="border-t border-[#EEF2F6] pt-6">
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">Вложения</span>
+                  {canEditTask ? (
+                    <label
+                      className={[
+                        'inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition',
+                        isUploading
+                          ? 'cursor-not-allowed border-[#CBD5E1] bg-slate-50 text-[#94A3B8]'
+                          : 'border-[#CFE0F5] bg-[#EFF6FF] text-[#1E88E5] hover:bg-[#DBEAFE]',
+                      ].join(' ')}
+                      title={isUploading ? 'Загрузка...' : 'Добавить файл'}
+                    >
+                      {isUploading ? (
+                        <MaterialSymbol name="sync" size={16} className="animate-spin" />
+                      ) : (
+                        <MaterialSymbol name="add" size={18} color="currentColor" />
+                      )}
+                      <input
+                        type="file"
+                        className="hidden"
+                        disabled={isUploading}
+                        onChange={handleAttachmentInputChange}
+                      />
+                    </label>
+                  ) : null}
+                </div>
+
                 {uploadStatus ? (
-                  <p className={`text-xs font-semibold mb-2 ${uploadStatus.type === 'success' ? 'text-[#1B8F4D]' : 'text-[#C53030]'}`}>
+                  <p className={`mb-3 text-xs font-semibold ${uploadStatus.type === 'success' ? 'text-[#1B8F4D]' : 'text-[#C53030]'}`}>
                     {uploadStatus.text}
                   </p>
                 ) : null}
 
-                {/* Attachments Grid */}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 mt-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {visibleTaskAttachments.length > 0 ? (
                     visibleTaskAttachments.map((attachment) => (
                       <TaskAttachmentCard
@@ -1318,7 +1314,9 @@ export default function TaskDetailModal({
                       />
                     ))
                   ) : (
-                    <p className="text-xs text-[#94A3B8]">Вложений пока нет. Перетащите файлы сюда или прикрепите через панель действий.</p>
+                    <p className="text-xs text-[#94A3B8] sm:col-span-2 lg:col-span-3">
+                      Вложений пока нет. Нажмите «+» или перетащите файлы в модалку.
+                    </p>
                   )}
                 </div>
                 {previewError ? (
@@ -1327,9 +1325,9 @@ export default function TaskDetailModal({
               </div>
 
               {/* Unified Secondary Activity Feed Section */}
-              <div className="border-t border-[#F1F5F9] pt-1">
-                <div className="border-b border-[#E2E8F0] mb-2.5">
-                  <div className="flex gap-4">
+              <div className="border-t border-[#EEF2F6] pt-6">
+                <div className="mb-4 border-b border-[#E2E8F0]">
+                  <div className="flex flex-wrap gap-2 sm:gap-5">
                     {[
                       { id: 'comments', label: 'Комментарии', icon: 'forum', count: comments.length },
                       { id: 'history', label: 'История изменений', icon: 'history', count: historyItems.length },
@@ -1341,7 +1339,7 @@ export default function TaskDetailModal({
                           key={tab.id}
                           type="button"
                           onClick={() => setActiveFeedTab(tab.id as any)}
-                          className={`inline-flex h-10 items-center gap-2 pb-1.5 text-sm font-semibold border-b-2 transition-all outline-none ${
+                          className={`inline-flex h-11 items-center gap-2 px-1 pb-2.5 text-sm font-semibold border-b-2 transition-all outline-none ${
                             isActive
                               ? 'border-[#3F51B5] text-[#3F51B5]'
                               : 'border-transparent text-[#64748B] hover:text-[#475569]'
@@ -1362,7 +1360,7 @@ export default function TaskDetailModal({
                   </div>
                 </div>
 
-                <div className="min-h-[160px] pb-6">
+                <div className="min-h-[180px] pb-8 pt-2">
                   {activeFeedTab === 'comments' && (
                     <div className="space-y-4">
                       {onRefreshComments && (
@@ -1466,12 +1464,12 @@ export default function TaskDetailModal({
           </div>
 
           {/* Metadata Sidebar details (Desktop right panel) */}
-          <aside className="hidden w-[392px] overflow-y-auto border-l border-[#E2E8F0] bg-[#FAFBFC] [scrollbar-color:#C8D5E8_transparent] [scrollbar-width:thin] xl:flex xl:flex-col">
-            <header className="border-b border-[#E2E8F0] px-3 py-1.5">
+          <aside className="hidden w-[400px] shrink-0 overflow-y-auto border-l border-[#E2E8F0] bg-[#FAFBFC] [scrollbar-color:#C8D5E8_transparent] [scrollbar-width:thin] xl:flex xl:flex-col">
+            <header className="border-b border-[#E2E8F0] px-5 py-3.5">
               <span className="text-xs font-bold uppercase tracking-wider text-[#64748B]">Сведения</span>
             </header>
             
-            <div className="space-y-1.5 p-2.5 border-b border-[#E2E8F0]">
+            <div className="space-y-4 border-b border-[#E2E8F0] p-5">
               <FieldRow label="Статус">
                 <div className="relative">
                   <button
@@ -1561,7 +1559,7 @@ export default function TaskDetailModal({
               </FieldRow>
 
               <FieldRow label="Приоритет">
-                <div className="flex flex-wrap gap-1">
+                <div className="flex flex-wrap gap-1.5">
                   {[
                     { id: 'critical', label: 'Крит', activeClass: 'border-red-200 bg-red-50 text-red-700 ring-1 ring-red-100' },
                     { id: 'high', label: 'Выс', activeClass: 'border-amber-200 bg-amber-50 text-amber-700 ring-1 ring-amber-100' },
@@ -1675,10 +1673,10 @@ export default function TaskDetailModal({
                 </div>
               </FieldRow>
             </div>
-            <header className="flex items-center justify-between border-b border-[#E1E7F2] px-4 py-2.5">
+            <header className="flex shrink-0 items-center justify-between border-b border-[#E1E7F2] px-5 py-3.5">
               <div>
                 <span className="text-xs font-bold uppercase tracking-wider text-[#6F86A8]">История</span>
-                <p className="mt-0.5 text-[11px] text-[#7B8DAA]">
+                <p className="mt-1 text-[11px] leading-relaxed text-[#7B8DAA]">
                   {historyItems.length > 0 ? `${historyItems.length} событий` : 'Изменения полей и статусов'}
                 </p>
               </div>
@@ -1696,7 +1694,7 @@ export default function TaskDetailModal({
                 </span>
               </button>
             </header>
-            <div className="p-4 pb-5">
+            <div className="flex-1 p-5 pb-6">
               <TaskHistoryList items={historyItems} loading={activityLoading} />
             </div>
           </aside>
@@ -1862,8 +1860,8 @@ function SectionLabel({
   className?: string
 }) {
   return (
-    <div className={`mb-1 flex items-center justify-between ${className || ''}`}>
-      <span className="text-[10px] font-bold uppercase tracking-wider text-[#6F86A8]">{children}</span>
+    <div className={`mb-2 flex items-center justify-between ${className || ''}`}>
+      <span className="text-[11px] font-bold uppercase tracking-wider text-[#6F86A8]">{children}</span>
       {icon ? (
         <button
           type="button"
@@ -1884,8 +1882,8 @@ function SectionLabel({
 
 function FieldRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[100px_1fr] items-center gap-3 py-0.5">
-      <span className="text-xs font-semibold text-[#5E7596] truncate">{label}</span>
+    <div className="grid grid-cols-[108px_1fr] items-start gap-4 py-1">
+      <span className="pt-2 text-xs font-semibold text-[#5E7596]">{label}</span>
       <div className="min-w-0">{children}</div>
     </div>
   )

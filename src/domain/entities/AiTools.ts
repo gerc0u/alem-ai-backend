@@ -72,3 +72,35 @@ export interface KanbanBoardStatsResponse {
   }>
   calculation_note: string
 }
+
+export interface KanbanAssigneeWorkloadMember {
+  user_id: number
+  fio: string
+  role: string
+  team_role: string
+  active_tasks_count: number
+  in_progress_tasks_count: number
+  overdue_tasks_count: number
+  done_tasks_count: number
+  workload_score: number
+  note?: string
+}
+
+export interface KanbanAssigneeAdviceResponse {
+  tool: 'kanban_assignee_advice'
+  board_id: string
+  can_assign: boolean
+  assignee_user_id: number
+  team_role: string
+  rationale: string
+  workload_summary: {
+    board_members_total: number
+    role_members_total: number
+    new_task_weight: number
+    proposed_assignee: KanbanAssigneeWorkloadMember
+    best_in_role: KanbanAssigneeWorkloadMember | null
+    role_ranking: KanbanAssigneeWorkloadMember[]
+  }
+  recommended_assignee: KanbanAssigneeWorkloadMember | null
+  alternatives: KanbanAssigneeWorkloadMember[]
+}
