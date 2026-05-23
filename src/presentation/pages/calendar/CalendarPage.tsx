@@ -47,6 +47,7 @@ const emptyEventForm: EventFormState = {
 const HOUR_ROW_HEIGHT = 60;
 const HOURS = Array.from({ length: 24 }).map((_, index) => index);
 const MINI_CALENDAR_MAX_DOTS = 3;
+const MAX_VISIBLE_SUGGESTED_SLOTS = 3;
 const REMINDER_CUSTOM_VALUE = "__custom__";
 const REMINDER_PRESET_OPTIONS: AppSelectOption[] = [
   { value: "", label: "Без уведомления" },
@@ -407,6 +408,60 @@ const formatSuggestedSlotLabel = (
   return `${dayLabel}, ${timeLabel}`;
 };
 
+const getDateKeyInTimeZone = (date: Date, timezone?: string): string => {
+  const timeZone = getFormatterTimeZone(timezone);
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    timeZone,
+  }).formatToParts(date);
+  const year = parts.find((part) => part.type === "year")?.value ?? "";
+  const month = parts.find((part) => part.type === "month")?.value ?? "";
+  const day = parts.find((part) => part.type === "day")?.value ?? "";
+  return `${year}-${month}-${day}`;
+};
+
+const getSuggestedSlotKey = (slot: CalendarSuggestedSlot): string =>
+  `${slot.startTime}-${slot.endTime}`;
+
+const getSuggestedSlotBadgeLabel = (
+  slot: CalendarSuggestedSlot,
+  index: number,
+  timezone?: string,
+): string => {
+  if (index === 0) return "Лучший вариант";
+  if (slot.label?.trim()) return slot.label.trim();
+
+  const start = new Date(slot.startTime);
+  if (Number.isNaN(start.valueOf())) return "Свободное время";
+
+  const now = new Date();
+  const slotDayKey = getDateKeyInTimeZone(start, timezone);
+  const todayKey = getDateKeyInTimeZone(now, timezone);
+  const tomorrowKey = getDateKeyInTimeZone(addDays(now, 1), timezone);
+
+  if (slotDayKey === todayKey) return "Ближайшее свободное время";
+  if (slotDayKey === tomorrowKey) return "Удобное время завтра";
+  return "Свободное время";
+};
+
+const sortSuggestedSlots = (
+  slots: CalendarSuggestedSlot[],
+): CalendarSuggestedSlot[] =>
+  [...slots].sort((left, right) => {
+    const leftScore =
+      typeof left.score === "number" ? left.score : Number.NEGATIVE_INFINITY;
+    const rightScore =
+      typeof right.score === "number" ? right.score : Number.NEGATIVE_INFINITY;
+    if (leftScore !== rightScore) return rightScore - leftScore;
+
+    const leftStart = new Date(left.startTime).valueOf();
+    const rightStart = new Date(right.startTime).valueOf();
+    if (Number.isNaN(leftStart) || Number.isNaN(rightStart)) return 0;
+    return leftStart - rightStart;
+  });
+
 const getOverlapMinutes = (
   selectedStartIso: string,
   selectedEndIso: string,
@@ -713,6 +768,13 @@ export default function CalendarPage() {
     useState<CalendarAvailabilityResponse | null>(null);
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
   const [availabilityError, setAvailabilityError] = useState("");
+  const [isConflictDialogOpen, setIsConflictDialogOpen] = useState(false);
+  const [showAllSuggestedSlots, setShowAllSuggestedSlots] = useState(false);
+  const [selectedSuggestedSlotKey, setSelectedSuggestedSlotKey] =
+    useState("");
+  const [conflictActionMode, setConflictActionMode] = useState<
+    "create" | "update"
+  >("create");
   const [toastQueue, setToastQueue] = useState<CalendarToastItem[]>([]);
   const [fieldErrors, setFieldErrors] = useState<Record<string, boolean>>({});
   const toastIdRef = useRef(0);
@@ -901,6 +963,20 @@ export default function CalendarPage() {
   const handleCloseEventEditor = useCallback(() => {
     setIsEventEditorOpen(false);
     setFieldErrors({});
+    setAvailabilityResult(null);
+    setAvailabilityError("");
+    setAvailabilityLoading(false);
+    setIsConflictDialogOpen(false);
+    setShowAllSuggestedSlots(false);
+    setSelectedSuggestedSlotKey("");
+  }, []);
+
+  const closeConflictDialog = useCallback(() => {
+    setIsConflictDialogOpen(false);
+    setShowAllSuggestedSlots(false);
+    setSelectedSuggestedSlotKey("");
+    setAvailabilityError("");
+    setAvailabilityLoading(false);
     setAvailabilityResult(null);
   }, []);
 
@@ -1116,6 +1192,10 @@ export default function CalendarPage() {
     setEventEditorMode("create");
     setIsEventEditorOpen(true);
     setActionError("");
+    setAvailabilityError("");
+    setIsConflictDialogOpen(false);
+    setShowAllSuggestedSlots(false);
+    setSelectedSuggestedSlotKey("");
   }, [isReadOnlyExternalCalendar, resetEventFormForCreate]);
 
   const openEditEventEditor = useCallback(
@@ -1143,6 +1223,10 @@ export default function CalendarPage() {
       setIsEventEditorOpen(true);
       setEventPreview(null);
       setActionError("");
+      setAvailabilityError("");
+      setIsConflictDialogOpen(false);
+      setShowAllSuggestedSlots(false);
+      setSelectedSuggestedSlotKey("");
     },
     [
       eventPreview,
@@ -1536,6 +1620,10 @@ export default function CalendarPage() {
     const previousBodyOverflow = document.body.style.overflow;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        if (isConflictDialogOpen) {
+          closeConflictDialog();
+          return;
+        }
         handleCloseEventEditor();
       }
     };
@@ -1547,7 +1635,12 @@ export default function CalendarPage() {
       document.body.style.overflow = previousBodyOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [handleCloseEventEditor, isEventEditorOpen]);
+  }, [
+    closeConflictDialog,
+    handleCloseEventEditor,
+    isConflictDialogOpen,
+    isEventEditorOpen,
+  ]);
 
   const selectEvent = useCallback(
     async (eventId: string) => {
@@ -1959,9 +2052,7 @@ export default function CalendarPage() {
           return;
         }
         if (!availability.isAvailable) {
-          setActionError(
-            "Выбранное время пересекается с другими событиями участников. Выберите один из предложенных слотов или создайте событие принудительно.",
-          );
+          openConflictDialog("create", availability);
           return;
         }
       } else {
@@ -1969,12 +2060,19 @@ export default function CalendarPage() {
         setAvailabilityError("");
       }
 
-      await calendarController.createEvent(payload, { force });
-      setActionSuccess("Событие создано.");
-      setIsEventEditorOpen(false);
-      await Promise.all([loadCalendar({ force: true }), loadSecondaryData()]);
+      await submitEventMutation("create", payload, { force });
     } catch (error) {
       if (getErrorStatus(error) === 409) {
+        const availability = await runAvailabilityCheck({
+          startTime: payload.startTime,
+          endTime: payload.endTime,
+          attendeeIds: payload.attendeeIds ?? [],
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+        });
+        if (availability && !availability.isAvailable) {
+          openConflictDialog("create", availability);
+          return;
+        }
         try {
           await runAvailabilityCheck({
             startTime: payload.startTime,
@@ -1985,7 +2083,7 @@ export default function CalendarPage() {
         } catch {}
         await Promise.all([loadCalendar({ force: true }), loadSecondaryData()]);
         setActionError(
-          "У части участников есть конфликт по времени. Выберите другой интервал или создайте событие принудительно.",
+          "У части участников есть конфликт по времени. Проверьте доступность и попробуйте снова.",
         );
       } else {
         setActionError(getErrorMessage(error, "Не удалось создать событие."));
@@ -2042,29 +2140,31 @@ export default function CalendarPage() {
         return;
       }
       if (!availability.isAvailable) {
-        setActionError(
-          "Выбранное время пересекается с другими событиями участников. Выберите другое время или один из предложенных слотов.",
-        );
+        openConflictDialog("update", availability);
         return;
       }
 
-      await calendarController.updateEvent(selectedEventId, payload);
-      setActionSuccess("Событие обновлено.");
-      setIsEventEditorOpen(false);
-      await Promise.all([
-        loadCalendar({ force: true }),
-        loadSecondaryData(),
-        selectEvent(selectedEventId),
-      ]);
+      await submitEventMutation("update", payload);
     } catch (error) {
       if (getErrorStatus(error) === 409) {
+        const availability = await runAvailabilityCheck({
+          startTime: payload.startTime,
+          endTime: payload.endTime,
+          attendeeIds: payload.attendeeIds ?? [],
+          excludeEventId: selectedEventId,
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+        });
+        if (availability && !availability.isAvailable) {
+          openConflictDialog("update", availability);
+          return;
+        }
         await Promise.all([
           loadCalendar({ force: true }),
           loadSecondaryData(),
           selectEvent(selectedEventId),
         ]);
         setActionError(
-          "Это время уже занято другим событием. Выберите другой интервал.",
+          "Это время уже занято другим событием. Проверьте доступность и попробуйте снова.",
         );
       } else {
         setActionError(getErrorMessage(error, "Не удалось обновить событие."));
@@ -2638,8 +2738,50 @@ export default function CalendarPage() {
         conflicts: [conflict],
       });
     });
-    return Array.from(grouped.values());
-  }, [availabilityResult]);
+    return Array.from(grouped.values()).filter((group) =>
+      organizerUserId === null ? true : Number(group.userId) !== Number(organizerUserId),
+    );
+  }, [availabilityResult, organizerUserId]);
+
+  const availabilityConflictMeta = useMemo(() => {
+    const nameCounts = new Map<string, number>();
+
+    groupedAvailabilityConflicts.forEach((group) => {
+      const fallbackUser = selectedGuestUsersById.get(group.userId);
+      const displayName = (
+        group.userName ||
+        fallbackUser?.fullName ||
+        `User ${group.userId}`
+      ).trim();
+      nameCounts.set(displayName, (nameCounts.get(displayName) ?? 0) + 1);
+    });
+
+    return groupedAvailabilityConflicts.map((group) => {
+      const fallbackUser = selectedGuestUsersById.get(group.userId);
+      const displayName = (
+        group.userName ||
+        fallbackUser?.fullName ||
+        `User ${group.userId}`
+      ).trim();
+      const username = group.username || "";
+      const email = group.email || fallbackUser?.email || "";
+      const identityLine =
+        (nameCounts.get(displayName) ?? 0) > 1
+          ? [username ? `@${username}` : "", email].filter(Boolean).join(" / ")
+          : "";
+      const avatarUrl =
+        group.avatarUrl ||
+        group.conflicts.find((conflict) => conflict.avatarUrl)?.avatarUrl ||
+        null;
+
+      return {
+        group,
+        displayName,
+        identityLine,
+        avatarUrl,
+      };
+    });
+  }, [groupedAvailabilityConflicts, selectedGuestUsersById]);
 
   const availabilityTimezone = useMemo(() => {
     const slotTimezone =
@@ -2659,14 +2801,34 @@ export default function CalendarPage() {
   );
 
   const conflictedUsersCount = useMemo(() => {
-    if (!availabilityResult) return 0;
-    if (typeof availabilityResult.conflictedUsersCount === "number") {
-      return availabilityResult.conflictedUsersCount;
-    }
-    return new Set(
-      availabilityResult.conflicts.map((conflict) => conflict.userId),
-    ).size;
-  }, [availabilityResult]);
+    return groupedAvailabilityConflicts.length;
+  }, [groupedAvailabilityConflicts]);
+
+  const sortedSuggestedSlots = useMemo(
+    () => sortSuggestedSlots(availabilityResult?.suggestedSlots ?? []),
+    [availabilityResult],
+  );
+
+  const visibleSuggestedSlots = useMemo(
+    () =>
+      showAllSuggestedSlots
+        ? sortedSuggestedSlots
+        : sortedSuggestedSlots.slice(0, MAX_VISIBLE_SUGGESTED_SLOTS),
+    [showAllSuggestedSlots, sortedSuggestedSlots],
+  );
+
+  const hiddenSuggestedSlotsCount = Math.max(
+    0,
+    sortedSuggestedSlots.length - MAX_VISIBLE_SUGGESTED_SLOTS,
+  );
+
+  const selectedSuggestedSlot = useMemo(
+    () =>
+      sortedSuggestedSlots.find(
+        (slot) => getSuggestedSlotKey(slot) === selectedSuggestedSlotKey,
+      ) ?? null,
+    [selectedSuggestedSlotKey, sortedSuggestedSlots],
+  );
 
   const runAvailabilityCheck = useCallback(
     async (payload: EventAvailabilityPayload) => {
@@ -2693,6 +2855,69 @@ export default function CalendarPage() {
     [calendarController],
   );
 
+  const openConflictDialog = useCallback(
+    (
+      mode: "create" | "update",
+      availability: CalendarAvailabilityResponse,
+    ) => {
+      const sortedSlots = sortSuggestedSlots(availability.suggestedSlots ?? []);
+      setConflictActionMode(mode);
+      setAvailabilityResult(availability);
+      setShowAllSuggestedSlots(false);
+      setSelectedSuggestedSlotKey(
+        sortedSlots.length ? getSuggestedSlotKey(sortedSlots[0]) : "",
+      );
+      setIsConflictDialogOpen(true);
+    },
+    [],
+  );
+
+  const submitEventMutation = useCallback(
+    async (
+      mode: "create" | "update",
+      payload: CreateCalendarEventPayload | UpdateCalendarEventPayload,
+      options?: { force?: boolean },
+    ) => {
+      if (mode === "create") {
+        await calendarController.createEvent(payload, {
+          force: options?.force,
+        });
+      } else {
+        if (!selectedEventId) {
+          throw new Error(
+            "Не удалось определить событие для сохранения. Откройте его заново и повторите попытку.",
+          );
+        }
+        await calendarController.updateEvent(selectedEventId, payload);
+      }
+
+      setAvailabilityResult(null);
+      setAvailabilityError("");
+      setIsConflictDialogOpen(false);
+      setShowAllSuggestedSlots(false);
+      setSelectedSuggestedSlotKey("");
+      setActionSuccess(
+        mode === "create" ? "Событие создано." : "Событие обновлено.",
+      );
+      setIsEventEditorOpen(false);
+
+      await Promise.all([
+        loadCalendar({ force: true }),
+        loadSecondaryData(),
+        ...(mode === "update" && selectedEventId
+          ? [selectEvent(selectedEventId)]
+          : []),
+      ]);
+    },
+    [
+      calendarController,
+      loadCalendar,
+      loadSecondaryData,
+      selectEvent,
+      selectedEventId,
+    ],
+  );
+
   const applySuggestedSlot = useCallback((slot: CalendarSuggestedSlot) => {
     if (!slot.startTime || !slot.endTime) return;
     setEventForm((prev) => ({
@@ -2701,6 +2926,65 @@ export default function CalendarPage() {
       endAt: toLocalDateTimeInputValue(slot.endTime),
     }));
   }, []);
+
+  const applySuggestedSlotAndSubmit = useCallback(
+    async (slot: CalendarSuggestedSlot) => {
+      if (!slot.startTime || !slot.endTime) return;
+
+      const payload = toEventPayload();
+      if (!payload) return;
+
+      const nextPayload = {
+        ...payload,
+        startTime: slot.startTime,
+        endTime: slot.endTime,
+      };
+
+      applySuggestedSlot(slot);
+      setSelectedSuggestedSlotKey(getSuggestedSlotKey(slot));
+      setActionLoading(true);
+      try {
+        const availability = await runAvailabilityCheck({
+          startTime: slot.startTime,
+          endTime: slot.endTime,
+          attendeeIds: nextPayload.attendeeIds ?? [],
+          excludeEventId:
+            conflictActionMode === "update" ? selectedEventId || null : null,
+          timezone:
+            slot.timezone ||
+            Intl.DateTimeFormat().resolvedOptions().timeZone ||
+            "UTC",
+        });
+        if (!availability) {
+          setActionError(
+            "Не удалось проверить доступность участников. Попробуйте позже.",
+          );
+          return;
+        }
+        if (!availability.isAvailable) {
+          openConflictDialog(conflictActionMode, availability);
+          return;
+        }
+
+        await submitEventMutation(conflictActionMode, nextPayload);
+      } catch (error) {
+        setActionError(
+          getErrorMessage(error, "Не удалось сохранить выбранное время."),
+        );
+      } finally {
+        setActionLoading(false);
+      }
+    },
+    [
+      applySuggestedSlot,
+      conflictActionMode,
+      openConflictDialog,
+      runAvailabilityCheck,
+      selectedEventId,
+      submitEventMutation,
+      toEventPayload,
+    ],
+  );
 
   const handleSearchNextWeekSuggestions = useCallback(async () => {
     if (!currentAvailabilityPayload) return;
@@ -2728,9 +3012,14 @@ export default function CalendarPage() {
         timezone: currentAvailabilityPayload.timezone,
         limit: 5,
       });
+      const sortedSlots = sortSuggestedSlots(slots);
       setAvailabilityResult((prev) =>
-        prev ? { ...prev, suggestedSlots: slots } : prev,
+        prev ? { ...prev, suggestedSlots: sortedSlots } : prev,
       );
+      setSelectedSuggestedSlotKey(
+        sortedSlots.length ? getSuggestedSlotKey(sortedSlots[0]) : "",
+      );
+      setShowAllSuggestedSlots(false);
     } catch (error) {
       setAvailabilityError(
         getErrorMessage(
@@ -2749,38 +3038,6 @@ export default function CalendarPage() {
   const isEditingInviteEvent =
     isEditingEvent && selectedEvent?.isOrganizer === false;
 
-  useEffect(() => {
-    if (!isEventEditorOpen || isEditingInviteEvent) {
-      setAvailabilityLoading(false);
-      setAvailabilityError("");
-      setAvailabilityResult(null);
-      return;
-    }
-
-    const payload = buildAvailabilityPayload();
-    if (!payload) {
-      setAvailabilityLoading(false);
-      setAvailabilityError("");
-      setAvailabilityResult(null);
-      return;
-    }
-
-    const timer = window.setTimeout(() => {
-      void runAvailabilityCheck(payload);
-    }, 400);
-
-    return () => window.clearTimeout(timer);
-  }, [
-    buildAvailabilityPayload,
-    eventForm.attendeeIds,
-    eventForm.endAt,
-    eventForm.isAllDay,
-    eventForm.isOnline,
-    eventForm.startAt,
-    isEditingInviteEvent,
-    isEventEditorOpen,
-    runAvailabilityCheck,
-  ]);
   const showDesktopRightSidebar = false;
   const calendarTimeColumnWidth = isMobile ? (mode === "day" ? 52 : 44) : 60;
   const calendarGridTemplateColumns = `${calendarTimeColumnWidth}px repeat(${visibleDayKeys.length}, minmax(0, 1fr))`;
@@ -4626,334 +4883,6 @@ export default function CalendarPage() {
                       </label>
                     </div>
 
-                    {availabilityLoading ? (
-                      <div className="rounded-xl border border-[#D8E3F2] bg-[#F8FBFF] p-3 text-sm text-[#31507A]">
-                        Проверяем доступность…
-                      </div>
-                    ) : null}
-
-                    {!availabilityLoading && availabilityError ? (
-                      <div className="rounded-xl border border-[#F2D5D5] bg-[#FFF7F7] p-3 text-sm text-[#9F2D2D]">
-                        Не удалось проверить доступность. Можно продолжить
-                        создание события или попробовать позже.
-                      </div>
-                    ) : null}
-
-                    {!availabilityLoading &&
-                    availabilityResult &&
-                    availabilityResult.isAvailable ? (
-                      <div className="rounded-xl border border-[#D7F0DE] bg-[#F3FFF6] p-3 text-sm text-[#1E6B34]">
-                        Все участники свободны.
-                      </div>
-                    ) : null}
-
-                    {!availabilityLoading &&
-                    availabilityResult &&
-                    !availabilityResult.isAvailable ? (
-                      <div className="space-y-3">
-                        <div className="rounded-xl border border-[#F4D8D8] bg-[#FFF8F8] p-3">
-                          <p className="text-sm font-semibold text-[#9F2D2D]">
-                            В это время заняты{" "}
-                            {formatParticipantCountLabel(conflictedUsersCount)}
-                          </p>
-                          <p className="mt-1 text-xs text-[#7A4B4B]">
-                            Выберите другое время или создайте встречу всё равно
-                            {availabilityResult.organizerIncluded
-                              ? " · доступность организатора тоже проверяется"
-                              : ""}
-                          </p>
-                        </div>
-
-                        <details
-                          className="rounded-xl border border-[#F2E4E4] bg-white"
-                          open
-                        >
-                          <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-[#5B2C2C]">
-                            Кто занят
-                          </summary>
-                          <div className="space-y-3 border-t border-[#F7EAEA] px-3 py-3">
-                            {groupedAvailabilityConflicts.map((group) => {
-                              const fallbackUser = selectedGuestUsersById.get(
-                                group.userId,
-                              );
-                              const displayName =
-                                group.userName ||
-                                fallbackUser?.fullName ||
-                                `User ${group.userId}`;
-                              const username = group.username || "";
-                              const email =
-                                group.email || fallbackUser?.email || "";
-                              const avatarUrl =
-                                group.avatarUrl ||
-                                group.conflicts.find(
-                                  (conflict) => conflict.avatarUrl,
-                                )?.avatarUrl ||
-                                null;
-
-                              return (
-                                <div
-                                  key={group.userId}
-                                  className="rounded-2xl border border-[#F3E6E6] bg-[#FFFCFC] p-3"
-                                >
-                                  <div className="flex items-start gap-3">
-                                    {avatarUrl ? (
-                                      <img
-                                        src={avatarUrl}
-                                        alt={displayName}
-                                        className="h-10 w-10 rounded-full object-cover"
-                                      />
-                                    ) : (
-                                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#FDECEC] text-xs font-bold text-[#A33A3A]">
-                                        {getInitials(displayName)}
-                                      </div>
-                                    )}
-                                    <div className="min-w-0 flex-1">
-                                      <div className="flex flex-wrap items-center gap-2">
-                                        <p className="text-sm font-semibold text-[#612E2E]">
-                                          {displayName}
-                                        </p>
-                                        <span className="rounded-full bg-[#F8E6E6] px-2 py-0.5 text-[10px] font-semibold text-[#8E4A4A]">
-                                          ID {group.userId}
-                                        </span>
-                                      </div>
-                                      <p className="mt-1 text-xs text-[#7A4B4B]">
-                                        {[username ? `@${username}` : "", email]
-                                          .filter(Boolean)
-                                          .join(" / ") ||
-                                          "Контактные данные недоступны"}
-                                      </p>
-                                      <div className="mt-3 space-y-2">
-                                        {group.conflicts.map((conflict) => {
-                                          const overlapMinutes =
-                                            currentAvailabilityPayload
-                                              ? getOverlapMinutes(
-                                                  currentAvailabilityPayload.startTime,
-                                                  currentAvailabilityPayload.endTime,
-                                                  conflict.startTime,
-                                                  conflict.endTime,
-                                                  conflict.overlapMinutes,
-                                                )
-                                              : (conflict.overlapMinutes ?? 0);
-
-                                          return (
-                                            <div
-                                              key={`${group.userId}-${conflict.eventId}-${conflict.startTime}`}
-                                              className="rounded-xl border border-[#F8EAEA] bg-white px-3 py-2.5 text-xs text-[#7A4B4B]"
-                                            >
-                                              <p className="font-semibold text-[#6B2C2C]">
-                                                Занят: «
-                                                {conflict.eventTitle ||
-                                                  "Другое событие"}
-                                                »
-                                              </p>
-                                              <p className="mt-1">
-                                                {formatConflictDateTimeRange(
-                                                  conflict.startTime,
-                                                  conflict.endTime,
-                                                  availabilityTimezone,
-                                                )}
-                                              </p>
-                                              <p className="mt-1">
-                                                Пересечение: {overlapMinutes}{" "}
-                                                мин
-                                                {conflict.status
-                                                  ? ` · статус: ${conflict.status}`
-                                                  : ""}
-                                              </p>
-                                            </div>
-                                          );
-                                        })}
-                                      </div>
-                                    </div>
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </details>
-
-                        {availabilityResult.suggestedSlots.length ? (
-                          <div className="rounded-2xl border border-[#D8E3F2] bg-[#F8FBFF] p-3">
-                            <div className="flex items-center justify-between gap-3">
-                              <div>
-                                <p className="text-sm font-semibold text-[#23466C]">
-                                  Подходящее время для всех
-                                </p>
-                                <p className="mt-1 text-xs text-[#58708F]">
-                                  Выберите предложенное время одним кликом
-                                </p>
-                              </div>
-                              <div className="hidden md:block">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    applySuggestedSlot(
-                                      availabilityResult.suggestedSlots[0],
-                                    )
-                                  }
-                                  className="h-10 rounded-xl bg-[#0E3CF6] px-4 text-sm font-semibold text-white transition hover:bg-[#0C35DB]"
-                                >
-                                  Выбрать предложенное время
-                                </button>
-                              </div>
-                            </div>
-                            <div className="mt-3 space-y-2">
-                              {availabilityResult.suggestedSlots.map((slot) => (
-                                <div
-                                  key={`${slot.startTime}-${slot.endTime}`}
-                                  className="flex flex-col gap-3 rounded-xl border border-[#DCE8F7] bg-white p-3 md:flex-row md:items-center md:justify-between"
-                                >
-                                  <div>
-                                    <p className="text-sm font-semibold text-[#16324F]">
-                                      {formatSuggestedSlotLabel(
-                                        slot.startTime,
-                                        slot.endTime,
-                                        slot.timezone || availabilityTimezone,
-                                      )}
-                                    </p>
-                                    <p className="mt-1 text-xs text-[#58708F]">
-                                      {slot.label ||
-                                        "Подходящее время для всех"}
-                                      {typeof slot.score === "number"
-                                        ? ` · ${slot.score}/100`
-                                        : ""}
-                                    </p>
-                                  </div>
-                                  <button
-                                    type="button"
-                                    onClick={() => applySuggestedSlot(slot)}
-                                    className="h-10 rounded-xl bg-[#0E3CF6] px-4 text-sm font-semibold text-white transition hover:bg-[#0C35DB]"
-                                  >
-                                    Выбрать
-                                  </button>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="space-y-3 rounded-2xl border border-[#F5E8C8] bg-[#FFF9ED] p-3">
-                            <div>
-                              <p className="text-sm font-semibold text-[#8A6B22]">
-                                Не нашли свободное время для всех в ближайшие
-                                дни.
-                              </p>
-                              <p className="mt-1 text-xs text-[#9F7A2B]">
-                                Попробуйте другой день, меньшую длительность или
-                                продолжите создание события.
-                              </p>
-                            </div>
-
-                            {availabilityResult.partialSuggestedSlots.length ? (
-                              <div className="space-y-2">
-                                {availabilityResult.partialSuggestedSlots.map(
-                                  (slot) => (
-                                    <div
-                                      key={`${slot.startTime}-${slot.endTime}`}
-                                      className="rounded-xl border border-[#F2E0AE] bg-white px-3 py-2.5"
-                                    >
-                                      <p className="text-sm font-semibold text-[#6E5517]">
-                                        {formatSuggestedSlotLabel(
-                                          slot.startTime,
-                                          slot.endTime,
-                                          slot.timezone || availabilityTimezone,
-                                        )}
-                                      </p>
-                                      <p className="mt-1 text-xs text-[#8A6B22]">
-                                        {slot.label ||
-                                          "Часть участников свободна"}
-                                      </p>
-                                    </div>
-                                  ),
-                                )}
-                              </div>
-                            ) : null}
-
-                            <div className="flex flex-wrap gap-2">
-                              <button
-                                type="button"
-                                onClick={handleSearchNextWeekSuggestions}
-                                className="h-10 rounded-xl border border-[#E7C97A] bg-white px-4 text-sm font-semibold text-[#8A6B22] transition hover:bg-[#FFF6DA]"
-                              >
-                                Проверить следующую неделю
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEventForm((prev) => {
-                                    const nextStartIso =
-                                      fromLocalDateTimeInputValue(prev.startAt);
-                                    const nextEndIso =
-                                      fromLocalDateTimeInputValue(prev.endAt);
-                                    if (!nextStartIso || !nextEndIso)
-                                      return prev;
-                                    const shiftedStart = new Date(
-                                      new Date(nextStartIso).valueOf() +
-                                        24 * 60 * 60 * 1000,
-                                    );
-                                    const shiftedEnd = new Date(
-                                      new Date(nextEndIso).valueOf() +
-                                        24 * 60 * 60 * 1000,
-                                    );
-                                    return {
-                                      ...prev,
-                                      startAt: toLocalDateTimeInputValue(
-                                        shiftedStart.toISOString(),
-                                      ),
-                                      endAt: toLocalDateTimeInputValue(
-                                        shiftedEnd.toISOString(),
-                                      ),
-                                    };
-                                  });
-                                }}
-                                className="h-10 rounded-xl border border-[#E7C97A] bg-white px-4 text-sm font-semibold text-[#8A6B22] transition hover:bg-[#FFF6DA]"
-                              >
-                                Выбрать другой день
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEventForm((prev) => ({
-                                    ...prev,
-                                    endAt: (() => {
-                                      const startIso =
-                                        fromLocalDateTimeInputValue(
-                                          prev.startAt,
-                                        );
-                                      const endIso =
-                                        fromLocalDateTimeInputValue(prev.endAt);
-                                      if (!startIso || !endIso)
-                                        return prev.endAt;
-                                      const start = new Date(startIso);
-                                      const end = new Date(endIso);
-                                      const currentMinutes = Math.max(
-                                        15,
-                                        Math.round(
-                                          (end.valueOf() - start.valueOf()) /
-                                            60000,
-                                        ),
-                                      );
-                                      const nextMinutes = Math.max(
-                                        15,
-                                        currentMinutes - 30,
-                                      );
-                                      return toLocalDateTimeInputValue(
-                                        new Date(
-                                          start.valueOf() + nextMinutes * 60000,
-                                        ).toISOString(),
-                                      );
-                                    })(),
-                                  }));
-                                }}
-                                className="h-10 rounded-xl border border-[#E7C97A] bg-white px-4 text-sm font-semibold text-[#8A6B22] transition hover:bg-[#FFF6DA]"
-                              >
-                                Уменьшить длительность
-                              </button>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    ) : null}
-
                     <textarea
                       rows={7}
                       value={eventForm.description}
@@ -5167,21 +5096,411 @@ export default function CalendarPage() {
                   >
                     {actionLoading ? "Сохранение..." : "Сохранить"}
                   </button>
-                  {eventEditorMode === "create" &&
-                  availabilityResult &&
-                  !availabilityResult.isAvailable ? (
-                    <button
-                      type="button"
-                      disabled={actionLoading || isReadOnlyExternalCalendar}
-                      onClick={() => {
-                        void handleCreateEvent(true);
-                      }}
-                      className="h-12 rounded-2xl border border-[#FAD2E1] bg-[#FFF0F5] px-6 text-sm font-bold text-[#C52275] transition-all hover:bg-[#FCDAE6] active:scale-[0.97] disabled:opacity-50"
-                    >
-                      Создать всё равно
-                    </button>
-                  ) : null}
                 </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {isEventEditorOpen && isConflictDialogOpen && availabilityResult ? (
+        <div
+          className="fixed inset-0 z-[650] bg-black/35 backdrop-blur-[1px]"
+          onClick={closeConflictDialog}
+        >
+          <div className="flex min-h-[100dvh] items-center justify-center p-4">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Есть конфликты в расписании"
+              className="flex max-h-[min(860px,calc(100dvh-2rem))] w-full max-w-[820px] flex-col overflow-hidden rounded-[28px] border border-[#E8EEF5] bg-white shadow-[0_32px_96px_rgba(15,23,42,0.18)]"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-4 border-b border-[#EEF3F8] px-5 py-5 sm:px-6">
+                <div>
+                  <p className="text-[24px] font-extrabold tracking-tight text-[#1F2E45]">
+                    Есть конфликты в расписании
+                  </p>
+                  <p className="mt-2 text-sm text-[#5C728E]">
+                    В выбранное время некоторые участники уже заняты. Можно
+                    выбрать другое удобное время.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeConflictDialog}
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#1E88E5]"
+                  aria-label="Закрыть окно конфликтов"
+                >
+                  <MaterialSymbol name="close" size={20} color="currentColor" />
+                </button>
+              </div>
+
+              <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+                <div className="space-y-5">
+                  <div className="rounded-2xl border border-[#E5EDF7] bg-[#F8FBFF] p-4">
+                    <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#7287A3]">
+                      Вы выбрали
+                    </p>
+                    <p className="mt-2 text-sm font-semibold text-[#20344D]">
+                      {currentAvailabilityPayload
+                        ? formatSuggestedSlotLabel(
+                            currentAvailabilityPayload.startTime,
+                            currentAvailabilityPayload.endTime,
+                            availabilityTimezone,
+                          )
+                        : ""}
+                    </p>
+                  </div>
+
+                  <div className="rounded-2xl border border-[#F4D8D8] bg-[#FFF8F8] p-4">
+                    <p className="text-sm font-semibold text-[#9F2D2D]">
+                      Заняты {formatParticipantCountLabel(conflictedUsersCount)}
+                    </p>
+                    <p className="mt-1 text-xs text-[#7A4B4B]">
+                      Ниже показаны только участники, у которых есть
+                      пересечение по времени.
+                    </p>
+                  </div>
+
+                  {availabilityLoading ? (
+                    <div className="rounded-2xl border border-[#D8E3F2] bg-[#F8FBFF] p-4 text-sm text-[#31507A]">
+                      Проверяем доступность...
+                    </div>
+                  ) : null}
+
+                  {availabilityError ? (
+                    <div className="rounded-2xl border border-[#F2D5D5] bg-[#FFF7F7] p-4 text-sm text-[#9F2D2D]">
+                      {availabilityError}
+                    </div>
+                  ) : null}
+
+                  <section className="space-y-3">
+                    <div>
+                      <p className="text-sm font-semibold text-[#5B2C2C]">
+                        Кто занят
+                      </p>
+                    </div>
+                    <div className="space-y-3">
+                      {availabilityConflictMeta.map(
+                        ({ group, displayName, identityLine, avatarUrl }) => (
+                          <div
+                            key={group.userId}
+                            className="rounded-2xl border border-[#F3E6E6] bg-[#FFFCFC] p-4"
+                          >
+                            <div className="flex items-start gap-3">
+                              {avatarUrl ? (
+                                <img
+                                  src={avatarUrl}
+                                  alt={displayName}
+                                  className="h-10 w-10 rounded-full object-cover"
+                                />
+                              ) : (
+                                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#FDECEC] text-xs font-bold text-[#A33A3A]">
+                                  {getInitials(displayName)}
+                                </div>
+                              )}
+                              <div className="min-w-0 flex-1">
+                                <p className="text-sm font-semibold text-[#612E2E]">
+                                  {displayName}
+                                </p>
+                                {identityLine ? (
+                                  <p className="mt-1 text-xs text-[#7A4B4B]">
+                                    {identityLine}
+                                  </p>
+                                ) : null}
+                                <div className="mt-3 space-y-2">
+                                  {group.conflicts.map((conflict) => {
+                                    const overlapMinutes =
+                                      currentAvailabilityPayload
+                                        ? getOverlapMinutes(
+                                            currentAvailabilityPayload.startTime,
+                                            currentAvailabilityPayload.endTime,
+                                            conflict.startTime,
+                                            conflict.endTime,
+                                            conflict.overlapMinutes,
+                                          )
+                                        : conflict.overlapMinutes ?? 0
+
+                                    return (
+                                      <div
+                                        key={`${group.userId}-${conflict.eventId}-${conflict.startTime}`}
+                                        className="rounded-xl border border-[#F8EAEA] bg-white px-3 py-3 text-xs text-[#7A4B4B]"
+                                      >
+                                        <p className="font-semibold text-[#6B2C2C]">
+                                          Занят: «
+                                          {conflict.eventTitle ||
+                                            "Другое событие"}
+                                          »
+                                        </p>
+                                        <p className="mt-1">
+                                          {formatConflictDateTimeRange(
+                                            conflict.startTime,
+                                            conflict.endTime,
+                                            availabilityTimezone,
+                                          )}
+                                        </p>
+                                        <p className="mt-1">
+                                          Пересечение: {overlapMinutes} мин
+                                        </p>
+                                      </div>
+                                    )
+                                  })}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        ),
+                      )}
+                    </div>
+                  </section>
+
+                  {sortedSuggestedSlots.length ? (
+                    <section className="space-y-3">
+                      <div>
+                        <p className="text-sm font-semibold text-[#23466C]">
+                          Подходящее время для всех
+                        </p>
+                        <p className="mt-1 text-xs text-[#58708F]">
+                          Показываем лучшие варианты без технических оценок
+                        </p>
+                      </div>
+                      <div className="space-y-3">
+                        {visibleSuggestedSlots.map((slot) => {
+                          const actualIndex = sortedSuggestedSlots.findIndex(
+                            (item) =>
+                              getSuggestedSlotKey(item) ===
+                              getSuggestedSlotKey(slot),
+                          )
+                          const badgeLabel = getSuggestedSlotBadgeLabel(
+                            slot,
+                            actualIndex,
+                            slot.timezone || availabilityTimezone,
+                          )
+                          const isSelected =
+                            selectedSuggestedSlotKey ===
+                            getSuggestedSlotKey(slot)
+
+                          return (
+                            <div
+                              key={getSuggestedSlotKey(slot)}
+                              className={`rounded-2xl border p-4 transition ${
+                                isSelected
+                                  ? "border-[#1E88E5] bg-[#F4F9FF] shadow-[0_8px_24px_rgba(30,136,229,0.12)]"
+                                  : "border-[#DCE8F7] bg-white"
+                              }`}
+                            >
+                              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setSelectedSuggestedSlotKey(
+                                      getSuggestedSlotKey(slot),
+                                    )
+                                  }
+                                  className="min-w-0 flex-1 text-left"
+                                >
+                                  <span className="inline-flex rounded-full bg-[#EAF3FF] px-3 py-1 text-xs font-bold text-[#1E5FAF]">
+                                    {badgeLabel}
+                                  </span>
+                                  <p className="mt-3 text-sm font-semibold text-[#16324F]">
+                                    {formatSuggestedSlotLabel(
+                                      slot.startTime,
+                                      slot.endTime,
+                                      slot.timezone || availabilityTimezone,
+                                    )}
+                                  </p>
+                                  <p className="mt-1 text-xs text-[#58708F]">
+                                    Свободны все участники
+                                  </p>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={actionLoading}
+                                  onClick={() => {
+                                    void applySuggestedSlotAndSubmit(slot)
+                                  }}
+                                  className="h-11 rounded-xl bg-[#0E3CF6] px-4 text-sm font-semibold text-white transition hover:bg-[#0C35DB] disabled:opacity-50"
+                                >
+                                  Выбрать это время
+                                </button>
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+
+                      {hiddenSuggestedSlotsCount > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setShowAllSuggestedSlots((prev) => !prev)
+                          }
+                          className="inline-flex h-10 items-center rounded-xl border border-[#D6E4F5] bg-white px-4 text-sm font-semibold text-[#28527A] transition hover:bg-[#F8FBFF]"
+                        >
+                          {showAllSuggestedSlots
+                            ? "Скрыть"
+                            : `Показать ещё (${hiddenSuggestedSlotsCount})`}
+                        </button>
+                      ) : null}
+                    </section>
+                  ) : (
+                    <section className="space-y-3 rounded-2xl border border-[#F5E8C8] bg-[#FFF9ED] p-4">
+                      <div>
+                        <p className="text-sm font-semibold text-[#8A6B22]">
+                          Не нашли свободное время для всех в ближайшие дни.
+                        </p>
+                        <p className="mt-1 text-xs text-[#9F7A2B]">
+                          Попробуйте другой день, меньшую длительность или
+                          продолжите создание события.
+                        </p>
+                      </div>
+
+                      {availabilityResult.partialSuggestedSlots.length ? (
+                        <div className="space-y-2">
+                          {sortSuggestedSlots(
+                            availabilityResult.partialSuggestedSlots,
+                          ).map((slot) => (
+                            <div
+                              key={getSuggestedSlotKey(slot)}
+                              className="rounded-xl border border-[#F2E0AE] bg-white px-3 py-3"
+                            >
+                              <span className="inline-flex rounded-full bg-[#FFF2CC] px-3 py-1 text-xs font-bold text-[#8A6B22]">
+                                {getSuggestedSlotBadgeLabel(
+                                  slot,
+                                  Number.MAX_SAFE_INTEGER,
+                                  slot.timezone || availabilityTimezone,
+                                )}
+                              </span>
+                              <p className="mt-3 text-sm font-semibold text-[#6E5517]">
+                                {formatSuggestedSlotLabel(
+                                  slot.startTime,
+                                  slot.endTime,
+                                  slot.timezone || availabilityTimezone,
+                                )}
+                              </p>
+                              <p className="mt-1 text-xs text-[#8A6B22]">
+                                {slot.label || "Часть участников свободна"}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      ) : null}
+
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={handleSearchNextWeekSuggestions}
+                          className="h-10 rounded-xl border border-[#E7C97A] bg-white px-4 text-sm font-semibold text-[#8A6B22] transition hover:bg-[#FFF6DA]"
+                        >
+                          Проверить следующую неделю
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEventForm((prev) => {
+                              const nextStartIso =
+                                fromLocalDateTimeInputValue(prev.startAt)
+                              const nextEndIso =
+                                fromLocalDateTimeInputValue(prev.endAt)
+                              if (!nextStartIso || !nextEndIso) return prev
+                              const shiftedStart = new Date(
+                                new Date(nextStartIso).valueOf() +
+                                  24 * 60 * 60 * 1000,
+                              )
+                              const shiftedEnd = new Date(
+                                new Date(nextEndIso).valueOf() +
+                                  24 * 60 * 60 * 1000,
+                              )
+                              return {
+                                ...prev,
+                                startAt: toLocalDateTimeInputValue(
+                                  shiftedStart.toISOString(),
+                                ),
+                                endAt: toLocalDateTimeInputValue(
+                                  shiftedEnd.toISOString(),
+                                ),
+                              }
+                            })
+                          }}
+                          className="h-10 rounded-xl border border-[#E7C97A] bg-white px-4 text-sm font-semibold text-[#8A6B22] transition hover:bg-[#FFF6DA]"
+                        >
+                          Выбрать другой день
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEventForm((prev) => ({
+                              ...prev,
+                              endAt: (() => {
+                                const startIso = fromLocalDateTimeInputValue(
+                                  prev.startAt,
+                                )
+                                const endIso = fromLocalDateTimeInputValue(
+                                  prev.endAt,
+                                )
+                                if (!startIso || !endIso) return prev.endAt
+                                const start = new Date(startIso)
+                                const end = new Date(endIso)
+                                const currentMinutes = Math.max(
+                                  15,
+                                  Math.round(
+                                    (end.valueOf() - start.valueOf()) / 60000,
+                                  ),
+                                )
+                                const nextMinutes = Math.max(
+                                  15,
+                                  currentMinutes - 30,
+                                )
+                                return toLocalDateTimeInputValue(
+                                  new Date(
+                                    start.valueOf() + nextMinutes * 60000,
+                                  ).toISOString(),
+                                )
+                              })(),
+                            }))
+                          }}
+                          className="h-10 rounded-xl border border-[#E7C97A] bg-white px-4 text-sm font-semibold text-[#8A6B22] transition hover:bg-[#FFF6DA]"
+                        >
+                          Уменьшить длительность
+                        </button>
+                      </div>
+                    </section>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[#EEF3F8] bg-white px-5 py-4 sm:px-6">
+                <button
+                  type="button"
+                  onClick={closeConflictDialog}
+                  className="h-11 rounded-2xl border border-[#E2E8F0] bg-white px-5 text-sm font-bold text-[#64748B] transition hover:bg-[#F8FAFC]"
+                >
+                  Вернуться к редактированию
+                </button>
+                {conflictActionMode === "create" ? (
+                  <button
+                    type="button"
+                    disabled={actionLoading || isReadOnlyExternalCalendar}
+                    onClick={() => {
+                      void handleCreateEvent(true)
+                    }}
+                    className="h-11 rounded-2xl border border-[#FAD2E1] bg-[#FFF0F5] px-5 text-sm font-bold text-[#C52275] transition hover:bg-[#FCDAE6] disabled:opacity-50"
+                  >
+                    Создать всё равно
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  disabled={!selectedSuggestedSlot || actionLoading}
+                  onClick={() => {
+                    if (!selectedSuggestedSlot) return
+                    void applySuggestedSlotAndSubmit(selectedSuggestedSlot)
+                  }}
+                  className="h-11 rounded-2xl bg-[#1E88E5] px-5 text-sm font-bold text-white transition hover:bg-[#1565C0] disabled:opacity-50"
+                >
+                  Выбрать это время
+                </button>
               </div>
             </div>
           </div>
