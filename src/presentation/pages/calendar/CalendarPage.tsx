@@ -2629,7 +2629,12 @@ export default function CalendarPage() {
                                     <article
                                       key={`${dayKey}__${item.event.id}__${item.event.startTime}`}
                                       draggable={false}
-                                      onPointerDown={item.event.isOrganizer ? (e) => startPointerEdit(e, item.event, 'move', dayKey) : undefined}
+                                      onPointerDown={(e) => {
+                                        e.stopPropagation()
+                                        if (item.event.isOrganizer) {
+                                          startPointerEdit(e, item.event, 'move', dayKey)
+                                        }
+                                      }}
                                       className={`group/event absolute z-[6] overflow-hidden rounded-[14px] border p-2 text-xs transition-all duration-200 shadow-[0_4px_12px_rgba(28,45,70,0.02)] hover:scale-[1.005] hover:shadow-[0_8px_24px_rgba(28,45,70,0.06)] ${
                                         item.event.isOrganizer ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
                                       } ${isEditing ? 'ring-2 ring-[#0E3CF6]/35' : ''} ${

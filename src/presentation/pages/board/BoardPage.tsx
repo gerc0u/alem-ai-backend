@@ -449,7 +449,7 @@ export default function BoardPage() {
         username: '',
         avatarUrl: u?.avatarUrl || '',
         role: member.role,
-        teamRole: member.teamRole || u?.teamRole || '',
+        teamRole: member.teamRole || '',
         availabilityStatus: '',
         initials: member.initials || u?.initials || '??',
       }
@@ -630,17 +630,18 @@ export default function BoardPage() {
 
     let isCancelled = false
 
+    const progress = Object.fromEntries(
+      boards.map((board) => [board.id, Math.max(0, Math.min(100, Math.round(board.progress?.completionPercent ?? 0)))])
+    ) as Record<string, number>
+
+    setBoardProgressById(progress)
+
     void (async () => {
       try {
-        const entries: Array<[string, { progress: number; members: Array<{ initials: string; name: string; avatarUrl?: string }> }]> = await Promise.all(
+        const entries: Array<[string, Array<{ initials: string; name: string; avatarUrl?: string }>]> = await Promise.all(
           boards.map(async (board) => {
             try {
-              const [stats, details] = await Promise.all([
-                boardController.loadBoardStats(board.id),
-                boardController.loadBoard(board.id),
-              ])
-              const percent = Math.round(stats.summary.completionPercent || 0)
-              const normalized = Math.max(0, Math.min(100, percent))
+              const details = await boardController.loadBoard(board.id)
               const members = (details.members || [])
                 .slice(0, 3)
                 .map((member) => ({
@@ -648,26 +649,22 @@ export default function BoardPage() {
                   name: member.name,
                   avatarUrl: member.avatarUrl,
                 }))
-              return [board.id, { progress: normalized, members }] as [string, { progress: number; members: Array<{ initials: string; name: string; avatarUrl?: string }> }]
+              return [board.id, members] as [string, Array<{ initials: string; name: string; avatarUrl?: string }>]
             } catch {
-              return [board.id, { progress: 0, members: [] as Array<{ initials: string; name: string; avatarUrl?: string }> }] as [string, { progress: number; members: Array<{ initials: string; name: string; avatarUrl?: string }> }]
+              return [board.id, [] as Array<{ initials: string; name: string; avatarUrl?: string }>] as [string, Array<{ initials: string; name: string; avatarUrl?: string }>]
             }
           }),
         )
 
         if (!isCancelled) {
-          const progress: Record<string, number> = {}
           const members: Record<string, Array<{ initials: string; name: string; avatarUrl?: string }>> = {}
-          for (const [boardId, data] of entries) {
-            progress[boardId] = data.progress
-            members[boardId] = data.members
+          for (const [boardId, boardMembers] of entries) {
+            members[boardId] = boardMembers
           }
-          setBoardProgressById(progress)
           setBoardMembersById(members)
         }
       } catch {
         if (!isCancelled) {
-          setBoardProgressById({})
           setBoardMembersById({})
         }
       }

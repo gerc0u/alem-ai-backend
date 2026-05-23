@@ -15,6 +15,11 @@ export interface Board {
   name: string
   ownerId: number
   createdAt: string
+  progress?: {
+    totalTasks: number
+    completedTasks: number
+    completionPercent: number
+  }
 }
 
 export interface BoardBackground {

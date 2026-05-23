@@ -31,6 +31,11 @@ interface BoardDto {
   name: string
   owner_id: number
   created_at?: string
+  progress?: {
+    total_tasks?: number
+    completed_tasks?: number
+    completion_percent?: number
+  }
 }
 
 interface BackgroundDto {
@@ -271,6 +276,13 @@ const mapBoard = (value: BoardDto): Board => ({
   name: value.name,
   ownerId: value.owner_id,
   createdAt: value.created_at ?? '',
+  progress: value.progress
+    ? {
+        totalTasks: Number(value.progress.total_tasks ?? 0),
+        completedTasks: Number(value.progress.completed_tasks ?? 0),
+        completionPercent: Math.max(0, Math.min(100, Math.round(Number(value.progress.completion_percent ?? 0)))),
+      }
+    : undefined,
 })
 
 const mapBackground = (value?: BackgroundDto | null): BoardBackground | null => {

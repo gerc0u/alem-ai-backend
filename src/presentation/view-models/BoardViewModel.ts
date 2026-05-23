@@ -18,6 +18,11 @@ export interface BoardOptionViewModel {
   id: string
   name: string
   createdAt: string
+  progress?: {
+    totalTasks: number
+    completedTasks: number
+    completionPercent: number
+  }
 }
 
 export interface BoardUserViewModel {
@@ -411,6 +416,13 @@ export const toBoardOptionsViewModel = (boards: Board[]): BoardOptionViewModel[]
     id: item.id,
     name: item.name,
     createdAt: item.createdAt,
+    progress: item.progress
+      ? {
+          totalTasks: item.progress.totalTasks,
+          completedTasks: item.progress.completedTasks,
+          completionPercent: item.progress.completionPercent,
+        }
+      : undefined,
   }))
 
 export const toBoardUsersViewModel = (users: BoardUser[]): BoardUserViewModel[] =>

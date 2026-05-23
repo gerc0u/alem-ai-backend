@@ -196,7 +196,7 @@ export default function BoardPickerGrid({
           <div className="flex gap-3 overflow-x-auto pb-2 [scrollbar-width:thin] sm:gap-4">
             {recentBoards.map((board) => {
               const isCurrent = highlightedBoardId === board.id
-              const progress = progressByBoardId[board.id] ?? getProgressPercent(board.id)
+              const progress = progressByBoardId[board.id] ?? board.progress?.completionPercent ?? getProgressPercent(board.id)
               const members = membersByBoardId[board.id]?.length
                 ? membersByBoardId[board.id].map((member) => member.initials)
                 : getMemberInitials(board.name)
@@ -303,7 +303,7 @@ export default function BoardPickerGrid({
             {filteredSorted.map((board) => {
               const isCurrent = highlightedBoardId === board.id
               const spark = hashToSpark(board.id + board.name)
-              const progress = progressByBoardId[board.id] ?? getProgressPercent(board.id)
+              const progress = progressByBoardId[board.id] ?? board.progress?.completionPercent ?? getProgressPercent(board.id)
               const members = membersByBoardId[board.id]?.length
                 ? membersByBoardId[board.id].map((member) => member.initials)
                 : getMemberInitials(board.name)
