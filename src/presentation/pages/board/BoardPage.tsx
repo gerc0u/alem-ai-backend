@@ -449,6 +449,7 @@ export default function BoardPage() {
         username: '',
         avatarUrl: u?.avatarUrl || '',
         role: member.role,
+        teamRole: member.teamRole || u?.teamRole || '',
         availabilityStatus: '',
         initials: member.initials || u?.initials || '??',
       }
