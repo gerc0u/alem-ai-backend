@@ -26,6 +26,12 @@ export interface BoardUserViewModel {
   email: string
   avatarUrl: string
   initials: string
+  firstName?: string
+  lastName?: string
+  username?: string
+  role?: string
+  teamRole?: string
+  availabilityStatus?: string
 }
 
 export interface BoardTaskViewModel {
