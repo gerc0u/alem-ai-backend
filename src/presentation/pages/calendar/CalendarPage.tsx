@@ -3282,7 +3282,7 @@ export default function CalendarPage() {
 
               <div className="mt-4 px-4 pb-2">
                 <p className="text-xs font-semibold uppercase tracking-[0.08em] text-[#8A9BB4]">
-                  Просмотр календаря
+                  Пойск сотрудника
                 </p>
               </div>
               <div className="px-4 pb-2">
