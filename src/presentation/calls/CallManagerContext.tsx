@@ -500,6 +500,14 @@ export function CallManagerProvider({
   const recoveryBootstrappedRef = useRef(false)
   const syncCurrentCallRef = useRef<((room: Room) => void) | null>(null)
 
+  const debugLog = useCallback((event: string, details?: Record<string, unknown>) => {
+    if (details) {
+      console.debug(`[CallManager] ${event}`, details)
+      return
+    }
+    console.debug(`[CallManager] ${event}`)
+  }, [])
+
 
   const clearWarningTimer = useCallback(() => {
     if (warningTimerRef.current !== null && typeof window !== 'undefined') {
@@ -615,6 +623,13 @@ export function CallManagerProvider({
       auth: StartCallResponse,
       fallbackPhase: LiveKitCallState['phase'],
     ) => {
+      debugLog('connecting_to_room', {
+        callId: snapshot.callId,
+        roomName: snapshot.roomName,
+        direction: snapshot.direction,
+        kind: snapshot.kind,
+      })
+
       const room = new Room({
         adaptiveStream: true,
         dynacast: true,
@@ -624,9 +639,29 @@ export function CallManagerProvider({
         syncCurrentCallRef.current?.(room)
       }
 
-      room.on(RoomEvent.ConnectionStateChanged, handleRoomMutation)
-      room.on(RoomEvent.ParticipantConnected, handleRoomMutation)
-      room.on(RoomEvent.ParticipantDisconnected, handleRoomMutation)
+      room.on(RoomEvent.ConnectionStateChanged, (state) => {
+        debugLog('connection_state_changed', {
+          roomName: snapshot.roomName,
+          state,
+        })
+        handleRoomMutation()
+      })
+      room.on(RoomEvent.ParticipantConnected, (participant) => {
+        debugLog('participant_connected', {
+          roomName: snapshot.roomName,
+          participantIdentity: participant.identity,
+          participantName: participant.name,
+        })
+        handleRoomMutation()
+      })
+      room.on(RoomEvent.ParticipantDisconnected, (participant) => {
+        debugLog('participant_disconnected', {
+          roomName: snapshot.roomName,
+          participantIdentity: participant.identity,
+          participantName: participant.name,
+        })
+        handleRoomMutation()
+      })
       room.on(RoomEvent.ParticipantMetadataChanged, handleRoomMutation)
       room.on(RoomEvent.ParticipantAttributesChanged, handleRoomMutation)
       room.on(RoomEvent.ActiveSpeakersChanged, handleRoomMutation)
@@ -638,8 +673,14 @@ export function CallManagerProvider({
       room.on(RoomEvent.LocalTrackPublished, handleRoomMutation)
       room.on(RoomEvent.LocalTrackUnpublished, handleRoomMutation)
       room.on(RoomEvent.LocalTrackSubscribed, handleRoomMutation)
-      room.on(RoomEvent.Reconnecting, handleRoomMutation)
-      room.on(RoomEvent.Reconnected, handleRoomMutation)
+      room.on(RoomEvent.Reconnecting, () => {
+        debugLog('room_reconnecting', { roomName: snapshot.roomName })
+        handleRoomMutation()
+      })
+      room.on(RoomEvent.Reconnected, () => {
+        debugLog('room_reconnected', { roomName: snapshot.roomName })
+        handleRoomMutation()
+      })
       room.on(RoomEvent.DataReceived, (payload: Uint8Array, participant?: Participant) => {
         if (!participant) return
         
@@ -710,6 +751,10 @@ export function CallManagerProvider({
 
       room.on(RoomEvent.Disconnected, () => {
         const wasManualDisconnect = manualRoomDisconnectRef.current
+        debugLog('room_disconnected', {
+          roomName: snapshot.roomName,
+          manual: wasManualDisconnect,
+        })
         roomRef.current = null
         setRoom(null)
         if (wasManualDisconnect) {
@@ -741,8 +786,16 @@ export function CallManagerProvider({
         roomRef.current = room
         setRoom(room)
         await room.startAudio()
+        debugLog('room_connected', {
+          roomName: snapshot.roomName,
+          localIdentity: room.localParticipant.identity,
+        })
 
       } catch (error) {
+        console.error('[CallManager] connection_error', {
+          roomName: snapshot.roomName,
+          message: getErrorMessage(error, 'LiveKit connection failed'),
+        })
         await safeDisconnectRoom()
         throw error
       }
@@ -790,7 +843,7 @@ export function CallManagerProvider({
         })
       })
     },
-    [callSessionStore, safeDisconnectRoom, raisedHands],
+    [callSessionStore, debugLog, safeDisconnectRoom, raisedHands],
   )
 
   const startDirectCall = useCallback(
@@ -1016,6 +1069,10 @@ export function CallManagerProvider({
 
     try {
       await room.localParticipant.setMicrophoneEnabled(!activeCall.isMicrophoneEnabled)
+      debugLog('local_microphone_toggled', {
+        roomName: activeCall.roomName,
+        enabled: !activeCall.isMicrophoneEnabled,
+      })
       syncCurrentCallFromRoom(room)
     } catch (error) {
       setCurrentCall((previous) =>
@@ -1024,7 +1081,7 @@ export function CallManagerProvider({
           : previous,
       )
     }
-  }, [syncCurrentCallFromRoom])
+  }, [debugLog, syncCurrentCallFromRoom])
 
   const toggleCamera = useCallback(async () => {
     const room = roomRef.current
@@ -1035,6 +1092,10 @@ export function CallManagerProvider({
 
     try {
       await room.localParticipant.setCameraEnabled(!activeCall.isCameraEnabled)
+      debugLog('local_camera_toggled', {
+        roomName: activeCall.roomName,
+        enabled: !activeCall.isCameraEnabled,
+      })
       syncCurrentCallFromRoom(room)
     } catch (error) {
       setCurrentCall((previous) =>
@@ -1043,7 +1104,7 @@ export function CallManagerProvider({
           : previous,
       )
     }
-  }, [syncCurrentCallFromRoom])
+  }, [debugLog, syncCurrentCallFromRoom])
 
   const toggleScreenShare = useCallback(async () => {
     const room = roomRef.current
@@ -1054,6 +1115,10 @@ export function CallManagerProvider({
 
     try {
       await room.localParticipant.setScreenShareEnabled(!activeCall.isScreenShareEnabled)
+      debugLog('local_screenshare_toggled', {
+        roomName: activeCall.roomName,
+        enabled: !activeCall.isScreenShareEnabled,
+      })
       syncCurrentCallFromRoom(room)
     } catch (error) {
       setCurrentCall((previous) =>
@@ -1062,7 +1127,7 @@ export function CallManagerProvider({
           : previous,
       )
     }
-  }, [syncCurrentCallFromRoom])
+  }, [debugLog, syncCurrentCallFromRoom])
 
   const toggleHandRaise = useCallback(async () => {
     const room = roomRef.current

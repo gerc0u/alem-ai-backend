@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { Hand, MicOff, SignalHigh } from 'lucide-react'
+import { MicOff, MonitorUp } from 'lucide-react'
 import type { LiveKitCallParticipant } from '../../calls/types'
+import EmptyCameraState from './EmptyCameraState'
 
 interface CallParticipantTileProps {
   participant: LiveKitCallParticipant
@@ -27,7 +28,9 @@ export default function CallParticipantTile({ participant, accentColor, isCompac
   const audioHostRef = useRef<HTMLDivElement | null>(null)
   const initials = useMemo(() => getInitials(participant.name), [participant.name])
   const primaryVideoTrack = participant.screenShareTrack ?? participant.videoTrack
+  const compact = Boolean(isCompact)
 
+  // Attach / detach video track — DO NOT CHANGE this logic
   useEffect(() => {
     const host = mediaHostRef.current
     if (!host) {
@@ -55,6 +58,7 @@ export default function CallParticipantTile({ participant, accentColor, isCompac
     }
   }, [participant.isLocal, participant.screenShareTrack, primaryVideoTrack])
 
+  // Attach / detach audio track — DO NOT CHANGE this logic
   useEffect(() => {
     const host = audioHostRef.current
     if (!host) {
@@ -76,187 +80,179 @@ export default function CallParticipantTile({ participant, accentColor, isCompac
     }
   }, [participant.audioTrack, participant.isLocal])
 
+  const isSpeaking = Boolean(participant.isSpeaking)
+
   return (
-    <div
-      style={{
-        position: 'relative',
-        height: '100%',
-        minHeight: isCompact ? 100 : 320,
-        borderRadius: isCompact ? 18 : 24,
-        overflow: 'hidden',
-        background:
-          primaryVideoTrack
-            ? '#08111F'
-            : `radial-gradient(circle at top, ${accentColor}33 0%, rgba(6, 13, 25, 0.96) 55%, rgba(3, 7, 15, 1) 100%)`,
-        border: participant.isSpeaking 
-          ? `2px solid #3B82F6` 
-          : `1px solid ${participant.isLocal ? `${accentColor}55` : 'rgba(255,255,255,0.12)'}`,
-        boxShadow: participant.isSpeaking
-          ? `0 0 24px rgba(59, 130, 246, 0.4)`
-          : participant.isLocal ? `0 18px 40px ${accentColor}24` : '0 18px 40px rgba(3, 7, 15, 0.38)',
-        transition: 'all 0.3s ease',
-      }}
-    >
-      <div ref={mediaHostRef} style={{ position: 'absolute', inset: 0, borderRadius: isCompact ? 18 : 24, overflow: 'hidden' }} />
-      {!primaryVideoTrack ? (
+    <>
+      <div
+        style={{
+          position: 'relative',
+          height: '100%',
+          minHeight: compact ? 100 : 200,
+          borderRadius: compact ? 10 : 12,
+          overflow: 'hidden',
+          background: '#202124',
+          // Google Meet-style speaking indicator: blue border
+          outline: isSpeaking ? '3px solid #1A73E8' : '3px solid transparent',
+          outlineOffset: '-3px',
+          transition: 'outline-color 0.2s ease',
+        }}
+      >
+        {/* Video media host — keeps LiveKit attach/detach working */}
         <div
+          ref={mediaHostRef}
           style={{
             position: 'absolute',
             inset: 0,
+            borderRadius: 'inherit',
+            overflow: 'hidden',
+          }}
+        />
+
+        {/* Empty camera state (avatar with initials) */}
+        {!primaryVideoTrack ? (
+          <EmptyCameraState
+            initials={initials}
+            accentColor={accentColor}
+            size={compact ? 'compact' : 'regular'}
+          />
+        ) : null}
+
+        {/* Hidden audio host */}
+        <div ref={audioHostRef} style={{ position: 'absolute', width: 0, height: 0, overflow: 'hidden' }} />
+
+        {/* Bottom gradient for name readability */}
+        <div
+          style={{
+            position: 'absolute',
+            inset: 'auto 0 0 0',
+            height: compact ? 48 : 64,
+            background: 'linear-gradient(to top, rgba(0,0,0,0.72) 0%, transparent 100%)',
+            pointerEvents: 'none',
+            zIndex: 4,
+          }}
+        />
+
+        {/* Participant name — bottom left, Google Meet style */}
+        <div
+          style={{
+            position: 'absolute',
+            bottom: compact ? 8 : 10,
+            left: compact ? 8 : 10,
+            zIndex: 5,
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'center',
+            gap: 5,
+            maxWidth: 'calc(100% - 16px)',
           }}
         >
+          {!participant.isMicrophoneEnabled && (
+            <span
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: compact ? 20 : 24,
+                height: compact ? 20 : 24,
+                borderRadius: '50%',
+                background: '#EA4335',
+                flexShrink: 0,
+              }}
+            >
+              <MicOff size={compact ? 10 : 12} color="#FFFFFF" />
+            </span>
+          )}
+          {participant.screenShareTrack ? (
+            <span
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: compact ? 20 : 24,
+                height: compact ? 20 : 24,
+                borderRadius: '50%',
+                background: 'rgba(66,133,244,0.9)',
+                flexShrink: 0,
+              }}
+            >
+              <MonitorUp size={compact ? 10 : 12} color="#FFFFFF" />
+            </span>
+          ) : null}
+          <span
+            style={{
+              color: '#FFFFFF',
+              fontSize: compact ? 11 : 13,
+              fontWeight: 500,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              textShadow: '0 1px 3px rgba(0,0,0,0.8)',
+              letterSpacing: '0.01em',
+            }}
+          >
+            {participant.name}
+            {participant.isLocal ? ' (Вы)' : ''}
+          </span>
+        </div>
+
+        {/* Hand raise indicator */}
+        {participant.isHandRaised && (
           <div
             style={{
-              width: isCompact ? 56 : 88,
-              height: isCompact ? 56 : 88,
-              borderRadius: isCompact ? 28 : 44,
-              background: `${accentColor}33`,
-              border: `1px solid ${accentColor}66`,
+              position: 'absolute',
+              top: compact ? 8 : 10,
+              right: compact ? 8 : 10,
+              zIndex: 6,
+              background: '#FBBC04',
+              borderRadius: '50%',
+              width: compact ? 28 : 34,
+              height: compact ? 28 : 34,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#FFFFFF',
-              fontSize: isCompact ? 18 : 28,
-              fontWeight: 700,
-              letterSpacing: '0.06em',
+              fontSize: compact ? 14 : 18,
+              animation: 'meet-pop-in 0.25s cubic-bezier(0.34,1.56,0.64,1)',
+              boxShadow: '0 2px 8px rgba(0,0,0,0.4)',
             }}
           >
-            {initials}
+            ✋
           </div>
-        </div>
-      ) : null}
-
-      <div ref={audioHostRef} style={{ position: 'absolute', width: 0, height: 0, overflow: 'hidden' }} />
-
-      <div
-        style={{
-          position: 'absolute',
-          top: isCompact ? 8 : 14,
-          left: isCompact ? 8 : 14,
-          zIndex: 10,
-          background: 'rgba(0, 0, 0, 0.45)',
-          backdropFilter: 'blur(10px)',
-          borderRadius: 12,
-          padding: isCompact ? '4px 8px' : '6px 12px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: isCompact ? 4 : 8,
-          border: '1px solid rgba(255, 255, 255, 0.1)',
-        }}
-      >
-        {!participant.isMicrophoneEnabled && (
-          <MicOff size={isCompact ? 12 : 14} style={{ color: '#F43F5E' }} />
         )}
-        <div style={{ color: '#FFFFFF', fontSize: isCompact ? 11 : 13, fontWeight: 600 }}>
-          {participant.name}
-          {participant.isLocal ? ' (Вы)' : ''}
-        </div>
-        {participant.connectionQuality && participant.connectionQuality !== 'excellent' && !isCompact && (
-          <SignalHigh 
-            size={14} 
-            style={{ 
-              color: participant.connectionQuality === 'poor' ? '#F43F5E' : '#FBBF24',
-              opacity: 0.8
-            }} 
-          />
+
+        {/* Emoji reaction overlay */}
+        {participant.reaction && (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 8,
+              pointerEvents: 'none',
+              animation: 'meet-reaction-popup 0.5s cubic-bezier(0.34,1.56,0.64,1) forwards',
+            }}
+          >
+            <span style={{ fontSize: compact ? 48 : 72 }}>{participant.reaction}</span>
+          </div>
         )}
       </div>
 
-      <div ref={audioHostRef} style={{ position: 'absolute', width: 0, height: 0, overflow: 'hidden' }} />
-
-      {!primaryVideoTrack && (
-        <div
-          style={{
-            position: 'absolute',
-            bottom: 14,
-            left: 14,
-            zIndex: 10,
-            color: 'rgba(255, 255, 255, 0.6)',
-            fontSize: 12,
-            fontWeight: 500,
-          }}
-        >
-          Только аудио
-        </div>
-      )}
-
-      {participant.isCameraEnabled && !primaryVideoTrack && (
-        <div
-          style={{
-            position: 'absolute',
-            bottom: 14,
-            right: 14,
-            zIndex: 10,
-            background: 'rgba(74, 222, 128, 0.15)',
-            color: '#4ADE80',
-            padding: '4px 10px',
-            borderRadius: 8,
-            fontSize: 11,
-            fontWeight: 700,
-            textTransform: 'uppercase',
-            letterSpacing: '0.05em',
-          }}
-        >
-          Видео активно
-        </div>
-      )}
-
-      {/* Hand Raise Indicator */}
-      {participant.isHandRaised && (
-        <div style={{
-          position: 'absolute',
-          top: 14,
-          right: 14,
-          zIndex: 20,
-          background: '#FBBF24',
-          color: '#FFFFFF',
-          width: 36,
-          height: 36,
-          borderRadius: 18,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          boxShadow: '0 4px 12px rgba(59, 130, 246, 0.4)',
-          animation: 'popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)'
-        }}>
-          <Hand size={20} fill="white" />
-        </div>
-      )}
-
-      {/* Emoji Reaction Overlay */}
-      {participant.reaction && (
-        <div style={{
-          position: 'absolute',
-          inset: 0,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 30,
-          pointerEvents: 'none',
-          animation: 'reactionPopup 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards'
-        }}>
-          <span style={{ fontSize: 80, filter: 'drop-shadow(0 0 20px rgba(0,0,0,0.5))' }}>
-            {participant.reaction}
-          </span>
-        </div>
-      )}
-
       <style>{`
-        @keyframes popIn {
+        @keyframes meet-pop-in {
           from { transform: scale(0); opacity: 0; }
           to { transform: scale(1); opacity: 1; }
         }
-        @keyframes reactionPopup {
+        @keyframes meet-reaction-popup {
           0% { transform: scale(0); opacity: 0; }
-          40% { transform: scale(1.4); opacity: 1; }
+          40% { transform: scale(1.3); opacity: 1; }
           100% { transform: scale(1); opacity: 0; }
         }
+        @keyframes meet-tile-in {
+          from { opacity: 0; transform: scale(0.97); }
+          to { opacity: 1; transform: scale(1); }
+        }
       `}</style>
-    </div>
+    </>
   )
 }
-
-
