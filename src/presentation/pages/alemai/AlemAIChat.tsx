@@ -463,8 +463,6 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
 
   useEffect(() => {
     if (!CHAT_HISTORY_ENABLED) {
-      setConversationHistory([])
-      setMessages(INITIAL_MESSAGES)
       return
     }
 
