@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react'
 import type { AlemAiProfile, AlemAiReminder } from '../../../../../infrastructure/repositories/HttpAlemAiRepository'
+import AppSelect from '../../../../../shared/ui/AppSelect'
 import {
   getProfile,
   updateProfile,
@@ -15,6 +16,26 @@ interface SettingsModalProps {
   token: string
   onProfileUpdated: (profile: AlemAiProfile) => void
 }
+
+const responseStyleOptions = [
+  { value: 'friendly', label: 'Дружелюбный' },
+  { value: 'professional', label: 'Деловой' },
+  { value: 'concise', label: 'Краткий' },
+  { value: 'detailed', label: 'Подробный' },
+]
+
+const personaOptions = [
+  { value: 'default', label: 'Стандартная' },
+  { value: 'expert', label: 'Эксперт' },
+  { value: 'coach', label: 'Наставник' },
+  { value: 'creative', label: 'Креативная' },
+]
+
+const backgroundTypeOptions = [
+  { value: 'default', label: 'По умолчанию' },
+  { value: 'color', label: 'Сплошной цвет' },
+  { value: 'image', label: 'Фото' },
+]
 
 export default function SettingsModal({ isOpen, onClose, token, onProfileUpdated }: SettingsModalProps) {
   const [profile, setProfile] = useState<AlemAiProfile>({
@@ -236,16 +257,62 @@ export default function SettingsModal({ isOpen, onClose, token, onProfileUpdated
             <div className="border border-gray-100 bg-white/40 p-4 rounded-2xl space-y-4">
               <div>
                 <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 pl-1">Имя ассистента</label>
-                <input
-                  type="text"
-                  maxLength={120}
-                  placeholder="Напр. Джарвис"
-                  value={profile.assistant_name}
-                  onChange={(e) => setProfile({ ...profile, assistant_name: e.target.value })}
-                  className="w-full bg-white border border-gray-200/80 rounded-xl px-3 py-2 text-sm text-gray-700 placeholder:text-gray-400 focus:outline-none focus:border-blue-500/50 focus:ring-4 focus:ring-blue-100 transition-all"
-                />
+                <div className="flex items-center gap-3">
+                  <input
+                    type="text"
+                    maxLength={120}
+                    placeholder="Напр. Джарвис"
+                    value={profile.assistant_name}
+                    onChange={(e) => setProfile({ ...profile, assistant_name: e.target.value })}
+                    className="w-full bg-white border border-gray-200/80 rounded-xl px-3 py-2 text-sm text-gray-700 placeholder:text-gray-400 focus:outline-none focus:border-blue-500/50 focus:ring-4 focus:ring-blue-100 transition-all"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void handleSaveProfile()}
+                    className="shrink-0 px-4 py-2 border border-gray-200 bg-white hover:bg-gray-50 active:scale-95 rounded-xl text-xs font-semibold text-gray-700 shadow-sm transition-all"
+                  >
+                    Сохранить
+                  </button>
+                </div>
               </div>
 
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 pl-1">Стиль ответа</label>
+                  <AppSelect
+                    value={profile.response_style}
+                    options={responseStyleOptions}
+                    onChange={(value) => {
+                      const updated = { ...profile, response_style: value }
+                      setProfile(updated)
+                      void handleSaveProfile(updated)
+                    }}
+                    ariaLabel="Стиль ответа"
+                    showButtonAvatar={false}
+                    showOptionAvatar={false}
+                    buttonClassName="!h-11 !rounded-2xl !border-gray-200/80 !bg-white !px-4 !text-sm !font-medium !text-gray-700 hover:!border-blue-400"
+                    menuClassName="!rounded-2xl"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 pl-1">Персона</label>
+                  <AppSelect
+                    value={profile.persona_preset}
+                    options={personaOptions}
+                    onChange={(value) => {
+                      const updated = { ...profile, persona_preset: value }
+                      setProfile(updated)
+                      void handleSaveProfile(updated)
+                    }}
+                    ariaLabel="Персона"
+                    showButtonAvatar={false}
+                    showOptionAvatar={false}
+                    buttonClassName="!h-11 !rounded-2xl !border-gray-200/80 !bg-white !px-4 !text-sm !font-medium !text-gray-700 hover:!border-blue-400"
+                    menuClassName="!rounded-2xl"
+                  />
+                </div>
+              </div>
 
 
               {/* Chat Color Picker */}
@@ -273,15 +340,18 @@ export default function SettingsModal({ isOpen, onClose, token, onProfileUpdated
               {/* Background Picker */}
               <div>
                 <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 pl-1">Фон чата</label>
-                <select
-                  value={profile.chat_background_type}
-                  onChange={(e) => void handleBackgroundTypeChange(e.target.value)}
-                  className="w-full bg-white border border-gray-200/80 rounded-xl px-3 py-2 text-sm text-gray-700 focus:outline-none focus:border-blue-500/50 focus:ring-4 focus:ring-blue-100 transition-all mb-3"
-                >
-                  <option value="default">По умолчанию</option>
-                  <option value="color">Сплошной цвет</option>
-                  <option value="image">Фото</option>
-                </select>
+                <div className="mb-3">
+                  <AppSelect
+                    value={profile.chat_background_type}
+                    options={backgroundTypeOptions}
+                    onChange={(value) => void handleBackgroundTypeChange(value)}
+                    ariaLabel="Фон чата"
+                    showButtonAvatar={false}
+                    showOptionAvatar={false}
+                    buttonClassName="!h-11 !rounded-2xl !border-gray-200/80 !bg-white !px-4 !text-sm !font-medium !text-gray-700 hover:!border-blue-400"
+                    menuClassName="!rounded-2xl"
+                  />
+                </div>
 
                 {profile.chat_background_type === 'color' && (
                   <div className="flex items-center gap-3 mb-3 animate-slideDown">
@@ -363,7 +433,7 @@ export default function SettingsModal({ isOpen, onClose, token, onProfileUpdated
               <button
                 type="button"
                 onClick={handleAddReminder}
-                className="w-full py-2 bg-slate-900 text-white hover:bg-slate-800 active:scale-98 rounded-xl text-xs font-semibold shadow-md shadow-slate-900/5 transition-all"
+                className="w-full py-2 bg-[#1E88E5] text-white hover:bg-[#1565C0] active:scale-98 rounded-xl text-xs font-semibold shadow-md shadow-[#1E88E5]/25 transition-all"
               >
                 Добавить напоминание
               </button>

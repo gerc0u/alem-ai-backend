@@ -778,7 +778,11 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
                 void sendMessage()
               }}
               disabled={isTyping || (!input.trim() && !attachment)}
-              className="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-white bg-gradient-to-tr from-blue-600 to-indigo-500 hover:shadow-lg hover:shadow-blue-500/20 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:shadow-none"
+              style={{
+                backgroundImage: 'linear-gradient(to top right, var(--accent-grad-end, #1d72e7), var(--accent-grad-start, #3b82f6))',
+                boxShadow: '0 10px 24px var(--accent-shadow, rgba(29,114,231,0.2))',
+              }}
+              className="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-white hover:shadow-lg active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:shadow-none"
             >
               <svg viewBox="0 0 24 24" fill="none" className="w-5 h-5 stroke-[2] stroke-current" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="22" y1="2" x2="11" y2="13" />
@@ -816,8 +820,14 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
 
       <div style={{ background: 'linear-gradient(135deg, #F4F9FF 0%, #EEF6FF 38%, #F7FBFF 68%, #EAF4FF 100%)' }} className="flex-1 flex flex-col min-w-0 h-full relative overflow-hidden">
         {/* Background glowing aurora orbs */}
-        <div className="absolute top-[10%] left-[15%] w-[320px] h-[320px] rounded-full bg-[#1d72e7]/8 blur-[100px] pointer-events-none animate-pulse duration-8000 z-0" />
-        <div className="absolute bottom-[10%] right-[10%] w-[380px] h-[380px] rounded-full bg-indigo-500/8 blur-[110px] pointer-events-none animate-pulse duration-10000 z-0" />
+        <div
+          style={{ backgroundColor: 'var(--page-glow-primary, rgba(29,114,231,0.16))' }}
+          className="absolute top-[10%] left-[15%] w-[320px] h-[320px] rounded-full blur-[100px] pointer-events-none animate-pulse duration-8000 z-0"
+        />
+        <div
+          style={{ backgroundColor: 'var(--page-glow-secondary, rgba(59,130,246,0.12))' }}
+          className="absolute bottom-[10%] right-[10%] w-[380px] h-[380px] rounded-full blur-[110px] pointer-events-none animate-pulse duration-10000 z-0"
+        />
 
         <header className="hidden px-5 sm:px-6 py-4 flex items-center gap-3 sm:gap-4 shrink-0 bg-white/40 backdrop-blur-md sticky top-0 z-10 border-b border-slate-200/20 justify-between">
           <div className="flex items-center gap-3">
@@ -911,7 +921,16 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
                   Добрый день, {userProfile.name.split(' ')[0]}
                 </h2>
                 <p className="text-xl font-medium text-gray-500 mb-8 leading-normal">
-                  Чем я могу <span className="bg-gradient-to-r from-blue-600 via-indigo-500 to-blue-500 bg-clip-text text-transparent font-semibold">помочь вам сегодня?</span>
+                  Чем я могу{' '}
+                  <span
+                    style={{
+                      backgroundImage:
+                        'linear-gradient(to right, var(--accent-grad-end, #1d72e7), var(--accent-grad-start, #3b82f6), var(--teal, #1d72e7))',
+                    }}
+                    className="bg-clip-text text-transparent font-semibold"
+                  >
+                    помочь вам сегодня?
+                  </span>
                 </p>
 
                 {renderInputComposer(true)}
@@ -926,7 +945,13 @@ export default function AlemAIChat({ authToken }: AlemAIChatProps) {
 
             {showChat && isTyping && (
               <div className="flex gap-3 sm:gap-4 mb-6 msg-enter">
-                <div className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center bg-gradient-to-tr from-blue-600 to-indigo-500 text-white shadow-sm mt-1">
+                <div
+                  style={{
+                    backgroundImage: 'linear-gradient(to top right, var(--accent-grad-end, #1d72e7), var(--accent-grad-start, #3b82f6))',
+                    boxShadow: '0 2px 10px var(--accent-shadow, rgba(29,114,231,0.18))',
+                  }}
+                  className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center text-white mt-1"
+                >
                   <svg viewBox="0 0 24 24" fill="none" className="w-4.5 h-4.5 text-white stroke-[2.5] stroke-current" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M12 3v4M12 17v4M3 12h4M17 12h4" />
                     <path d="m12 7 1.5 3.5L17 12l-3.5 1.5L12 17l-1.5-3.5L7 12l3.5-1.5z" fill="currentColor" />

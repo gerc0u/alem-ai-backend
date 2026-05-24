@@ -101,7 +101,13 @@ export function MessageBubble({ msg }: MessageBubbleProps) {
     return (
       <div className="flex justify-end mb-6 group">
         <div className="max-w-[75%] sm:max-w-[70%]">
-          <div className="px-5 py-3.5 rounded-[24px] rounded-tr-[4px] text-white bg-gradient-to-tr from-[#1d72e7] to-[#3b82f6] shadow-[0_4px_16px_rgba(29,114,231,0.12)] text-[15px] leading-relaxed">
+          <div
+            style={{
+              backgroundImage: 'linear-gradient(to top right, var(--accent-grad-end, #1d72e7), var(--accent-grad-start, #3b82f6))',
+              boxShadow: '0 4px 16px var(--accent-shadow, rgba(29,114,231,0.12))',
+            }}
+            className="px-5 py-3.5 rounded-[24px] rounded-tr-[4px] text-white text-[15px] leading-relaxed"
+          >
             {msg.text}
           </div>
           {msg.time && <p className="text-[11px] text-gray-400 text-right mt-1.5 pr-1">{msg.time}</p>}
@@ -112,7 +118,13 @@ export function MessageBubble({ msg }: MessageBubbleProps) {
 
   return (
     <div className="flex gap-3 sm:gap-4 mb-6 group">
-      <div className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center bg-gradient-to-tr from-blue-600 to-indigo-500 text-white shadow-sm mt-1">
+      <div
+        style={{
+          backgroundImage: 'linear-gradient(to top right, var(--accent-grad-end, #1d72e7), var(--accent-grad-start, #3b82f6))',
+          boxShadow: '0 2px 10px var(--accent-shadow, rgba(29,114,231,0.18))',
+        }}
+        className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center text-white mt-1"
+      >
         <svg viewBox="0 0 24 24" fill="none" className="w-4.5 h-4.5 text-white stroke-[2.5] stroke-current" strokeLinecap="round" strokeLinejoin="round">
           <path d="M12 3v4M12 17v4M3 12h4M17 12h4" />
           <path d="m12 7 1.5 3.5L17 12l-3.5 1.5L12 17l-1.5-3.5L7 12l3.5-1.5z" fill="currentColor" />
@@ -130,7 +142,14 @@ export function MessageBubble({ msg }: MessageBubbleProps) {
                 </span>
               )}
               {sourceCount > 0 && (
-                <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700">
+                <span
+                  style={{
+                    borderColor: 'var(--accent-soft, rgba(29,114,231,0.18))',
+                    backgroundColor: 'var(--messages-accent-surface, rgba(29,114,231,0.06))',
+                    color: 'var(--teal-dark, #155eef)',
+                  }}
+                  className="inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                >
                   Источники: {sourceCount}
                 </span>
               )}
@@ -147,7 +166,13 @@ export function MessageBubble({ msg }: MessageBubbleProps) {
           {msg.time && <p className="text-[11px] text-gray-400 mr-2">{msg.time}</p>}
           <button
             onClick={handleCopy}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-gray-500 hover:bg-gray-100 hover:text-blue-600 transition-colors text-xs font-medium"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-gray-500 hover:bg-gray-100 transition-colors text-xs font-medium"
+            onMouseEnter={(event) => {
+              event.currentTarget.style.color = 'var(--teal, #1d72e7)'
+            }}
+            onMouseLeave={(event) => {
+              event.currentTarget.style.color = ''
+            }}
           >
             <Icon.Copy />
             <span className="hidden sm:inline">{copied ? 'Скопировано' : 'Копировать'}</span>
