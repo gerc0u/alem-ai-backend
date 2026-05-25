@@ -3,6 +3,8 @@ import type {
   ActiveCallItem,
   DeclineCallInput,
   InviteToCallInput,
+  RejoinCalendarCallInput,
+  RejoinCalendarCallResponse,
   RejoinCallInput,
   RejoinCallResponse,
   StartCallResponse,
@@ -27,6 +29,18 @@ interface RejoinCallResponseDto extends StartCallResponseDto {
   participants_count?: number
 }
 
+interface RejoinCalendarCallResponseDto {
+  token?: string
+  url?: string
+  room_name?: string
+  call_type?: string
+  event_id?: string
+  title?: string
+  meeting_provider?: string
+  online_meeting_status?: string
+  participants_count?: number
+}
+
 interface ActiveCallDto {
   id: string
   call_id: string
@@ -47,20 +61,46 @@ interface InviteCallResponseDto {
   call_id: string
 }
 
+const normalizeLiveKitUrl = (url: string): string => {
+  const normalized = url.trim()
+  if (
+    typeof window !== 'undefined' &&
+    window.location.protocol === 'https:' &&
+    normalized.startsWith('ws://')
+  ) {
+    throw new Error('Backend вернул небезопасный LiveKit URL. Ожидался wss:// endpoint.')
+  }
+  return normalized
+}
+
 const toStartCallResponse = (dto: StartCallResponseDto): StartCallResponse => ({
   token: dto.token ?? '',
-  url: dto.url ?? '',
+  url: normalizeLiveKitUrl(dto.url ?? ''),
   roomName: dto.room_name ?? '',
   callId: dto.call_id ?? '',
 })
 
 const toRejoinCallResponse = (dto: RejoinCallResponseDto): RejoinCallResponse => ({
   token: dto.token ?? '',
-  url: dto.url ?? '',
+  url: normalizeLiveKitUrl(dto.url ?? ''),
   roomName: dto.room_name ?? '',
   callId: dto.call_id ?? '',
   status: dto.status ?? '',
   chatId: dto.chat_id ?? '',
+  participantsCount: Number(dto.participants_count ?? 0),
+})
+
+const toRejoinCalendarCallResponse = (
+  dto: RejoinCalendarCallResponseDto,
+): RejoinCalendarCallResponse => ({
+  token: dto.token ?? '',
+  url: normalizeLiveKitUrl(dto.url ?? ''),
+  roomName: dto.room_name ?? '',
+  callType: dto.call_type ?? 'calendar',
+  eventId: dto.event_id ?? '',
+  title: dto.title ?? '',
+  meetingProvider: dto.meeting_provider ?? '',
+  onlineMeetingStatus: dto.online_meeting_status ?? '',
   participantsCount: Number(dto.participants_count ?? 0),
 })
 
@@ -137,6 +177,20 @@ export class HttpCallRepository implements CallRepository {
     })
 
     return toRejoinCallResponse((await response.json()) as RejoinCallResponseDto)
+  }
+
+  async rejoinCalendarCall(input: RejoinCalendarCallInput): Promise<RejoinCalendarCallResponse> {
+    const response = await authorizedFetch(this.sessionStore, '/api/v1/calls/calendar/rejoin', {
+      method: 'POST',
+      headers: withCallHeaders(),
+      body: JSON.stringify({
+        room_name: input.roomName,
+      }),
+    })
+
+    return toRejoinCalendarCallResponse(
+      (await response.json()) as RejoinCalendarCallResponseDto,
+    )
   }
 
   async declineCall(input: DeclineCallInput): Promise<void> {

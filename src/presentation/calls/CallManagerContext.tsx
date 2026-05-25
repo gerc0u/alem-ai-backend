@@ -39,6 +39,7 @@ import CallOverlay from '../components/calls/CallOverlay'
 import {
   CallManagerContext,
   type CallManagerContextValue,
+  type JoinCalendarWebCallInput,
   type StartDirectWebCallInput,
   type StartGroupWebCallInput,
 } from './callManagerShared'
@@ -1060,6 +1061,67 @@ export function CallManagerProvider({
     }
   }, [callRepository, callSessionStore, connectToRoom, currentUserId])
 
+  const joinCalendarCall = useCallback(
+    async ({ roomName, title }: JoinCalendarWebCallInput) => {
+      const normalizedRoomName = roomName.trim()
+      if (!normalizedRoomName) {
+        throw new Error('Не удалось определить комнату встречи.')
+      }
+
+      const activeCall = currentCallRef.current
+      if (activeCall?.roomName === normalizedRoomName && activeCall.roomConnected) {
+        return
+      }
+
+      if (activeCall || incomingCallRef.current || recoverableCallRef.current) {
+        throw new Error('Сначала завершите текущий звонок или вернитесь в него.')
+      }
+
+      const response = await callRepository.rejoinCalendarCall({
+        roomName: normalizedRoomName,
+      })
+
+      const snapshot: StoredCallSnapshot = {
+        callId: response.eventId || response.roomName || normalizedRoomName,
+        roomName: response.roomName || normalizedRoomName,
+        chatId: '',
+        kind: 'group',
+        direction: 'outgoing',
+        displayName: response.title || title || 'Встреча в календаре',
+        fromName: currentUserNameRef.current,
+        fromUserId: currentUserId ?? 0,
+        groupId: '',
+        groupName: response.title || title || 'Встреча в календаре',
+        createdAt: new Date().toISOString(),
+      }
+
+      callSessionStore.setCurrentCallSnapshot(snapshot)
+      setRecoverableCall(null)
+      setIncomingCall(null)
+      setCurrentCall(
+        createCallState(snapshot, {
+          phase: 'connecting',
+          token: response.token,
+          url: response.url,
+        }),
+      )
+
+      try {
+        await connectToRoom(snapshot, {
+          callId: snapshot.callId,
+          roomName: snapshot.roomName,
+          token: response.token,
+          url: response.url,
+        }, 'active')
+      } catch (error) {
+        setRecoverableCall(toRecoverableCall(createSyntheticActiveCall(snapshot), snapshot))
+        setCurrentCall(null)
+        throw error
+      }
+    },
+    [callRepository, callSessionStore, connectToRoom, currentUserId],
+  )
+
   const toggleMicrophone = useCallback(async () => {
     const room = roomRef.current
     const activeCall = currentCallRef.current
@@ -1485,6 +1547,7 @@ export function CallManagerProvider({
       declineIncomingCall,
       dismissRecoverableCall,
       hangUp,
+      joinCalendarCall,
       rejoinRecoverableCall,
       startDirectCall,
       startGroupCall,
@@ -1511,6 +1574,7 @@ export function CallManagerProvider({
       declineIncomingCall,
       dismissRecoverableCall,
       hangUp,
+      joinCalendarCall,
       rejoinRecoverableCall,
       startDirectCall,
       startGroupCall,
@@ -1523,7 +1587,6 @@ export function CallManagerProvider({
       inviteParticipant,
       isWhiteboardVisible,
     ],
-
   )
 
   return (

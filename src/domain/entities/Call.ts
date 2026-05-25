@@ -27,6 +27,10 @@ export interface RejoinCallInput {
   callId?: string
 }
 
+export interface RejoinCalendarCallInput {
+  roomName: string
+}
+
 export interface DeclineCallInput {
   callId: string
   reason?: 'busy' | 'declined' | 'canceled'
@@ -43,6 +47,18 @@ export interface StartCallResponse {
 export interface RejoinCallResponse extends StartCallResponse {
   status: string
   chatId: string
+  participantsCount: number
+}
+
+export interface RejoinCalendarCallResponse {
+  token: string
+  url: string
+  roomName: string
+  callType: string
+  eventId: string
+  title: string
+  meetingProvider: string
+  onlineMeetingStatus: string
   participantsCount: number
 }
 

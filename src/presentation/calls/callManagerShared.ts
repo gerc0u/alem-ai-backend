@@ -16,6 +16,11 @@ export interface StartGroupWebCallInput {
   displayName: string
 }
 
+export interface JoinCalendarWebCallInput {
+  roomName: string
+  title?: string
+}
+
 export interface SendCallChatMessageInput {
   text: string
   recipientId?: string
@@ -39,6 +44,7 @@ export interface CallManagerContextValue {
   declineIncomingCall: () => Promise<void>
   dismissRecoverableCall: () => void
   hangUp: () => Promise<void>
+  joinCalendarCall: (input: JoinCalendarWebCallInput) => Promise<void>
   rejoinRecoverableCall: () => Promise<void>
   startDirectCall: (input: StartDirectWebCallInput) => Promise<void>
   startGroupCall: (input: StartGroupWebCallInput) => Promise<void>

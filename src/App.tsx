@@ -8,6 +8,7 @@ import WorkspacePage from './presentation/pages/workspace/WorkspacePage'
 import AlemStorePage from './presentation/pages/alemstore/AlemStorePage'
 import ProfilePage from './presentation/pages/profile/ProfilePage'
 import CalendarPage from './presentation/pages/calendar/CalendarPage'
+import CalendarCallPage from './presentation/pages/calendar/CalendarCallPage'
 import BoardPage from './presentation/pages/board/BoardPage'
 import AlemAiPage from './presentation/pages/alemai/AlemAiPage'
 import AlemRagPage from './presentation/pages/alemrag'
@@ -46,6 +47,7 @@ export default function App() {
             <Route path="/workspace" element={<WorkspacePage />} />
             <Route path="/alemstore" element={<AlemStorePage />} />
             <Route path="/calendar" element={<CalendarPage />} />
+            <Route path="/calls/calendar/:roomName" element={<CalendarCallPage />} />
             <Route path="/board" element={<BoardPage />} />
             <Route path="/kanban" element={<BoardPage />} />
             <Route path="/alemai" element={<AlemAiPage />} />
