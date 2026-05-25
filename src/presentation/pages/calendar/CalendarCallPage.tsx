@@ -10,15 +10,18 @@ const pageShellStyle: CSSProperties = {
   display: 'grid',
   placeItems: 'center',
   padding: '32px 20px',
+  background:
+    'radial-gradient(circle at top, rgba(37,99,235,0.24), transparent 30%), linear-gradient(180deg, #0B0D10 0%, #111827 100%)',
 }
 
 const cardStyle: CSSProperties = {
   width: 'min(100%, 560px)',
   borderRadius: 28,
-  border: '1px solid rgba(148, 163, 184, 0.24)',
-  background: 'linear-gradient(180deg, rgba(255,255,255,0.98) 0%, rgba(248,250,252,0.98) 100%)',
-  boxShadow: '0 28px 70px rgba(15, 23, 42, 0.12)',
+  border: '1px solid rgba(255,255,255,0.08)',
+  background: 'rgba(10, 14, 22, 0.82)',
+  boxShadow: '0 28px 70px rgba(0, 0, 0, 0.32)',
   padding: '32px 28px',
+  backdropFilter: 'blur(20px)',
 }
 
 const primaryButtonStyle: CSSProperties = {
@@ -35,8 +38,8 @@ const primaryButtonStyle: CSSProperties = {
 const secondaryButtonStyle: CSSProperties = {
   border: '1px solid rgba(148, 163, 184, 0.35)',
   borderRadius: 14,
-  background: '#FFFFFF',
-  color: '#0F172A',
+  background: 'rgba(255,255,255,0.04)',
+  color: '#E2E8F0',
   padding: '12px 18px',
   fontSize: 14,
   fontWeight: 700,
@@ -147,11 +150,24 @@ export default function CalendarCallPage() {
   return (
     <main style={pageShellStyle}>
       <section style={cardStyle}>
-        <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#2563EB' }}>
+        {state === 'loading' ? (
+          <div
+            style={{
+              width: 46,
+              height: 46,
+              borderRadius: '50%',
+              border: '3px solid rgba(96,165,250,0.18)',
+              borderTopColor: '#60A5FA',
+              animation: 'calendar-call-spin 900ms linear infinite',
+              marginBottom: 18,
+            }}
+          />
+        ) : null}
+        <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#93C5FD' }}>
           Calendar Meeting
         </div>
-        <h1 style={{ margin: '14px 0 0', fontSize: 28, lineHeight: 1.15, color: '#0F172A' }}>{title}</h1>
-        <p style={{ margin: '14px 0 0', fontSize: 15, lineHeight: 1.6, color: '#475569' }}>{description}</p>
+        <h1 style={{ margin: '14px 0 0', fontSize: 28, lineHeight: 1.15, color: '#F8FAFC' }}>{title}</h1>
+        <p style={{ margin: '14px 0 0', fontSize: 15, lineHeight: 1.6, color: '#94A3B8' }}>{description}</p>
 
         <div style={{ marginTop: 24, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
           {state === 'error' ? (
@@ -173,9 +189,15 @@ export default function CalendarCallPage() {
 
         {roomName ? (
           <div style={{ marginTop: 22, fontSize: 13, color: '#64748B' }}>
-            room: <code>{roomName}</code>
+            room: <code style={{ color: '#BFDBFE' }}>{roomName}</code>
           </div>
         ) : null}
+        <style>{`
+          @keyframes calendar-call-spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+          }
+        `}</style>
       </section>
     </main>
   )

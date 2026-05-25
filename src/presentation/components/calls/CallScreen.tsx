@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { Room } from 'livekit-client'
+import { CalendarDays, Copy, Info, Users, X } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import type { CallChatMessage, CallReaction, LiveKitCallState } from '../../calls/types'
 import type { UserDirectoryUser } from '../../../infrastructure/repositories/HttpUserDirectoryRepository'
 import CallChatPanel from './CallChatPanel'
@@ -29,8 +31,9 @@ interface CallScreenProps {
   onSearchUsers?: (query: string) => Promise<UserDirectoryUser[]>
 }
 
-// Accent color used for call branding (subtle blue)
-const ACCENT = '#1A73E8'
+const ACCENT = '#60A5FA'
+
+type SidePanelMode = 'participants' | 'info' | null
 
 export default function CallScreen({
   room,
@@ -52,9 +55,11 @@ export default function CallScreen({
   onInviteParticipant,
   onSearchUsers,
 }: CallScreenProps) {
+  const location = useLocation()
+  const navigate = useNavigate()
   const [showEmojiPicker, setShowEmojiPicker] = useState(false)
   const [isMinimized, setIsMinimized] = useState(false)
-  const [showParticipantsModal, setShowParticipantsModal] = useState(false)
+  const [sidePanelMode, setSidePanelMode] = useState<SidePanelMode>(null)
   const [userSearchQuery, setUserSearchQuery] = useState('')
   const [searchResults, setSearchResults] = useState<UserDirectoryUser[]>([])
   const [isSearching, setIsSearching] = useState(false)
@@ -62,11 +67,11 @@ export default function CallScreen({
 
   const participants = currentCall.participants ?? []
   const localParticipant = participants.find((p) => p.isLocal) ?? null
+  const meetingLabel = location.pathname.includes('/calls/calendar/') ? 'Calendar meeting' : 'Call'
 
-  // Derive connection info for header
   const connectionInfo = useMemo(() => {
     if (currentCall.warning?.includes('Восстанавлив')) {
-      return { tone: 'reconnecting' as const, label: 'Переподключение...' }
+      return { tone: 'reconnecting' as const, label: 'Переподключение' }
     }
     if (currentCall.warning && currentCall.phase === 'error') {
       return { tone: 'error' as const, label: 'Ошибка подключения' }
@@ -74,7 +79,7 @@ export default function CallScreen({
     if (currentCall.phase === 'connecting') {
       return {
         tone: currentCall.roomConnected ? ('reconnecting' as const) : ('connecting' as const),
-        label: currentCall.roomConnected ? 'Переподключение...' : 'Подключение...',
+        label: currentCall.roomConnected ? 'Переподключение' : 'Подключение',
       }
     }
     if (currentCall.roomConnected) {
@@ -88,7 +93,7 @@ export default function CallScreen({
 
   const title =
     currentCall.displayName ||
-    (currentCall.kind === 'group' ? 'Групповой звонок' : 'Видеозвонок')
+    (location.pathname.includes('/calls/calendar/') ? 'Онлайн-встреча' : currentCall.kind === 'group' ? 'Групповой звонок' : 'Видеозвонок')
 
   const subtitle =
     currentCall.kind === 'group'
@@ -97,9 +102,22 @@ export default function CallScreen({
         ? `В разговоре с ${currentCall.acceptedByName}`
         : currentCall.phase === 'ringing'
           ? 'Ожидаем ответа...'
-          : currentCall.warning || ''
+          : currentCall.roomName
 
-  // ─── Minimized card ─────────────────────────────────────────────────────────
+  const handleCopyLink = async () => {
+    const href = typeof window !== 'undefined' ? window.location.href : currentCall.roomName
+    try {
+      await navigator.clipboard.writeText(href)
+    } catch {
+      // ignore clipboard errors in UI
+    }
+  }
+
+  const closePanels = () => {
+    setSidePanelMode(null)
+    onSetChatVisible(false)
+  }
+
   if (isMinimized) {
     return (
       <div
@@ -107,42 +125,34 @@ export default function CallScreen({
           position: 'fixed',
           right: 16,
           bottom: 'calc(env(safe-area-inset-bottom, 0px) + 16px)',
-          width: 320,
-          height: 210,
+          width: 340,
+          height: 220,
           zIndex: 1500,
-          borderRadius: 16,
+          borderRadius: 18,
           overflow: 'hidden',
-          background: '#202124',
-          border: '1px solid rgba(255,255,255,0.12)',
-          boxShadow: '0 24px 64px rgba(0,0,0,0.6)',
-          display: 'flex',
-          flexDirection: 'column',
-          fontFamily: "'Google Sans', 'Inter', system-ui, sans-serif",
+          background: '#101318',
+          border: '1px solid rgba(255,255,255,0.08)',
+          boxShadow: '0 30px 60px rgba(0,0,0,0.36)',
         }}
       >
         <CallHeader
           title={title}
           subtitle={subtitle}
+          roomName={currentCall.roomName}
           participantCount={participants.length}
           connectionTone={connectionInfo.tone}
           connectionLabel={connectionInfo.label}
-          isRecording={false}
           isMinimized
           startedAt={currentCall.createdAt}
           isScreenShareEnabled={currentCall.isScreenShareEnabled}
-          onOpenParticipants={() => setShowParticipantsModal(true)}
+          meetingLabel={meetingLabel}
+          onOpenParticipants={() => setSidePanelMode('participants')}
+          onCopyLink={handleCopyLink}
           onMinimize={() => setIsMinimized(false)}
         />
-
-        <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
-          <CallVideoGrid
-            call={currentCall}
-            participants={participants}
-            accentColor={ACCENT}
-            isMinimized
-          />
+        <div style={{ position: 'absolute', inset: 0 }}>
+          <CallVideoGrid call={currentCall} participants={participants} accentColor={ACCENT} isMinimized />
         </div>
-
         <CallControls
           isMicrophoneEnabled={currentCall.isMicrophoneEnabled}
           isCameraEnabled={currentCall.isCameraEnabled}
@@ -150,6 +160,8 @@ export default function CallScreen({
           isHandRaised={Boolean(localParticipant?.isHandRaised)}
           isChatVisible={isChatVisible}
           isWhiteboardVisible={isWhiteboardVisible}
+          isParticipantsVisible={sidePanelMode === 'participants'}
+          isInfoVisible={sidePanelMode === 'info'}
           hasUnreadChat={unreadChatCount > 0}
           isMinimized
           onToggleMicrophone={onToggleMicrophone}
@@ -158,20 +170,16 @@ export default function CallScreen({
           onToggleHandRaise={onToggleHandRaise}
           onToggleChat={() => onSetChatVisible(!isChatVisible)}
           onToggleWhiteboard={() => onSetWhiteboardVisible(!isWhiteboardVisible)}
-          onOpenParticipants={() => setShowParticipantsModal(true)}
+          onOpenParticipants={() => setSidePanelMode(sidePanelMode === 'participants' ? null : 'participants')}
+          onToggleInfo={() => setSidePanelMode(sidePanelMode === 'info' ? null : 'info')}
           onToggleEmojiPicker={() => setShowEmojiPicker((prev) => !prev)}
           onHangUp={onHangUp}
-          onExpand={() => {
-            setIsMinimized(false)
-            onSetChatVisible(false)
-            onSetWhiteboardVisible(false)
-          }}
+          onExpand={() => setIsMinimized(false)}
         />
       </div>
     )
   }
 
-  // ─── Full screen ─────────────────────────────────────────────────────────────
   return (
     <>
       <div
@@ -179,91 +187,75 @@ export default function CallScreen({
           position: 'fixed',
           inset: 0,
           zIndex: 1500,
-          display: 'flex',
-          flexDirection: 'row',
-          // Google Meet background — very dark gray, not pure black
-          background: '#202124',
-          color: '#E8EAED',
-          fontFamily: "'Google Sans', 'Inter', system-ui, sans-serif",
+          display: 'grid',
+          gridTemplateColumns:
+            sidePanelMode || isChatVisible ? 'minmax(0, 1fr) minmax(320px, 360px)' : 'minmax(0, 1fr)',
+          background: '#0F1115',
+          color: '#E2E8F0',
           overflow: 'hidden',
         }}
       >
-        {/* ── Main area (header + video grid) ── */}
-        <div style={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+        <div style={{ position: 'relative', minWidth: 0, overflow: 'hidden' }}>
           <CallHeader
             title={title}
             subtitle={subtitle}
+            roomName={currentCall.roomName}
             participantCount={participants.length}
             connectionTone={connectionInfo.tone}
             connectionLabel={connectionInfo.label}
-            isRecording={false}
-            isMinimized={false}
             startedAt={currentCall.createdAt}
             isScreenShareEnabled={currentCall.isScreenShareEnabled}
-            onOpenParticipants={() => setShowParticipantsModal(true)}
+            meetingLabel={meetingLabel}
+            onOpenParticipants={() => setSidePanelMode(sidePanelMode === 'participants' ? null : 'participants')}
+            onCopyLink={handleCopyLink}
             onMinimize={() => {
               setIsMinimized(true)
-              onSetChatVisible(false)
-              onSetWhiteboardVisible(false)
+              closePanels()
             }}
           />
+          <CallVideoGrid call={currentCall} participants={participants} accentColor={ACCENT} />
 
-          {/* Video grid — fills the space between header and controls */}
-          <div style={{ flex: 1, position: 'relative', minHeight: 0 }}>
-            <CallVideoGrid
-              call={currentCall}
-              participants={participants}
-              accentColor={ACCENT}
-              isMinimized={false}
-            />
+          {currentCall.warning ? (
+            <div
+              style={{
+                position: 'absolute',
+                top: 86,
+                left: '50%',
+                transform: 'translateX(-50%)',
+                zIndex: 25,
+                maxWidth: 'min(90vw, 560px)',
+                borderRadius: 16,
+                padding: '12px 18px',
+                background: 'rgba(127, 29, 29, 0.84)',
+                border: '1px solid rgba(248,113,113,0.22)',
+                color: '#FEE2E2',
+                fontSize: 13,
+                fontWeight: 600,
+                backdropFilter: 'blur(16px)',
+              }}
+            >
+              {currentCall.warning}
+            </div>
+          ) : null}
 
-            {/* Warning banner */}
-            {currentCall.warning ? (
-              <div
-                style={{
-                  position: 'absolute',
-                  top: 12,
-                  left: '50%',
-                  transform: 'translateX(-50%)',
-                  zIndex: 25,
-                  maxWidth: 'min(90vw, 520px)',
-                  borderRadius: 8,
-                  padding: '10px 16px',
-                  background: 'rgba(234,67,53,0.16)',
-                  border: '1px solid rgba(234,67,53,0.3)',
-                  color: '#F8D7D4',
-                  fontSize: 13,
-                  fontWeight: 500,
-                  textAlign: 'center',
-                  backdropFilter: 'blur(12px)',
-                  WebkitBackdropFilter: 'blur(12px)',
-                }}
-              >
-                {currentCall.warning}
-              </div>
-            ) : null}
+          {room && localParticipant ? (
+            <div
+              style={{
+                display: isWhiteboardVisible ? 'block' : 'none',
+                position: 'absolute',
+                inset: 0,
+                zIndex: 100,
+              }}
+            >
+              <CallWhiteboard
+                room={room}
+                onClose={() => onSetWhiteboardVisible(false)}
+                currentUserName={localParticipant.name || ''}
+                isVisible={isWhiteboardVisible}
+              />
+            </div>
+          ) : null}
 
-            {/* Whiteboard overlay */}
-            {room && localParticipant ? (
-              <div
-                style={{
-                  display: isWhiteboardVisible ? 'block' : 'none',
-                  position: 'absolute',
-                  inset: 0,
-                  zIndex: 100,
-                }}
-              >
-                <CallWhiteboard
-                  room={room}
-                  onClose={() => onSetWhiteboardVisible(false)}
-                  currentUserName={localParticipant.name || ''}
-                  isVisible={isWhiteboardVisible}
-                />
-              </div>
-            ) : null}
-          </div>
-
-          {/* Controls bar — fixed bottom */}
           <CallControls
             isMicrophoneEnabled={currentCall.isMicrophoneEnabled}
             isCameraEnabled={currentCall.isCameraEnabled}
@@ -271,22 +263,32 @@ export default function CallScreen({
             isHandRaised={Boolean(localParticipant?.isHandRaised)}
             isChatVisible={isChatVisible}
             isWhiteboardVisible={isWhiteboardVisible}
+            isParticipantsVisible={sidePanelMode === 'participants'}
+            isInfoVisible={sidePanelMode === 'info'}
             hasUnreadChat={unreadChatCount > 0}
-            isMinimized={false}
             onToggleMicrophone={onToggleMicrophone}
             onToggleCamera={onToggleCamera}
             onToggleScreenShare={onToggleScreenShare}
             onToggleHandRaise={onToggleHandRaise}
-            onToggleChat={() => onSetChatVisible(!isChatVisible)}
+            onToggleChat={() => {
+              setSidePanelMode(null)
+              onSetChatVisible(!isChatVisible)
+            }}
             onToggleWhiteboard={() => onSetWhiteboardVisible(!isWhiteboardVisible)}
-            onOpenParticipants={() => setShowParticipantsModal(true)}
+            onOpenParticipants={() => {
+              onSetChatVisible(false)
+              setSidePanelMode(sidePanelMode === 'participants' ? null : 'participants')
+            }}
+            onToggleInfo={() => {
+              onSetChatVisible(false)
+              setSidePanelMode(sidePanelMode === 'info' ? null : 'info')
+            }}
             onToggleEmojiPicker={() => setShowEmojiPicker((prev) => !prev)}
             onHangUp={onHangUp}
             onExpand={() => setIsMinimized(false)}
           />
         </div>
 
-        {/* ── Chat side panel ── */}
         {isChatVisible && localParticipant ? (
           <CallChatPanel
             messages={callMessages}
@@ -301,30 +303,65 @@ export default function CallScreen({
             }))}
           />
         ) : null}
+
+        {sidePanelMode ? (
+          <CallSidePanel
+            mode={sidePanelMode}
+            title={title}
+            roomName={currentCall.roomName}
+            participants={participants}
+            userSearchQuery={userSearchQuery}
+            searchResults={searchResults}
+            isSearching={isSearching}
+            invitedUserIds={invitedUserIds}
+            onClose={() => setSidePanelMode(null)}
+            onCopyLink={handleCopyLink}
+            onOpenCalendar={() => navigate('/calendar')}
+            onSearchChange={(value) => {
+              setUserSearchQuery(value)
+              if (!onSearchUsers || !value.trim()) {
+                setSearchResults([])
+                setIsSearching(false)
+                return
+              }
+              setIsSearching(true)
+              onSearchUsers(value)
+                .then((results) => {
+                  setSearchResults(results)
+                  setIsSearching(false)
+                })
+                .catch(() => setIsSearching(false))
+            }}
+            onInvite={(userId) => {
+              if (invitedUserIds.has(userId)) return
+              onInviteParticipant(userId)
+              setInvitedUserIds((prev) => {
+                const next = new Set(prev)
+                next.add(userId)
+                return next
+              })
+            }}
+          />
+        ) : null}
       </div>
 
-      {/* ── Floating emoji picker ── */}
       {showEmojiPicker ? (
-        <div
-          onClick={() => setShowEmojiPicker(false)}
-          style={{ position: 'fixed', inset: 0, zIndex: 1600 }}
-        >
+        <div onClick={() => setShowEmojiPicker(false)} style={{ position: 'fixed', inset: 0, zIndex: 1600 }}>
           <div
             onClick={(e) => e.stopPropagation()}
             style={{
               position: 'fixed',
               left: '50%',
-              bottom: 'calc(env(safe-area-inset-bottom, 0px) + 100px)',
+              bottom: 'calc(env(safe-area-inset-bottom, 0px) + 110px)',
               transform: 'translateX(-50%)',
               display: 'flex',
               gap: 8,
-              padding: '10px 14px',
+              padding: '12px 14px',
               borderRadius: 999,
-              background: 'rgba(32,33,36,0.96)',
-              border: '1px solid rgba(255,255,255,0.12)',
-              backdropFilter: 'blur(20px)',
-              WebkitBackdropFilter: 'blur(20px)',
-              boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
+              background: 'rgba(8,10,13,0.94)',
+              border: '1px solid rgba(255,255,255,0.08)',
+              backdropFilter: 'blur(18px)',
+              boxShadow: '0 20px 50px rgba(0,0,0,0.3)',
               zIndex: 1601,
             }}
           >
@@ -340,22 +377,10 @@ export default function CallScreen({
                   width: 44,
                   height: 44,
                   borderRadius: '50%',
-                  border: 'none',
-                  background: 'rgba(255,255,255,0.08)',
+                  border: '1px solid rgba(255,255,255,0.08)',
+                  background: 'rgba(255,255,255,0.06)',
                   fontSize: 22,
                   cursor: 'pointer',
-                  transition: 'background 0.15s ease, transform 0.1s ease',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = 'rgba(255,255,255,0.16)'
-                  e.currentTarget.style.transform = 'scale(1.15)'
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = 'rgba(255,255,255,0.08)'
-                  e.currentTarget.style.transform = 'scale(1)'
                 }}
               >
                 {emoji}
@@ -365,312 +390,350 @@ export default function CallScreen({
         </div>
       ) : null}
 
-      {/* ── Floating reactions ── */}
       <div style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 1700, overflow: 'hidden' }}>
         {activeReactions.map((reaction) => (
           <FloatingReaction key={reaction.id} reaction={reaction} />
         ))}
       </div>
-
-      {/* ── Participants modal ── */}
-      {showParticipantsModal ? (
-        <ParticipantsModal
-          participants={participants}
-          userSearchQuery={userSearchQuery}
-          searchResults={searchResults}
-          isSearching={isSearching}
-          invitedUserIds={invitedUserIds}
-          onClose={() => setShowParticipantsModal(false)}
-          onSearchChange={(value) => {
-            setUserSearchQuery(value)
-            if (!onSearchUsers) return
-            setIsSearching(true)
-            onSearchUsers(value)
-              .then((results) => {
-                setSearchResults(results)
-                setIsSearching(false)
-              })
-              .catch(() => setIsSearching(false))
-          }}
-          onInvite={(userId) => {
-            if (invitedUserIds.has(userId)) return
-            onInviteParticipant(userId)
-            setInvitedUserIds((prev) => {
-              const next = new Set(prev)
-              next.add(userId)
-              return next
-            })
-          }}
-        />
-      ) : null}
     </>
   )
 }
 
-// ─── Floating Reaction ────────────────────────────────────────────────────────
-
 function FloatingReaction({ reaction }: { reaction: CallReaction }) {
-  const [leftOffset] = useState(() => Math.random() * 40 - 20)
-
+  const [leftOffset] = useState(() => Math.random() * 46 - 23)
   return (
     <div
       style={{
         position: 'absolute',
-        bottom: 120,
+        bottom: 132,
         left: `calc(50% + ${leftOffset}%)`,
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
-        gap: 4,
-        animation: 'meet-float-up 4s ease-out forwards',
-        zIndex: 1700,
+        gap: 6,
+        animation: 'call-float-up 4s ease-out forwards',
       }}
     >
-      <span style={{ fontSize: 40 }}>{reaction.emoji}</span>
+      <span style={{ fontSize: 42 }}>{reaction.emoji}</span>
       <div
         style={{
-          padding: '2px 8px',
-          borderRadius: 6,
-          background: 'rgba(32,33,36,0.88)',
-          color: '#E8EAED',
-          fontSize: 11,
-          fontWeight: 500,
-          backdropFilter: 'blur(4px)',
+          padding: '4px 9px',
+          borderRadius: 999,
+          background: 'rgba(8,10,13,0.86)',
           border: '1px solid rgba(255,255,255,0.08)',
+          color: '#E2E8F0',
+          fontSize: 11,
+          fontWeight: 600,
         }}
       >
         {reaction.senderName}
       </div>
       <style>{`
-        @keyframes meet-float-up {
+        @keyframes call-float-up {
           0% { transform: translateY(0); opacity: 0; }
           12% { opacity: 1; }
           82% { opacity: 1; }
-          100% { transform: translateY(-280px); opacity: 0; }
+          100% { transform: translateY(-260px); opacity: 0; }
         }
       `}</style>
     </div>
   )
 }
 
-// ─── Participants Modal ───────────────────────────────────────────────────────
-
-function ParticipantsModal({
+function CallSidePanel({
+  mode,
+  title,
+  roomName,
   participants,
   userSearchQuery,
   searchResults,
   isSearching,
   invitedUserIds,
   onClose,
+  onCopyLink,
+  onOpenCalendar,
   onSearchChange,
   onInvite,
 }: {
+  mode: 'participants' | 'info'
+  title: string
+  roomName: string
   participants: LiveKitCallState['participants']
   userSearchQuery: string
   searchResults: UserDirectoryUser[]
   isSearching: boolean
   invitedUserIds: Set<number>
   onClose: () => void
+  onCopyLink: () => void
+  onOpenCalendar: () => void
   onSearchChange: (value: string) => void
   onInvite: (userId: number) => void
 }) {
+  const panelTitle = mode === 'participants' ? 'Участники' : 'Информация о встрече'
+
   return (
-    <div
-      onClick={onClose}
+    <aside
       style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 2000,
+        position: 'relative',
+        zIndex: 20,
         display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 16,
-        background: 'rgba(0,0,0,0.6)',
-        backdropFilter: 'blur(8px)',
-        WebkitBackdropFilter: 'blur(8px)',
+        flexDirection: 'column',
+        background: 'rgba(12,14,18,0.96)',
+        borderLeft: '1px solid rgba(255,255,255,0.06)',
+        boxShadow: '-20px 0 50px rgba(0,0,0,0.24)',
+        backdropFilter: 'blur(18px)',
       }}
     >
       <div
-        onClick={(e) => e.stopPropagation()}
         style={{
-          width: 460,
-          maxWidth: '94vw',
-          maxHeight: '80vh',
-          overflow: 'hidden',
-          borderRadius: 16,
-          background: '#292A2D',
-          border: '1px solid rgba(255,255,255,0.1)',
-          boxShadow: '0 24px 64px rgba(0,0,0,0.6)',
           display: 'flex',
-          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 12,
+          padding: '18px 18px 14px',
+          borderBottom: '1px solid rgba(255,255,255,0.06)',
         }}
       >
-        {/* Header */}
-        <div style={{ padding: '20px 20px 14px', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-          <div style={{ color: '#E8EAED', fontSize: 18, fontWeight: 500 }}>Участники</div>
-          <div style={{ marginTop: 4, color: '#9AA0A6', fontSize: 13 }}>
-            {participants.length} в звонке
-          </div>
+        <div>
+          <div style={{ color: '#F8FAFC', fontSize: 18, fontWeight: 700 }}>{panelTitle}</div>
+          <div style={{ marginTop: 4, color: '#94A3B8', fontSize: 12 }}>{mode === 'participants' ? `${participants.length} в звонке` : roomName}</div>
         </div>
+        <button
+          type="button"
+          onClick={onClose}
+          style={{
+            width: 34,
+            height: 34,
+            borderRadius: '50%',
+            border: '1px solid rgba(255,255,255,0.08)',
+            background: 'rgba(255,255,255,0.04)',
+            color: '#CBD5E1',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+          }}
+        >
+          <X size={16} />
+        </button>
+      </div>
 
-        {/* Search */}
-        <div style={{ padding: '12px 20px 8px' }}>
-          <input
-            type="text"
-            value={userSearchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Пригласить участника..."
-            style={{
-              width: '100%',
-              height: 44,
-              borderRadius: 22,
-              border: '1px solid rgba(255,255,255,0.1)',
-              background: 'rgba(255,255,255,0.06)',
-              color: '#E8EAED',
-              outline: 'none',
-              padding: '0 16px',
-              fontSize: 14,
-              boxSizing: 'border-box',
-            }}
-          />
-        </div>
-
-        <div style={{ flex: 1, overflowY: 'auto', padding: '0 20px 20px' }}>
-          {/* Current participants */}
-          <div style={{ marginBottom: 12 }}>
-            <div style={{ color: '#9AA0A6', fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 8 }}>
-              В звонке
+      <div style={{ flex: 1, overflowY: 'auto', padding: 18 }}>
+        {mode === 'participants' ? (
+          <>
+            <div style={{ position: 'relative' }}>
+              <input
+                type="text"
+                value={userSearchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                placeholder="Пригласить участника..."
+                style={{
+                  width: '100%',
+                  height: 46,
+                  borderRadius: 14,
+                  border: '1px solid rgba(255,255,255,0.08)',
+                  background: 'rgba(255,255,255,0.04)',
+                  color: '#F8FAFC',
+                  outline: 'none',
+                  padding: '0 14px',
+                  fontSize: 14,
+                  boxSizing: 'border-box',
+                }}
+              />
             </div>
-            <div style={{ display: 'grid', gap: 4 }}>
-              {participants.map((p) => (
+
+            <div style={{ marginTop: 18, display: 'grid', gap: 10 }}>
+              {participants.map((participant) => (
                 <div
-                  key={p.sid}
+                  key={participant.sid}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
                     gap: 12,
-                    borderRadius: 10,
-                    padding: '10px 12px',
+                    borderRadius: 16,
+                    padding: 12,
                     background: 'rgba(255,255,255,0.04)',
+                    border: '1px solid rgba(255,255,255,0.05)',
                   }}
                 >
-                  {/* Avatar */}
                   <div
                     style={{
-                      width: 36,
-                      height: 36,
+                      width: 42,
+                      height: 42,
                       borderRadius: '50%',
-                      background: '#3C4043',
+                      background: 'linear-gradient(135deg, #2563EB 0%, #60A5FA 100%)',
+                      color: '#FFFFFF',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      color: '#E8EAED',
-                      fontSize: 14,
-                      fontWeight: 500,
-                      flexShrink: 0,
+                      fontWeight: 700,
                     }}
                   >
-                    {(p.name || '?')[0].toUpperCase()}
+                    {(participant.name || '?').slice(0, 1).toUpperCase()}
                   </div>
                   <div style={{ minWidth: 0, flex: 1 }}>
-                    <div style={{ color: '#E8EAED', fontSize: 14, fontWeight: 400 }}>
-                      {p.name}{p.isLocal ? ' (Вы)' : ''}
+                    <div style={{ color: '#F8FAFC', fontSize: 14, fontWeight: 600 }}>
+                      {participant.name}
+                      {participant.isLocal ? ' (Вы)' : ''}
                     </div>
-                    <div style={{ color: '#9AA0A6', fontSize: 12, marginTop: 1 }}>
-                      {p.isMicrophoneEnabled ? 'Микрофон вкл.' : 'Muted'}
-                      {' · '}
-                      {p.isCameraEnabled ? 'Камера вкл.' : 'Без видео'}
+                    <div style={{ marginTop: 4, color: '#94A3B8', fontSize: 12 }}>
+                      {participant.isLocal ? 'Organizer' : 'Participant'}
                     </div>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, color: '#94A3B8', fontSize: 11 }}>
+                    <span>{participant.isMicrophoneEnabled ? 'Mic on' : 'Mic off'}</span>
+                    <span>{participant.isCameraEnabled ? 'Cam on' : 'Cam off'}</span>
                   </div>
                 </div>
               ))}
             </div>
-          </div>
 
-          {/* Search results */}
-          {userSearchQuery.trim() && (
-            <div>
-              <div style={{ color: '#9AA0A6', fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 8 }}>
-                Пригласить
-              </div>
-              {isSearching ? (
-                <div style={{ color: '#9AA0A6', fontSize: 13, padding: '8px 0' }}>Поиск...</div>
-              ) : searchResults.length === 0 ? (
-                <div style={{ color: '#9AA0A6', fontSize: 13, padding: '8px 0' }}>
-                  Пользователи не найдены
+            {userSearchQuery.trim() ? (
+              <div style={{ marginTop: 20 }}>
+                <div style={{ color: '#94A3B8', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10 }}>
+                  Найденные пользователи
                 </div>
-              ) : (
-                <div style={{ display: 'grid', gap: 4 }}>
-                  {searchResults.map((user) => (
-                    <div
-                      key={user.id}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 12,
-                        borderRadius: 10,
-                        padding: '10px 12px',
-                        background: 'rgba(255,255,255,0.03)',
-                      }}
-                    >
+                {isSearching ? (
+                  <div style={{ color: '#94A3B8', fontSize: 13 }}>Поиск...</div>
+                ) : searchResults.length === 0 ? (
+                  <div style={{ color: '#94A3B8', fontSize: 13 }}>Пользователи не найдены</div>
+                ) : (
+                  <div style={{ display: 'grid', gap: 8 }}>
+                    {searchResults.map((user) => (
                       <div
+                        key={user.id}
                         style={{
-                          width: 36,
-                          height: 36,
-                          borderRadius: '50%',
-                          background: '#3C4043',
                           display: 'flex',
                           alignItems: 'center',
-                          justifyContent: 'center',
-                          color: '#E8EAED',
-                          fontSize: 14,
-                          flexShrink: 0,
-                          overflow: 'hidden',
+                          gap: 12,
+                          borderRadius: 14,
+                          padding: 12,
+                          background: 'rgba(255,255,255,0.03)',
+                          border: '1px solid rgba(255,255,255,0.05)',
                         }}
                       >
-                        {user.avatarUrl ? (
-                          <img src={user.avatarUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                        ) : (
-                          (user.fullName || user.username || '?')[0].toUpperCase()
-                        )}
-                      </div>
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ color: '#E8EAED', fontSize: 14, fontWeight: 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {user.fullName || user.username}
+                        <div
+                          style={{
+                            width: 38,
+                            height: 38,
+                            borderRadius: '50%',
+                            background: 'rgba(37,99,235,0.2)',
+                            color: '#BFDBFE',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontWeight: 700,
+                          }}
+                        >
+                          {(user.fullName || user.username || '?').slice(0, 1).toUpperCase()}
                         </div>
-                        <div style={{ color: '#9AA0A6', fontSize: 12, marginTop: 1 }}>
-                          {user.email || user.username}
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div style={{ color: '#F8FAFC', fontSize: 14, fontWeight: 600 }}>{user.fullName || user.username}</div>
+                          <div style={{ marginTop: 3, color: '#94A3B8', fontSize: 12 }}>{user.username}</div>
                         </div>
+                        <button
+                          type="button"
+                          onClick={() => onInvite(user.id)}
+                          disabled={invitedUserIds.has(user.id)}
+                          style={{
+                            height: 36,
+                            borderRadius: 999,
+                            border: 'none',
+                            padding: '0 14px',
+                            background: invitedUserIds.has(user.id) ? 'rgba(255,255,255,0.08)' : '#2563EB',
+                            color: '#FFFFFF',
+                            cursor: invitedUserIds.has(user.id) ? 'default' : 'pointer',
+                            fontWeight: 700,
+                          }}
+                        >
+                          {invitedUserIds.has(user.id) ? 'Приглашён' : 'Invite'}
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        disabled={invitedUserIds.has(user.id)}
-                        onClick={() => onInvite(user.id)}
-                        style={{
-                          borderRadius: 20,
-                          padding: '7px 14px',
-                          border: 'none',
-                          background: invitedUserIds.has(user.id)
-                            ? 'rgba(52,168,83,0.16)'
-                            : '#1A73E8',
-                          color: invitedUserIds.has(user.id) ? '#34A853' : '#FFFFFF',
-                          fontSize: 13,
-                          fontWeight: 500,
-                          cursor: invitedUserIds.has(user.id) ? 'default' : 'pointer',
-                          flexShrink: 0,
-                          transition: 'background 0.15s ease',
-                        }}
-                      >
-                        {invitedUserIds.has(user.id) ? 'Приглашён' : 'Добавить'}
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : null}
+          </>
+        ) : (
+          <div style={{ display: 'grid', gap: 14 }}>
+            <InfoCard icon={<CalendarDays size={16} />} title="Встреча">
+              {title}
+            </InfoCard>
+            <InfoCard icon={<Users size={16} />} title="Участники">
+              {participants.length}
+            </InfoCard>
+            <InfoCard icon={<Info size={16} />} title="Комната">
+              <code style={{ fontSize: 12, color: '#BFDBFE' }}>{roomName}</code>
+            </InfoCard>
+            <div style={{ display: 'grid', gap: 10 }}>
+              <button
+                type="button"
+                onClick={onCopyLink}
+                style={infoButtonStyle}
+              >
+                <Copy size={15} />
+                <span>Скопировать ссылку</span>
+              </button>
+              <button
+                type="button"
+                onClick={onOpenCalendar}
+                style={secondaryInfoButtonStyle}
+              >
+                <CalendarDays size={15} />
+                <span>Вернуться в календарь</span>
+              </button>
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
+    </aside>
+  )
+}
+
+function InfoCard({
+  icon,
+  title,
+  children,
+}: {
+  icon: React.ReactNode
+  title: string
+  children: React.ReactNode
+}) {
+  return (
+    <div
+      style={{
+        borderRadius: 16,
+        padding: 14,
+        background: 'rgba(255,255,255,0.04)',
+        border: '1px solid rgba(255,255,255,0.05)',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#94A3B8', fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+        {icon}
+        <span>{title}</span>
+      </div>
+      <div style={{ marginTop: 10, color: '#F8FAFC', fontSize: 14, fontWeight: 600 }}>{children}</div>
     </div>
   )
 }
+
+const infoButtonStyle = {
+  height: 42,
+  borderRadius: 14,
+  border: 'none',
+  background: '#2563EB',
+  color: '#FFFFFF',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: 8,
+  cursor: 'pointer',
+  fontWeight: 700,
+} as const
+
+const secondaryInfoButtonStyle = {
+  ...infoButtonStyle,
+  background: 'rgba(255,255,255,0.08)',
+  border: '1px solid rgba(255,255,255,0.08)',
+} as const

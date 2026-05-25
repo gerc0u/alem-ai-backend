@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from 'react'
 import type { LiveKitCallParticipant, LiveKitCallState } from '../../calls/types'
 import CallParticipantTile from './CallParticipantTile'
 
@@ -8,36 +9,12 @@ interface CallVideoGridProps {
   isMinimized?: boolean
 }
 
-/**
- * Builds CSS grid-template-columns for the given participant count.
- * Follows Google Meet layout rules:
- *   1 → centered single tile (max 16:9 width)
- *   2 → two equal columns
- *   3 → two columns (third tile spans below, or 2+1)
- *   4 → 2×2 grid
- *   5–6 → 3 columns
- *   7+ → auto-fit with min 240px
- */
-const buildGridStyle = (
-  count: number,
-  isMinimized: boolean,
-): { gridTemplateColumns: string; gridTemplateRows?: string } => {
-  if (isMinimized || count <= 1) {
-    return { gridTemplateColumns: 'minmax(0, 1fr)' }
-  }
-  if (count === 2) {
-    return { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }
-  }
-  if (count === 3) {
-    return { gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }
-  }
-  if (count === 4) {
-    return { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }
-  }
-  if (count <= 6) {
-    return { gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }
-  }
-  return { gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }
+const getGridColumns = (count: number): string => {
+  if (count <= 1) return 'minmax(0, 1fr)'
+  if (count === 2) return 'repeat(2, minmax(0, 1fr))'
+  if (count <= 4) return 'repeat(2, minmax(0, 1fr))'
+  if (count <= 9) return 'repeat(3, minmax(0, 1fr))'
+  return 'repeat(3, minmax(0, 1fr))'
 }
 
 export default function CallVideoGrid({
@@ -46,144 +23,174 @@ export default function CallVideoGrid({
   accentColor,
   isMinimized = false,
 }: CallVideoGridProps) {
-  // Sort: screen-sharing > speaking > local > others
-  const orderedParticipants = participants.slice().sort((a, b) => {
-    const pa =
-      Number(Boolean(a.screenShareTrack)) * 8 +
-      Number(Boolean(a.isSpeaking)) * 4 +
-      Number(Boolean(a.isLocal)) * 2
-    const pb =
-      Number(Boolean(b.screenShareTrack)) * 8 +
-      Number(Boolean(b.isSpeaking)) * 4 +
-      Number(Boolean(b.isLocal)) * 2
-    return pb - pa
-  })
+  const [windowWidth, setWindowWidth] = useState(() =>
+    typeof window === 'undefined' ? 1280 : window.innerWidth,
+  )
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return
+    }
+    const handleResize = () => setWindowWidth(window.innerWidth)
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
+  }, [])
+
+  const orderedParticipants = useMemo(
+    () =>
+      participants.slice().sort((a, b) => {
+        const leftScore =
+          Number(Boolean(a.screenShareTrack)) * 100 +
+          Number(Boolean(a.isSpeaking)) * 10 +
+          Number(Boolean(a.isLocal)) * 3 +
+          Number(Boolean(a.isCameraEnabled))
+        const rightScore =
+          Number(Boolean(b.screenShareTrack)) * 100 +
+          Number(Boolean(b.isSpeaking)) * 10 +
+          Number(Boolean(b.isLocal)) * 3 +
+          Number(Boolean(b.isCameraEnabled))
+        return rightScore - leftScore
+      }),
+    [participants],
+  )
 
   const count = orderedParticipants.length
-  const gridStyle = buildGridStyle(count, isMinimized)
-
+  const useSpotlightLayout = !isMinimized && count > 9 && windowWidth > 1024
+  const leadParticipant = useSpotlightLayout ? orderedParticipants[0] : null
+  const galleryParticipants = useSpotlightLayout ? orderedParticipants.slice(1) : orderedParticipants
   const isWaiting =
     !isMinimized &&
     count <= 1 &&
     (call.phase === 'connecting' || call.phase === 'ringing' || !call.roomConnected)
 
-  // For a single participant, limit width to keep 16:9 aspect-ratio feel
-  const singleTileStyle =
-    !isMinimized && count === 1
-      ? {
-          maxWidth: 'min(100%, calc((100vh - 160px) * 16 / 9))',
-          margin: '0 auto',
-          width: '100%',
-          alignSelf: 'center',
-        }
-      : {}
+  if (useSpotlightLayout && leadParticipant) {
+    return (
+      <>
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            display: 'grid',
+            gridTemplateColumns: 'minmax(0, 1fr) 320px',
+            gap: 14,
+            padding: '92px 18px calc(env(safe-area-inset-bottom, 0px) + 108px)',
+          }}
+        >
+          <div style={{ minHeight: 0 }}>
+            <CallParticipantTile participant={leadParticipant} accentColor={accentColor} spotlight />
+          </div>
+          <div
+            style={{
+              minHeight: 0,
+              display: 'grid',
+              gridTemplateColumns: 'minmax(0, 1fr)',
+              gridAutoRows: 'minmax(110px, 1fr)',
+              gap: 10,
+              overflowY: 'auto',
+              paddingRight: 4,
+            }}
+          >
+            {galleryParticipants.map((participant) => (
+              <CallParticipantTile
+                key={participant.sid}
+                participant={participant}
+                accentColor={accentColor}
+                isCompact
+              />
+            ))}
+          </div>
+        </div>
+        {isWaiting ? <WaitingBadge connecting={call.phase === 'connecting'} /> : null}
+      </>
+    )
+  }
 
   return (
     <>
       <div
-        className={isMinimized ? 'meet-grid meet-grid--minimized' : 'meet-grid'}
         style={{
-          flex: 1,
-          minHeight: 0,
-          // Top padding = header height (~64px) + gap; Bottom = controls height (~90px) + safe-area
-          padding: isMinimized
-            ? '8px'
-            : `70px 12px calc(env(safe-area-inset-bottom, 0px) + 100px)`,
+          position: 'absolute',
+          inset: 0,
           display: 'grid',
-          ...gridStyle,
-          gridAutoRows: count <= 2 ? 'minmax(0, 1fr)' : 'minmax(160px, 1fr)',
-          gap: isMinimized ? 6 : 8,
-          alignItems: 'stretch',
-          alignContent: count <= 2 ? 'stretch' : 'start',
+          gridTemplateColumns:
+            !isMinimized && windowWidth < 640 ? 'minmax(0, 1fr)' : getGridColumns(count),
+          gridAutoRows:
+            count <= 1
+              ? 'minmax(0, 1fr)'
+              : count <= 4
+                ? 'minmax(220px, 1fr)'
+                : 'minmax(160px, 1fr)',
+          gap: isMinimized ? 8 : 12,
+          padding: isMinimized
+            ? 8
+            : '92px 18px calc(env(safe-area-inset-bottom, 0px) + 108px)',
           overflowY: 'auto',
-          overflowX: 'hidden',
-          scrollbarWidth: 'none',
+          alignContent: count === 1 ? 'center' : 'stretch',
         }}
       >
-        {orderedParticipants.map((participant, index) => (
+        {orderedParticipants.map((participant) => (
           <div
             key={participant.sid}
             style={{
-              ...(index === 0 && count === 1 ? singleTileStyle : {}),
-              animation: 'meet-tile-in 0.22s ease',
-              minHeight: isMinimized ? 80 : 0,
-              height: isMinimized ? 120 : '100%',
+              minHeight: isMinimized ? 110 : count === 1 ? 0 : 180,
+              maxWidth: count === 1 ? 'min(100%, 1120px)' : 'none',
+              width: '100%',
+              justifySelf: count === 1 ? 'center' : 'stretch',
+              aspectRatio: count === 1 ? '16 / 9' : undefined,
             }}
           >
             <CallParticipantTile
               participant={participant}
               accentColor={accentColor}
               isCompact={isMinimized}
+              spotlight={count === 1}
             />
           </div>
         ))}
       </div>
+      {isWaiting ? <WaitingBadge connecting={call.phase === 'connecting'} /> : null}
+    </>
+  )
+}
 
-      {/* Waiting for others indicator */}
-      {isWaiting ? (
-        <div
-          style={{
-            position: 'absolute',
-            left: '50%',
-            bottom: 'calc(env(safe-area-inset-bottom, 0px) + 108px)',
-            transform: 'translateX(-50%)',
-            zIndex: 16,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            borderRadius: 24,
-            padding: '10px 18px',
-            background: 'rgba(32,33,36,0.92)',
-            border: '1px solid rgba(255,255,255,0.1)',
-            color: '#E8EAED',
-            fontSize: 13,
-            fontWeight: 500,
-            backdropFilter: 'blur(20px)',
-            WebkitBackdropFilter: 'blur(20px)',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          <span
-            style={{
-              width: 8,
-              height: 8,
-              borderRadius: '50%',
-              background: '#4285F4',
-              animation: 'meet-dot-pulse 1.4s ease-in-out infinite',
-              flexShrink: 0,
-            }}
-          />
-          {call.phase === 'connecting'
-            ? 'Подключение к комнате...'
-            : 'Ожидаем других участников...'}
-        </div>
-      ) : null}
-
+function WaitingBadge({ connecting }: { connecting: boolean }) {
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: '50%',
+        bottom: 'calc(env(safe-area-inset-bottom, 0px) + 112px)',
+        transform: 'translateX(-50%)',
+        zIndex: 15,
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 10,
+        borderRadius: 999,
+        padding: '10px 16px',
+        background: 'rgba(8,10,13,0.84)',
+        border: '1px solid rgba(255,255,255,0.08)',
+        color: '#E2E8F0',
+        backdropFilter: 'blur(20px)',
+      }}
+    >
+      <span
+        style={{
+          width: 9,
+          height: 9,
+          borderRadius: '50%',
+          background: connecting ? '#60A5FA' : '#F59E0B',
+          animation: 'call-wait-pulse 1.2s ease-in-out infinite',
+        }}
+      />
+      <span style={{ fontSize: 13, fontWeight: 600 }}>
+        {connecting ? 'Подключение к встрече...' : 'Ожидаем других участников...'}
+      </span>
       <style>{`
-        .meet-grid::-webkit-scrollbar,
-        .meet-grid--minimized::-webkit-scrollbar {
-          display: none;
-        }
-        @keyframes meet-tile-in {
-          from { opacity: 0; transform: scale(0.96); }
-          to { opacity: 1; transform: scale(1); }
-        }
-        @keyframes meet-dot-pulse {
+        @keyframes call-wait-pulse {
           0%, 100% { opacity: 1; transform: scale(1); }
-          50% { opacity: 0.4; transform: scale(0.7); }
-        }
-        @media (max-width: 768px) {
-          .meet-grid {
-            gap: 6px !important;
-            padding: 68px 8px calc(env(safe-area-inset-bottom, 0px) + 96px) !important;
-          }
-        }
-        @media (max-width: 480px) {
-          .meet-grid {
-            grid-template-columns: minmax(0, 1fr) !important;
-          }
+          50% { opacity: 0.45; transform: scale(0.78); }
         }
       `}</style>
-    </>
+    </div>
   )
 }

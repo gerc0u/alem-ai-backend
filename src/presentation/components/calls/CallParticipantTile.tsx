@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef } from 'react'
-import { MicOff, MonitorUp } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Mic, MicOff, MonitorUp, VideoOff } from 'lucide-react'
 import type { LiveKitCallParticipant } from '../../calls/types'
 import EmptyCameraState from './EmptyCameraState'
 
@@ -7,30 +7,27 @@ interface CallParticipantTileProps {
   participant: LiveKitCallParticipant
   accentColor: string
   isCompact?: boolean
+  spotlight?: boolean
 }
 
 const getInitials = (name: string): string => {
-  const parts = name
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-
-  if (parts.length === 0) {
-    return '?'
-  }
-
+  const parts = name.trim().split(/\s+/).filter(Boolean).slice(0, 2)
+  if (parts.length === 0) return '?'
   return parts.map((part) => part[0]?.toUpperCase() ?? '').join('')
 }
 
-export default function CallParticipantTile({ participant, accentColor, isCompact }: CallParticipantTileProps) {
+export default function CallParticipantTile({
+  participant,
+  accentColor,
+  isCompact = false,
+  spotlight = false,
+}: CallParticipantTileProps) {
   const mediaHostRef = useRef<HTMLDivElement | null>(null)
   const audioHostRef = useRef<HTMLDivElement | null>(null)
+  const [hovered, setHovered] = useState(false)
   const initials = useMemo(() => getInitials(participant.name), [participant.name])
   const primaryVideoTrack = participant.screenShareTrack ?? participant.videoTrack
-  const compact = Boolean(isCompact)
 
-  // Attach / detach video track — DO NOT CHANGE this logic
   useEffect(() => {
     const host = mediaHostRef.current
     if (!host) {
@@ -58,7 +55,6 @@ export default function CallParticipantTile({ participant, accentColor, isCompac
     }
   }, [participant.isLocal, participant.screenShareTrack, primaryVideoTrack])
 
-  // Attach / detach audio track — DO NOT CHANGE this logic
   useEffect(() => {
     const host = audioHostRef.current
     if (!host) {
@@ -80,25 +76,38 @@ export default function CallParticipantTile({ participant, accentColor, isCompac
     }
   }, [participant.audioTrack, participant.isLocal])
 
-  const isSpeaking = Boolean(participant.isSpeaking)
+  const ringColor = participant.isSpeaking ? accentColor : 'rgba(255,255,255,0.05)'
 
   return (
     <>
       <div
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
         style={{
           position: 'relative',
           height: '100%',
-          minHeight: compact ? 100 : 200,
-          borderRadius: compact ? 10 : 12,
+          minHeight: isCompact ? 110 : spotlight ? 320 : 180,
+          borderRadius: spotlight ? 20 : isCompact ? 16 : 18,
           overflow: 'hidden',
-          background: '#202124',
-          // Google Meet-style speaking indicator: blue border
-          outline: isSpeaking ? '3px solid #1A73E8' : '3px solid transparent',
-          outlineOffset: '-3px',
-          transition: 'outline-color 0.2s ease',
+          background: '#1A1D22',
+          border: `1px solid ${participant.isSpeaking ? 'rgba(96,165,250,0.44)' : 'rgba(255,255,255,0.06)'}`,
+          boxShadow: participant.isSpeaking
+            ? '0 0 0 1px rgba(96,165,250,0.28), 0 16px 42px rgba(37,99,235,0.14)'
+            : '0 12px 32px rgba(0,0,0,0.22)',
+          transform: hovered ? 'translateY(-2px)' : 'translateY(0)',
+          transition: 'transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease',
         }}
       >
-        {/* Video media host — keeps LiveKit attach/detach working */}
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            boxShadow: participant.isSpeaking ? `inset 0 0 0 2px ${ringColor}` : 'none',
+            borderRadius: 'inherit',
+            pointerEvents: 'none',
+            zIndex: 3,
+          }}
+        />
         <div
           ref={mediaHostRef}
           style={{
@@ -106,153 +115,143 @@ export default function CallParticipantTile({ participant, accentColor, isCompac
             inset: 0,
             borderRadius: 'inherit',
             overflow: 'hidden',
+            background: 'linear-gradient(180deg, #171A1F 0%, #0F1115 100%)',
           }}
         />
-
-        {/* Empty camera state (avatar with initials) */}
         {!primaryVideoTrack ? (
           <EmptyCameraState
             initials={initials}
             accentColor={accentColor}
-            size={compact ? 'compact' : 'regular'}
+            size={isCompact ? 'compact' : spotlight ? 'hero' : 'regular'}
+            label={participant.name}
           />
         ) : null}
-
-        {/* Hidden audio host */}
         <div ref={audioHostRef} style={{ position: 'absolute', width: 0, height: 0, overflow: 'hidden' }} />
 
-        {/* Bottom gradient for name readability */}
         <div
           style={{
             position: 'absolute',
             inset: 'auto 0 0 0',
-            height: compact ? 48 : 64,
-            background: 'linear-gradient(to top, rgba(0,0,0,0.72) 0%, transparent 100%)',
-            pointerEvents: 'none',
+            height: spotlight ? 120 : 88,
+            background: 'linear-gradient(180deg, transparent 0%, rgba(4,7,12,0.88) 78%, rgba(4,7,12,0.96) 100%)',
             zIndex: 4,
           }}
         />
 
-        {/* Participant name — bottom left, Google Meet style */}
         <div
           style={{
             position: 'absolute',
-            bottom: compact ? 8 : 10,
-            left: compact ? 8 : 10,
+            inset: 'auto 12px 12px 12px',
             zIndex: 5,
             display: 'flex',
-            alignItems: 'center',
-            gap: 5,
-            maxWidth: 'calc(100% - 16px)',
+            alignItems: 'flex-end',
+            justifyContent: 'space-between',
+            gap: 12,
           }}
         >
-          {!participant.isMicrophoneEnabled && (
-            <span
+          <div style={{ minWidth: 0 }}>
+            <div
               style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                width: compact ? 20 : 24,
-                height: compact ? 20 : 24,
-                borderRadius: '50%',
-                background: '#EA4335',
-                flexShrink: 0,
+                color: '#F8FAFC',
+                fontSize: isCompact ? 12 : 14,
+                fontWeight: 700,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
               }}
             >
-              <MicOff size={compact ? 10 : 12} color="#FFFFFF" />
-            </span>
-          )}
-          {participant.screenShareTrack ? (
-            <span
+              {participant.name}
+              {participant.isLocal ? ' (Вы)' : ''}
+            </div>
+            <div
               style={{
+                marginTop: 4,
+                color: '#94A3B8',
+                fontSize: 11,
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'center',
-                width: compact ? 20 : 24,
-                height: compact ? 20 : 24,
-                borderRadius: '50%',
-                background: 'rgba(66,133,244,0.9)',
-                flexShrink: 0,
+                gap: 8,
+                flexWrap: 'wrap',
               }}
             >
-              <MonitorUp size={compact ? 10 : 12} color="#FFFFFF" />
-            </span>
-          ) : null}
-          <span
-            style={{
-              color: '#FFFFFF',
-              fontSize: compact ? 11 : 13,
-              fontWeight: 500,
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              textShadow: '0 1px 3px rgba(0,0,0,0.8)',
-              letterSpacing: '0.01em',
-            }}
-          >
-            {participant.name}
-            {participant.isLocal ? ' (Вы)' : ''}
-          </span>
+              {participant.connectionQuality ? <span>{participant.connectionQuality}</span> : null}
+              {participant.screenShareTrack ? <span>Screen</span> : null}
+              {participant.isHandRaised ? <span>Поднята рука</span> : null}
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+            <StatusBubble danger={!participant.isMicrophoneEnabled}>
+              {participant.isMicrophoneEnabled ? <Mic size={13} /> : <MicOff size={13} />}
+            </StatusBubble>
+            {!participant.isCameraEnabled ? (
+              <StatusBubble danger>
+                <VideoOff size={13} />
+              </StatusBubble>
+            ) : null}
+            {participant.screenShareTrack ? (
+              <StatusBubble primary>
+                <MonitorUp size={13} />
+              </StatusBubble>
+            ) : null}
+          </div>
         </div>
 
-        {/* Hand raise indicator */}
-        {participant.isHandRaised && (
+        {participant.isHandRaised ? (
           <div
             style={{
               position: 'absolute',
-              top: compact ? 8 : 10,
-              right: compact ? 8 : 10,
-              zIndex: 6,
-              background: '#FBBC04',
+              top: 12,
+              right: 12,
+              zIndex: 5,
+              width: 34,
+              height: 34,
               borderRadius: '50%',
-              width: compact ? 28 : 34,
-              height: compact ? 28 : 34,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              fontSize: compact ? 14 : 18,
-              animation: 'meet-pop-in 0.25s cubic-bezier(0.34,1.56,0.64,1)',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.4)',
+              background: '#FBBF24',
+              color: '#111827',
+              boxShadow: '0 12px 24px rgba(251,191,36,0.24)',
+              fontSize: 17,
             }}
           >
             ✋
           </div>
-        )}
-
-        {/* Emoji reaction overlay */}
-        {participant.reaction && (
-          <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              zIndex: 8,
-              pointerEvents: 'none',
-              animation: 'meet-reaction-popup 0.5s cubic-bezier(0.34,1.56,0.64,1) forwards',
-            }}
-          >
-            <span style={{ fontSize: compact ? 48 : 72 }}>{participant.reaction}</span>
-          </div>
-        )}
+        ) : null}
       </div>
-
-      <style>{`
-        @keyframes meet-pop-in {
-          from { transform: scale(0); opacity: 0; }
-          to { transform: scale(1); opacity: 1; }
-        }
-        @keyframes meet-reaction-popup {
-          0% { transform: scale(0); opacity: 0; }
-          40% { transform: scale(1.3); opacity: 1; }
-          100% { transform: scale(1); opacity: 0; }
-        }
-        @keyframes meet-tile-in {
-          from { opacity: 0; transform: scale(0.97); }
-          to { opacity: 1; transform: scale(1); }
-        }
-      `}</style>
     </>
+  )
+}
+
+function StatusBubble({
+  children,
+  danger = false,
+  primary = false,
+}: {
+  children: React.ReactNode
+  danger?: boolean
+  primary?: boolean
+}) {
+  return (
+    <span
+      style={{
+        width: 28,
+        height: 28,
+        borderRadius: '50%',
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        background: primary
+          ? 'rgba(37,99,235,0.88)'
+          : danger
+            ? 'rgba(217,48,37,0.92)'
+            : 'rgba(255,255,255,0.14)',
+        color: '#FFFFFF',
+        border: '1px solid rgba(255,255,255,0.08)',
+      }}
+    >
+      {children}
+    </span>
   )
 }
