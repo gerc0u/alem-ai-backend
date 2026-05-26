@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import type { ChangeEvent, CSSProperties, FormEvent, MouseEvent as ReactMouseEvent, TouchEvent as ReactTouchEvent } from 'react'
 import { useLayoutEffect } from 'react'
 import type { AuthTokens } from '../../../domain/entities/AuthTokens'
+import type { CurrentUser } from '../../../domain/entities/CurrentUser'
 import type { ChatTheme, ChatThemeConfigInput } from '../../../domain/entities/ChatTheme'
 import type { ChatFolder, ChatGroupDetails, ChatGroupMember, ChatMessage, MessageType, MessageViewer, PinnedMessage, ReplyToView, UnifiedChat, ChatType } from '../../../domain/entities/Chat'
 import { HttpAuthRepository } from '../../../infrastructure/repositories/HttpAuthRepository'
@@ -534,10 +535,12 @@ export default function MessengerPageContent() {
   const [smartAgentMessages, setSmartAgentMessages] = useState<MessageView[]>([])
   const [smartAgentSessionId, setSmartAgentSessionId] = useState<string | null>(null)
   const [isSmartAgentLoading, setIsSmartAgentLoading] = useState(false)
+  const [smartAgentHistory, setSmartAgentHistory] = useState<unknown[]>([])
   const [isE2eeRestoreModalOpen, setIsE2eeRestoreModalOpen] = useState(false)
   const [e2eeRestorePassword, setE2eeRestorePassword] = useState('')
   const [isE2eeRestoreLoading, setIsE2eeRestoreLoading] = useState(false)
   const [e2eeRestoreError, setE2eeRestoreError] = useState('')
+  const [hasRemoteE2eeBackup, setHasRemoteE2eeBackup] = useState<boolean | null>(null)
   const channelViewedAtMapRef = useRef<Record<string, string>>(readChannelViewedAtMap())
 
   const toChatListItem = useCallback(
@@ -761,6 +764,7 @@ export default function MessengerPageContent() {
   const activeChatRef = useRef<string | null>(null)
   const currentUserRef = useRef<CurrentUserState | null>(null)
   const cryptoRef = useRef<CryptoState>({ currentDeviceId: null, privateKey: null })
+  const hasAutoPromptedE2eeRestoreRef = useRef(false)
   const loadPinnedMessagesRef = useRef<((chatId: string, chatType: ChatType) => Promise<void>) | null>(null)
   const loadMessagesRef = useRef<((chatId: string, chatType: ChatType) => Promise<void>) | null>(null)
   const messagesRef = useRef<MessageView[]>([])
@@ -838,6 +842,54 @@ export default function MessengerPageContent() {
     if (resolvedChannel && resolvedChannel.id === activeChatId) return toChannelListItem(resolvedChannel)
     return null
   }, [activeChatId, chats, myChannels, globalChannelResults, toChannelListItem, resolvedChannel])
+
+  useEffect(() => {
+    if (!activeChat || activeChat.chat.type !== 'personal' || activeChat.chat.peerId === SMART_ASSISTANT_PROFILE_ID) {
+      setHasRemoteE2eeBackup(null)
+      hasAutoPromptedE2eeRestoreRef.current = false
+      return
+    }
+    if (cryptoState.privateKey) {
+      setHasRemoteE2eeBackup(true)
+      hasAutoPromptedE2eeRestoreRef.current = false
+      return
+    }
+
+    let cancelled = false
+    startTransition(() => {
+      void authRepository
+        .getE2eeBackup(sessionStore.getTokens()?.accessToken)
+        .then((backup) => {
+          if (!cancelled) {
+            setHasRemoteE2eeBackup(Boolean(backup))
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setHasRemoteE2eeBackup(false)
+          }
+        })
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [activeChat, authRepository, cryptoState.privateKey, sessionStore])
+
+  useEffect(() => {
+    if (
+      activeChat?.chat.type === 'personal' &&
+      activeChat.chat.peerId !== SMART_ASSISTANT_PROFILE_ID &&
+      !cryptoState.privateKey &&
+      hasRemoteE2eeBackup &&
+      !isE2eeRestoreModalOpen &&
+      !hasAutoPromptedE2eeRestoreRef.current
+    ) {
+      hasAutoPromptedE2eeRestoreRef.current = true
+      setE2eeRestoreError('')
+      setIsE2eeRestoreModalOpen(true)
+    }
+  }, [activeChat, cryptoState.privateKey, hasRemoteE2eeBackup, isE2eeRestoreModalOpen])
 
   const canManageChannelPosts = useMemo(() => {
     if (!activeChat || activeChat.chat.type !== 'channel') {
@@ -1226,12 +1278,14 @@ export default function MessengerPageContent() {
       },
       title: 'Есть сообщения, которые не удалось открыть',
       description: 'Новые сообщения будут отображаться нормально, но часть старой истории на этом устройстве недоступна.',
-      action: {
-        label: 'Введите пароль',
-        onClick: () => setIsE2eeRestoreModalOpen(true),
-      },
+      action: hasRemoteE2eeBackup
+        ? {
+            label: 'Введите пароль',
+            onClick: () => setIsE2eeRestoreModalOpen(true),
+          }
+        : undefined,
     }
-  }, [messages])
+  }, [hasRemoteE2eeBackup, messages])
   const imageMessages = useMemo(() => {
     const list: MessageView[] = []
     messages.forEach((message) => {
@@ -1896,6 +1950,30 @@ export default function MessengerPageContent() {
       console.error('Failed to load channels', channelErr)
     }
   }, [authRepository, channelRepository, chatRepository, keyStore, sessionStore, toChatListItem, webDeviceStore])
+
+  const refreshCryptoState = useCallback(async () => {
+    let currentId: number
+    let me: CurrentUser | null = null
+    if (currentUser) {
+      currentId = currentUser.id
+    } else {
+      me = await authRepository.me(sessionStore.getTokens()?.accessToken)
+      currentId = me.id
+    }
+    const activeDeviceId = webDeviceStore.getOrCreateCurrentDeviceId()
+    const storageKey = IndexedDbKeyStore.buildScopedStorageKey(currentId, activeDeviceId)
+    const privateKey = await keyStore.getPrivateKey(storageKey)
+    const nextCryptoState = { currentDeviceId: activeDeviceId, privateKey }
+    setCryptoState(nextCryptoState)
+    cryptoRef.current = nextCryptoState
+    if (!currentUser && me) {
+      setCurrentUser({
+        id: me.id,
+        name: me.fullName || me.username || me.email || 'User',
+      })
+    }
+    return nextCryptoState
+  }, [authRepository, currentUser, keyStore, sessionStore, webDeviceStore])
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -2696,12 +2774,11 @@ export default function MessengerPageContent() {
 
     try {
       await ssoE2eeRecoveryUseCase.execute(password)
-      
-      // Successfully restored
+      const nextCryptoState = await refreshCryptoState()
       setIsE2eeRestoreModalOpen(false)
       setE2eeRestorePassword('')
-      
-      // Refresh current chat history to decrypt messages
+      setHasRemoteE2eeBackup(nextCryptoState.privateKey ? true : hasRemoteE2eeBackup)
+
       if (activeChatId) {
         await loadMessagesRef.current?.(activeChatId, activeChat?.chat.type ?? 'personal')
       }
@@ -2710,7 +2787,7 @@ export default function MessengerPageContent() {
     } finally {
       setIsE2eeRestoreLoading(false)
     }
-  }, [activeChat?.chat.type, activeChatId, e2eeRestorePassword, ssoE2eeRecoveryUseCase])
+  }, [activeChat?.chat.type, activeChatId, e2eeRestorePassword, hasRemoteE2eeBackup, refreshCryptoState, ssoE2eeRecoveryUseCase])
 
   const addChannelMembers = useCallback(async (channelId: string, userIds: number[]) => {
     setIsLoadingChannelMembers(true)
@@ -5361,12 +5438,12 @@ export default function MessengerPageContent() {
   }, [activeChat, channelRepository, chatRepository, clearChatBadges, clearMessageComposerField, clearTypingIndicator, cryptoState, currentUser, isSending, replyTarget, stopOutgoingTyping, stickChatToBottom, updateChatPreview])
 
 
-  const sendSmartAgentMessage = useCallback(async (overrideText?: string) => {
-    const composerRaw = overrideText ?? (messageInputRef.current?.value ?? messageDraftRef.current ?? '')
+  const sendSmartAgentMessage = useCallback(async (messageText?: string, displayText?: string) => {
+    const composerRaw = messageText ?? (messageInputRef.current?.value ?? messageDraftRef.current ?? '')
     const userMessageText = composerRaw.trim()
     if (!userMessageText || isSmartAgentLoading) return
 
-    if (!overrideText) {
+    if (!messageText) {
       clearMessageComposerField()
     }
 
@@ -5375,21 +5452,23 @@ export default function MessengerPageContent() {
       return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     }
 
+    const textToShow = displayText ?? userMessageText
+
     const userMsg: MessageView = {
       raw: toChatMessage({
         id: `sa-user-${Date.now()}`,
         sender_id: currentUser?.id || 0,
-        content: userMessageText,
+        content: textToShow,
         type: 'text',
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
         conversation_id: 'smart-agent',
       }),
       from: 'me',
-      text: userMessageText,
+      text: textToShow,
       time: formatTime(new Date().toISOString()),
       kind: 'text',
-      senderLabel: 'Р’С‹',
+      senderLabel: 'Вы',
       isCall: false,
       status: 'read',
       unavailable: false,
@@ -5404,11 +5483,15 @@ export default function MessengerPageContent() {
       const response = await smartAgentRepository.chat({
         message: userMessageText,
         session_id: smartAgentSessionId,
-        conversation_history: [],
+        conversation_history: smartAgentHistory,
       })
 
       if (response.session_id) {
         setSmartAgentSessionId(response.session_id)
+      }
+
+      if (Array.isArray(response.conversation_history)) {
+        setSmartAgentHistory(response.conversation_history)
       }
 
       const historyEntries = Array.isArray(response.conversation_history)
@@ -5512,7 +5595,7 @@ export default function MessengerPageContent() {
     } finally {
       setIsSmartAgentLoading(false)
     }
-  }, [clearMessageComposerField, isSmartAgentLoading, smartAgentRepository, smartAgentSessionId, currentUser, setMessages, setSmartAgentMessages, stickChatToBottom])
+  }, [clearMessageComposerField, isSmartAgentLoading, smartAgentRepository, smartAgentSessionId, smartAgentHistory, setSmartAgentHistory, currentUser, setMessages, setSmartAgentMessages, stickChatToBottom])
 
   const sendMessage = useCallback(async () => {
     const composerRaw = messageInputRef.current?.value ?? messageDraftRef.current ?? ''
@@ -8042,8 +8125,44 @@ export default function MessengerPageContent() {
             </div>
 
             {activeChat.chat.type === 'personal' && (!cryptoState.currentDeviceId || !cryptoState.privateKey) ? (
-              <div style={{ padding: '10px 18px', fontSize: 12, color: '#92400E', background: '#FFF7ED', borderBottom: `1px solid ${C.borderLight}` }}>
-                Для корректной расшифровки личных E2EE-сообщений нужен linked web device. Для старой истории используйте restore-first password login с recovery backup или QR linked-device flow с history sync.
+              <div
+                style={{
+                  padding: '10px 18px',
+                  fontSize: 12,
+                  color: '#92400E',
+                  background: '#FFF7ED',
+                  borderBottom: `1px solid ${C.borderLight}`,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                }}
+              >
+                <span>
+                  Для доступа к старой E2EE-истории на этом устройстве нужен локальный ключ. Если на аккаунте есть recovery backup, введите пароль прямо в разделе сообщений.
+                </span>
+                {hasRemoteE2eeBackup ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setE2eeRestoreError('')
+                      setIsE2eeRestoreModalOpen(true)
+                    }}
+                    style={{
+                      flexShrink: 0,
+                      background: '#FFFFFF',
+                      color: '#9A3412',
+                      border: '1px solid #FED7AA',
+                      borderRadius: 8,
+                      padding: '6px 10px',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Ввести пароль
+                  </button>
+                ) : null}
               </div>
             ) : null}
 
@@ -8405,10 +8524,13 @@ export default function MessengerPageContent() {
                             })
                           }}
                           onConfirm={() => {
-                            void sendSmartAgentMessage('Да, подтверждаю')
+                            void sendSmartAgentMessage('yes', 'Подтвердить')
                           }}
                           onCancel={() => {
-                            void sendSmartAgentMessage('Отмена')
+                            void sendSmartAgentMessage('no', 'Отменить')
+                          }}
+                          onSelect={(val, label) => {
+                            void sendSmartAgentMessage(val, label)
                           }}
                           onOpenDriveFile={handleOpenDriveFile}
                           onOpenNote={handleOpenNote}

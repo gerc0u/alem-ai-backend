@@ -17,12 +17,12 @@ import type {
 } from "../types";
 
 interface SmartAgentWidgetRendererProps {
-  token: string;
+  token?: string;
   widget: SmartAgentWidget;
-  isSending: boolean;
-  onConfirm: () => void;
-  onCancel: () => void;
-  onSelect: (selectionValue: string, displayText: string) => void;
+  isSending?: boolean;
+  onConfirm?: () => void;
+  onCancel?: () => void;
+  onSelect?: (selectionValue: string, displayText: string) => void;
 }
 
 const formatDateTime = (value?: string): string => {
@@ -248,7 +248,7 @@ const SelectionCard = ({
   items: Array<{ key: string; value: string; displayText: string; row: ReactNode }>;
   isSending: boolean;
   renderRow?: (item: { key: string; value: string; displayText: string; row: ReactNode }) => ReactNode;
-  onChoose: (value: string, displayText: string) => void;
+  onChoose?: (value: string, displayText: string) => void;
 }) => (
   <WidgetShell title={title}>
     {message ? <p className="text-[12px] text-[#5F6B88]">{message}</p> : null}
@@ -261,7 +261,7 @@ const SelectionCard = ({
             key={item.key}
             type="button"
             disabled={isSending || !item.value.trim()}
-            onClick={() => onChoose(item.value, item.displayText)}
+            onClick={() => onChoose?.(item.value, item.displayText)}
             className="w-full text-left rounded-lg border border-[#DBE4F4] bg-[#F8FBFF] p-2.5 transition-colors hover:bg-[#EEF4FF] disabled:opacity-60"
           >
             {renderRow ? renderRow(item) : item.row}
@@ -328,9 +328,9 @@ const getParticipantsText = (widgetData: SmartAgentMeetingCreatedWidget["data"])
 };
 
 export function SmartAgentWidgetRenderer({
-  token,
+  token = "",
   widget,
-  isSending,
+  isSending = false,
   onConfirm,
   onCancel,
   onSelect,

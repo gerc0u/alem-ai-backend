@@ -2174,11 +2174,12 @@ interface MessageBubbleProps {
   onReply?: () => void
   onConfirm?: () => void
   onCancel?: () => void
+  onSelect?: (selectionValue: string, displayText: string) => void
   onOpenDriveFile?: (file: DriveFileBubbleMetadata) => void
   onOpenNote?: (noteId: string) => void
 }
 
-export default function MessageBubble({ msg, showSenderLabel, onOpenImage, onOpenVideo, theme, onReact, onUnreact, onReply, onConfirm, onCancel, onOpenDriveFile, onOpenNote }: MessageBubbleProps) {
+export default function MessageBubble({ msg, showSenderLabel, onOpenImage, onOpenVideo, theme, onReact, onUnreact, onReply, onConfirm, onCancel, onSelect, onOpenDriveFile, onOpenNote }: MessageBubbleProps) {
   if (msg.kind === 'service') {
     return (
       <div
@@ -2433,6 +2434,7 @@ export default function MessageBubble({ msg, showSenderLabel, onOpenImage, onOpe
                     widget={widgetData as unknown as SmartAgentWidget} 
                     onConfirm={onConfirm}
                     onCancel={onCancel}
+                    onSelect={onSelect}
                   />
                 )
               }

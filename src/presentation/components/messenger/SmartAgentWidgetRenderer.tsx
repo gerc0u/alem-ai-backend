@@ -22,12 +22,14 @@ interface SmartAgentWidgetRendererProps {
   widget: SmartAgentWidget;
   onConfirm?: () => void;
   onCancel?: () => void;
+  onSelect?: (selectionValue: string, displayText: string) => void;
 }
 
 export const SmartAgentWidgetRenderer: React.FC<SmartAgentWidgetRendererProps> = ({ 
   widget, 
   onConfirm, 
-  onCancel 
+  onCancel,
+  onSelect: _onSelect 
 }) => {
   if (!widget || !widget.type) return null;
 
@@ -285,12 +287,7 @@ export const SmartAgentWidgetRenderer: React.FC<SmartAgentWidgetRendererProps> =
     case 'board_list':
       return renderBoardList(widget.data as SmartAgentBoardListData);
     default:
-      return (
-        <div style={styles.genericWidget}>
-          {widget.title && <div style={styles.widgetTitle}>{widget.title}</div>}
-          <pre style={styles.debugData}>{JSON.stringify(widget.data, null, 2)}</pre>
-        </div>
-      );
+      return null;
   }
 };
 

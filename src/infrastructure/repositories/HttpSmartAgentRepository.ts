@@ -11,7 +11,7 @@ export class HttpSmartAgentRepository {
   }
 
   async chat(payload: SmartAgentChatRequest): Promise<SmartAgentChatResponse> {
-    const url = '/api/v1/agent/chat';
+    const url = '/api/tools/smart-agent/chat';
     
     const response = await authorizedFetch(this.sessionStore, url, {
       method: 'POST',
@@ -22,7 +22,7 @@ export class HttpSmartAgentRepository {
         message: payload.message,
         session_id: payload.session_id,
         force_new_session: payload.force_new_session,
-        // conversation_history is omitted as per recommendation since it's server-side
+        conversation_history: payload.conversation_history || [],
       }),
     });
 
