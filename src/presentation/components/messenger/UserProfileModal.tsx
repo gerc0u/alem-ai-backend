@@ -1017,8 +1017,6 @@ export default function UserProfileModal({
                     border: `1px solid ${C.borderLight}`,
                   }}
                 >
-                  <TelegramInfoRow label="Имя пользователя" value={user.username ? `@${user.username}` : '@username'} showCopy={true} />
-                  <div style={{ height: 1, background: C.borderLight, margin: '0 16px' }} />
                   <TelegramInfoRow label="Гос. орган" value={user.stateBodyName || 'Не указано'} />
                   <div style={{ height: 1, background: C.borderLight, margin: '0 16px' }} />
                   <TelegramInfoRow

@@ -8,6 +8,7 @@ const Editor = () => {
     const { fileId } = useParams();
     const location = useLocation();
     const navigate = useNavigate();
+    const isEmbedded = new URLSearchParams(location.search).get('embedded') === 'true';
     const [loading, setLoading] = useState(true);
     const [currentUser, setCurrentUser] = useState(null);
     const containerRef = useRef(null);
@@ -245,8 +246,8 @@ const Editor = () => {
     }, [fileId, file, currentUser, isPdf, isImage]);
 
     return (
-        <div className="flex flex-col h-full bg-gray-100">
-            {!location.search.includes('embedded=true') && (
+        <div className={`flex flex-col ${isEmbedded ? 'h-screen bg-white' : 'h-full bg-gray-100'}`}>
+            {!isEmbedded && (
                 <div className="h-12 bg-white border-b flex items-center px-4">
                     <button onClick={handleBack} className="flex items-center text-gray-600 hover:text-gray-900">
                         <ArrowLeft className="h-4 w-4 mr-2" />

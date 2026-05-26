@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Search, Check, UserMinus, UserPlus, Link as LinkIcon, Copy, MessageCircle } from 'lucide-react';
 import { useToast } from './Toast';
@@ -70,6 +70,8 @@ const ShareModal = ({ isOpen, onClose, file }) => {
             const filtered = usersWithoutAccess.filter(u =>
                 (u.username && u.username.toLowerCase().includes(lower)) ||
                 (u.full_name && u.full_name.toLowerCase().includes(lower)) ||
+                (u.first_name && u.first_name.toLowerCase().includes(lower)) ||
+                (u.last_name && u.last_name.toLowerCase().includes(lower)) ||
                 (u.email && u.email.toLowerCase().includes(lower))
             );
             setFilteredUsers(filtered);
@@ -95,7 +97,9 @@ const ShareModal = ({ isOpen, onClose, file }) => {
             const userIds = selectedUsers.map(u => u.id);
             await grantPermission(file.id, userIds, selectedRole, resourceType);
 
-            const names = selectedUsers.map(u => u.full_name || u.username).join(', ');
+            const names = selectedUsers
+                .map(u => [u.first_name, u.last_name].filter(Boolean).join(' ').trim() || u.full_name || u.username)
+                .join(', ');
             addToast(`Файл "${file.name}" доступен для: ${names}`, 'success');
 
             // Refresh lists
@@ -119,7 +123,11 @@ const ShareModal = ({ isOpen, onClose, file }) => {
         try {
             const resourceType = file.type === 'dir' ? 'folder' : 'file';
             await revokePermission(file.id, userToRevoke.id, resourceType);
-            addToast(`Доступ для ${userToRevoke.full_name || userToRevoke.username} закрыт`, 'success');
+            const userName =
+                [userToRevoke.first_name, userToRevoke.last_name].filter(Boolean).join(' ').trim() ||
+                userToRevoke.full_name ||
+                userToRevoke.username;
+            addToast(`Доступ для ${userName} закрыт`, 'success');
             fetchUsers();
         } catch (err) {
             console.error("Revoke failed", err);
@@ -156,7 +164,13 @@ const ShareModal = ({ isOpen, onClose, file }) => {
                                     <div>
                                         <h3 className="text-lg font-bold text-gray-900">Закрыть доступ?</h3>
                                         <p className="text-sm text-gray-500 mt-2">
-                                            Пользователь <span className="font-semibold text-gray-700">{userToRevoke.full_name || userToRevoke.username}</span> больше не сможет просматривать этот файл.
+                                            Пользователь{' '}
+                                            <span className="font-semibold text-gray-700">
+                                                {[userToRevoke.first_name, userToRevoke.last_name].filter(Boolean).join(' ').trim() ||
+                                                    userToRevoke.full_name ||
+                                                    userToRevoke.username}
+                                            </span>{' '}
+                                            больше не сможет просматривать этот файл.
                                         </p>
                                     </div>
                                     <div className="flex items-center justify-center gap-3 pt-2">
@@ -287,11 +301,12 @@ const ShareModal = ({ isOpen, onClose, file }) => {
                                             <div key={user.id} className="flex items-center justify-between p-2 rounded-lg hover:bg-gray-50 transition-colors">
                                                 <div className="flex items-center">
                                                     <div className="h-10 w-10 rounded-full bg-blue-50 flex items-center justify-center text-blue-600 font-bold text-sm mr-3">
-                                                        {user.username?.[0]?.toUpperCase()}
+                                                        {(user.first_name?.[0] || user.username?.[0] || '?').toUpperCase()}
                                                     </div>
                                                     <div>
-                                                        <div className="font-medium text-gray-900">{user.full_name || user.username}</div>
-                                                        <div className="text-xs text-gray-500">{user.email}</div>
+                                                        <div className="font-medium text-gray-900">
+                                                            {[user.first_name, user.last_name].filter(Boolean).join(' ').trim() || user.username}
+                                                        </div>
                                                     </div>
                                                 </div>
                                                 <div className="flex items-center space-x-3">
@@ -351,7 +366,7 @@ const ShareModal = ({ isOpen, onClose, file }) => {
                                 <Search className="absolute left-3 top-3 h-5 w-5 text-gray-400" />
                                 <input
                                     type="text"
-                                    placeholder="Поиск по имени или email..."
+                                    placeholder="Поиск по имени..."
                                     value={query}
                                     onChange={handleSearch}
                                     className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all bg-white text-gray-900 placeholder-gray-400"
@@ -375,11 +390,12 @@ const ShareModal = ({ isOpen, onClose, file }) => {
                                                 className={`flex items-center p-3 rounded-xl cursor-pointer transition-all ${isSelected ? 'bg-blue-50 ring-1 ring-blue-200' : 'hover:bg-white shadow-sm'}`}
                                             >
                                                 <div className="h-8 w-8 rounded-full bg-gray-200 flex items-center justify-center text-gray-600 font-bold text-xs mr-3">
-                                                    {user.username?.[0]?.toUpperCase()}
+                                                    {(user.first_name?.[0] || user.username?.[0] || '?').toUpperCase()}
                                                 </div>
                                                 <div className="flex-1">
-                                                    <div className="font-medium text-gray-900">{user.full_name || user.username}</div>
-                                                    <div className="text-xs text-gray-500">{user.email}</div>
+                                                    <div className="font-medium text-gray-900">
+                                                        {[user.first_name, user.last_name].filter(Boolean).join(' ').trim() || user.username}
+                                                    </div>
                                                 </div>
                                                 {isSelected ? (
                                                     <Check className="h-5 w-5 text-blue-600" />
