@@ -4439,9 +4439,6 @@ export default function CalendarPage() {
                                           </span>
                                         )}
                                       </p>
-                                      <p className="text-[10px] text-[#7A8FA6] truncate leading-none mt-0.5">
-                                        {attendee.email}
-                                      </p>
                                     </div>
                                   </div>
 
@@ -4960,9 +4957,6 @@ export default function CalendarPage() {
                                           Орг.
                                         </span>
                                       )}
-                                    </p>
-                                    <p className="text-[10px] text-[#64748B] truncate leading-none mt-0.5">
-                                      {user.email}
                                     </p>
                                   </div>
                                 </div>

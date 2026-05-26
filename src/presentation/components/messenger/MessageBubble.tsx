@@ -2169,6 +2169,7 @@ interface MessageBubbleProps {
   onOpenImage?: (message: MessageView) => void
   onOpenVideo?: (message: MessageView) => void
   theme?: MessageBubbleTheme
+  isSmartAgentSending?: boolean
   onReact?: (messageId: string, emoji: string) => void
   onUnreact?: (messageId: string, emoji: string) => void
   onReply?: () => void
@@ -2179,7 +2180,7 @@ interface MessageBubbleProps {
   onOpenNote?: (noteId: string) => void
 }
 
-export default function MessageBubble({ msg, showSenderLabel, onOpenImage, onOpenVideo, theme, onReact, onUnreact, onReply, onConfirm, onCancel, onSelect, onOpenDriveFile, onOpenNote }: MessageBubbleProps) {
+export default function MessageBubble({ msg, showSenderLabel, onOpenImage, onOpenVideo, theme, isSmartAgentSending = false, onReact, onUnreact, onReply, onConfirm, onCancel, onSelect, onOpenDriveFile, onOpenNote }: MessageBubbleProps) {
   if (msg.kind === 'service') {
     return (
       <div
@@ -2432,6 +2433,7 @@ export default function MessageBubble({ msg, showSenderLabel, onOpenImage, onOpe
                 return (
                   <SmartAgentWidgetRenderer 
                     widget={widgetData as unknown as SmartAgentWidget} 
+                    isSending={isSmartAgentSending}
                     onConfirm={onConfirm}
                     onCancel={onCancel}
                     onSelect={onSelect}

@@ -976,7 +976,6 @@ export default function ChannelProfileModal({
                           <MessengerAvatar initials={getInitials(user.fullName)} imageUrl={user.avatarUrl} size={38} seed={getSeed(String(user.id))} />
                           <div style={{ flex: 1, minWidth: 0 }}>
                             <div style={{ fontSize: 14, fontWeight: 700, color: C.ink, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.fullName}</div>
-                            <div style={{ fontSize: 12, color: C.inkMuted, marginTop: 2 }}>@{user.username || 'user'}</div>
                           </div>
                           <MS name="add_circle" size={20} color={C.blue} style={{ flexShrink: 0 }} />
                         </button>

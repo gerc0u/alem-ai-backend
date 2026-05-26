@@ -637,12 +637,15 @@ export function SmartAgentWidgetRenderer({
             return (
               <div key={`${board.id || "board"}-${board.name || index}`} className="rounded-lg bg-[#F8FBFF] p-2 text-[12px]">
                 <p className="font-semibold text-[#1A2A50]">{board.name || "Без названия"}</p>
-                <p className="text-[#607194]">ID: {board.id || "-"}</p>
               </div>
             );
           }}
         />
       );
+    }
+
+    case "my_task_summary": {
+      return null;
     }
 
     default: {

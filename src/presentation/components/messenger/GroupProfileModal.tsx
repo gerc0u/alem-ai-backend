@@ -402,7 +402,6 @@ export default function GroupProfileModal({
                           <div style={{ fontSize: 14, fontWeight: 700, color: C.ink, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {user.fullName}
                           </div>
-                          <div style={{ fontSize: 12, color: C.inkMuted }}>@{user.username || 'user'}</div>
                         </div>
                         <MS name="add_circle" size={20} color={C.blue} style={{ flexShrink: 0 }} />
                       </button>
@@ -500,9 +499,6 @@ export default function GroupProfileModal({
                             >
                               {member.role === 'owner' ? 'Владелец' : member.role === 'admin' ? 'Админ' : 'Участник'}
                             </span>
-                          </div>
-                          <div style={{ fontSize: 12, color: C.inkMuted, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {member.username ? `@${member.username}` : member.email}
                           </div>
                         </div>
                         

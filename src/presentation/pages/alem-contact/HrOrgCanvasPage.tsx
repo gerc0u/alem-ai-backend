@@ -502,10 +502,6 @@ export default function HrOrgCanvasPage() {
                   <span className="font-semibold text-[#8497B4]">Подразделение: </span>
                   {selectedContact.department_unit || '—'}
                 </p>
-                <p className="mb-2">
-                  <span className="font-semibold text-[#8497B4]">Email: </span>
-                  {selectedContact.email}
-                </p>
               </div>
             ) : (
               <ul className="divide-y divide-[#F0F4FA]">

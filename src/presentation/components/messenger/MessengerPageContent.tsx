@@ -8510,6 +8510,7 @@ export default function MessengerPageContent() {
                           onOpenImage={openImageViewer} 
                           onOpenVideo={openVideoViewer} 
                           theme={messageBubbleTheme} 
+                          isSmartAgentSending={isSmartAgentLoading}
                           onReact={handleAddReaction} 
                           onUnreact={handleRemoveReaction} 
                           onReply={!canManageChannelPosts || isSmartAgentChat ? undefined : () => {
@@ -8653,7 +8654,6 @@ export default function MessengerPageContent() {
                   ) : null}
                   {mentionSuggestions.map((member) => {
                     const title = member.fullName || member.username || `User ${member.id}`
-                    const subtitle = member.username ? `@${member.username}` : member.email || `ID: ${member.id}`
 
                     return (
                       <button
@@ -8678,9 +8678,6 @@ export default function MessengerPageContent() {
                         <div style={{ minWidth: 0, flex: 1 }}>
                           <div style={{ fontSize: 13, fontWeight: 700, color: C.ink, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {title}
-                          </div>
-                          <div style={{ fontSize: 12, color: C.inkMuted, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {subtitle}
                           </div>
                         </div>
                       </button>
