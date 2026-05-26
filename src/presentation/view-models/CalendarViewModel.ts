@@ -87,10 +87,14 @@ const resolveLiveKitRoomName = (event: CalendarEvent): string => {
 }
 
 const resolveJoinUrl = (event: CalendarEvent): string => {
+  const roomName = resolveLiveKitRoomName(event)
+  if (event.isOnline && roomName && event.meetingProvider === 'livekit') {
+    return buildLegacyMeetingUrl(roomName)
+  }
+
   const explicit = (event.meetingUrl || event.ciscoJoinUrl || extractFirstUrl(event.location || '') || '').trim()
   if (explicit) return explicit
 
-  const roomName = resolveLiveKitRoomName(event)
   if (!event.isOnline || !roomName) return ''
 
   // Legacy fallback until every backend response returns explicit meeting_url.
