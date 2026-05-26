@@ -518,7 +518,6 @@ export default function AlemContactPage() {
                 <ModalEmployeeAvatar avatarUrl={selected.avatar_url} initials={initialsFor(selected)} />
                 <div className="min-w-0 flex-1">
                   <div className="text-lg font-bold leading-tight text-[#0A1628]">{displayFullName(selected)}</div>
-                  <div className="mt-2 text-[13px] font-mono text-[#8497B4]">@{selected.username}</div>
                 </div>
               </div>
 
