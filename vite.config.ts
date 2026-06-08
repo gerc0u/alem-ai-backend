@@ -22,17 +22,12 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      // AlemAI service (expects paths without /api prefix)
-      // '/api/ask': {
-      //   target: 'http://92.38.48.9:18002',
-      //   changeOrigin: true,
-      //   rewrite: (path) => path.replace(/^\/api/, ''),
-      // },
-      // '/api/tools': {
-      //   target: 'http://92.38.48.9:18002',
-      //   changeOrigin: true,
-      //   rewrite: (path) => path.replace(/^\/api/, ''),
-      // },
+      '/rag-api': {
+        target: 'http://localhost:8000',
+        changeOrigin: true,
+        secure: false,
+        rewrite: (path) => path.replace(/^\/rag-api/, ''),
+      },
       '/v1/chat': {
         target: 'https://Alem-workspace.gov.kz',
         changeOrigin: true,

@@ -71,3 +71,91 @@ export default defineConfig([
   },
 ])
 ```
+
+---
+
+# 🤖 RAG Чат-бот платформа (Бэкенд & Фронтенд)
+
+В проект добавлена multi-tenant чат-бот RAG-система, состоящая из Python бэкенда (FastAPI) и интегрированной админ-панели на React во фронтенде.
+
+## 🛠️ Описание реализации
+
+### 1. Бэкенд (`backend/`):
+- **FastAPI**: асинхронный веб-фреймворк на Python.
+- **SQLAlchemy 2.0 (asyncpg)**: асинхронное взаимодействие с базой данных.
+- **Alembic**: управление миграциями базы данных.
+- **PostgreSQL 16 (pgvector)**: база данных с поддержкой векторных операций и эмбеддингов.
+- **JWT**: авторизация пользователей с разграничением ролей (`owner`, `admin`, `viewer`).
+- **Бbcrypt**: Прямое хеширование и валидация паролей (решена проблема совместимости `passlib` с Python 3.13).
+
+### 2. Фронтенд (`src/`):
+Интеграция новых страниц администрирования в соответствии с Clean Architecture проекта:
+- **Слой Domain**:
+  - `src/domain/entities/bot.ts` & `src/domain/entities/rag-auth.ts` — типизация сущностей.
+  - `src/domain/repositories/BotAdminRepository.ts` — интерфейс репозитория ботов.
+- **Слой Infrastructure**:
+  - `src/infrastructure/repositories/HttpBotAdminRepository.ts` — HTTP-клиент для взаимодействия с API ботов.
+  - `src/infrastructure/auth/ragAuthApi.ts` — авторизация в RAG платформе с хранением токена в `localStorage`.
+- **Слой Presentation**:
+  - `src/presentation/pages/bot-admin/RagLoginPage.tsx` — страница входа/регистрации (тёмная тема, стеклянный эффект, анимации `framer-motion`).
+  - `src/presentation/pages/bot-admin/BotAdminPage.tsx` — панель администрирования со списком ботов, строкой поиска, карточками и действиями управления.
+  - `src/presentation/pages/bot-admin/BotFormModal.tsx` — модальное окно создания/редактирования бота с настройками параметров LLM (температура, лимит токенов).
+  - `src/presentation/pages/bot-admin/RagProtectedRoute.tsx` — роут-гард для защиты админ-панелей.
+- **Конфигурация & Роутинг**:
+  - `src/App.tsx` — добавлены пути `/rag-admin/login` и `/rag-admin/bots`.
+  - `vite.config.ts` — добавлен Vite Proxy для перенаправления запросов `/rag-api` на бэкенд RAG платформы (`http://localhost:8000`).
+
+---
+
+## 🚀 Инструкция по запуску
+
+### 1. Запуск базы данных
+В каталоге `backend/` запустите Docker Compose (порт базы данных `5434` во избежание коллизий на хосте):
+```bash
+cd backend
+docker compose up -d db
+```
+
+### 2. Запуск бэкенда
+Вы можете запустить бэкенд локально с использованием виртуального окружения:
+```bash
+cd backend
+source .venv/bin/activate
+PYTHONPATH=. alembic upgrade head
+uvicorn app.main:app --port 8000 --reload
+```
+
+*Документация API (Swagger UI) доступна на: http://localhost:8000/docs*
+
+### 3. Запуск фронтенда
+```bash
+# В корне проекта alem-superapp-front/
+npm install
+npm run dev
+```
+
+Откройте в браузере: `http://localhost:5173/web/rag-admin/login`
+
+---
+
+## 🔑 Примеры cURL запросов
+
+1. **Регистрация пользователя (Owner)**:
+   ```bash
+   curl -X POST http://127.0.0.1:8000/auth/register \
+     -H "Content-Type: application/json" \
+     -d '{"email":"admin@alem.kz","password":"password123","full_name":"Admin User","tenant_name":"Alem Workspace"}'
+   ```
+2. **Вход и получение JWT-токена**:
+   ```bash
+   curl -X POST http://127.0.0.1:8000/auth/login \
+     -H "Content-Type: application/json" \
+     -d '{"email":"admin@alem.kz","password":"password123"}'
+   ```
+3. **Создание нового бота** (с использованием токена):
+   ```bash
+   curl -X POST http://127.0.0.1:8000/admin/bots \
+     -H "Content-Type: application/json" \
+     -H "Authorization: Bearer <JWT_TOKEN>" \
+     -d '{"name":"Alem Helper","description":"A helpful RAG bot","system_prompt":"You are a helpful assistant.","settings":{"temperature":0.7,"max_tokens":1000}}'
+   ```

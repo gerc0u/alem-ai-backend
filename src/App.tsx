@@ -18,6 +18,9 @@ import AlemContactPage from './presentation/pages/alem-contact/AlemContactPage'
 import HrOrgCanvasPage from './presentation/pages/alem-contact/HrOrgCanvasPage'
 import ProtectedRoute from './presentation/routes/ProtectedRoute'
 import PublicOnlyRoute from './presentation/routes/PublicOnlyRoute'
+import RagLoginPage from './presentation/pages/bot-admin/RagLoginPage'
+import BotAdminPage from './presentation/pages/bot-admin/BotAdminPage'
+import RagProtectedRoute from './presentation/pages/bot-admin/RagProtectedRoute'
 
 export default function App() {
   // Global guard: Ensure we are always within the /web/ basename.
@@ -34,6 +37,10 @@ export default function App() {
 
       <Routes>
         <Route path="/auth/callback" element={<AuthCallbackPage />} />
+
+        {/* RAG Admin Platform */}
+        <Route path="/rag-admin/login" element={<RagLoginPage />} />
+        <Route path="/rag-admin/bots" element={<RagProtectedRoute><BotAdminPage /></RagProtectedRoute>} />
 
         <Route element={<PublicOnlyRoute />}>
           <Route path="/login" element={<LoginPage />} />
