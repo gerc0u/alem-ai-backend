@@ -12,13 +12,15 @@ import {
   LogOut,
   Sliders,
   Shield,
-  FileText
+  FileText,
+  MessageSquare
 } from 'lucide-react';
 import type { Bot, BotCreateInput } from '../../../domain/entities/bot';
 import type { RagUser } from '../../../domain/entities/rag-auth';
 import { ragAuthApi } from '../../../infrastructure/auth/ragAuthApi';
 import { botAdminRepository } from '../../../infrastructure/repositories/HttpBotAdminRepository';
 import BotFormModal from './BotFormModal';
+import BotChatModal from './BotChatModal';
 
 export default function BotAdminPage() {
   const [bots, setBots] = useState<Bot[]>([]);
@@ -31,6 +33,9 @@ export default function BotAdminPage() {
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingBot, setEditingBot] = useState<Bot | null>(null);
+
+  // Chat modal state
+  const [chatBot, setChatBot] = useState<Bot | null>(null);
 
   const navigate = useNavigate();
 
@@ -332,25 +337,37 @@ export default function BotAdminPage() {
                       <span>{bot.is_active ? 'Отключить' : 'Включить'}</span>
                     </button>
 
-                    {/* Edit/Delete icons */}
-                    {canModify && (
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={() => handleEditBot(bot)}
-                          className="p-1.5 rounded-xl text-[#8497B4] hover:bg-[#1E293B] hover:text-white transition"
-                          title="Редактировать"
-                        >
-                          <Edit2 className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleDeleteBot(bot.id)}
-                          className="p-1.5 rounded-xl text-[#8497B4] hover:bg-red-500/10 hover:text-red-400 transition"
-                          title="Удалить"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    )}
+                    {/* Chat + Edit/Delete actions */}
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => setChatBot(bot)}
+                        disabled={!bot.is_active}
+                        className="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-xl text-[#1E88E5] hover:bg-[#1E88E5]/10 transition disabled:opacity-40 disabled:cursor-not-allowed"
+                        title={bot.is_active ? 'Открыть чат с ботом' : 'Бот отключён'}
+                      >
+                        <MessageSquare className="w-3.5 h-3.5" />
+                        <span>Чат</span>
+                      </button>
+
+                      {canModify && (
+                        <>
+                          <button
+                            onClick={() => handleEditBot(bot)}
+                            className="p-1.5 rounded-xl text-[#8497B4] hover:bg-[#1E293B] hover:text-white transition"
+                            title="Редактировать"
+                          >
+                            <Edit2 className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleDeleteBot(bot.id)}
+                            className="p-1.5 rounded-xl text-[#8497B4] hover:bg-red-500/10 hover:text-red-400 transition"
+                            title="Удалить"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </motion.div>
               ))}
@@ -365,6 +382,14 @@ export default function BotAdminPage() {
         onClose={() => setIsModalOpen(false)}
         onSave={handleSaveBot}
         bot={editingBot}
+      />
+
+      {/* RAG chat modal */}
+      <BotChatModal
+        isOpen={!!chatBot}
+        onClose={() => setChatBot(null)}
+        bot={chatBot}
+        canManageKey={canModify}
       />
     </div>
   );
